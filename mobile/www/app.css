@@ -2605,3 +2605,10 @@ html[data-mode="light"] .nv-play.soon { color: #b45309 !important; background: #
 .fam-code { font-size: 36px; font-weight: 800; letter-spacing: .12em; font-variant-numeric: tabular-nums; }
 .auth-card.fam-join { display: grid; gap: 10px; margin-top: 12px; }
 .fam-join #famInBox:not([hidden]) { display: grid; gap: 10px; }
+/* Lecteur Android : son Dolby illisible, proposition d'ouvrir dans VLC */
+#player .noaudio { position: absolute; z-index: 30; top: calc(var(--safe-top, env(safe-area-inset-top)) + 14px); left: 50%; transform: translateX(-50%);
+  width: min(460px, calc(100% - 32px)); display: grid; gap: 6px; padding: 14px 16px; border-radius: 16px;
+  background: #15161c; color: #fff; box-shadow: 0 10px 30px rgba(0,0,0,.5); font-size: 14px; }
+#player .noaudio b { font-size: 16px; }
+#player .noaudio span { color: #c9cbd6; }
+#player .noaudio .na-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }

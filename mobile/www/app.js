@@ -6145,6 +6145,19 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
     // Si rien ne démarre au bout de 15 s, on propose tout de suite une autre source au lieu d'attendre
     const watchdog = setTimeout(() => { if (!video.currentTime && video.readyState < 3) fail("La vidéo ne démarre pas"); }, useMpv ? 30000 : 15000);
     video.addEventListener("playing", () => clearTimeout(watchdog), { once: true });
+    // Android : le lecteur du téléphone ne sait pas lire le son Dolby (AC3, E-AC3, DTS) de beaucoup de films.
+    // L'image passe mais pas le son : on le détecte et on propose VLC, qui lit ces sons.
+    if (!isIOS && !useMpv && m.type !== "tv") video.addEventListener("playing", () => setTimeout(() => {
+      if (!document.body.contains(video) || video.paused || video.currentTime < 2 || video.muted) return;
+      if (typeof video.webkitAudioDecodedByteCount !== "number" || video.webkitAudioDecodedByteCount > 0) return;
+      if (el.querySelector(".noaudio")) return;
+      el.insertAdjacentHTML("beforeend", `<div class="noaudio"><b>Pas de son ?</b><span>Ce film a un son Dolby que le lecteur du téléphone ne lit pas. VLC le lit.</span>
+        <div class="na-btns"><button class="btn primary sm" id="naVlc">Ouvrir dans VLC</button><button class="btn sm" id="naAlways">Toujours VLC</button><button class="btn sm" id="naX">Fermer</button></div></div>`);
+      const goVlc = () => { save(false); location.href = "vlc://" + s.url; };
+      $("#naVlc").addEventListener("click", goVlc);
+      $("#naAlways").addEventListener("click", () => { S.player = "vlc"; LS.set("player", "vlc"); toast("Les films s'ouvriront dans VLC (Réglages › Lecteur pour changer)", 4000); goVlc(); });
+      $("#naX").addEventListener("click", () => { const n = el.querySelector(".noaudio"); if (n) n.remove(); });
+    }, 4000), { once: true });
     // Vidéo factice de 8 s envoyée par certains add-ons à la place du film (lien expiré ou débrideur manquant)
     video.addEventListener("loadedmetadata", () => { if (video.duration > 0 && video.duration < 20 && m.type !== "tv") setTimeout(() => fail("Cette source envoie une vidéo d'erreur"), 1500); }, { once: true });
     // Comme une vraie vidéo : le film démarre à l'horizontale (on peut ensuite tourner librement)
