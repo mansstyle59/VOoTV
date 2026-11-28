@@ -74,6 +74,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -243,6 +244,24 @@ private fun TopNav(current: Section, profile: Profile?, onSelect: (Section) -> U
             }
         }
         Spacer(Modifier.weight(1f))
+        // Mise à jour pas encore installée : toujours accessible ici, même après « Plus tard »
+        app.tvo.tv.PendingUpdate.release.value?.let { r ->
+            if (r.versionCode > app.tvo.tv.BuildConfig.VERSION_CODE) {
+                Surface(
+                    onClick = { app.tvo.tv.PendingUpdate.reopen.intValue++ },
+                    shape = ClickableSurfaceDefaults.shape(SquircleShape(20.dp)),
+                    scale = ClickableSurfaceDefaults.scale(focusedScale = 1.08f),
+                    colors = ClickableSurfaceDefaults.colors(containerColor = Color(0xFF3D7CFF), contentColor = Color.White,
+                        focusedContainerColor = Color.White, focusedContentColor = Color.Black),
+                ) {
+                    Row(Modifier.padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.KeyboardArrowUp, null, Modifier.size(20.dp))
+                        Text("Mise à jour", Modifier.padding(start = 6.dp), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+                Spacer(Modifier.width(12.dp))
+            }
+        }
         RoundIconButton(Icons.Default.Search, "Recherche", if (current == Section.SEARCH) Modifier.focusRequester(currentFr) else Modifier) { onSelect(Section.SEARCH) }
         Spacer(Modifier.width(10.dp))
         RoundIconButton(Icons.Default.Settings, "Réglages", if (current == Section.SETTINGS) Modifier.focusRequester(currentFr) else Modifier) { onSelect(Section.SETTINGS) }

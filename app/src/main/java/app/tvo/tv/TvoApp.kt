@@ -14,6 +14,9 @@ import java.util.concurrent.TimeUnit
 object Tvo {
     /** Monte d'un cran quand on revient dans l'appli après longtemps : les rangées se rechargent (nouveautés). */
     val refreshEpoch = androidx.compose.runtime.mutableIntStateOf(0)
+    /** Monte d'un cran à chaque retour dans TVO depuis l'extérieur (écran d'accueil de la TV, installateur annulé…). */
+    val foregroundEpoch = androidx.compose.runtime.mutableIntStateOf(0)
+    internal var startedActivities = 0
     lateinit var store: Store
         private set
     lateinit var client: AddonClient
@@ -56,6 +59,16 @@ class TvoApp : Application(), ImageLoaderFactory {
         }
         Tvo.init(this)
         app.tvo.tv.data.Sync.start()
+        // Retour dans TVO depuis une autre appli (pas d'un écran de TVO à un autre, ex. le lecteur vidéo)
+        registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
+            override fun onActivityStarted(a: android.app.Activity) { if (Tvo.startedActivities++ == 0) Tvo.foregroundEpoch.intValue++ }
+            override fun onActivityStopped(a: android.app.Activity) { Tvo.startedActivities = (Tvo.startedActivities - 1).coerceAtLeast(0) }
+            override fun onActivityCreated(a: android.app.Activity, b: android.os.Bundle?) {}
+            override fun onActivityResumed(a: android.app.Activity) {}
+            override fun onActivityPaused(a: android.app.Activity) {}
+            override fun onActivitySaveInstanceState(a: android.app.Activity, b: android.os.Bundle) {}
+            override fun onActivityDestroyed(a: android.app.Activity) {}
+        })
     }
 
     override fun newImageLoader(): ImageLoader =

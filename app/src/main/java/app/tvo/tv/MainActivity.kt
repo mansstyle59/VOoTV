@@ -224,25 +224,27 @@ private val NoticeDanger = Color(0xFFDC2626)
 
 @Composable
 private fun UpdatePrompt() {
-    // Une nouvelle version est proposée : ce qui change sur la TV, « Installer » (barre de progression), « Plus tard » (redemande dans 12 h)
+    // Une nouvelle version est proposée : ce qui change sur la TV, « Installer » (barre de progression), « Plus tard ».
+    // Tant qu'elle n'est pas installée, elle est reproposée à chaque ouverture et à chaque retour dans TVO,
+    // et le bouton « Mise à jour » en haut de l'accueil la rouvre à tout moment.
     var release by remember { mutableStateOf<Updater.Release?>(null) }
     var msg by remember { mutableStateOf<String?>(null) }
     var prog by remember { mutableStateOf<Float?>(null) }
     var file by remember { mutableStateOf<java.io.File?>(null) }
     val ctx = LocalContext.current
-    val prefs = remember { ctx.getSharedPreferences("tvo_ui", android.content.Context.MODE_PRIVATE) }
     val scope = rememberCoroutineScope()
     fun install() { file?.let { f -> prog = null; msg = Updater.install(ctx, f) ?: "Valide « Installer » sur l'écran suivant." } }
     val pending by PendingUpdate.release
-    LaunchedEffect(pending) {
+    val back = Tvo.foregroundEpoch.intValue
+    val reopen = PendingUpdate.reopen.intValue
+    LaunchedEffect(pending, back, reopen) {
         val r = pending ?: return@LaunchedEffect
-        val snoozed = prefs.getInt("upd_snooze_code", -1) == r.versionCode && System.currentTimeMillis() < prefs.getLong("upd_snooze_until", 0)
-        if (!snoozed) { release = r; msg = null; file = null; prog = null }
+        if (r.versionCode <= BuildConfig.VERSION_CODE) { PendingUpdate.release.value = null; return@LaunchedEffect }
+        if (release?.versionCode != r.versionCode) { msg = null; file = null; prog = null }
+        else if (prog == null) msg = null
+        release = r
     }
-    fun later(r: Updater.Release) {
-        prefs.edit().putInt("upd_snooze_code", r.versionCode).putLong("upd_snooze_until", System.currentTimeMillis() + 12 * 3_600_000L).apply()
-        release = null
-    }
+    @Suppress("UNUSED_PARAMETER") fun later(r: Updater.Release) { release = null }
     fun start() {
         val r = release ?: return
         if (file != null) { install(); return }
@@ -406,7 +408,11 @@ private fun WhatsNew() {
     }
 }
 
-object PendingUpdate { val release = mutableStateOf<Updater.Release?>(null) }
+object PendingUpdate {
+    val release = mutableStateOf<Updater.Release?>(null)
+    /** Monte d'un cran pour rouvrir la fenêtre de mise à jour (bouton « Mise à jour » de l'accueil). */
+    val reopen = androidx.compose.runtime.mutableIntStateOf(0)
+}
 
 /** Écran d'accueil : logo + recherche de mise à jour (4 s maximum). */
 @Composable
