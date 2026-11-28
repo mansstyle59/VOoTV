@@ -526,10 +526,12 @@ fun BrowseSection(type: String?, nav: Nav) {
         if (lib.isNotEmpty() && "library" !in hidden) item(key = "library") { PortraitPanel("Ma liste", lib.map { it.toPreview() }, nav) }
         if (kidsPage) item(key = "kidstiles") { KidsTiles(kidsFilter) { kidsFilter = it } }
         if (kidsPage && (kidsFilter == "all" || kidsFilter == "sagas")) item(key = "sagas") { SagaTiles(nav, kids = true) }
-        if (!kidsPage && "top10" !in hidden) item(key = "top10") { Top10Row(type, nav) }
+        // Profil enfant : pas de Top 10 ni de plateformes (titres pour adultes) ; sagas pour enfants seulement
+        val kidsProf = prof?.kids == true
+        if (!kidsPage && !kidsProf && "top10" !in hidden) item(key = "top10") { Top10Row(type, nav) }
         if (!kidsPage && (type != null || "genres" !in hidden)) item(key = "genres") { GenreTiles(nav, type ?: "movie") { } }
-        if (!kidsPage && (type != null || "platforms" !in hidden)) item(key = "platforms") { PlatformTiles(nav, type) }
-        if ((type == null && "collections" !in hidden) || type == "movie") item(key = "sagas") { SagaTiles(nav) }
+        if (!kidsPage && !kidsProf && (type != null || "platforms" !in hidden)) item(key = "platforms") { PlatformTiles(nav, type) }
+        if (!kidsPage && ((type == null && "collections" !in hidden) || type == "movie")) item(key = "sagas") { SagaTiles(nav, kids = kidsProf) }
         items(rows, key = { it.key }) { row -> CatalogRow(row, nav, seen) }
         if (rows.isEmpty() && kidsFilter != "sagas") item { CenterMessage("Aucun catalogue", "Ajoute un add-on de catalogue dans Réglages.") }
     }

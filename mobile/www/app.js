@@ -2602,7 +2602,7 @@ var qrcode = function() {
   const REMOTE_URL = "https://raw.githubusercontent.com/mansstyle59/VOoTV/main/docs/catalogs.json";
   const REMOTE = {};
   // Ordre logique des catalogues (nouveautés d'abord, puis tendances, plateformes, genres, classiques) ; surchargeable par catalogs.json
-  const DEFAULT_ORDER = ["ev:new", "now_playing", "recent_pop", "trending", "series:trending", "latest", "latest_tv", "prov_8", "prov_119", "prov_337", "r_m_toprated", "on_the_air", "r_s_toprated", "r_m_action", "r_s_action", "r_m_comedy", "r_s_comedy", "r_m_scifi", "r_s_scifi", "r_m_thriller", "r_s_crime", "r_m_crime", "r_m_drama", "r_s_drama", "r_m_romance", "r_m_fantasy", "r_m_anim", "r_s_anime", "r_m_horror", "r_m_french", "r_s_french", "r_m_apple", "prov_381", "prov_350", "r_s_disney", "r_m_doc", "r_s_doc", "r_s_mystery", "r_m_war", "popular", "ev:old", "movie:kids_new", "movie:kids", "movie:kids_anim", "kids_fun", "kids_adv", "kids_disney", "kids_netflix", "kids_prime", "kids_r_toprated", "kids_tv", "kids_r_tv_disney", "kids_r_tv_netflix", "series:kids", "kids_tiny", "kids_r_tv_family", "kids_r_fantasy", "kids_r_music", "kids_r_french"];
+  const DEFAULT_ORDER = ["ev:new", "ev:tv", "now_playing", "recent_pop", "trending", "series:trending", "latest", "latest_tv", "prov_8", "prov_119", "prov_337", "r_m_toprated", "on_the_air", "r_s_toprated", "r_m_action", "r_s_action", "r_m_comedy", "r_s_comedy", "r_m_scifi", "r_s_scifi", "r_m_thriller", "r_s_crime", "r_m_crime", "r_m_drama", "r_s_drama", "r_m_romance", "r_m_fantasy", "r_m_anim", "r_s_anime", "r_m_horror", "r_m_french", "r_s_french", "r_m_apple", "prov_381", "prov_350", "r_s_disney", "r_m_doc", "r_s_doc", "r_s_mystery", "r_m_war", "popular", "ev:old", "movie:kids_new", "movie:kids", "movie:kids_anim", "kids_fun", "kids_adv", "kids_disney", "kids_netflix", "kids_prime", "kids_r_toprated", "kids_tv", "kids_r_tv_disney", "kids_r_tv_netflix", "series:kids", "kids_tiny", "kids_r_tv_family", "kids_r_fantasy", "kids_r_music", "kids_r_french"];
   let ORDER = DEFAULT_ORDER;
   /** Rang d'un catalogue : « type:id » puis « id » ; événements de saison : nouveautés en tête, classiques en fin ; genres en dernier. */
   function catRank(r) {
@@ -2696,6 +2696,9 @@ var qrcode = function() {
     const g = extra.genre && (c.type === "series" ? TMDB.TV : TMDB.MOVIE)[extra.genre];
     const d = extra.search ? await tget(`/search/${k}`, { query: extra.search, page })
       : REMOTE[c.id] ? await tget("/" + REMOTE[c.id].path, { ...Object.fromEntries(Object.entries(REMOTE[c.id].params || {}).map(([x, v]) => [x, expandParam(String(v))])), page })
+      // Profil enfant : le genre est croisé avec « Famille » (films) ou « Enfants » (séries), genres adultes exclus (comme sur la télé)
+      : g && extra.kids === "1" ? await tget(`/discover/${k}`, { with_genres: (g === 10751 || g === 10762) ? String(g) : k === "tv" ? `${g},10762` : `${g},10751`,
+          without_genres: "27,53,80,10749,10752", sort_by: "popularity.desc", page, "vote_count.gte": "10" })
       : g ? await tget(`/discover/${k}`, { with_genres: g, sort_by: "popularity.desc", page, "vote_count.gte": "50" })
       : c.id === "trending" ? await tget(`/trending/${k}/week`, { page })
       : c.id === "now_playing" ? await tget("/movie/now_playing", { page, region: "FR" })
@@ -4210,7 +4213,8 @@ var qrcode = function() {
       sec.innerHTML = `<h2 class="section-title"><span class="st">${ICON.heart}Ma liste</span><a href="#/list">Voir tout →</a></h2><div class="row">${lib.map(portraitHTML).join("")}</div>`;
       rowsEl.appendChild(sec);
     }
-    if (type !== "none" && !hidden.includes("top10")) rowsEl.appendChild(top10Section(type));
+    // Profil enfant : pas de Top 10 (titres pour adultes), comme sur la télé
+    if (type !== "none" && !hidden.includes("top10") && !(S.profile && S.profile.kids)) rowsEl.appendChild(top10Section(type));
     if (!type && !hidden.includes("genres")) rowsEl.appendChild(categoriesSection());
     if (!type && tmdbOn() && !hidden.includes("collections")) {
       const cs = document.createElement("section"); cs.className = "section";
@@ -4594,11 +4598,14 @@ var qrcode = function() {
   const GENRE_TILES = [["Action", "#ef4444"], ["Adventure", "#f97316"], ["Comedy", "#f59e0b"], ["Drama", "#a855f7"], ["Thriller", "#14b8a6"],
     ["Crime", "#64748b"], ["Sci-Fi", "#6366f1"], ["Fantasy", "#8b5cf6"], ["Horror", "#991b1b"], ["Romance", "#ec4899"], ["Animation", "#22c55e"],
     ["Family", "#06b6d4"], ["Mystery", "#475569"], ["History", "#b45309"], ["War", "#57534e"], ["Western", "#c2410c"], ["Documentary", "#0ea5e9"]];
+  /** Profil enfant : seules ces catégories sont proposées (même liste que sur la télé). */
+  const KIDS_GENRES = ["Animation", "Comedy", "Family", "Adventure", "Fantasy"];
   let GENRE_IMG = LS.get("genreimg", { t: 0, m: {} });
   /** Images par défaut des catégories (visibles même sans clé TMDB). */
   const GENRE_DEF = {"Action": "/cKvDv2LpwVEqbdXWoQl4XgGN6le.jpg", "Adventure": "/c7btGYblBnfAaw713WvFM0Kimc7.jpg", "Comedy": "/sMmG82PtjK8A9rVc34gwKQtCm3A.jpg", "Drama": "/bybAHw5fenKXRFI4phanPhpljlT.jpg", "Thriller": "/yE766yhgg98tKwTKd8CyNvAtmn6.jpg", "Crime": "/axRYPjeLD4zjJNaIw4TPopbKVfs.jpg", "Sci-Fi": "/subj7knTn4DeS6KS7qI66EQKe9i.jpg", "Fantasy": "/hofnlIyF6bePkgQOpcuRWLvzf15.jpg", "Horror": "/3icyRAqgakNcQn6aDVz9libFmBA.jpg", "Romance": "/sCzcYW9h55WcesOqA12cgEr9Exw.jpg", "Animation": "/qjTqY5coNiz6sVtPng40IzltsoN.jpg", "Family": "/rueyXwlewVPAP5NkqCUJx4RjhqB.jpg", "Mystery": "/qqHFLg90IUSoTmSMpKOOW5RyqN3.jpg", "History": "/neeNHeXjMF5fXoCJRsOmkNGC7q.jpg", "War": "/zb6fM1CX41D9rF9hdgclu0peUmy.jpg", "Western": "/2oZklIzUbvZXXzIFzv7Hi68d6xf.jpg", "Documentary": "/dUbP1HNdI0aCq1zgRJw28PWSqmk.jpg"};
   function genreTilesHTML(type = "movie") {
-    return `<div class="gtiles">${GENRE_TILES.filter(([g]) => type !== "series" || g in TMDB.TV).map(([g, c]) => {
+    const kids = !!(S.profile && S.profile.kids);
+    return `<div class="gtiles">${GENRE_TILES.filter(([g]) => (type !== "series" || g in TMDB.TV) && (!kids || KIDS_GENRES.includes(g))).map(([g, c]) => {
       const img = GENRE_IMG.m[g] || (GENRE_DEF[g] ? "https://image.tmdb.org/t/p/w500" + GENRE_DEF[g] : null);
       return `<a class="gtile" style="--c:${c}" href="#/genre/${type}/${enc(g)}" data-gt="${g}">${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : ""}<span class="gshade"></span><b>${esc(genreLabel(g))}</b></a>`;
     }).join("")}</div>`;
@@ -4725,7 +4732,7 @@ var qrcode = function() {
             if (ul.length) dr.insertAdjacentHTML("beforeend", `<section class="section"><h2 class="section-title"><span class="st plain">Bientôt au cinéma</span></h2><div class="row">${ul.map(landHTML).join("")}</div></section>`);
           } catch { /* */ }
         }
-        const mix = await top10Items(null);
+        const mix = S.profile && S.profile.kids ? [] : await top10Items(null);
         const row = $("#top10Row"); if (!row || mix.length < 3) return;
         row.innerHTML = t10HTML(mix);
         $("#top10").hidden = false;
@@ -4735,7 +4742,7 @@ var qrcode = function() {
     rowsEl.innerHTML = `<section class="section"><h2 class="section-title"><span class="st plain">Catégories</span>
         <span class="seg" id="catSeg"><button class="on" data-t="movie">Films</button><button data-t="series">Séries</button></span></h2>
         <div id="catTiles">${genreTilesHTML("movie")}</div></section>
-      <section class="section"><h2 class="section-title"><span class="st plain">Plateformes</span></h2><div class="ptiles">${PROVIDERS.map(([id, n, c]) =>
+      <section class="section"${S.profile && S.profile.kids ? " hidden" : ""}><h2 class="section-title"><span class="st plain">Plateformes</span></h2><div class="ptiles">${PROVIDERS.map(([id, n, c]) =>
       provTile(id, n, c)).join("")}</div></section>`;
     fillGenreImages(rowsEl); refreshProvTiles();
     $("#catSeg").addEventListener("click", (e) => { const b = e.target.closest("[data-t]"); if (!b) return;
@@ -4846,8 +4853,8 @@ var qrcode = function() {
   function searchHome(res, pickQ) {
     const hist = LS.get("qhist", []);
     const genres = [["Action", "movie", "Action"], ["Comédie", "movie", "Comedy"], ["Animation", "movie", "Animation"], ["Horreur", "movie", "Horror"],
-      ["Science-fiction", "movie", "Science Fiction"], ["Romance", "movie", "Romance"], ["Thriller", "movie", "Thriller"], ["Documentaire", "movie", "Documentary"]]
-      .filter(([, t, g]) => (TMDB.MOVIE || {})[g]);
+      ["Science-fiction", "movie", "Sci-Fi"], ["Romance", "movie", "Romance"], ["Thriller", "movie", "Thriller"], ["Documentaire", "movie", "Documentary"]]
+      .filter(([, t, g]) => (TMDB.MOVIE || {})[g] && (!(S.profile && S.profile.kids) || KIDS_GENRES.includes(g)));
     res.innerHTML = `${hist.length ? `<section class="section"><h2 class="section-title"><span class="st plain">Recherches récentes</span><button class="linkbtn" id="qClear">Effacer</button></h2>
         <div class="qchips pad">${hist.map((h) => `<button class="qchip" data-q="${esc(h)}">${ICON.search}<span>${esc(h)}</span></button>`).join("")}</div></section>` : ""}
       <section class="section" id="qIdeas" hidden><h2 class="section-title"><span class="st plain">Idées de recherche</span></h2><div class="qchips pad" id="qIdeasL"></div></section>
@@ -4913,13 +4920,15 @@ var qrcode = function() {
     setTabs(type === "series" ? "series" : "movies");
     app.innerHTML = header(`${genreLabel(genre)} · ${typeLabel(type)}`, `<button class="icon-btn" onclick="history.back()" aria-label="Retour">${ICON.back}</button>`)
       + `<div class="grid" id="g" style="margin-top:8px"></div><div id="more" class="empty small">Chargement…</div>`;
-    const src = genreSource(type);
+    const kids = !!(S.profile && S.profile.kids);
+    const tpop = kids && tmdbOn() ? TMDB.addon.manifest.catalogs.find((c) => c.type === type && c.id === "popular") : null;
+    const src = tpop ? { a: TMDB.addon, c: tpop } : genreSource(type);
     if (!src) { $("#more").textContent = "Aucun add-on ne propose de tri par genre."; return; }
     const ids = new Set(); let busy = false, end = false;
     const g = $("#g"), more = $("#more");
     const load = async () => {
       if (busy || end) return; busy = true;
-      const extra = { genre }; if (ids.size && catSupports(src.c, "skip")) extra.skip = String(ids.size);
+      const extra = { genre }; if (tpop) extra.kids = "1"; if (ids.size && catSupports(src.c, "skip")) extra.skip = String(ids.size);
       let list = [];
       try { list = await catalog(src.a, src.c, extra); } catch { /* */ }
       const fresh = list.filter((m) => !ids.has(m.id)); fresh.forEach((m) => ids.add(m.id));
