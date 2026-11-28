@@ -2532,7 +2532,8 @@ var qrcode = function() {
     saveLib();
   }
   const fraction = (p) => (p && p.duration > 0 ? Math.min(1, p.position / p.duration) : 0);
-  const finished = (p) => fraction(p) >= 0.92;
+  // Vu dès le générique de fin : film à moins de 7 min de la fin, épisode à moins de 90 s (ou 92 % dans tous les cas). Même règle sur la télé.
+  const finished = (p) => fraction(p) >= 0.92 || (!!p && p.duration >= 20 * 60000 && p.position > 0 && p.duration - p.position <= (p.type === "movie" ? 7 * 60000 : 90000));
   const seenMovie = (id) => S.prog.some((p) => p.metaId === id && p.type === "movie" && finished(p));
   function saveProgress(p) {
     S.prog = [p, ...S.prog.filter((x) => x.videoId !== p.videoId)].slice(0, 400);
@@ -2542,7 +2543,7 @@ var qrcode = function() {
     const seen = new Set();
     return [...S.prog].sort((a, b) => b.updatedAt - a.updatedAt)
       .filter((p) => (seen.has(p.metaId) ? false : seen.add(p.metaId)))
-      .filter((p) => (p.position >= 30000 || fraction(p) > 0.02) && fraction(p) < 0.92).slice(0, 20);
+      .filter((p) => (p.position >= 30000 || fraction(p) > 0.02) && !finished(p)).slice(0, 20);
   }
 
   // ------------------------------------------------------------------ add-ons (protocole Stremio)

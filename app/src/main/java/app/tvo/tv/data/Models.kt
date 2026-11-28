@@ -147,7 +147,10 @@ data class Progress(
     val updatedAt: Long = 0,
 ) {
     val fraction: Float get() = if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f
-    val finished: Boolean get() = fraction >= 0.92f
+    /** Vu : dès le générique de fin. Film : moins de 7 min restantes (ou 92 %) ; épisode : moins de 90 s restantes (ou 92 %).
+     *  Même règle sur le téléphone. */
+    val finished: Boolean get() = fraction >= 0.92f || (duration >= 20 * 60_000L && position > 0 &&
+        duration - position <= (if (type == "movie") 7 * 60_000L else 90_000L))
 }
 
 @Serializable
