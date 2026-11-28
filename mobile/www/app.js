@@ -2314,6 +2314,8 @@ var qrcode = function() {
   const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const isNative = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
   const VERSION = window.TVO_VERSION || { code: 0, name: "dev", repo: "mansstyle59/VOoTV" };
+  // Vrai site web dans Safari (ni appli installée, ni écran d'accueil) : la barre d'adresse occupe déjà le bas
+  if (!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform()) && !navigator.standalone && !matchMedia("(display-mode: standalone)").matches) document.documentElement.classList.add("is-web");
   // Version de l'appli réellement installée (la mise à jour à l'ouverture ne change que le code, pas les icônes)
   const SHELL = VERSION.shell != null ? VERSION.shell : VERSION.code;
   const ICONS_SINCE = 252; // première appli iPhone avec les nouvelles icônes
