@@ -74,21 +74,21 @@ fun ProfilesScreen(onSelected: () -> Unit, onEdit: (String) -> Unit) {
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
             Text(if (manage) "Gérer les profils" else "Qui regarde ?", fontSize = 34.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
             Spacer(Modifier.height(32.dp))
-            // Jusqu'à 6 tuiles par ligne : au-delà, on passe à la ligne (10 profils + « Ajouter » tiennent sur 2 lignes).
+            // Tous les profils sur une seule ligne : la taille des tuiles s'adapte au nombre (10 profils + « Ajouter » tiennent).
             val slots: List<Int> = profiles.indices.toList() + (if (profiles.size < MAX_PROFILES) listOf(-1) else emptyList())
-            Column(verticalArrangement = Arrangement.spacedBy(26.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                slots.chunked(6).forEach { line ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                        line.forEach { i ->
-                            if (i < 0) AddTile { onEdit("new") }
-                            else {
-                                val p = profiles[i]
-                                ProfileTile(p, manage, Modifier.let { if (i == 0) it.focusRequester(first) else it }) {
-                                    val blocked = !store.isAdmin(p) && (p.disabled || (p.trialUntil != null && System.currentTimeMillis() > p.trialUntil))
-                                    if (blocked && !manage) android.widget.Toast.makeText(ctxP, if (p.disabled) "Ce profil est désactivé par l'administrateur." else "La période d'essai de ce profil est terminée.", android.widget.Toast.LENGTH_LONG).show()
-                                    else if (p.pin != null) pinFor = p to manage
-                                    else if (manage) onEdit(p.id) else { store.selectProfile(p); onSelected() }
-                                }
+            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 56.dp), contentAlignment = Alignment.Center) {
+                val gap = 18.dp
+                val tile = ((maxWidth - gap * (slots.size - 1)) / slots.size).coerceIn(56.dp, TILE)
+                Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                    slots.forEach { i ->
+                        if (i < 0) AddTile(tile) { onEdit("new") }
+                        else {
+                            val p = profiles[i]
+                            ProfileTile(p, manage, tile, Modifier.let { if (i == 0) it.focusRequester(first) else it }) {
+                                val blocked = !store.isAdmin(p) && (p.disabled || (p.trialUntil != null && System.currentTimeMillis() > p.trialUntil))
+                                if (blocked && !manage) android.widget.Toast.makeText(ctxP, if (p.disabled) "Ce profil est désactivé par l'administrateur." else "La période d'essai de ce profil est terminée.", android.widget.Toast.LENGTH_LONG).show()
+                                else if (p.pin != null) pinFor = p to manage
+                                else if (manage) onEdit(p.id) else { store.selectProfile(p); onSelected() }
                             }
                         }
                     }
@@ -103,40 +103,40 @@ fun ProfilesScreen(onSelected: () -> Unit, onEdit: (String) -> Unit) {
 }
 
 @Composable
-private fun ProfileTile(p: Profile, manage: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun ProfileTile(p: Profile, manage: Boolean, tile: androidx.compose.ui.unit.Dp, modifier: Modifier, onClick: () -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Surface(
             onClick = onClick,
-            modifier = modifier.size(TILE),
-            shape = ClickableSurfaceDefaults.shape(SquircleShape(24.dp)),
-            border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(4.dp, Color.White), shape = SquircleShape(24.dp))),
+            modifier = modifier.size(tile),
+            shape = ClickableSurfaceDefaults.shape(SquircleShape(tile * 0.23f)),
+            border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(4.dp, Color.White), shape = SquircleShape(tile * 0.23f))),
             scale = ClickableSurfaceDefaults.scale(focusedScale = 1.1f),
             colors = ClickableSurfaceDefaults.colors(containerColor = Color.Transparent, focusedContainerColor = Color.Transparent),
         ) {
-            Avatar(p.name, p.color, TILE, icon = p.icon)
+            Avatar(p.name, p.color, tile, icon = p.icon)
             if (manage) Box(Modifier.fillMaxSize().background(Color(0x88000000)), contentAlignment = Alignment.Center) {
                 Icon(Icons.Default.Edit, "Modifier", Modifier.size(32.dp), tint = Color.White)
             }
         }
-        Text(p.name, Modifier.padding(top = 10.dp).width(TILE + 20.dp), fontSize = 16.sp, color = TvoColors.Muted, maxLines = 1,
+        Text(p.name, Modifier.padding(top = 10.dp).width(tile + 16.dp), fontSize = if (tile < 90.dp) 14.sp else 16.sp, color = TvoColors.Muted, maxLines = 1,
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 }
 
 @Composable
-private fun AddTile(onClick: () -> Unit) {
+private fun AddTile(tile: androidx.compose.ui.unit.Dp, onClick: () -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Surface(
             onClick = onClick,
-            modifier = Modifier.size(TILE),
-            shape = ClickableSurfaceDefaults.shape(SquircleShape(24.dp)),
+            modifier = Modifier.size(tile),
+            shape = ClickableSurfaceDefaults.shape(SquircleShape(tile * 0.23f)),
             scale = ClickableSurfaceDefaults.scale(focusedScale = 1.1f),
             colors = ClickableSurfaceDefaults.colors(containerColor = TvoColors.Surface2, contentColor = TvoColors.Muted,
                 focusedContainerColor = Color.White, focusedContentColor = Color.Black),
         ) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Icon(Icons.Default.Add, "Ajouter", Modifier.size(44.dp)) }
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Icon(Icons.Default.Add, "Ajouter", Modifier.size(tile * 0.4f)) }
         }
-        Text("Ajouter", Modifier.padding(top = 10.dp), fontSize = 16.sp, color = TvoColors.Muted)
+        Text("Ajouter", Modifier.padding(top = 10.dp), fontSize = if (tile < 90.dp) 14.sp else 16.sp, color = TvoColors.Muted)
     }
 }
 
