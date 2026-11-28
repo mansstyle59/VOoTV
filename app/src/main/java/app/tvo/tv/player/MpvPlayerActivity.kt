@@ -347,6 +347,23 @@ class MpvPlayerActivity : ComponentActivity() {
                             Chip(t.name, t.selected, { MPVLib.setPropertyString("aid", t.id); v++ }, if (i == 0) Modifier.focusRequester(fr) else Modifier) }
                     }
                 }
+                // Sources : changer de lien sans quitter (reprise au même endroit)
+                if (req.type != "tv" && req.type != "channel") {
+                    item { Text("Sources", fontSize = 15.sp, color = TvoColors.Cyan) }
+                    item {
+                        var list by remember { mutableStateOf<List<app.tvo.tv.data.StreamItem>?>(null) }
+                        LaunchedEffect(Unit) { list = TvSources.load(req) }
+                        val l = list
+                        if (l == null) Text("Recherche des sources…", color = TvoColors.Muted, fontSize = 14.sp)
+                        else if (l.isEmpty()) Text("Aucune autre source", color = TvoColors.Muted, fontSize = 14.sp)
+                        else LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(l.size) { i -> val st = l[i]
+                                Chip(TvSources.label(st), st.url == req.url, {
+                                    if (st.url != req.url) { save(); MpvPlayerActivity.start(this@MpvPlayerActivity, TvSources.switched(req, st, maxOf(position, 0L))); finish() }
+                                }) }
+                        }
+                    }
+                }
                 item { Text("Sous-titres", fontSize = 15.sp, color = TvoColors.Cyan) }
                 item {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

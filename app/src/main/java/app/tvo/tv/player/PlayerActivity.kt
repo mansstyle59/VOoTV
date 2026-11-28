@@ -129,7 +129,9 @@ class PlayerActivity : ComponentActivity() {
     private var audioMenu by mutableStateOf(false)
     private var subsMenu by mutableStateOf(false)
     private var ctrlTick by mutableIntStateOf(0)
-    private val anyPanel get() = options || audioMenu || subsMenu || episodesMenu
+    private val anyPanel get() = options || audioMenu || subsMenu || episodesMenu || sourcesMenu
+    private var sourcesMenu by mutableStateOf(false)
+    private var sourceList by mutableStateOf<List<StreamItem>?>(null)
     private var episodesMenu by mutableStateOf(false)
     private var seekFlash by mutableStateOf<String?>(null)
     private var seekFlashId by mutableIntStateOf(0)
@@ -240,7 +242,7 @@ class PlayerActivity : ComponentActivity() {
             override fun handleOnBackPressed() {
                 when {
                     options -> closeOptions()
-                    audioMenu || subsMenu -> closePanels()
+                    audioMenu || subsMenu || sourcesMenu -> closePanels()
                     episodesMenu -> closeEpisodes()
                     nextUp != null -> { nextUp = null; nextDismissed = true; playerView.requestFocus() }
                     // 1er appui : cacher les boutons ; 2e appui (boutons déjà cachés) : quitter
@@ -264,6 +266,7 @@ class PlayerActivity : ComponentActivity() {
 
     private var netRetries = 0
     private fun load(r: PlayRequest) {
+        if (::req.isInitialized && r.videoId != req.videoId) sourceList = null
         req = r; netRetries = 0
         error = null; nextUp = null; nextDismissed = false
         watchdog.removeCallbacks(stuck); watchdog.postDelayed(stuck, 25_000)
@@ -413,6 +416,7 @@ class PlayerActivity : ComponentActivity() {
             if (audioMenu) AudioPanel()
             if (subsMenu) SubsPanel()
             if (episodesMenu) EpisodesPanel()
+            if (sourcesMenu) SourcesPanel()
             nextUp?.let { n -> NextUpCard(n) }
             error?.let { ErrorCard(it) }
         }
@@ -488,7 +492,41 @@ class PlayerActivity : ComponentActivity() {
     private fun openOptions() { hideControls(); options = true; overlayView.requestFocus() }
     private fun openAudio() { hideControls(); audioMenu = true; overlayView.requestFocus() }
     private fun openSubs() { hideControls(); subsMenu = true; overlayView.requestFocus() }
-    private fun closePanels() { audioMenu = false; subsMenu = false; showControls() }
+    private fun closePanels() { audioMenu = false; subsMenu = false; sourcesMenu = false; showControls() }
+    /** Sources : les autres liens du même film / épisode, pour changer sans quitter le lecteur (reprise au même endroit). */
+    private fun openSources() {
+        hideControls(); sourcesMenu = true; overlayView.requestFocus()
+        if (sourceList != null) return
+        lifecycleScope.launch { sourceList = TvSources.load(req) }
+    }
+    private fun switchSource(s: StreamItem) {
+        val u = s.url ?: return
+        sourcesMenu = false
+        if (u == req.url) { showControls(); return }
+        load(TvSources.switched(req, s, player.currentPosition))
+        playerView.requestFocus()
+    }
+
+    @Composable
+    private fun SourcesPanel() {
+        val list = sourceList
+        val fr = remember { FocusRequester() }
+        PanelScrim("Sources") {
+            when {
+                list == null -> Text("Recherche des sources…", fontSize = 18.sp, color = TvoColors.Muted)
+                list.isEmpty() -> Text("Aucune autre source disponible.", fontSize = 18.sp, color = TvoColors.Muted)
+                else -> androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxWidth(0.7f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(list.size) { i -> val s = list[i]
+                        val cur = s.url == req.url
+                        PanelRow(TvSources.label(s),
+                            cur, detail = (s.title.ifBlank { s.name }).lines().firstOrNull { it.isNotBlank() }, badge = if (cur) "En cours" else null,
+                            modifier = if ((cur || (i == 0 && list.none { it.url == req.url }))) Modifier.focusRequester(fr) else Modifier) { switchSource(s) }
+                    }
+                }
+            }
+        }
+        LaunchedEffect(list) { delay(80); runCatching { fr.requestFocus() } }
+    }
     private fun openEpisodes() { if (req.type != "series") return; hideControls(); episodesMenu = true; options = false; overlayView.requestFocus() }
     private fun closeEpisodes() { episodesMenu = false; showControls() }
 
@@ -584,6 +622,7 @@ class PlayerActivity : ComponentActivity() {
         private fun icon(name: String, d: String) = androidx.compose.ui.graphics.vector.ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).addPath(
             pathData = androidx.compose.ui.graphics.vector.PathParser().parsePathString(d).toNodes(),
             fill = androidx.compose.ui.graphics.SolidColor(Color.Black)).build()
+        val Cloud by lazy { icon("cloud", "M19.35,10.04C18.67,6.59 15.64,4 12,4 9.11,4 6.6,5.64 5.35,8.04 2.34,8.36 0,10.91 0,14c0,3.31 2.69,6 6,6h13c2.76,0 5,-2.24 5,-5 0,-2.64 -2.05,-4.78 -4.65,-4.96z") }
         val Pause by lazy { icon("pause", "M6,19h4V5H6v14zM14,5v14h4V5h-4z") }
         val Audio by lazy { icon("audio", "M3,9v6h4l5,5V4L7,9H3zM16.5,12c0,-1.77 -1.02,-3.29 -2.5,-4.03v8.05c1.48,-0.73 2.5,-2.25 2.5,-4.02zM14,3.23v2.06c2.89,0.86 5,3.54 5,6.71s-2.11,5.85 -5,6.71v2.06c4.01,-0.91 7,-4.49 7,-8.77s-2.99,-7.86 -7,-8.77z") }
         val Subs by lazy { icon("subs", "M19,4H5c-1.11,0 -2,0.9 -2,2v12c0,1.1 0.89,2 2,2h14c1.1,0 2,-0.9 2,-2V6c0,-1.1 -0.9,-2 -2,-2zM11,11H9.5v-0.5h-2v3h2V13H11v1c0,0.55 -0.45,1 -1,1H7c-0.55,0 -1,-0.45 -1,-1v-4c0,-0.55 0.45,-1 1,-1h3c0.55,0 1,0.45 1,1v1zM18,11h-1.5v-0.5h-2v3h2V13H18v1c0,0.55 -0.45,1 -1,1h-3c-0.55,0 -1,-0.45 -1,-1v-4c0,-0.55 0.45,-1 1,-1h3c0.55,0 1,0.45 1,1v1z") }
@@ -650,6 +689,7 @@ class PlayerActivity : ComponentActivity() {
                         if (player.isPlaying) player.pause() else player.play(); playing = player.isPlaying; ctrlTick++ }
                     CtlBtn(PIcons.Subs, "Sous-titres") { openSubs() }
                     CtlBtn(PIcons.Audio, "Audio") { openAudio() }
+                    if (req.type != "tv" && req.type != "channel") CtlBtn(PIcons.Cloud, "Sources") { openSources() }
                     if (req.type == "series") CtlBtn(Icons.AutoMirrored.Filled.List, "Épisodes") { openEpisodes() }
                     CtlBtn(PIcons.More, "Plus") { openOptions() }
                     Spacer(Modifier.weight(1f))
