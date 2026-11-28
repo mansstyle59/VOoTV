@@ -185,7 +185,9 @@ class PlayerActivity : ComponentActivity() {
                 // Format non pris en charge par ExoPlayer : bascule automatique sur MPV intégré (comme Nuvio), au même endroit.
                 if (e.errorCode in listOf(PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED, PlaybackException.ERROR_CODE_DECODER_INIT_FAILED,
                         PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED, PlaybackException.ERROR_CODE_DECODING_FAILED,
-                        PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED, PlaybackException.ERROR_CODE_PARSING_MANIFEST_UNSUPPORTED)) {
+                        PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED, PlaybackException.ERROR_CODE_PARSING_MANIFEST_UNSUPPORTED,
+                        // Son refusé par la TV ou la barre de son (Dolby, DTS…) : MPV décode le son lui-même
+                        PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED, PlaybackException.ERROR_CODE_AUDIO_TRACK_WRITE_FAILED)) {
                     fallbackPlayer(req.copy(startPosition = player.currentPosition.coerceAtLeast(req.startPosition)))
                     finish(); return
                 }
