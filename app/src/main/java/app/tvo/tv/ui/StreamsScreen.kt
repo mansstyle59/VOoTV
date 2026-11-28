@@ -347,7 +347,6 @@ private fun Pill(text: String, bg: Color, fg: Color) {
     }
 }
 
-@Composable
 /** Langue d'une source : VF (français seul), MULTI (plusieurs langues dont le français), VOSTFR ou "" (autre / inconnue).
  *  Même règle que sur le téléphone ; VOSTFR est testé en premier (il contient « fr »). */
 fun srcLang(s: StreamItem): String {
