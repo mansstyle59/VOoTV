@@ -131,6 +131,7 @@ class PlayerActivity : ComponentActivity() {
     private var ctrlTick by mutableIntStateOf(0)
     private val anyPanel get() = options || audioMenu || subsMenu || episodesMenu || sourcesMenu
     private var sourcesMenu by mutableStateOf(false)
+    private var frPicked = false
     private var sourceList by mutableStateOf<List<StreamItem>?>(null)
     private var episodesMenu by mutableStateOf(false)
     private var seekFlash by mutableStateOf<String?>(null)
@@ -186,6 +187,19 @@ class PlayerActivity : ComponentActivity() {
             override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
                 tracksVersion++
                 val audio = tracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
+                // Piste française sans étiquette de langue (seulement « VFF », « French »… dans son nom) : on la choisit quand même
+                if (!frPicked && audio.size > 1) {
+                    fun isFr(f: androidx.media3.common.Format) = (f.language ?: "").lowercase().let { it.startsWith("fr") } ||
+                        Regex("fran|french|\\bvf", RegexOption.IGNORE_CASE).containsMatchIn(f.label ?: "")
+                    val selectedFr = audio.any { g -> (0 until g.length).any { g.isTrackSelected(it) && isFr(g.getTrackFormat(it)) } }
+                    val target = audio.firstOrNull { g -> (0 until g.length).any { isFr(g.getTrackFormat(it)) && g.isTrackSupported(it) } }
+                    if (!selectedFr && target != null) {
+                        frPicked = true
+                        val ti = (0 until target.length).first { isFr(target.getTrackFormat(it)) && target.isTrackSupported(it) }
+                        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                            .setOverrideForType(androidx.media3.common.TrackSelectionOverride(target.mediaTrackGroup, ti)).build()
+                    } else if (selectedFr) frPicked = true
+                }
                 if (audio.isNotEmpty() && audio.none { g -> (0 until g.length).any { g.isTrackSupported(it) } }) {
                     // Son illisible (DTS, TrueHD…) : MPV intégré le décode (comme Nuvio), sinon VLC.
                     fallbackPlayer(req.copy(startPosition = player.currentPosition))
@@ -267,7 +281,8 @@ class PlayerActivity : ComponentActivity() {
     private var netRetries = 0
     private fun load(r: PlayRequest) {
         if (::req.isInitialized && r.videoId != req.videoId) sourceList = null
-        req = r; netRetries = 0
+        req = r; netRetries = 0; frPicked = false
+        if (::player.isInitialized) player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().clearOverridesOfType(C.TRACK_TYPE_AUDIO).build()
         error = null; nextUp = null; nextDismissed = false
         watchdog.removeCallbacks(stuck); watchdog.postDelayed(stuck, 25_000)
         val dsf = OkHttpDataSource.Factory(Tvo.http).setUserAgent(r.headers["User-Agent"] ?: USER_AGENT)

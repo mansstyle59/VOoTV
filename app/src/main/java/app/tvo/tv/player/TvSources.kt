@@ -14,11 +14,10 @@ object TvSources {
         return all.filter { s ->
             val t = (s.name + " " + s.title).lowercase()
             s.url != null && !Tvo.store.isBad(s.url) && "⬇" !in t && "uncached" !in t && "non en cache" !in t && "[dl]" !in t
-        }.distinctBy { it.url }.sortedByDescending { (if (lang(it).isNotEmpty()) 10 else 0) + it.quality }
+        }.distinctBy { it.url }.sortedByDescending { app.tvo.tv.ui.langRank(lang(it)) * 10 + it.quality }
     }
 
-    fun lang(s: StreamItem): String { val t = (s.name + " " + s.title).lowercase()
-        return when { Regex("\\bmulti\\b").containsMatchIn(t) -> "MULTI"; Regex("\\b(vff|vfq|vf2?|french|truefrench)\\b").containsMatchIn(t) -> "VF"; "vostfr" in t -> "VOSTFR"; else -> "" } }
+    fun lang(s: StreamItem): String = app.tvo.tv.ui.srcLang(s)
 
     fun label(s: StreamItem): String =
         listOf(app.tvo.tv.data.AddonClient.qualityLabel(s.quality), lang(s)).filter { it.isNotEmpty() }.joinToString(" · ") + " — " + s.addonName

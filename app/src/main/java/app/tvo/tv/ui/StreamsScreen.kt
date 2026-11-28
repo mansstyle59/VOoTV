@@ -119,8 +119,7 @@ fun StreamsScreen(type: String, metaId: String, videoId: String) {
             }
         }
     }
-    fun langOf(s: StreamItem): String { val t = (s.name + " " + s.title).lowercase()
-        return when { Regex("\\bmulti\\b").containsMatchIn(t) -> "MULTI"; Regex("\\b(vff|vfq|vf2?|french|truefrench)\\b").containsMatchIn(t) -> "VF"; "vostfr" in t -> "VOSTFR"; else -> "" } }
+    fun langOf(s: StreamItem): String = srcLang(s)
     /** Raison du blocage (cadenas) ou null si la source est utilisable. */
     fun lockOf(s: StreamItem): String? {
         val t = (s.name + " " + s.title).lowercase()
@@ -130,7 +129,7 @@ fun StreamsScreen(type: String, metaId: String, videoId: String) {
     }
     fun score(s: StreamItem): Long { val r = s.url?.let { tests[it] }
         val alive = when { r == null -> 1; r.ms < 0 -> 1; r.ok -> 2; else -> 0 }
-        return alive * 10_000_000L + (if (langOf(s).isNotEmpty()) 1_000_000L else 0L) + s.quality * 100_000L - (if (r != null && r.ok) r.ms.coerceAtMost(99_999) else 50_000) }
+        return alive * 100_000_000L + langRank(langOf(s)) * 1_000_000L + s.quality * 100_000L - (if (r != null && r.ok) r.ms.coerceAtMost(99_999) else 50_000) }
     var qFilter by remember(videoId) { mutableStateOf<Int?>(null) }
     var showLocked by remember(videoId) { mutableStateOf(false) }
     var reportFor by remember { mutableStateOf<StreamItem?>(null) }
@@ -195,11 +194,28 @@ fun StreamsScreen(type: String, metaId: String, videoId: String) {
             }
             LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 40.dp)) {
                 if (playable.isNotEmpty() && qFilter == null) item(key = "besthead") { BestHeader() }
-                itemsIndexed(playable, key = { i, s -> "${s.addonName}|${s.url ?: s.externalUrl}|$i" }) { i, s ->
-                    val r = s.url?.let { tests[it] }
-                    val badge = when { s.url == null -> "Lien externe"; r == null || r.ms < 0 -> "Test…"
-                        r.ms < 1000 -> "⚡ ${r.ms} ms"; else -> "⚡ ${"%.1f".format(r.ms / 1000.0)} s" }
-                    StreamRow(s, badge, langOf(s), i == 0 && qFilter == null, Modifier, onLongClick = { if (s.url != null) reportFor = s }) { start(s) }
+                fun badgeOf(s: StreamItem): String { val r = s.url?.let { tests[it] }
+                    return when { s.url == null -> "Lien externe"; r == null || r.ms < 0 -> "Test…"
+                        r.ms < 1000 -> "⚡ ${r.ms} ms"; else -> "⚡ ${"%.1f".format(r.ms / 1000.0)} s" } }
+                // Meilleure source en tête, puis : Version française (VF, MULTI) › VOSTFR › Autres langues, rangées par add-on (logo + nom)
+                playable.firstOrNull()?.let { b -> item(key = "best|${b.url}") {
+                    StreamRow(b, badgeOf(b), langOf(b), qFilter == null, Modifier, onLongClick = { if (b.url != null) reportFor = b }) { start(b) } } }
+                val sections = listOf(Triple("fr", "Version française", "VF et MULTI"), Triple("vost", "VOSTFR", "VO sous-titrée en français"), Triple("vo", "Autres langues", "Version originale ou langue non précisée"))
+                sections.forEach { (key, title, sub) ->
+                    val l = playable.drop(1).filter { x -> val lg = langOf(x); when (key) { "fr" -> lg == "VF" || lg == "MULTI"; "vost" -> lg == "VOSTFR"; else -> lg.isEmpty() } }
+                    if (l.isEmpty()) return@forEach
+                    item(key = "sec|$key") {
+                        Row(Modifier.padding(top = 14.dp, bottom = 2.dp), verticalAlignment = Alignment.Bottom) {
+                            Text(title, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
+                            Text("  ${l.size} lien${if (l.size > 1) "s" else ""} · $sub", fontSize = 14.sp, color = TvoColors.Muted)
+                        }
+                    }
+                    l.groupBy { it.addonName }.forEach { (addon, xs) ->
+                        item(key = "addon|$key|$addon") { AddonHeader(addon, xs.size) }
+                        itemsIndexed(xs, key = { i, x -> "$key|${x.addonName}|${x.url ?: x.externalUrl}|$i" }) { _, x ->
+                            StreamRow(x, badgeOf(x), langOf(x), false, Modifier, onLongClick = { if (x.url != null) reportFor = x }) { start(x) }
+                        }
+                    }
                 }
                 if (locked.isNotEmpty()) item(key = "lockhead") {
                     Chip(if (showLocked) "🔒 Masquer les sources bloquées (${locked.size})" else "🔒 Sources bloquées (${locked.size}) · voir pourquoi", showLocked, { showLocked = !showLocked })
@@ -328,6 +344,32 @@ private fun detailOf(s: StreamItem): String {
 private fun Pill(text: String, bg: Color, fg: Color) {
     Box(Modifier.clip(RoundedCornerShape(50)).background(bg).padding(horizontal = 12.dp, vertical = 4.dp)) {
         Text(text, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = fg, maxLines = 1)
+    }
+}
+
+@Composable
+/** Langue d'une source : VF (français seul), MULTI (plusieurs langues dont le français), VOSTFR ou "" (autre / inconnue).
+ *  Même règle que sur le téléphone ; VOSTFR est testé en premier (il contient « fr »). */
+fun srcLang(s: StreamItem): String {
+    val t = (s.name + " " + s.title).lowercase()
+    if (Regex("vostfr|vost-fr|sub\\s?french|subfrench|\\bstfr\\b").containsMatchIn(t)) return "VOSTFR"
+    val fr = Regex("\\b(vff|vfq|vfi|vf2|vf|truefrench|french|français|francais)\\b|🇫🇷|[\\[(|]\\s*fr\\s*[\\])|]").containsMatchIn(t)
+    if (Regex("\\bmulti\\b|multi-?audio|dual[ .-]?audio").containsMatchIn(t) || (fr && Regex("🇬🇧|🇺🇸|\\b(eng|english)\\b").containsMatchIn(t))) return "MULTI"
+    return if (fr) "VF" else ""
+}
+/** Sur la télé, le lecteur choisit seul la piste française d'un fichier MULTI : VF et MULTI se valent. */
+fun langRank(l: String): Int = when (l) { "VF", "MULTI" -> 3; "VOSTFR" -> 1; else -> 0 }
+
+@Composable
+private fun AddonHeader(name: String, count: Int) {
+    val logo = remember(name) { Tvo.store.addons.value.firstOrNull { it.manifest.name == name }?.manifest?.logo }
+    Row(Modifier.padding(top = 8.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.width(30.dp).height(30.dp).clip(SquircleShape(8.dp)).background(TvoColors.Surface2), contentAlignment = Alignment.Center) {
+            Text(name.take(2).uppercase(), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = TvoColors.Muted)
+            if (logo != null) AsyncImage(logo, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        }
+        Text(name, Modifier.padding(start = 10.dp), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = TvoColors.Text, maxLines = 1)
+        Text("  · $count lien${if (count > 1) "s" else ""}", fontSize = 13.sp, color = TvoColors.Muted)
     }
 }
 

@@ -104,7 +104,7 @@ class VlcPlayerActivity : ComponentActivity() {
         req = Json.decodeFromString(intent.getStringExtra(EXTRA) ?: run { finish(); return })
 
         libVlc = LibVLC(this, arrayListOf(
-            "--network-caching=3000", "--file-caching=3000", "--http-reconnect", "--audio-time-stretch",
+            "--network-caching=3000", "--file-caching=3000", "--audio-language=fr,fre,fra,en", "--http-reconnect", "--audio-time-stretch",
             "--avcodec-skiploopfilter=1", "--avcodec-skip-frame=0", "--avcodec-skip-idct=0", "--avcodec-threads=0",
             "--deinterlace=0", "--audio-resampler=soxr", "--android-display-chroma=RV32", "--no-stats"))
         mp = MediaPlayer(libVlc)

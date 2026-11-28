@@ -5174,6 +5174,20 @@ var qrcode = function() {
     const rest = l.slice(i + 1).filter((x) => x.url && (!x.needsHeaders || MPV()));
     return rest.find((x) => !iosBad(x)) || rest[0] || null;
   }
+  /** Langue d'une source d'après son nom et sa description : VF (français seul), MULTI (plusieurs langues dont le français),
+   *  VOSTFR (VO sous-titrée en français) ou "" (autre langue / inconnue). VOSTFR est testé avant VF (il contient « fr »). */
+  function srcLang(s) {
+    const t = `${s.name || ""} ${s.title || ""}`.toLowerCase();
+    if (/vostfr|vost-fr|sub\s?french|subfrench|\bstfr\b/.test(t)) return "VOSTFR";
+    const fr = /\b(vff|vfq|vfi|vf2|vf|truefrench|french|français|francais)\b|🇫🇷|[\[(|]\s*fr\s*[\])|]/.test(t);
+    if (/\bmulti\b|multi-?audio|dual[ .-]?audio/.test(t) || (fr && /🇬🇧|🇺🇸|\b(eng|english)\b/.test(t))) return "MULTI";
+    return fr ? "VF" : "";
+  }
+  /** Le lecteur du téléphone Android ne sait pas choisir la langue d'un fichier MULTI (il prend souvent l'anglais) :
+   *  là, une source VF (français seul) passe avant une MULTI. Ailleurs, MULTI et VF sont équivalentes (français choisi tout seul). */
+  const multiAudioOk = () => isIOS || !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform() && Capacitor.getPlatform() !== "android") || !/Android/i.test(navigator.userAgent);
+  const langRank = (l) => l === "VF" ? 3 : l === "MULTI" ? (multiAudioOk() ? 3 : 2) : l === "VOSTFR" ? 1 : 0;
+  const addonLogo = (name) => { const a = S.addons.find((x) => x.manifest && x.manifest.name === name); return a && a.manifest.logo ? a.manifest.logo : ""; };
   async function screenSources(type, metaId, videoId) {
     setTabs(null);
     app.innerHTML = header("Sources", `<button class="icon-btn" onclick="history.back()" aria-label="Retour">${ICON.back}</button>`)
@@ -5186,8 +5200,7 @@ var qrcode = function() {
     const found = []; let done = 0;
     const test = new Map(); // url -> { ms, ok }
     const openQ = new Set();
-    const lang = (s) => { const t = (s.name + " " + s.title).toLowerCase();
-      return /\bmulti\b/.test(t) ? "MULTI" : /\b(vff|vfq|vf2?|french|truefrench|fr)\b|🇫🇷/.test(t) ? "VF" : /\bvostfr\b/.test(t) ? "VOSTFR" : ""; };
+    const lang = srcLang;
     const size = (s) => { const m = (s.name + " " + s.title).match(/(\d+(?:[.,]\d+)?)\s?(GB|Go|MB|Mo)\b/i); return m ? m[1].replace(",", ".") + " " + (/g/i.test(m[2]) ? "Go" : "Mo") : ""; };
     // Détail lisible : ligne du titre de l'add-on (nom du fichier, langue, codec…) + codec détecté
     const detail = (s) => {
@@ -5201,7 +5214,7 @@ var qrcode = function() {
       return [line.slice(0, 90), tags.join(" · ")].filter(Boolean).join("  |  ");
     };
     const score = (s) => { const r = test.get(s.url); const alive = !r ? 1 : r.ok ? 2 : 0;
-      return alive * 1e7 + (iosBad(s) ? 0 : 3e6) + (lang(s) ? 1e6 : 0) + s.quality * 1e5 - (r && r.ok ? Math.min(r.ms, 99999) : 50000); };
+      return alive * 1e8 + (iosBad(s) ? 0 : 3e7) + langRank(lang(s)) * 1e6 + s.quality * 1e5 - (r && r.ok ? Math.min(r.ms, 99999) : 50000); };
     // Test rapide : on mesure le temps de réponse de chaque lien (sans télécharger la vidéo)
     const queue = []; let running = 0;
     const pump = () => {
@@ -5237,12 +5250,17 @@ var qrcode = function() {
         : `${playable.length} sources testées et classées` + (qpref() !== "all" ? ` · filtre ${QPREFS.find((x) => x[0] === qpref())[1]}${qFallback ? " (aucune source, toutes affichées)" : ""}` : "") + (torrents ? ` · ${torrents} torrent(s) non pris en charge` : "");
       if (!playable.length) { $("#list").innerHTML = done >= total ? `<div class="empty">${total === 0 ? "Ajoute un add-on qui fournit des vidéos dans Réglages › Add-ons." : "Aucune source lisible pour ce titre."}</div>` : ""; return; }
       const best = playable.find((s) => !s.url || (test.get(s.url) || {}).ok !== false) || playable[0];
-      const groups = [4, 3, 2, 1, 0].map((q) => [q, playable.filter((s) => s.quality === q)]).filter(([, l]) => l.length);
+      // Classement : Version française (VF + MULTI) › VOSTFR › Autres langues ; dans chaque partie, rangé par add-on (avec son logo)
+      const LSEC = [["fr", "Version française", "VF et MULTI", (l) => l === "VF" || l === "MULTI"], ["vost", "VOSTFR", "VO sous-titrée en français", (l) => l === "VOSTFR"], ["vo", "Autres langues", "Version originale ou langue non précisée", (l) => !l]];
+      const addonHead = (n, cnt) => { const lg = addonLogo(n); return `<div class="src-addon"><span class="sa-ic">${esc((n || "?").slice(0, 2).toUpperCase())}${lg ? `<img src="${esc(lg)}" alt="" onerror="this.remove()">` : ""}</span><b>${esc(n)}</b><small>${cnt} lien${cnt > 1 ? "s" : ""}</small></div>`; };
       $("#list").innerHTML = `<div class="best-src"><div class="src-h"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l4.5 4L12 4l4.5 7L21 7l-2 11H5L3 7zm2 13h14v2H5z"/></svg>Meilleure source</div>${row(best)}</div>` +
-        groups.map(([q, l]) => { const ok = l.filter((s) => !s.url || (test.get(s.url) || {}).ok !== false).length;
-          return `<details class="qgroup" data-q="${q}" ${openQ.has(q) ? "open" : ""}><summary><b>${qLabel(q) === "Auto" ? "Autres" : qLabel(q)}</b><span class="small muted">${l.length} lien${l.length > 1 ? "s" : ""}${ok < l.length ? ` · ${ok} en ligne` : ""}</span><i class="chev"></i></summary>
-            <div class="list">${l.map(row).join("")}</div></details>`; }).join("");
-      $("#list").querySelectorAll("details.qgroup").forEach((d) => d.addEventListener("toggle", () => { const q = +d.dataset.q; d.open ? openQ.add(q) : openQ.delete(q); }));
+        LSEC.map(([key, title, sub, f]) => { const l = playable.filter((x) => f(lang(x))); if (!l.length) return "";
+          const byAddon = []; l.forEach((x) => { let g = byAddon.find((y) => y[0] === x.addonName); if (!g) byAddon.push(g = [x.addonName, []]); g[1].push(x); });
+          const open = openQ.has(key) || (key === "fr" && !openQ.has("fr-closed")) || (key !== "fr" && !playable.some((x) => lang(x) === "VF" || lang(x) === "MULTI") && key === "vost");
+          return `<details class="qgroup lgroup" data-q="${key}" ${open ? "open" : ""}><summary><b>${title}</b><span class="small muted">${l.length} lien${l.length > 1 ? "s" : ""} · ${sub}</span><i class="chev"></i></summary>
+            ${byAddon.map(([n, xs]) => addonHead(n, xs.length) + `<div class="list">${xs.map(row).join("")}</div>`).join("")}</details>`; }).join("");
+      $("#list").querySelectorAll("details.qgroup").forEach((d) => d.addEventListener("toggle", () => { const q = d.dataset.q;
+        if (q === "fr") { d.open ? openQ.delete("fr-closed") : openQ.add("fr-closed"); } else d.open ? openQ.add(q) : openQ.delete(q); }));
       $("#list").querySelectorAll("button.source[data-k]").forEach((b) => {
         const s = playable.find((x) => x._k === b.dataset.k); if (!s || !s.url) return;
         const f = document.createElement("span"); f.className = "srep"; f.setAttribute("role", "button"); f.setAttribute("aria-label", "Signaler cette source"); f.textContent = "⚑";
@@ -6101,12 +6119,20 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
       hls = new window.Hls({ enableWorker: true, lowLatencyMode: m.type === "tv", backBufferLength: 60, maxBufferLength: 60 });
       hls.loadSource(s.url); hls.attachMedia(video);
       let hlsTries = 0;
+      hls.on(window.Hls.Events.MANIFEST_PARSED, () => { try { const i = hls.audioTracks.findIndex((t) => /^(fr|fre|fra)\b/i.test(t.lang || "") || /fran|\bvf|french/i.test(t.name || ""));
+        if (hls.audioTracks.length > 1 && i >= 0) hls.audioTrack = i; } catch { /* */ } });
       hls.on(window.Hls.Events.ERROR, (_, d) => { if (!d.fatal) return; if (++hlsTries > 3) return fail("La source ne répond plus");
         if (d.type === "networkError") hls.startLoad(); else if (d.type === "mediaError") hls.recoverMediaError(); else fail("Lecture impossible"); });
     } else {
       video.src = s.url;
     }
     if (!useMpv) video.addEventListener("loadedmetadata", () => { if (ctx.start > 0 && ctx.start < video.duration - 5) video.currentTime = ctx.start; }, { once: true });
+    // Fichier à plusieurs langues : le français est choisi tout seul (sinon le lecteur prend souvent l'anglais)
+    const isFr = (c, l) => /^(fr|fre|fra)\b/i.test(c || "") || /fran|\bvf|french/i.test(l || "");
+    if (!useMpv) video.addEventListener("loadedmetadata", () => { try {
+      const at = video.audioTracks ? [...video.audioTracks] : []; const i = at.findIndex((t) => isFr(t.language, t.label));
+      if (at.length > 1 && i >= 0 && !at[i].enabled) at.forEach((t, k) => (t.enabled = k === i));
+    } catch { /* */ } }, { once: true });
 
 
     let lastSave = 0;
@@ -6201,7 +6227,7 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
     const sh = $("#pSheet"); if (!sh) return;
     const list = (SRC_QUEUE && SRC_QUEUE.videoId === ctx.videoId ? SRC_QUEUE.list : [ctx.s]).filter((x) => x.url).slice(0, 30);
     const txt = (x) => `${x.name || ""} ${x.title || ""}`;
-    const lang = (x) => { const t = txt(x).toLowerCase(); return /\bmulti\b/.test(t) ? "MULTI" : /\b(vff|vfq|vf2?|french|truefrench|fr)\b|🇫🇷/.test(t) ? "VF" : /\bvostfr\b/.test(t) ? "VOSTFR" : ""; };
+    const lang = srcLang;
     const size = (x) => { const r = txt(x).match(/(\d+(?:[.,]\d+)?)\s?(GB|Go|MB|Mo)\b/i); return r ? r[1].replace(",", ".") + " " + (/g/i.test(r[2]) ? "Go" : "Mo") : ""; };
     const codec = (x) => { const t = txt(x); return [/hevc|x265|h\.?265/i.test(t) ? "HEVC" : /x264|h\.?264|avc/i.test(t) ? "H.264" : "", /dolby vision|\bdv\b/i.test(t) ? "Dolby Vision" : /hdr/i.test(t) ? "HDR" : ""].filter(Boolean).join(" · "); };
     const isCur = (x) => x === ctx.s || x.url === ctx.s.url;
