@@ -71,7 +71,8 @@ class MainActivity : ComponentActivity() {
         // Absent depuis plus d'une heure : on vide les caches et les catalogues se rechargent tout seuls (dernières nouveautés)
         if (leftAt > 0 && System.currentTimeMillis() - leftAt > 60 * 60_000) { Tvo.client.clearCaches(); Tvo.refreshEpoch.intValue++ }
         app.tvo.tv.data.Sync.syncInBackground()
-        // Retour dans l'appli : nouvelle recherche de mise à jour (au plus une fois toutes les 20 minutes)
+        // Retour dans l'appli : nouvelle recherche de mise à jour (au plus une fois toutes les 20 minutes).
+        // Pas de fenêtre en cours d'utilisation : seul le bouton « Mise à jour » de l'accueil apparaît.
         if (System.currentTimeMillis() - lastCheck > 20 * 60_000 && PendingUpdate.release.value == null) {
             lastCheck = System.currentTimeMillis()
             lifecycleScope.launch { Updater.check()?.let { PendingUpdate.release.value = it } }
@@ -225,8 +226,8 @@ private val NoticeDanger = Color(0xFFDC2626)
 @Composable
 private fun UpdatePrompt() {
     // Une nouvelle version est proposée : ce qui change sur la TV, « Installer » (barre de progression), « Plus tard ».
-    // Tant qu'elle n'est pas installée, elle est reproposée à chaque ouverture et à chaque retour dans TVO,
-    // et le bouton « Mise à jour » en haut de l'accueil la rouvre à tout moment.
+    // Fenêtre affichée seulement à l'ouverture de TVO (écran de démarrage) tant que la version n'est pas installée ;
+    // ensuite, seul le bouton « Mise à jour » en haut de l'accueil la rouvre (jamais toute seule en cours d'utilisation).
     var release by remember { mutableStateOf<Updater.Release?>(null) }
     var msg by remember { mutableStateOf<String?>(null) }
     var prog by remember { mutableStateOf<Float?>(null) }
@@ -235,9 +236,9 @@ private fun UpdatePrompt() {
     val scope = rememberCoroutineScope()
     fun install() { file?.let { f -> prog = null; msg = Updater.install(ctx, f) ?: "Valide « Installer » sur l'écran suivant." } }
     val pending by PendingUpdate.release
-    val back = Tvo.foregroundEpoch.intValue
     val reopen = PendingUpdate.reopen.intValue
-    LaunchedEffect(pending, back, reopen) {
+    LaunchedEffect(reopen) {
+        if (reopen == 0) return@LaunchedEffect
         val r = pending ?: return@LaunchedEffect
         if (r.versionCode <= BuildConfig.VERSION_CODE) { PendingUpdate.release.value = null; return@LaunchedEffect }
         if (release?.versionCode != r.versionCode) { msg = null; file = null; prog = null }
@@ -410,7 +411,7 @@ private fun WhatsNew() {
 
 object PendingUpdate {
     val release = mutableStateOf<Updater.Release?>(null)
-    /** Monte d'un cran pour rouvrir la fenêtre de mise à jour (bouton « Mise à jour » de l'accueil). */
+    /** Monte d'un cran pour ouvrir la fenêtre de mise à jour (ouverture de TVO, bouton « Mise à jour » de l'accueil). */
     val reopen = androidx.compose.runtime.mutableIntStateOf(0)
 }
 
@@ -421,7 +422,7 @@ private fun SplashScreen(onDone: () -> Unit) {
     LaunchedEffect(Unit) {
         val t0 = System.currentTimeMillis()
         val r = kotlinx.coroutines.withTimeoutOrNull(5000) { Updater.check() }
-        if (r != null) { status = "Mise à jour ${r.versionName} trouvée"; PendingUpdate.release.value = r }
+        if (r != null) { status = "Mise à jour ${r.versionName} trouvée"; PendingUpdate.release.value = r; PendingUpdate.reopen.intValue++ }
         else status = "TVO est à jour ✓"
         delay((2400 - (System.currentTimeMillis() - t0)).coerceAtLeast(500))
         onDone()
