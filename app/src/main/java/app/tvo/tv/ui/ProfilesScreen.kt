@@ -72,20 +72,29 @@ fun ProfilesScreen(onSelected: () -> Unit, onEdit: (String) -> Unit) {
     Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0xFF1F1F1F), TvoColors.Bg), radius = 1400f))) {
         app.tvo.tv.ui.TvoLogo(Modifier.padding(start = 48.dp, top = 32.dp).height(40.dp))
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(if (manage) "Gérer les profils" else "Qui regarde ?", fontSize = 38.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
-            Spacer(Modifier.height(40.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
-                profiles.forEachIndexed { i, p ->
-                    ProfileTile(p, manage, Modifier.let { if (i == 0) it.focusRequester(first) else it }) {
-                        val blocked = !store.isAdmin(p) && (p.disabled || (p.trialUntil != null && System.currentTimeMillis() > p.trialUntil))
-                        if (blocked && !manage) android.widget.Toast.makeText(ctxP, if (p.disabled) "Ce profil est désactivé par l'administrateur." else "La période d'essai de ce profil est terminée.", android.widget.Toast.LENGTH_LONG).show()
-                        else if (p.pin != null) pinFor = p to manage
-                        else if (manage) onEdit(p.id) else { store.selectProfile(p); onSelected() }
+            Text(if (manage) "Gérer les profils" else "Qui regarde ?", fontSize = 34.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
+            Spacer(Modifier.height(32.dp))
+            // Jusqu'à 6 tuiles par ligne : au-delà, on passe à la ligne (10 profils + « Ajouter » tiennent sur 2 lignes).
+            val slots: List<Int> = profiles.indices.toList() + (if (profiles.size < MAX_PROFILES) listOf(-1) else emptyList())
+            Column(verticalArrangement = Arrangement.spacedBy(26.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                slots.chunked(6).forEach { line ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                        line.forEach { i ->
+                            if (i < 0) AddTile { onEdit("new") }
+                            else {
+                                val p = profiles[i]
+                                ProfileTile(p, manage, Modifier.let { if (i == 0) it.focusRequester(first) else it }) {
+                                    val blocked = !store.isAdmin(p) && (p.disabled || (p.trialUntil != null && System.currentTimeMillis() > p.trialUntil))
+                                    if (blocked && !manage) android.widget.Toast.makeText(ctxP, if (p.disabled) "Ce profil est désactivé par l'administrateur." else "La période d'essai de ce profil est terminée.", android.widget.Toast.LENGTH_LONG).show()
+                                    else if (p.pin != null) pinFor = p to manage
+                                    else if (manage) onEdit(p.id) else { store.selectProfile(p); onSelected() }
+                                }
+                            }
+                        }
                     }
                 }
-                if (profiles.size < MAX_PROFILES) AddTile { onEdit("new") }
             }
-            Spacer(Modifier.height(44.dp))
+            Spacer(Modifier.height(36.dp))
             TvoButton(if (manage) "Terminé" else "Gérer les profils", { manage = !manage },
                 icon = if (manage) Icons.Default.Check else Icons.Default.Edit)
         }
@@ -98,18 +107,19 @@ private fun ProfileTile(p: Profile, manage: Boolean, modifier: Modifier, onClick
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Surface(
             onClick = onClick,
-            modifier = modifier.size(132.dp),
-            shape = ClickableSurfaceDefaults.shape(SquircleShape(30.dp)),
-            border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(4.dp, Color.White), shape = SquircleShape(30.dp))),
+            modifier = modifier.size(TILE),
+            shape = ClickableSurfaceDefaults.shape(SquircleShape(24.dp)),
+            border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(4.dp, Color.White), shape = SquircleShape(24.dp))),
             scale = ClickableSurfaceDefaults.scale(focusedScale = 1.1f),
             colors = ClickableSurfaceDefaults.colors(containerColor = Color.Transparent, focusedContainerColor = Color.Transparent),
         ) {
-            Avatar(p.name, p.color, 132.dp, icon = p.icon)
+            Avatar(p.name, p.color, TILE, icon = p.icon)
             if (manage) Box(Modifier.fillMaxSize().background(Color(0x88000000)), contentAlignment = Alignment.Center) {
-                Icon(Icons.Default.Edit, "Modifier", Modifier.size(40.dp), tint = Color.White)
+                Icon(Icons.Default.Edit, "Modifier", Modifier.size(32.dp), tint = Color.White)
             }
         }
-        Text(p.name, Modifier.padding(top = 12.dp), fontSize = 18.sp, color = TvoColors.Muted)
+        Text(p.name, Modifier.padding(top = 10.dp).width(TILE + 20.dp), fontSize = 16.sp, color = TvoColors.Muted, maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 }
 
@@ -118,15 +128,15 @@ private fun AddTile(onClick: () -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Surface(
             onClick = onClick,
-            modifier = Modifier.size(132.dp),
-            shape = ClickableSurfaceDefaults.shape(SquircleShape(30.dp)),
+            modifier = Modifier.size(TILE),
+            shape = ClickableSurfaceDefaults.shape(SquircleShape(24.dp)),
             scale = ClickableSurfaceDefaults.scale(focusedScale = 1.1f),
             colors = ClickableSurfaceDefaults.colors(containerColor = TvoColors.Surface2, contentColor = TvoColors.Muted,
                 focusedContainerColor = Color.White, focusedContentColor = Color.Black),
         ) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Icon(Icons.Default.Add, "Ajouter", Modifier.size(56.dp)) }
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Icon(Icons.Default.Add, "Ajouter", Modifier.size(44.dp)) }
         }
-        Text("Ajouter", Modifier.padding(top = 12.dp), fontSize = 18.sp, color = TvoColors.Muted)
+        Text("Ajouter", Modifier.padding(top = 10.dp), fontSize = 16.sp, color = TvoColors.Muted)
     }
 }
 
@@ -239,6 +249,7 @@ private fun PinDialog(title: String, onCancel: () -> Unit, onSubmit: (String) ->
 
 /** Nombre maximum de profils par compte (téléphone et télé). */
 const val MAX_PROFILES = 10
+private val TILE = 104.dp
 
 /** Icônes de profil, identiques au téléphone ("" = initiale du prénom). */
 val PROFILE_ICONS = listOf("", "🦊", "🐼", "🐯", "🦁", "🐸", "🐙", "🦄", "🐶", "🐱", "🚀", "⭐", "🎮", "⚽", "🎧", "🍿")
