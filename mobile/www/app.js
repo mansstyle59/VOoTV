@@ -2319,6 +2319,7 @@ var qrcode = function() {
   // Version de l'appli réellement installée (la mise à jour à l'ouverture ne change que le code, pas les icônes)
   const SHELL = VERSION.shell != null ? VERSION.shell : VERSION.code;
   const ICONS_SINCE = 252; // première appli iPhone avec les nouvelles icônes
+  const CAM_SINCE = 298; // première appli installée qui a le droit d'utiliser l'appareil photo (scanner le QR code famille)
 
   const ICON = {
     sun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.900 4.900l1.400 1.400M17.700 17.700l1.400 1.400M2 12h2M20 12h2M4.900 19.100l1.400-1.400M17.700 6.300l1.400-1.400"/></svg>',
@@ -3399,6 +3400,35 @@ var qrcode = function() {
     mail: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m4 7 8 6 8-6"/></svg>',
     eye: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
   };
+  /** Scanner le QR code famille avec l'appareil photo (lecture dans l'appli, rien n'est envoyé). */
+  async function scanFamilyQr() {
+    const native = !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
+    if (native && SHELL < CAM_SINCE) return toast("Pour scanner, installe la dernière version de l'appli TVO. En attendant, tape le code (« J'ai un code famille »).", 5000);
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return toast("Appareil photo indisponible ici : tape le code à 6 chiffres.", 4000);
+    if (!window.jsQR) { try { await new Promise((ok, ko) => { const sc = document.createElement("script"); sc.src = "jsqr.js"; sc.onload = ok; sc.onerror = ko; document.head.appendChild(sc); }); } catch { return toast("Scanner indisponible : tape le code à 6 chiffres.", 4000); } }
+    const box = document.createElement("div"); box.className = "qr-scan";
+    box.innerHTML = `<video playsinline muted autoplay></video><div class="qs-frame"></div><div class="qs-txt">Vise le QR code affiché dans Réglages › Inviter ma famille</div><button class="btn" id="qsX">Annuler</button>`;
+    document.body.appendChild(box);
+    let stream = null, stop = false;
+    const close = () => { stop = true; if (stream) stream.getTracks().forEach((t) => t.stop()); box.remove(); };
+    $("#qsX").addEventListener("click", close);
+    try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false }); }
+    catch { close(); return toast("Accès à l'appareil photo refusé : autorise-le dans les réglages du téléphone, ou tape le code.", 5000); }
+    const v = box.querySelector("video"); v.srcObject = stream; try { await v.play(); } catch { /* */ }
+    const c = document.createElement("canvas"), g = c.getContext("2d", { willReadFrequently: true });
+    const tick = () => {
+      if (stop) return;
+      if (v.videoWidth) {
+        const w = 480, h = Math.round(v.videoHeight * w / v.videoWidth); c.width = w; c.height = h; g.drawImage(v, 0, 0, w, h);
+        const r = window.jsQR(g.getImageData(0, 0, w, h).data, w, h, { inversionAttempts: "dontInvert" });
+        const code = r && ((String(r.data).match(/join\/(\d{6})/) || [])[1] || (/^\s*\d{6}\s*$/.test(r.data) ? r.data.trim() : null));
+        if (code) { close(); if (navigator.vibrate) navigator.vibrate(60); joinFamily(code); return; }
+        if (r) { const t = box.querySelector(".qs-txt"); if (t) t.textContent = "Ce QR code n'est pas un code famille TVO"; }
+      }
+      requestAnimationFrame(tick);
+    };
+    tick();
+  }
   /** Code famille : rejoint le compte de la personne qui a affiché le code (sans identifiant ni mot de passe). */
   let pendingJoin = null;
   async function joinFamily(code) {
@@ -3436,7 +3466,7 @@ var qrcode = function() {
         <div id="auMsg" class="small" style="color:#ff8a8a;min-height:16px"></div>
       </div>
       <div class="auth-card fam-join">
-        <button class="btn block" id="famIn">J'ai un code famille</button>
+        <div class="small muted fam-t">Rejoindre un compte de la famille</div><div class="two-btn"><button class="btn" id="famScan">Scanner le QR</button><button class="btn" id="famIn">Taper le code</button></div>
         <div id="famInBox" hidden><div class="small muted">Demande le code à la personne qui a le compte (Réglages › Inviter ma famille).</div>
           <input class="field tv-code" id="famCode" inputmode="numeric" maxlength="7" autocomplete="one-time-code" placeholder="______">
           <button class="btn primary block" id="famJoin">Rejoindre le compte</button></div>
@@ -3447,6 +3477,7 @@ var qrcode = function() {
       ["auPass2W", "auM", "auCgu", "auMailW"].forEach((k) => ($("#" + k).hidden = m !== "up")); $("#auGo").textContent = m === "up" ? "Créer mon compte" : "Se connecter"; $("#auMsg").textContent = "";
       $("#auH").textContent = m === "up" ? "Crée ton compte" : "Bon retour 👋"; };
     $("#auSeg").addEventListener("click", (e) => { const b = e.target.closest("[data-m]"); if (b) setMode(b.dataset.m); });
+    $("#famScan").addEventListener("click", scanFamilyQr);
     $("#famIn").addEventListener("click", () => { const b = $("#famInBox"); b.hidden = !b.hidden; if (!b.hidden) $("#famCode").focus(); });
     const famJoin = async () => { const c = ($("#famCode").value || "").replace(/\D/g, ""); if (c.length !== 6) return toast("Le code fait 6 chiffres");
       $("#famJoin").disabled = true; if (!(await joinFamily(c))) $("#famJoin").disabled = false; };
@@ -5364,17 +5395,17 @@ var qrcode = function() {
     }
     if (!stop && document.body.contains(box)) { toast("Code expiré, recommence", 4000); drawAD(); }
   }
-  const SECT_INFO = { "Compte": "Ton compte TVO et la synchronisation", "Gestion des profils": "Statut, accès, essai et temps d'écran", "Clés API": "TMDB et clé de synchronisation (masquées)", "Icône de l'appli": "Classique, turquoise, nuit, clair, Noël, or", "Installer sur la télé": "Code Downloader 7971420 et étapes", "Connecter une TV": "QR code ou code à 6 chiffres", "Lecteur": "Lecteur intégré ou appli externe",
+  const SECT_INFO = { "Compte": "Ton compte TVO et la synchronisation", "Gestion des profils": "Activer, désactiver et modifier les profils", "Inviter ma famille": "QR code ou code à 6 chiffres pour rejoindre ton compte", "Clés API": "TMDB et clé de synchronisation (masquées)", "Icône de l'appli": "Classique, turquoise, nuit, clair, Noël, or", "Installer sur la télé": "Code Downloader 7971420 et étapes", "Connecter une TV": "QR code ou code à 6 chiffres", "Lecteur": "Lecteur intégré ou appli externe",
     "Titres et résumés (TMDB)": "Catalogues et fiches en français", "Add-ons": "AllDebrid, catalogues, sources, chaînes, sous-titres, accès par profil", "Page d'accueil": "Rangées affichées et ordre", "Apparence": "Thème Liquid Glass ou classique", "Application": "Version et mises à jour" };
   const SECT_GROUPS = [
-    ["Mon compte", ["Compte"]],
+    ["Mon compte", ["Compte", "Inviter ma famille"]],
     ["Télévision", ["Installer sur la télé", "Connecter une TV"]],
     ["Lecture et contenus", ["Lecteur", "Add-ons", "Page d'accueil", "Titres et résumés (TMDB)"]],
     ["Apparence", ["Apparence", "Icône de l'appli"]],
     ["Administration", ["@accounts", "Gestion des profils", "Clés API"]],
     ["Application", ["Application"]],
   ];
-  const SECT_ICON = { "Compte": ["check", "#3d7cff"], "Connecter une TV": ["live", "#0ea5e9"], "Installer sur la télé": ["series", "#0d9488"], "Lecteur": ["play", "#22c55e"], "Add-ons": ["plus", "#8b5cf6"],
+  const SECT_ICON = { "Compte": ["check", "#3d7cff"], "Inviter ma famille": ["smile", "#22c55e"], "Connecter une TV": ["live", "#0ea5e9"], "Installer sur la télé": ["series", "#0d9488"], "Lecteur": ["play", "#22c55e"], "Add-ons": ["plus", "#8b5cf6"],
     "Page d'accueil": ["home", "#f59e0b"], "Titres et résumés (TMDB)": ["doc", "#14b8a6"], "Apparence": ["bolt", "#ec4899"], "Icône de l'appli": ["grid", "#6366f1"],
     "Gestion des profils": ["smile", "#f97316"], "Clés API": ["more", "#64748b"], "Application": ["settings", "#475569"] };
   function makeCollapsible(root, openByDefault) {
@@ -5417,26 +5448,14 @@ var qrcode = function() {
           ${acct() ? `<small>Compte ${esc(acct().user)}${isAccountAdmin() ? " · Administrateur" : ""}</small>` : ""}</div>
         <div class="set-acts"><button class="btn" id="editP">${ICON.edit} Modifier</button><button class="btn" id="switchP">${ICON.series} Changer</button></div>
       </div>
-      ${isAccountAdmin() ? `<button class="sect-head sect-link" id="goAcc"><span class="sect-ic" style="--ic:#3d7cff">${ICON.doc}</span><span class="sect-t"><b>Gestion des comptes</b><small>Inscriptions, essais et durées d'accès</small></span><i class="chev r"></i></button>` : ""}
-      ${isAdmin(p) ? `<h2 class="section-title section"><span>Gestion des profils</span></h2>
-      <div class="list" id="pman"></div>
-      ` : ""}${isAccountAdmin() ? `<h2 class="section-title section"><span>Clés API</span></h2>
+      ${acctOk() ? `<h2 class="section-title section"><span>Inviter ma famille</span></h2>
       <div class="list">
-        <div class="card small muted">Visibles par l'administrateur uniquement. Masquées par défaut.</div>
-        <div class="card keyrow"><span class="ht"><b>TMDB</b><small>Titres, résumés, affiches en français</small></span></div>
-        <div class="keybox"><input class="field selectable" id="kTmdb" type="password" autocomplete="off" spellcheck="false" value="${esc(tmdbKey() || "")}" placeholder="Aucune clé">
-          <button class="icon-btn" data-eye="kTmdb" aria-label="Afficher">👁</button><button class="icon-btn" data-copy="kTmdb" aria-label="Copier">⧉</button></div>
-        <div class="two-btn"><button class="btn primary" id="kSave">Enregistrer</button>${tmdbKey() ? '<button class="btn danger" id="kDel">Retirer</button>' : ""}</div>
-        <div class="card keyrow"><span class="ht"><b>Fanart.tv</b><small>Logos de titre, affiches et fonds HD</small></span></div>
-        <div class="keybox"><input class="field selectable" id="kFanart" type="password" autocomplete="off" spellcheck="false" value="${esc(fanartKey() || "")}" placeholder="Aucune clé">
-          <button class="icon-btn" data-eye="kFanart" aria-label="Afficher">👁</button><button class="icon-btn" data-copy="kFanart" aria-label="Copier">⧉</button></div>
-        <div class="two-btn"><button class="btn primary" id="kfSave">Enregistrer</button>${fanartKey() ? '<button class="btn danger" id="kfDel">Retirer</button>' : ""}</div>
-        <div class="card keyrow"><span class="ht"><b>Clé de synchronisation</b><small>Identifie tes données sur le serveur. Ne la partage jamais.</small></span></div>
-        <div class="keybox"><input class="field selectable" id="kSync" type="password" readonly value="${esc(syncId())}"><button class="icon-btn" data-eye="kSync" aria-label="Afficher">👁</button><button class="icon-btn" data-copy="kSync" aria-label="Copier">⧉</button></div>
+        <div class="card small muted">Pour qu'un proche se connecte à ton compte sans ton identifiant ni ton mot de passe : sur l'écran de connexion de TVO, il touche « Scanner le QR » ou « Taper le code ». Il choisit ensuite son profil.</div>
+        <button class="btn primary block" id="famGo">Afficher un code famille</button><div id="famBox"></div>
       </div>` : ""}
       <h2 class="section-title section"><span>Compte</span></h2>
       <div class="list">
-        ${acct() ? `<div class="card" style="display:flex;align-items:center;gap:12px"><div style="flex:1;min-width:0"><b>${esc(acct().user)}</b><div><span class="pstat ${acct().role === "admin" ? "admin" : "std"}">${acct().role === "admin" ? "Administrateur" : "Compte actif"}</span>${acct().expires_at && acct().role !== "admin" ? ` <span class="small muted">jusqu'au ${new Date(acct().expires_at).toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}</span>` : ""}</div></div><button class="btn" id="acctOut">Se déconnecter</button></div>
+        ${acct() ? `<div class="card" style="display:flex;align-items:center;gap:12px"><div style="flex:1;min-width:0"><b>${esc(acct().user)}</b><div><span class="pstat ${acct().role === "admin" ? "admin" : "std"}">${acct().role === "admin" ? "Administrateur" : "Compte actif"}</span>${acct().expires_at && acct().role !== "admin" ? ` <span class="small muted">jusqu'au ${new Date(acct().expires_at).toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}</span>` : ""}</div></div></div>
           <details class="card"><summary class="small">Mon adresse e-mail</summary><div class="list" style="padding:10px 0 0"><div class="small muted">Pour être prévenu quand ton accès est activé ou prolongé.</div>
             <input class="field" id="myMail" type="email" inputmode="email" autocapitalize="off" placeholder="ton@email.fr"><button class="btn primary block" id="myMailGo">Enregistrer</button></div></details>
           ${acct().role !== "admin" ? `<details class="card"><summary class="small">Supprimer mon compte</summary><div class="list" style="padding:10px 0 0"><div class="small muted">Efface définitivement ton compte, tes profils, ta liste et ta progression.</div>
@@ -5474,11 +5493,6 @@ var qrcode = function() {
           <li>Ouvre TVO sur la télé, puis connecte-la à ton compte avec «&nbsp;Connecter une TV&nbsp;» juste en dessous.</li>
         </ol>
         <div class="small muted">Adresse directe : aftv.news/7971420</div></div></div>
-      ${acctOk() ? `<h2 class="section-title section"><span>Inviter ma famille</span></h2>
-      <div class="list">
-        <div class="card small muted">Pour qu'un proche se connecte à ton compte sans ton identifiant ni ton mot de passe : il scanne le QR code, ou il tape le code dans TVO (« J'ai un code famille » sur l'écran de connexion). Il choisit ensuite son profil.</div>
-        <button class="btn primary block" id="famGo">Afficher un code famille</button><div id="famBox"></div>
-      </div>` : ""}
       <h2 class="section-title section"><span>Connecter une TV</span></h2>
       <div class="list">
         <div class="card small muted">Sur la télé : scanne le QR code avec l'appareil photo, ou saisis ici le code affiché sur la télé. Tu peux aussi afficher un code ici et le taper sur la télé avec la télécommande (« J'ai un code »).</div>
@@ -5536,11 +5550,31 @@ var qrcode = function() {
       <div class="amb-pick" id="ambPick">${AMBS.map(([k, l, d]) => `<button class="amb-t amb-${k} ${amb() === k ? "on" : ""}" data-amb="${k}"><span class="amb-prev"><i></i>${BIMG("logo-mark.png")}</span><b>${l}</b><small>${d}</small></button>`).join("")}</div></div>
       ${APPICON() ? `<h2 class="section-title section"><span>Icône de l'appli</span></h2>
       <div class="list">${SHELL < ICONS_SINCE ? `<div class="card ntc-old"><b>Ton appli installée est ancienne (1.0.${SHELL})</b><div class="small">Elle contient encore les anciennes icônes. Installe le dernier fichier TVO-iOS.ipa avec ESign, par-dessus l'appli, pour avoir les nouvelles.</div></div>` : ""}<div class="card small muted">Change l'icône de TVO sur l'écran d'accueil, sans réinstaller.</div><div class="aicons" id="aicons">${APP_ICONS.map(iconTile).join("")}</div></div>` : ""}
+      ${isAccountAdmin() ? `<button class="sect-head sect-link" id="goAcc"><span class="sect-ic" style="--ic:#3d7cff">${ICON.doc}</span><span class="sect-t"><b>Gestion des comptes</b><small>Inscriptions, essais et durées d'accès</small></span><i class="chev r"></i></button>` : ""}
+      ${isAdmin(p) ? `<h2 class="section-title section"><span>Gestion des profils</span></h2>
+      <div class="list" id="pman"></div>
+      ` : ""}${isAccountAdmin() ? `<h2 class="section-title section"><span>Clés API</span></h2>
+      <div class="list">
+        <div class="card small muted">Visibles par l'administrateur uniquement. Masquées par défaut.</div>
+        <div class="card keyrow"><span class="ht"><b>TMDB</b><small>Titres, résumés, affiches en français</small></span></div>
+        <div class="keybox"><input class="field selectable" id="kTmdb" type="password" autocomplete="off" spellcheck="false" value="${esc(tmdbKey() || "")}" placeholder="Aucune clé">
+          <button class="icon-btn" data-eye="kTmdb" aria-label="Afficher">👁</button><button class="icon-btn" data-copy="kTmdb" aria-label="Copier">⧉</button></div>
+        <div class="two-btn"><button class="btn primary" id="kSave">Enregistrer</button>${tmdbKey() ? '<button class="btn danger" id="kDel">Retirer</button>' : ""}</div>
+        <div class="card keyrow"><span class="ht"><b>Fanart.tv</b><small>Logos de titre, affiches et fonds HD</small></span></div>
+        <div class="keybox"><input class="field selectable" id="kFanart" type="password" autocomplete="off" spellcheck="false" value="${esc(fanartKey() || "")}" placeholder="Aucune clé">
+          <button class="icon-btn" data-eye="kFanart" aria-label="Afficher">👁</button><button class="icon-btn" data-copy="kFanart" aria-label="Copier">⧉</button></div>
+        <div class="two-btn"><button class="btn primary" id="kfSave">Enregistrer</button>${fanartKey() ? '<button class="btn danger" id="kfDel">Retirer</button>' : ""}</div>
+        <div class="card keyrow"><span class="ht"><b>Clé de synchronisation</b><small>Identifie tes données sur le serveur. Ne la partage jamais.</small></span></div>
+        <div class="keybox"><input class="field selectable" id="kSync" type="password" readonly value="${esc(syncId())}"><button class="icon-btn" data-eye="kSync" aria-label="Afficher">👁</button><button class="icon-btn" data-copy="kSync" aria-label="Copier">⧉</button></div>
+      </div>` : ""}
       <h2 class="section-title section"><span>Application</span></h2>
       <div class="list"><div class="card">Version ${esc(VERSION.name)}${SHELL !== VERSION.code ? ` <span class="small muted">· appli installée 1.0.${SHELL}</span>` : ""}<div class="small muted">TVO n'héberge aucun contenu : les vidéos viennent des add-ons que tu ajoutes.</div></div>
         <button class="btn block" id="upd">Rechercher une mise à jour</button></div>
+      ${acct() ? `<div class="set-out"><button class="btn danger block" id="acctOut">${ICON.back || ""} Se déconnecter</button><small>Tes profils et ta liste restent sur ton compte.</small></div>` : ""}
       <div class="legal-links pad"><a href="#/legal/help">Aide</a><a href="#/legal/terms">Conditions d'utilisation</a><a href="#/legal/privacy">Confidentialité</a><a href="#/legal/about">À propos</a></div>`;
       makeCollapsible(app, acct() ? [] : ["Compte"]);
+      // Déconnexion et liens légaux toujours visibles tout en bas (hors des rubriques repliables)
+      ["set-out", "legal-links"].forEach((c) => { const n = app.querySelector("." + c); if (n) app.appendChild(n); });
       drawAD();
       $("#editP").addEventListener("click", () => go("#/profile/" + enc(p.id)));
       $("#modePick").addEventListener("click", (e) => { const b = e.target.closest("[data-mode]"); if (!b) return; setMode(b.dataset.mode);
@@ -5666,7 +5700,7 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
             <div class="fam-code">${esc(c.slice(0, 3) + " " + c.slice(3))}</div>
             <div class="small muted">Valable 10 minutes, pour une seule connexion. Besoin d'un autre ? Appuie à nouveau sur le bouton.</div>
             ${navigator.share ? `<button class="btn block" id="famShare">Envoyer le code</button>` : ""}</div>`;
-          const sh = $("#famShare"); if (sh) sh.addEventListener("click", () => navigator.share({ title: "TVO", text: `Rejoins mon compte TVO : ouvre TVO, choisis « J'ai un code famille » et tape ${c} (valable 10 minutes). Ou ouvre ce lien : ${link}` }).catch(() => {}));
+          const sh = $("#famShare"); if (sh) sh.addEventListener("click", () => navigator.share({ title: "TVO", text: `Rejoins mon compte TVO : ouvre TVO, touche « Taper le code » et tape ${c} (valable 10 minutes). Ou ouvre ce lien : ${link}` }).catch(() => {}));
         } catch { box.innerHTML = '<div class="card">Pas de connexion, réessaie.</div>'; }
       });
       $("#syncCode").addEventListener("click", async () => {

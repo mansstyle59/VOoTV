@@ -96,5 +96,7 @@
 	<array>
 		<string>audio</string>
 	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>TVO utilise l'appareil photo uniquement pour scanner le QR code famille et rejoindre un compte.</string>
 </dict>
 </plist>
