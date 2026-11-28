@@ -81,8 +81,9 @@ object Tmdb {
         } ?: return emptyList()
         val base = listOf(cat("movie", "ev_${ev.first}_new", "Films de ${ev.second} récents"), cat("series", "ev_${ev.first}_tv", "Séries de ${ev.second}"), cat("movie", "ev_${ev.first}_old", "Classiques de ${ev.second}"))
         // Noël : catalogues plus complets (tous les films, en famille, téléfilms)
-        return if (ev.first == "christmas") listOf(cat("movie", "ev_christmas_all", "Films de Noël")) + base.take(1) +
-            listOf(cat("movie", "ev_christmas_fam", "Noël en famille"), cat("movie", "ev_christmas_tvm", "Téléfilms de Noël")) + base.drop(1)
+        // Noël : 3 rangées seulement (tous les films, en famille, séries), sans doublons ni rangées inutiles
+        return if (ev.first == "christmas") listOf(cat("movie", "ev_christmas_all", "Films de Noël"),
+            cat("movie", "ev_christmas_fam", "Noël en famille"), cat("series", "ev_christmas_tv", "Séries de Noël"))
         else base
     }
     /** Mots-clés TMDB d'un événement (plusieurs pour Noël : bien plus de films trouvés), réunis par « ou ». */

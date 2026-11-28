@@ -2665,8 +2665,8 @@ var qrcode = function() {
       : mo === 7 || mo === 8 ? ["summer vacation", "Vacances d'été"] : mo === 1 && day <= 7 ? ["new year's eve", "Nouvel An"] : null;
     if (!ev) return [];
     const base = [tcat("movie", `ev_${ev[0]}_new`, `Films de ${ev[1]} récents`), tcat("series", `ev_${ev[0]}_tv`, `Séries de ${ev[1]}`), tcat("movie", `ev_${ev[0]}_old`, `Classiques de ${ev[1]}`)];
-    // Noël : catalogues plus complets (tous les films, en famille, téléfilms)
-    return ev[0] === "christmas" ? [tcat("movie", "ev_christmas_all", "Films de Noël"), base[0], tcat("movie", "ev_christmas_fam", "Noël en famille"), tcat("movie", "ev_christmas_tvm", "Téléfilms de Noël"), base[1], base[2]] : base;
+    // Noël : 3 rangées seulement (tous les films, en famille, séries), comme sur la télé
+    return ev[0] === "christmas" ? [tcat("movie", "ev_christmas_all", "Films de Noël"), tcat("movie", "ev_christmas_fam", "Noël en famille"), base[1]] : base;
   }
   /** Mots-clés TMDB d'un événement (plusieurs pour Noël : bien plus de films trouvés), réunis par « ou ». */
   const EVENT_KW = { christmas: ["christmas", "santa claus", "christmas eve", "christmas party", "christmas tree", "holiday season", "christmas spirit", "christmas present"] };
@@ -3403,7 +3403,7 @@ var qrcode = function() {
   /** Scanner le QR code famille avec l'appareil photo (lecture dans l'appli, rien n'est envoyé). */
   async function scanFamilyQr() {
     const native = !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
-    if (native && SHELL < CAM_SINCE) return toast("Pour scanner, installe la dernière version de l'appli TVO. En attendant, tape le code (« J'ai un code famille »).", 5000);
+    if (native && SHELL < CAM_SINCE) return toast("Pour scanner, installe la dernière version de l'appli TVO. En attendant, touche « Taper le code ».", 5000);
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return toast("Appareil photo indisponible ici : tape le code à 6 chiffres.", 4000);
     if (!window.jsQR) { try { await new Promise((ok, ko) => { const sc = document.createElement("script"); sc.src = "jsqr.js"; sc.onload = ok; sc.onerror = ko; document.head.appendChild(sc); }); } catch { return toast("Scanner indisponible : tape le code à 6 chiffres.", 4000); } }
     const box = document.createElement("div"); box.className = "qr-scan";
