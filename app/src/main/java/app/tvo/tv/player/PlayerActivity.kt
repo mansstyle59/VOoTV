@@ -148,7 +148,16 @@ class PlayerActivity : ComponentActivity() {
 
         player = ExoPlayer.Builder(
             this,
-            DefaultRenderersFactory(this)
+            // Son toujours décodé par TVO (PCM), jamais envoyé brut en Dolby/DTS à la TV ou à la barre de son :
+            // évite le son qui coupe, grésille ou l'erreur AUDIO_TRACK_INIT_FAILED sur certaines TV (TCL, barres de son en HDMI ARC).
+            object : DefaultRenderersFactory(this) {
+                override fun buildAudioSink(context: android.content.Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean): androidx.media3.exoplayer.audio.AudioSink =
+                    androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(context)
+                        .setAudioCapabilities(androidx.media3.exoplayer.audio.AudioCapabilities.DEFAULT_AUDIO_CAPABILITIES)
+                        .setEnableFloatOutput(false)
+                        .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
+                        .build()
+            }
                 .setEnableDecoderFallback(true)
                 .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON),
 ).setLoadControl(androidx.media3.exoplayer.DefaultLoadControl.Builder()
