@@ -10,6 +10,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.produceState
 
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -555,8 +556,20 @@ class NvItem(val label: String, val icon: androidx.compose.ui.graphics.vector.Im
 fun NvMenu(image: String?, wide: Boolean, title: String, sub: String?, items: List<NvItem>, onDismiss: () -> Unit, progress: Float? = null) {
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { kotlinx.coroutines.delay(60); runCatching { first.requestFocus() } }
+    // Appui long : quand on relâche la touche OK, le menu est déjà ouvert. Sans cette garde, ce relâchement
+    // « cliquait » tout de suite sur « Voir les détails » et la fiche s'ouvrait. On ignore OK tant que la touche
+    // de l'appui long n'a pas été relâchée (ou jusqu'à un nouvel appui franc).
+    val openedAt = remember { android.os.SystemClock.uptimeMillis() }
+    var armed by remember { mutableStateOf(false) }
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
-        Box(Modifier.fillMaxSize().background(Color(0xF00B0B10))) {
+        Box(Modifier.fillMaxSize().background(Color(0xF00B0B10)).onPreviewKeyEvent { e ->
+            val ok = e.nativeKeyEvent.keyCode.let { it == android.view.KeyEvent.KEYCODE_DPAD_CENTER || it == android.view.KeyEvent.KEYCODE_ENTER || it == android.view.KeyEvent.KEYCODE_NUMPAD_ENTER }
+            if (!ok || armed) return@onPreviewKeyEvent false
+            val n = e.nativeKeyEvent
+            if (n.action == android.view.KeyEvent.ACTION_DOWN && n.repeatCount == 0 && android.os.SystemClock.uptimeMillis() - openedAt > 700) { armed = true; return@onPreviewKeyEvent false }
+            if (n.action == android.view.KeyEvent.ACTION_UP) armed = true
+            true
+        }) {
             if (image != null) AsyncImage(image, null, Modifier.fillMaxSize().graphicsLayer { alpha = 0.22f }, contentScale = ContentScale.Crop)
             Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color(0x660B0B10), Color(0xF20B0B10)), radius = 1400f)))
             Row(Modifier.align(Alignment.Center), horizontalArrangement = Arrangement.spacedBy(40.dp), verticalAlignment = Alignment.CenterVertically) {
