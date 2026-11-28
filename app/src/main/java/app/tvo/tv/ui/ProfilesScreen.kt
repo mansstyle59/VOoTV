@@ -85,8 +85,8 @@ fun ProfilesScreen(onSelected: () -> Unit, onEdit: (String) -> Unit) {
                         else {
                             val p = profiles[i]
                             ProfileTile(p, manage, tile, Modifier.let { if (i == 0) it.focusRequester(first) else it }) {
-                                val blocked = !store.isAdmin(p) && (p.disabled || (p.trialUntil != null && System.currentTimeMillis() > p.trialUntil))
-                                if (blocked && !manage) android.widget.Toast.makeText(ctxP, if (p.disabled) "Ce profil est désactivé par l'administrateur." else "La période d'essai de ce profil est terminée.", android.widget.Toast.LENGTH_LONG).show()
+                                val blocked = !store.isAdmin(p) && p.disabled
+                                if (blocked && !manage) android.widget.Toast.makeText(ctxP, "Ce profil est désactivé par l'administrateur.", android.widget.Toast.LENGTH_LONG).show()
                                 else if (p.pin != null) pinFor = p to manage
                                 else if (manage) onEdit(p.id) else { store.selectProfile(p); onSelected() }
                             }

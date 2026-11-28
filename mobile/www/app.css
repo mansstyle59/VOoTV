@@ -2598,3 +2598,10 @@ html[data-mode="light"] .nv-play.soon { color: #b45309 !important; background: #
   background: linear-gradient(135deg, #f59e0b, #d97706); color: #111; font-weight: 900; font-size: 14px; letter-spacing: .04em; text-transform: uppercase; box-shadow: 0 6px 18px rgba(0,0,0,.35); }
 .nv-hero .nv-soon small { font-size: 11px; font-weight: 700; letter-spacing: 0; text-transform: none; }
 @supports (corner-shape: squircle) { .nv-hero .nv-soon { corner-shape: squircle; } }
+/* Code famille : QR code + code à 6 chiffres (Réglages) et entrée du code (écran de connexion) */
+.fam-card { display: grid; justify-items: center; gap: 10px; text-align: center; }
+.fam-qr { width: min(220px, 60vw); aspect-ratio: 1; background: #fff; border-radius: 16px; padding: 8px; }
+.fam-qr svg { width: 100%; height: 100%; display: block; }
+.fam-code { font-size: 36px; font-weight: 800; letter-spacing: .12em; font-variant-numeric: tabular-nums; }
+.auth-card.fam-join { display: grid; gap: 10px; margin-top: 12px; }
+.fam-join #famInBox:not([hidden]) { display: grid; gap: 10px; }

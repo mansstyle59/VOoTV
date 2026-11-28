@@ -2492,8 +2492,6 @@ var qrcode = function() {
   function profileBlock(p) {
     if (!p || isAdmin(p)) return null;
     if (p.disabled) return "Ce profil est désactivé par le profil principal.";
-    if (p.trialUntil && Date.now() > p.trialUntil) return "La période d'essai de ce profil est terminée.";
-    if (p.limit && usedToday(p.id) >= p.limit) return `Temps d'écran atteint pour aujourd'hui (${fmtMin(p.limit)}).`;
     return null;
   }
   const fmtClock = (t) => { t = Math.max(0, Math.floor(t || 0)); const h = Math.floor(t / 3600), mm = Math.floor((t % 3600) / 60), ss = t % 60; return (h ? h + ":" + String(mm).padStart(2, "0") : mm) + ":" + String(ss).padStart(2, "0"); };
@@ -2501,7 +2499,6 @@ var qrcode = function() {
   function profileStatus(p) {
     if (isAdmin(p)) return ["Profil principal", "admin"];
     if (p.disabled) return ["Désactivé", "off"];
-    if (p.trialUntil) { const d = Math.ceil((p.trialUntil - Date.now()) / 864e5); return d > 0 ? [`Essai · ${d} j restant${d > 1 ? "s" : ""}`, "trial"] : ["Essai terminé", "off"]; }
     if (p.kids) return ["Enfant", "kid"];
     return ["Standard", "std"];
   }
@@ -3402,6 +3399,17 @@ var qrcode = function() {
     mail: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m4 7 8 6 8-6"/></svg>',
     eye: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
   };
+  /** Code famille : rejoint le compte de la personne qui a affiché le code (sans identifiant ni mot de passe). */
+  let pendingJoin = null;
+  async function joinFamily(code) {
+    toast("Connexion…");
+    try {
+      if (!(await pairClaim(code))) { toast("Code incorrect ou expiré : demande un nouveau code", 4000); return false; }
+      let st = "active"; try { const r = await rpc("tvo_device_status", { p_id: syncId() }); st = (r && r.status) || st; } catch {}
+      LS.set("acct", { user: "Compte famille", device: true, role: "user", status: st, checked: Date.now() });
+      toast("Connecté au compte ✓ Choisis ton profil"); location.hash = "#/profiles"; route(); return true;
+    } catch (e) { toast(String(e.message || "Pas de connexion"), 4000); return false; }
+  }
   function screenAuth() {
     setTabs(null);
     let mode = "in";
@@ -3427,12 +3435,23 @@ var qrcode = function() {
         <button class="btn primary block" id="auGo">Se connecter</button>
         <div id="auMsg" class="small" style="color:#ff8a8a;min-height:16px"></div>
       </div>
+      <div class="auth-card fam-join">
+        <button class="btn block" id="famIn">J'ai un code famille</button>
+        <div id="famInBox" hidden><div class="small muted">Demande le code à la personne qui a le compte (Réglages › Inviter ma famille).</div>
+          <input class="field tv-code" id="famCode" inputmode="numeric" maxlength="7" autocomplete="one-time-code" placeholder="______">
+          <button class="btn primary block" id="famJoin">Rejoindre le compte</button></div>
+      </div>
       <p class="small muted auth-note">Un nouveau compte doit être validé par l'administrateur avant de pouvoir regarder.</p>
       <div class="legal-links"><a href="#/legal/help">Aide</a><a href="#/legal/terms">Conditions</a><a href="#/legal/privacy">Confidentialité</a><a href="#/legal/about">À propos</a></div></div>`;
     const setMode = (m) => { mode = m; $("#auSeg").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x.dataset.m === m));
       ["auPass2W", "auM", "auCgu", "auMailW"].forEach((k) => ($("#" + k).hidden = m !== "up")); $("#auGo").textContent = m === "up" ? "Créer mon compte" : "Se connecter"; $("#auMsg").textContent = "";
       $("#auH").textContent = m === "up" ? "Crée ton compte" : "Bon retour 👋"; };
     $("#auSeg").addEventListener("click", (e) => { const b = e.target.closest("[data-m]"); if (b) setMode(b.dataset.m); });
+    $("#famIn").addEventListener("click", () => { const b = $("#famInBox"); b.hidden = !b.hidden; if (!b.hidden) $("#famCode").focus(); });
+    const famJoin = async () => { const c = ($("#famCode").value || "").replace(/\D/g, ""); if (c.length !== 6) return toast("Le code fait 6 chiffres");
+      $("#famJoin").disabled = true; if (!(await joinFamily(c))) $("#famJoin").disabled = false; };
+    $("#famJoin").addEventListener("click", famJoin); $("#famCode").addEventListener("keydown", (e) => { if (e.key === "Enter") famJoin(); });
+    if (pendingJoin) { const c = pendingJoin; pendingJoin = null; $("#famInBox").hidden = false; $("#famCode").value = c; famJoin(); }
 
     $("#auEye").addEventListener("click", (e) => { e.preventDefault(); const show = $("#auPass").type === "password";
       ["auPass", "auPass2"].forEach((k) => ($("#" + k).type = show ? "text" : "password")); $("#auEye").classList.toggle("on", show); });
@@ -5376,7 +5395,7 @@ var qrcode = function() {
       <div class="set-hero">
         ${avatar(p)}
         <div class="set-who"><b>${esc(p.name)}</b>
-          <span><span class="pstat ${profileStatus(p)[1]}">${esc(profileStatus(p)[0])}</span>${p.limit ? ` <span class="small muted">${fmtMin(usedToday(p.id))} / ${fmtMin(p.limit)} aujourd'hui</span>` : ""}</span>
+          <span><span class="pstat ${profileStatus(p)[1]}">${esc(profileStatus(p)[0])}</span></span>
           ${acct() ? `<small>Compte ${esc(acct().user)}${isAccountAdmin() ? " · Administrateur" : ""}</small>` : ""}</div>
         <div class="set-acts"><button class="btn" id="editP">${ICON.edit} Modifier</button><button class="btn" id="switchP">${ICON.series} Changer</button></div>
       </div>
@@ -5437,6 +5456,11 @@ var qrcode = function() {
           <li>Ouvre TVO sur la télé, puis connecte-la à ton compte avec «&nbsp;Connecter une TV&nbsp;» juste en dessous.</li>
         </ol>
         <div class="small muted">Adresse directe : aftv.news/7971420</div></div></div>
+      ${acctOk() ? `<h2 class="section-title section"><span>Inviter ma famille</span></h2>
+      <div class="list">
+        <div class="card small muted">Pour qu'un proche se connecte à ton compte sans ton identifiant ni ton mot de passe : il scanne le QR code, ou il tape le code dans TVO (« J'ai un code famille » sur l'écran de connexion). Il choisit ensuite son profil.</div>
+        <button class="btn primary block" id="famGo">Afficher un code famille</button><div id="famBox"></div>
+      </div>` : ""}
       <h2 class="section-title section"><span>Connecter une TV</span></h2>
       <div class="list">
         <div class="card small muted">Sur la télé : scanne le QR code avec l'appareil photo, ou saisis ici le code affiché sur la télé. Tu peux aussi afficher un code ici et le taper sur la télé avec la télécommande (« J'ai un code »).</div>
@@ -5614,6 +5638,19 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
       const so = $("#signOut"); if (so) so.addEventListener("click", () => { signOut(); draw(); });
       $("#tvGo").addEventListener("click", async () => { if (await approveTv($("#tvCode").value)) $("#tvCode").value = ""; });
       $("#syncNow").addEventListener("click", async () => { $("#syncStatus").textContent = "Synchronisation…"; await syncNow(); $("#syncStatus").textContent = syncState.status; });
+      if ($("#famGo")) $("#famGo").addEventListener("click", async () => {
+        const box = $("#famBox"); box.innerHTML = '<div class="card">Création du code…</div>';
+        try {
+          const c = String(await pairCreate()); if (!/^\d{6}$/.test(c)) throw new Error();
+          const link = `https://tvo-app-chi.vercel.app/#/join/${c}`;
+          const q = QR(0, "M"); q.addData(link); q.make();
+          box.innerHTML = `<div class="card fam-card"><div class="fam-qr">${q.createSvgTag({ cellSize: 5, margin: 2, scalable: true })}</div>
+            <div class="fam-code">${esc(c.slice(0, 3) + " " + c.slice(3))}</div>
+            <div class="small muted">Valable 10 minutes, pour une seule connexion. Besoin d'un autre ? Appuie à nouveau sur le bouton.</div>
+            ${navigator.share ? `<button class="btn block" id="famShare">Envoyer le code</button>` : ""}</div>`;
+          const sh = $("#famShare"); if (sh) sh.addEventListener("click", () => navigator.share({ title: "TVO", text: `Rejoins mon compte TVO : ouvre TVO, choisis « J'ai un code famille » et tape ${c} (valable 10 minutes). Ou ouvre ce lien : ${link}` }).catch(() => {}));
+        } catch { box.innerHTML = '<div class="card">Pas de connexion, réessaie.</div>'; }
+      });
       $("#syncCode").addEventListener("click", async () => {
         $("#codeBox").innerHTML = '<div class="card">Création du code…</div>';
         try { const c = String(await pairCreate());
@@ -5649,24 +5686,14 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
       if ($("#pman")) {
         const drawP = () => {
           $("#pman").innerHTML = S.profiles.map((pp) => { const [st, cls] = profileStatus(pp); const adm = isAdmin(pp);
-            const days = pp.trialUntil ? Math.max(0, Math.ceil((pp.trialUntil - Date.now()) / 864e5)) : 0;
             return `<div class="card pm">
-              <div class="pm-top">${avatar(pp, "sm")}<span class="ht"><b>${esc(pp.name)}</b><span><span class="pstat ${cls}">${esc(st)}</span>${pp.limit ? ` <span class="small muted">${fmtMin(usedToday(pp.id))} / ${fmtMin(pp.limit)} aujourd'hui</span>` : ` <span class="small muted">${fmtMin(usedToday(pp.id))} aujourd'hui</span>`}</span></span>
+              <div class="pm-top">${avatar(pp, "sm")}<span class="ht"><b>${esc(pp.name)}</b><span><span class="pstat ${cls}">${esc(st)}</span></span></span>
                 ${adm ? "" : `<label class="sw mini"><input type="checkbox" data-pon="${esc(pp.id)}" ${pp.disabled ? "" : "checked"}><i></i></label>`}</div>
-              ${adm ? `<div class="small muted">Le profil principal a toujours accès à tout.</div>` : `
-              <div class="pm-l">Période d'essai</div>
-              <div class="chips">${[[0, "Aucune"], [3, "3 jours"], [7, "7 jours"], [30, "30 jours"]].map(([d, l]) => `<button class="chip ${(d === 0 ? !pp.trialUntil : pp.trialUntil && pp.trialDays === d) ? "on" : ""}" data-ptr="${esc(pp.id)}|${d}">${l}</button>`).join("")}</div>
-              ${pp.trialUntil ? `<div class="small muted">${days > 0 ? `Se termine le ${new Date(pp.trialUntil).toLocaleDateString("fr-FR", { day: "numeric", month: "long" })} à ${hm(pp.trialUntil)}` : "Terminée : le profil ne peut plus regarder."}</div>` : ""}
-              <div class="pm-l">Temps d'écran par jour</div>
-              <div class="chips">${[[0, "Illimité"], [30, "30 min"], [60, "1 h"], [120, "2 h"], [180, "3 h"], [300, "5 h"]].map(([m, l]) => `<button class="chip ${(pp.limit || 0) === m ? "on" : ""}" data-plim="${esc(pp.id)}|${m}">${l}</button>`).join("")}</div>
-              ${usedToday(pp.id) ? `<button class="btn sm" data-preset="${esc(pp.id)}">Remettre le compteur du jour à zéro</button>` : ""}`}
+              ${adm ? `<div class="small muted">Le profil principal a toujours accès à tout.</div>` : ""}
               <button class="btn sm" data-pedit="${esc(pp.id)}">Modifier le profil (nom, avatar, enfant, code)</button></div>`; }).join("")
             + `<button class="btn accent block" id="pAdd">${ICON.plus} Ajouter un profil</button>`;
           const upd = (id, f) => { const pp = S.profiles.find((x) => x.id === id); if (!pp) return; f(pp); pp.t = Date.now(); saveProfiles(); drawP(); };
           $("#pman").querySelectorAll("[data-pon]").forEach((b) => b.addEventListener("change", () => upd(b.dataset.pon, (pp) => { pp.disabled = !b.checked; })));
-          $("#pman").querySelectorAll("[data-ptr]").forEach((b) => b.addEventListener("click", () => { const [id, d] = b.dataset.ptr.split("|"); upd(id, (pp) => { pp.trialUntil = +d ? Date.now() + +d * 864e5 : null; pp.trialDays = +d || null; }); }));
-          $("#pman").querySelectorAll("[data-plim]").forEach((b) => b.addEventListener("click", () => { const [id, m] = b.dataset.plim.split("|"); upd(id, (pp) => { pp.limit = +m || null; }); }));
-          $("#pman").querySelectorAll("[data-preset]").forEach((b) => b.addEventListener("click", () => { const u = LS.get("usage", {}); if (u[b.dataset.preset]) delete u[b.dataset.preset][today()]; LS.set("usage", u); drawP(); }));
           $("#pman").querySelectorAll("[data-pedit]").forEach((b) => b.addEventListener("click", () => go("#/profile/" + enc(b.dataset.pedit))));
           $("#pAdd").addEventListener("click", () => go("#/profile/new"));
         };
@@ -6361,6 +6388,14 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
     // Transition douce entre les pages : simple fondu court (pas de flash, pas de glissement)
     app.classList.remove("pg-in"); void app.offsetWidth; app.classList.add("pg-in");
     if (page === "legal") return screenLegal(a);
+    // Lien du QR code famille : connexion directe avec le code (si l'appareil n'est pas déjà connecté)
+    if (page === "join") {
+      const c = String(a || "").replace(/\D/g, "");
+      if (acctOk()) { toast("Cet appareil est déjà connecté à un compte"); location.hash = "#/profiles"; return; }
+      if (c.length === 6) pendingJoin = c;
+      history.replaceState(null, "", "#/");
+      return screenAuth();
+    }
     if (!acct() || !(acct().token || acct().device)) return screenAuth();
     if (!acctOk()) return screenBlocked();
     if (page === "accounts") return screenAccounts();
