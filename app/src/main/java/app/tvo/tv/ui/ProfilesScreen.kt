@@ -154,8 +154,8 @@ fun ProfileEditScreen(id: String, onDone: () -> Unit) {
     Row(Modifier.fillMaxSize().padding(56.dp), horizontalArrangement = Arrangement.spacedBy(56.dp)) {
         Column(Modifier.width(380.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(if (existing == null) "Nouveau profil" else "Modifier le profil", fontSize = 30.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
-            Spacer(Modifier.height(28.dp))
-            Avatar(name.ifBlank { "?" }, color, 140.dp, icon = icon.ifBlank { null })
+            Spacer(Modifier.height(22.dp))
+            Avatar(name.ifBlank { "?" }, color, 120.dp, icon = icon.ifBlank { null })
             Spacer(Modifier.height(18.dp))
             Box(Modifier.width(320.dp).clip(SquircleShape(12.dp)).background(TvoColors.Surface).padding(14.dp)) {
                 Text(name.ifEmpty { "Prénom" }, fontSize = 22.sp, color = if (name.isEmpty()) TvoColors.Muted else TvoColors.Text)
@@ -198,13 +198,6 @@ fun ProfileEditScreen(id: String, onDone: () -> Unit) {
                     }
                 }
             }
-            Spacer(Modifier.height(24.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                TvoButton("Enregistrer", {
-                    if (name.isNotBlank()) { store.upsertProfile(existing?.id, name, color, icon, keepIcon = false); onDone() }
-                }, primary = true, icon = Icons.Default.Check)
-                if (existing != null) TvoButton("Supprimer", { store.deleteProfile(existing.id); onDone() }, icon = Icons.Default.Delete)
-            }
         }
         Column(Modifier.weight(1f)) {
             Text("Tape le prénom", fontSize = 16.sp, color = TvoColors.Muted, modifier = Modifier.padding(bottom = 12.dp))
@@ -216,6 +209,14 @@ fun ProfileEditScreen(id: String, onDone: () -> Unit) {
                 fill = true,
                 modifier = Modifier.fillMaxWidth().widthIn(max = 520.dp),
             )
+            // Boutons sous le clavier : toujours visibles (avant, ils sortaient de l'écran sous les icônes)
+            Spacer(Modifier.height(28.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                TvoButton("Enregistrer", {
+                    if (name.isNotBlank()) { store.upsertProfile(existing?.id, name, color, icon, keepIcon = false); onDone() }
+                }, primary = true, icon = Icons.Default.Check)
+                if (existing != null) TvoButton("Supprimer", { store.deleteProfile(existing.id); onDone() }, icon = Icons.Default.Delete)
+            }
         }
     }
     LaunchedEffect(Unit) { delay(80); runCatching { firstKey.requestFocus() } }
