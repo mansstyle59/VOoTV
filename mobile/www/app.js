@@ -3538,7 +3538,7 @@ var qrcode = function() {
   const LEGAL = {
     help: ["Aide · Comment ça marche", `
       <h3>Ton compte</h3><p>Crée un compte avec un identifiant et un mot de passe. Un nouveau compte doit être validé par l'administrateur avant de pouvoir regarder ; il peut te donner un accès d'essai ou un accès sans limite.</p>
-      <h3>Les profils</h3><p>Chaque compte peut avoir jusqu'à 6 profils (avatar, profil enfant, code à 4 chiffres, Face ID). Le profil principal gère les autres : accès, période d'essai et temps d'écran par jour.</p>
+      <h3>Les profils</h3><p>Chaque compte peut avoir jusqu'à 10 profils (avatar, profil enfant, code à 4 chiffres, Face ID). Le profil principal gère les autres : accès, période d'essai et temps d'écran par jour.</p>
       <h3>Regarder</h3><p>TVO affiche les catalogues et les fiches (en français grâce à TMDB). Les vidéos viennent des add-ons que tu ajoutes dans Réglages › Add-ons : TVO les teste et les classe par langue, qualité et vitesse.</p>
       <h3>La télé</h3><p>Sur la TV : Réglages › Connexion rapide, puis scanne le QR code avec ton téléphone connecté. Ta liste, ta progression et tes profils sont synchronisés.</p>
       <h3>Appui long</h3><p>Appuie longuement sur une carte pour ses options : reprendre, Ma liste, marquer comme vu, retirer…</p>`],
@@ -4036,7 +4036,7 @@ var qrcode = function() {
         <div class="profiles">
           ${S.profiles.map((p, i) => `<button class="profile" data-p="${esc(p.id)}">${avatar(p).replace(/<\/div>$/, (manage ? `<span class="edit">${ICON.edit}</span>` : "") + (p.pin && !manage ? '<span class="pbadge">🔒</span>' : "") + "</div>")}<span>${esc(p.name)}</span>
             <small class="prole ${profileStatus(p)[1]}">${esc(profileStatus(p)[0])}</small>${manage && canOrder ? `<span class="pmove">${i > 0 ? `<span class="mv" role="button" data-mv="${i}" data-d="-1" aria-label="Déplacer à gauche">‹</span>` : '<span class="mv off"></span>'}${i < S.profiles.length - 1 ? `<span class="mv" role="button" data-mv="${i}" data-d="1" aria-label="Déplacer à droite">›</span>` : '<span class="mv off"></span>'}</span>` : ""}</button>`).join("")}
-          ${S.profiles.length < 6 ? `<button class="profile" data-new><div class="avatar add-avatar">${ICON.plus}</div><span>Ajouter</span></button>` : ""}
+          ${S.profiles.length < 10 ? `<button class="profile" data-new><div class="avatar add-avatar">${ICON.plus}</div><span>Ajouter</span></button>` : ""}
         </div>
         <div style="margin-top:36px"><button class="btn" id="manage">${manage ? ICON.check + " Terminé" : ICON.edit + " Gérer les profils"}</button></div>
       </div>`;

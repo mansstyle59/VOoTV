@@ -83,7 +83,7 @@ fun ProfilesScreen(onSelected: () -> Unit, onEdit: (String) -> Unit) {
                         else if (manage) onEdit(p.id) else { store.selectProfile(p); onSelected() }
                     }
                 }
-                if (profiles.size < 6) AddTile { onEdit("new") }
+                if (profiles.size < MAX_PROFILES) AddTile { onEdit("new") }
             }
             Spacer(Modifier.height(44.dp))
             TvoButton(if (manage) "Terminé" else "Gérer les profils", { manage = !manage },
@@ -136,6 +136,7 @@ fun ProfileEditScreen(id: String, onDone: () -> Unit) {
     val existing = store.profiles.value.firstOrNull { it.id == id }
     var name by rememberSaveable { mutableStateOf(existing?.name ?: "") }
     var color by rememberSaveable { mutableLongStateOf(existing?.color ?: Defaults.profileColors[store.profiles.value.size % Defaults.profileColors.size]) }
+    var icon by rememberSaveable { mutableStateOf(existing?.icon ?: "") }
     androidx.compose.runtime.LaunchedEffect(color) { TvoColors.setAccent(color) }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { TvoColors.setAccent(store.currentProfile.value?.color) } }
     val firstKey = remember { FocusRequester() }
@@ -144,7 +145,7 @@ fun ProfileEditScreen(id: String, onDone: () -> Unit) {
         Column(Modifier.width(380.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(if (existing == null) "Nouveau profil" else "Modifier le profil", fontSize = 30.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
             Spacer(Modifier.height(28.dp))
-            Avatar(name.ifBlank { "?" }, color, 140.dp)
+            Avatar(name.ifBlank { "?" }, color, 140.dp, icon = icon.ifBlank { null })
             Spacer(Modifier.height(18.dp))
             Box(Modifier.width(320.dp).clip(SquircleShape(12.dp)).background(TvoColors.Surface).padding(14.dp)) {
                 Text(name.ifEmpty { "Prénom" }, fontSize = 22.sp, color = if (name.isEmpty()) TvoColors.Muted else TvoColors.Text)
@@ -164,10 +165,33 @@ fun ProfileEditScreen(id: String, onDone: () -> Unit) {
                     ) {}
                 }
             }
-            Spacer(Modifier.height(28.dp))
+            Spacer(Modifier.height(18.dp))
+            // Icône du profil (mêmes icônes que sur le téléphone ; la 1re = initiale du prénom)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                PROFILE_ICONS.chunked(8).forEach { line ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        line.forEach { ic ->
+                            Surface(onClick = { icon = ic }, modifier = Modifier.size(38.dp),
+                                shape = ClickableSurfaceDefaults.shape(SquircleShape(10.dp)),
+                                colors = ClickableSurfaceDefaults.colors(containerColor = if (ic == icon) Color(color).copy(alpha = 0.55f) else TvoColors.Surface,
+                                    focusedContainerColor = Color.White),
+                                border = ClickableSurfaceDefaults.border(
+                                    border = Border(BorderStroke(if (ic == icon) 2.dp else 0.dp, Color.White), shape = SquircleShape(10.dp)),
+                                    focusedBorder = Border(BorderStroke(2.dp, TvoColors.Cyan), shape = SquircleShape(10.dp))),
+                                scale = ClickableSurfaceDefaults.scale(focusedScale = 1.15f)) {
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    if (ic.isEmpty()) Text(name.ifBlank { "A" }.take(1).uppercase(), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
+                                    else Text(ic, fontSize = 20.sp)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(24.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 TvoButton("Enregistrer", {
-                    if (name.isNotBlank()) { store.upsertProfile(existing?.id, name, color); onDone() }
+                    if (name.isNotBlank()) { store.upsertProfile(existing?.id, name, color, icon, keepIcon = false); onDone() }
                 }, primary = true, icon = Icons.Default.Check)
                 if (existing != null) TvoButton("Supprimer", { store.deleteProfile(existing.id); onDone() }, icon = Icons.Default.Delete)
             }
@@ -211,3 +235,10 @@ private fun PinDialog(title: String, onCancel: () -> Unit, onSubmit: (String) ->
     }
     LaunchedEffect(Unit) { kotlinx.coroutines.delay(100); runCatching { fr.requestFocus() } }
 }
+
+
+/** Nombre maximum de profils par compte (téléphone et télé). */
+const val MAX_PROFILES = 10
+
+/** Icônes de profil, identiques au téléphone ("" = initiale du prénom). */
+val PROFILE_ICONS = listOf("", "🦊", "🐼", "🐯", "🦁", "🐸", "🐙", "🦄", "🐶", "🐱", "🚀", "⭐", "🎮", "⚽", "🎧", "🍿")

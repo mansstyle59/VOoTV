@@ -128,10 +128,10 @@ class Store(ctx: Context) {
         list.firstOrNull { it.id == currentProfile.value?.id }?.let { currentProfile.value = it }
         onChange()
     }
-    fun upsertProfile(id: String?, name: String, color: Long): Profile {
+    fun upsertProfile(id: String?, name: String, color: Long, icon: String? = null, keepIcon: Boolean = true): Profile {
         val old = profiles.value.firstOrNull { it.id == id }
         val p = (old ?: Profile(UUID.randomUUID().toString(), "", color, admin = profiles.value.isEmpty()))
-            .copy(name = name.trim().ifBlank { "Profil" }, color = color, t = now())
+            .copy(name = name.trim().ifBlank { "Profil" }, color = color, t = now(), icon = if (keepIcon && icon == null) old?.icon else icon?.ifBlank { null })
         val list = profiles.value.toMutableList()
         val idx = list.indexOfFirst { it.id == p.id }
         if (idx >= 0) list[idx] = p else list.add(p)
