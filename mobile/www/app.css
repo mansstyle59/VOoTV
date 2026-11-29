@@ -2828,3 +2828,21 @@ html:root #app #carList.btn, html:root #app .car-act .btn { border-radius: 999px
 .header.topbar.hb-like .logo, .header.topbar.hb-like .tvo-logo { margin-left: 2px; }
 html:root .header.topbar.hb-like .icon-btn.round { width: 42px; height: 42px; border-radius: 50% !important; background: rgba(255,255,255,.12) !important; border: 1px solid rgba(255,255,255,.22); box-shadow: none; }
 html[data-mode="light"]:root .header.topbar.hb-like .icon-btn.round { background: #fff !important; border: 1px solid #e3e6ec; box-shadow: 0 2px 8px rgba(15,23,42,.08); }
+
+/* Fondu doux du fond du carrousel : plus de trait net en haut (sous le titre) ni en bas (sous l'affiche) */
+#app .car-bg {
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 22%, #000 40%, rgba(0,0,0,.55) 65%, transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0, #000 22%, #000 40%, rgba(0,0,0,.55) 65%, transparent 100%);
+}
+#app .car-bg::after { background: linear-gradient(180deg, rgba(8,12,24,.25) 0%, rgba(8,12,24,.12) 45%, transparent 100%) !important; }
+html[data-mode="light"]:root #app .car-bg::after { background: linear-gradient(180deg, rgba(15,23,42,.12) 0%, rgba(15,23,42,.04) 45%, transparent 100%) !important; }
+@media (max-width: 1023px) {
+  /* Accueil mobile : le fond passe sous l'en-tête, on garde le haut plein */
+  #app.is-home .car-bg {
+    -webkit-mask-image: linear-gradient(180deg, #000 0, #000 45%, rgba(0,0,0,.55) 68%, transparent 100%);
+    mask-image: linear-gradient(180deg, #000 0, #000 45%, rgba(0,0,0,.55) 68%, transparent 100%);
+  }
+}
+/* L'ombre de l'affiche était coupée net par le bas du carrousel : on lui laisse la place de s'estomper */
+#app .car-wrap .carousel { padding-bottom: 72px; margin-bottom: -56px; }
+html[data-mode="light"]:root #app .cslide.center { box-shadow: 0 22px 44px rgba(15,23,42,.28), 0 0 0 1px rgba(15,23,42,.06); }
