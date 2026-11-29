@@ -2820,3 +2820,11 @@ html[data-mode="light"]:root .car-act .btn.car-list { background: #fff !importan
 /* Barre du bas : le flou doit vraiment s'appliquer (une règle générale le désactivait partout) */
 @media (max-width: 1023px) { html:root .tabs, html.glass:root .tabs { -webkit-backdrop-filter: blur(22px) saturate(1.6) !important; backdrop-filter: blur(22px) saturate(1.6) !important; } }
 html:root #app #carList.btn, html:root #app .car-act .btn { border-radius: 999px !important; }
+
+/* ===== En-têtes harmonisés (Films, Séries, Kids, Découvrir… comme l'accueil) ===== */
+.header.topbar.hb-like { gap: 10px; }
+.header.topbar.hb-like .hb-av { flex: none; padding: 0; background: none; border: 0; }
+.header.topbar.hb-like .hb-av .avatar, .homebar > button:first-child .avatar { border-radius: 50% !important; }
+.header.topbar.hb-like .logo, .header.topbar.hb-like .tvo-logo { margin-left: 2px; }
+html:root .header.topbar.hb-like .icon-btn.round { width: 42px; height: 42px; border-radius: 50% !important; background: rgba(255,255,255,.12) !important; border: 1px solid rgba(255,255,255,.22); box-shadow: none; }
+html[data-mode="light"]:root .header.topbar.hb-like .icon-btn.round { background: #fff !important; border: 1px solid #e3e6ec; box-shadow: 0 2px 8px rgba(15,23,42,.08); }

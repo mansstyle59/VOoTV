@@ -4068,10 +4068,11 @@ var qrcode = function() {
   /** Même barre du haut sur Accueil, Films, Séries, Live TV et Ma liste. */
   function topBar(title) {
     const p = S.profile;
-    return `<header class="header topbar">${LOGO}<span class="spacer"></span>
-      <button class="icon-btn" data-go="#/search" aria-label="Rechercher">${ICON.search}</button>
-      <button class="icon-btn" data-go="#/settings" aria-label="Réglages">${ICON.settings}</button>
-      <button data-go="#/profiles" aria-label="Changer de profil">${avatar(p, "sm")}</button></header>
+    // Même en-tête que l'accueil : profil à gauche, recherche et réglages ronds à droite
+    return `<header class="header topbar hb-like">
+      <button class="hb-av" data-go="#/profiles" aria-label="Changer de profil">${avatar(p, "sm")}</button>${LOGO}<span class="spacer"></span>
+      <button class="icon-btn round" data-go="#/search" aria-label="Rechercher">${ICON.search}</button>
+      <button class="icon-btn round" data-go="#/settings" aria-label="Réglages">${ICON.settings}</button></header>
       ${title ? `<h1 class="page-title">${esc(title)}</h1>` : ""}`;
   }
   document.addEventListener("click", (e) => { const g = e.target.closest("[data-go]"); if (g) go(g.dataset.go); });
