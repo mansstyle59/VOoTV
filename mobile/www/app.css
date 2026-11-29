@@ -2686,3 +2686,19 @@ html[data-mode="light"] .src-hero .sh-t b { color: #fff; }
 #list .card.source.src2 { position: relative; padding-right: 14px; }
 #list .src2 .srep { position: absolute; top: 4px; right: 4px; width: 26px; height: 26px; font-size: 12px; opacity: .7; }
 #list .src2 .playic { margin-right: 14px; }
+
+/* ===== Harmonisation clair / sombre (mêmes formes, mêmes reliefs dans les deux thèmes) ===== */
+/* Boutons secondaires (Ma liste, Modifier, Changer…) : en clair, blancs avec un filet et une ombre douce, au lieu d'un gris plat */
+html[data-mode="light"]:root .btn:not(.primary):not(.danger):not(.blue):not(.accent):not(.ghost):not(.chip):not(.on) { background: #fff !important; border: 1px solid #dfe3ea; box-shadow: 0 1px 2px rgba(15,23,42,.06), 0 4px 12px rgba(15,23,42,.05); color: var(--text); }
+/* … sauf sur une image (en-têtes) : reste un verre clair lisible */
+html[data-mode="light"]:root :is(.hero, .hero2, .hero3, .dhero, .colcard, .lscard) .btn:not(.primary):not(.blue):not(.accent):not(.danger) { color: #fff; background: rgba(255,255,255,.2) !important; border-color: rgba(255,255,255,.32); box-shadow: none; }
+html[data-mode="dark"] .btn:not(.primary):not(.danger):not(.chip):not(.on) { border: 1px solid rgba(255,255,255,.08); }
+/* Boutons ronds de l'en-tête de l'accueil : blancs et nets en clair, comme sur les autres pages */
+html[data-mode="light"]:root #app.is-home .homebar .icon-btn { background: #fff !important; border: 1px solid #e3e6ec; box-shadow: 0 2px 8px rgba(15,23,42,.08); }
+/* Texte d'aide dans une rubrique des Réglages : sans cadre ni fond, aligné sur le reste (comme en sombre) */
+.sect-body > .list > .card.small.muted, .sect-body > .card.small.muted { background: transparent !important; border: 0 !important; box-shadow: none !important; padding: 4px 2px; }
+/* Cartes et rubriques : même rayon et même filet dans les deux thèmes */
+html[data-mode="light"] .sect, html[data-mode="light"] details.qgroup { border: 1px solid #e3e6ec; box-shadow: 0 1px 2px rgba(15,23,42,.04), 0 6px 18px rgba(15,23,42,.05); }
+html[data-mode="dark"] .sect, html[data-mode="dark"] details.qgroup { border: 1px solid rgba(255,255,255,.07); }
+/* Bouton secondaire posé sur une carte blanche (profil, rubriques) : gris très clair pour rester visible */
+html[data-mode="light"]:root :is(.set-hero, .card, .sect-body, .ntc) .btn:not(.primary):not(.danger):not(.blue):not(.accent):not(.ghost):not(.chip):not(.on) { background: #f1f3f7 !important; border: 1px solid #e1e5ec; box-shadow: none; }
