@@ -6073,6 +6073,11 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
       ${acct() ? `<div class="set-out"><button class="btn danger block" id="acctOut">${ICON.back || ""} Se déconnecter</button><small>Tes profils et ta liste restent sur ton compte.</small></div>` : ""}
       <div class="legal-links pad"><a href="#/legal/help">Aide</a><a href="#/legal/terms">Conditions d'utilisation</a><a href="#/legal/privacy">Confidentialité</a><a href="#/legal/about">À propos</a></div>`;
       makeCollapsible(app, acct() ? [] : ["Compte"]);
+      // « Gestion des comptes » toujours en tête du bloc Administration (il restait caché dans Apparence)
+      { const ga = $("#goAcc"), adm = [...app.querySelectorAll(".sect-block")].find((b) => (b.querySelector(".sect-label") || {}).textContent === "Administration");
+        if (ga && adm) adm.querySelector(".sect-group").prepend(ga);
+        else if (ga) { const w = document.createElement("section"); w.className = "sect-block"; w.innerHTML = `<h3 class="sect-label">Administration</h3><div class="sect-group"></div>`;
+          w.lastElementChild.appendChild(ga); const appB = [...app.querySelectorAll(".sect-block")].pop(); if (appB) appB.before(w); } }
       // Déconnexion et liens légaux toujours visibles tout en bas (hors des rubriques repliables)
       ["set-out", "legal-links"].forEach((c) => { const n = app.querySelector("." + c); if (n) app.appendChild(n); });
       drawAD();
