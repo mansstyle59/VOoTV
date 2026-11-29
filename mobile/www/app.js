@@ -5238,12 +5238,13 @@ var qrcode = function() {
       const markSoon = (why) => {
         if (!document.body.contains(pb)) return;
         // Bouton compact sur une ligne : icône · « Prochainement » + date courte · compte à rebours (J-17)
-        const date = future ? rel.toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" }).replace(".", "") : "";
+        // Date courte pour tenir sur iPhone : « 16 déc » (année seulement si sortie à plus de 10 mois)
+        const date = future ? rel.toLocaleDateString("fr-FR", rel.getTime() - Date.now() > 300 * 864e5 ? { day: "numeric", month: "short", year: "numeric" } : { day: "numeric", month: "short" }).replace(".", "") : "";
         const days = future ? Math.ceil((rel.getTime() - Date.now()) / 864e5) : 0;
         const left = !future ? "" : days <= 1 ? "Demain" : days <= 60 ? `J-${days}` : "";
         pb.classList.add("soon");
         pb.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
-          <span class="sn-t"><small>Prochainement</small><b>${date ? esc(date) : "Bientôt disponible"}</b></span>${left ? `<em class="sn-d">${left}</em>` : ""}`;
+          <span class="sn-t"><small>${date ? "Sortie" : "Prochainement"}</small><b>${date ? esc(date) : "Bientôt"}</b></span>${left ? `<em class="sn-d">${left}</em>` : ""}`;
         pb.dataset.msg = why;
         const h = $(".nv-hero"); if (h && !h.querySelector(".nv-soon")) h.insertAdjacentHTML("beforeend", `<span class="nv-soon">Prochainement${left ? `<small>${left === "Demain" ? "Demain" : "Dans " + days + " jours"}</small>` : date ? `<small>${esc(date)}</small>` : ""}</span>`);
       };

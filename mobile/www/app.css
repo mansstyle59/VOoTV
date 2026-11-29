@@ -2896,3 +2896,13 @@ html[data-mode="light"]:root .lseg button:not(.on) { color: #475569; }
 .lhead { align-items: center; }
 .lgrid .ltype { left: auto; right: 6px; top: 6px; bottom: auto !important; }
 .lcont .ccard { width: 250px; }
+/* Fiche « Prochainement » : la rangée de boutons débordait à droite sur iPhone */
+.nv-play.soon { flex: 1 1 0; min-width: 0; overflow: hidden; }
+.nv-play.soon .sn-t { flex: 1 1 auto; grid-template-columns: minmax(0, 1fr); }
+.nv-play.soon .sn-t b, .nv-play.soon .sn-t small { display: block; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 480px) {
+  .nv-play.soon > svg { display: none; }
+  .nv-play.soon { gap: 8px; padding: 0 10px 0 14px !important; }
+  .nv-play.soon .sn-t b { font-size: 14px; }
+  .nv-play.soon ~ .nv-rb, .nv-play.soon ~ * .nv-rb { width: 46px; height: 46px; }
+}
