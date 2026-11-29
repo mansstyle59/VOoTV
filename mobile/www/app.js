@@ -5938,7 +5938,24 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
     setOrient("portrait");
   }
 
+  /** Téléphone Android : lecteur natif (comme la télé) qui permet de choisir la langue audio et lit le son Dolby.
+   *  Présent à partir de l'appli Android 1.0.301 ; avant, on garde le lecteur intégré. */
+  const EXO = () => !!(window.Capacitor && Capacitor.getPlatform && Capacitor.getPlatform() === "android" && Capacitor.isPluginAvailable && Capacitor.isPluginAvailable("TvoExo") && LS.get("exo", true));
+  async function openExo(ctx) {
+    const { m, s, v } = ctx;
+    const t = m.type === "series" && v ? `${m.name} · S${v.season}E${v.episode}${v.title ? " · " + v.title : ""}` : m.name;
+    const subs = (ctx.subs || []).filter((x) => x && x.url).map((x) => ({ url: x.url, lang: x.lang || "", label: (LANG[String(x.lang || "").toLowerCase()] || x.lang || "Sous-titres") }));
+    let r;
+    try { r = await Capacitor.Plugins.TvoExo.open({ url: s.url, headers: s.headers || {}, title: t, start: ctx.start || 0, subs }); }
+    catch (e) { toast("Lecture impossible : " + (e.message || e), 4000); return; }
+    if (r && r.duration > 0) saveProgress({ videoId: ctx.videoId, metaId: m.id, type: m.type, name: m.name, poster: m.poster, background: m.background,
+      season: v ? v.season : null, episode: v ? v.episode : null, episodeTitle: v ? v.title : null,
+      position: Math.round(r.position * 1000), duration: Math.round(r.duration * 1000), updatedAt: Date.now() });
+    if (r && r.ended && m.type === "series") playNext(ctx);
+    else if (typeof route === "function") route();
+  }
   function openPlayer(ctx) {
+    if (EXO() && ctx.m.type !== "tv" && !ctx.forceNative) { const el = $("#player"); if (el) el._save = null; return openExo(ctx); }
     const { m, s, v } = ctx;
     const el = $("#player");
     el.hidden = false; document.body.style.overflow = "hidden"; el.classList.add("nv2"); el.classList.toggle("is-series", m.type === "series");

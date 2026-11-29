@@ -1,0 +1,128 @@
+package app.tvo.mobile;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.content.pm.ActivityInfo;
+import android.net.Uri;
+import android.os.Bundle;
+import android.view.View;
+import android.view.WindowManager;
+import android.widget.Toast;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
+import androidx.media3.common.C;
+import androidx.media3.common.MediaItem;
+import androidx.media3.common.MimeTypes;
+import androidx.media3.common.PlaybackException;
+import androidx.media3.common.Player;
+import androidx.media3.datasource.DefaultHttpDataSource;
+import androidx.media3.exoplayer.DefaultRenderersFactory;
+import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
+import androidx.media3.ui.PlayerView;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+/**
+ * Lecteur plein écran du téléphone Android. Le bouton ⚙ du lecteur permet de choisir la langue audio
+ * (français choisi par défaut) ; le bouton sous-titres choisit les sous-titres. Les sons Dolby/DTS sont décodés par FFmpeg.
+ */
+public class TvoExoActivity extends Activity {
+    private ExoPlayer player;
+    private boolean ended = false;
+    private String error = null;
+
+    @Override
+    protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+        WindowInsetsControllerCompat ic = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+        ic.hide(WindowInsetsCompat.Type.systemBars());
+        ic.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+
+        Intent in = getIntent();
+        Map<String, String> headers = new HashMap<>();
+        try {
+            JSONObject h = new JSONObject(in.getStringExtra("headers"));
+            for (Iterator<String> it = h.keys(); it.hasNext(); ) { String k = it.next(); headers.put(k, h.optString(k)); }
+        } catch (Exception ignored) { }
+        DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory()
+            .setAllowCrossProtocolRedirects(true).setConnectTimeoutMs(15000).setReadTimeoutMs(20000)
+            .setDefaultRequestProperties(headers);
+        if (headers.containsKey("User-Agent")) http.setUserAgent(headers.get("User-Agent"));
+
+        DefaultRenderersFactory rf = new DefaultRenderersFactory(this)
+            .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER)
+            .setEnableDecoderFallback(true);
+        player = new ExoPlayer.Builder(this, rf).setMediaSourceFactory(new DefaultMediaSourceFactory(http)).build();
+        player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
+            .setPreferredAudioLanguages("fr", "fre", "fra")
+            .setPreferredTextLanguage("fr").setSelectUndeterminedTextLanguage(false)
+            .setIgnoredTextSelectionFlags(C.SELECTION_FLAG_DEFAULT)
+            .build());
+
+        PlayerView pv = new PlayerView(this);
+        pv.setPlayer(player);
+        pv.setShowSubtitleButton(true);
+        pv.setShowNextButton(false); pv.setShowPreviousButton(false);
+        pv.setShowFastForwardButton(true); pv.setShowRewindButton(true);
+        pv.setKeepScreenOn(true);
+        pv.setBackgroundColor(0xFF000000);
+        setContentView(pv);
+
+        List<MediaItem.SubtitleConfiguration> subs = new ArrayList<>();
+        try {
+            JSONArray a = new JSONArray(in.getStringExtra("subs"));
+            for (int i = 0; i < a.length() && i < 40; i++) {
+                JSONObject s = a.getJSONObject(i);
+                String u = s.optString("url"); if (u.isEmpty()) continue;
+                String low = u.toLowerCase();
+                String mime = low.contains(".vtt") ? MimeTypes.TEXT_VTT : low.contains(".ass") || low.contains(".ssa") ? MimeTypes.TEXT_SSA : MimeTypes.APPLICATION_SUBRIP;
+                subs.add(new MediaItem.SubtitleConfiguration.Builder(Uri.parse(u)).setMimeType(mime)
+                    .setLanguage(s.optString("lang", null)).setLabel(s.optString("label", s.optString("lang", "Sous-titres"))).build());
+            }
+        } catch (Exception ignored) { }
+
+        MediaItem.Builder mb = new MediaItem.Builder().setUri(Uri.parse(in.getStringExtra("url"))).setSubtitleConfigurations(subs);
+        String title = in.getStringExtra("title");
+        if (title != null && !title.isEmpty()) mb.setMediaMetadata(new androidx.media3.common.MediaMetadata.Builder().setTitle(title).build());
+        player.setMediaItem(mb.build(), Math.max(0, in.getLongExtra("start", 0)));
+        player.addListener(new Player.Listener() {
+            @Override public void onPlaybackStateChanged(int st) { if (st == Player.STATE_ENDED) { ended = true; finishWithResult(); } }
+            @Override public void onPlayerError(PlaybackException e) {
+                error = e.getErrorCodeName();
+                Toast.makeText(TvoExoActivity.this, "Lecture impossible avec cette source. Essaie une autre source.", Toast.LENGTH_LONG).show();
+                finishWithResult();
+            }
+        });
+        player.prepare();
+        player.setPlayWhenReady(true);
+    }
+
+    private boolean done = false;
+    private void finishWithResult() {
+        if (done) return; done = true;
+        Intent r = new Intent();
+        if (player != null) {
+            long d = player.getDuration();
+            r.putExtra("position", ended && d > 0 ? d : Math.max(0, player.getCurrentPosition()));
+            r.putExtra("duration", d > 0 ? d : 0);
+        }
+        r.putExtra("ended", ended);
+        if (error != null) r.putExtra("error", error);
+        setResult(Activity.RESULT_OK, r);
+        finish();
+    }
+
+    @Override public void onBackPressed() { finishWithResult(); }
+    @Override protected void onPause() { super.onPause(); if (player != null) player.pause(); }
+    @Override protected void onDestroy() { super.onDestroy(); if (player != null) { player.release(); player = null; } }
+}
