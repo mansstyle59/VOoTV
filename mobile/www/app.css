@@ -3101,3 +3101,12 @@ html.mpv-on body::after { display: none !important; }
 html[data-mode="light"]:root .acc-share { background: #fff; border-color: #e3e6ec; color: #0f172a; }
 html[data-mode="light"]:root .acc-share:not(.on) i { background: #cbd5e1; }
 .sh-tag { display: inline-block; margin-left: 4px; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 800; background: rgba(34,197,94,.18); color: #22c55e; }
+/* Espace du téléphone : version compacte */
+.dl-store { padding: 12px 14px; gap: 8px; border-radius: 16px; }
+.dl-st1 { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.dl-st1 b { font-size: 14.5px; font-weight: 800; }
+.dl-st1 span { font-size: 12.5px; opacity: .75; white-space: nowrap; }
+.dl-store .dl-sbar { height: 6px; }
+.dl-store .dl-leg { font-size: 12px; gap: 4px 12px; opacity: .8; }
+.dl-store .dl-leg b { font-weight: 700; }
+.dl-st1 b { white-space: nowrap; }

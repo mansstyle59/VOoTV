@@ -5017,8 +5017,10 @@ var qrcode = function() {
       return `<div class="ltabs pad" role="tablist"><button role="tab" class="${st.tab !== "dl" ? "on" : ""}" data-tab="list">${ICON.heart}Ma liste</button><button role="tab" class="${st.tab === "dl" ? "on" : ""}" data-tab="dl">${I_DL}Téléchargements${n ? ` <small class="${run ? "run" : ""}">${n}</small>` : ""}</button></div>`; };
     const bindTabs = () => app.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => { st.tab = b.dataset.tab; LS.set("listui", st); edit = false; draw(); window.scrollTo(0, 0); }));
     let dlT = 0;
-    const onDl = () => { if (!document.body.contains(app.querySelector(".ltabs"))) return window.removeEventListener("tvo-dl", onDl);
-      clearTimeout(dlT); dlT = setTimeout(() => { if (st.tab === "dl") { const y = window.scrollY; draw(); window.scrollTo(0, y); } else { const t = app.querySelector(".ltabs"); if (t) t.outerHTML = tabsHTML(); bindTabs(); } }, 250); };
+    const onDl = (ev) => { if (!document.body.contains(app.querySelector(".ltabs"))) return window.removeEventListener("tvo-dl", onDl);
+      const prog = ev && ev.detail === "progress";
+      if (prog) { if (st.tab === "dl") { const b = $("#dlBox"); if (b) dlPatch(b); } return; }
+      clearTimeout(dlT); dlT = setTimeout(() => { if (st.tab === "dl") { const y = window.scrollY; dlView.fresh = true; draw(); window.scrollTo(0, y); } else { const t = app.querySelector(".ltabs"); if (t) t.outerHTML = tabsHTML(); bindTabs(); } }, 250); };
     window.addEventListener("tvo-dl", onDl);
     if (DLP()) { dlPurge(); dlWatch(); }
     const drawDl = () => {
@@ -5542,7 +5544,8 @@ var qrcode = function() {
     && Capacitor.isPluginAvailable && Capacitor.isPluginAvailable("TvoDownload")) && Capacitor.Plugins.TvoDownload;
   const DL_MAX = 100, DL_KEEP = 30 * 864e5, DL_AFTER_PLAY = 48 * 36e5, DL_WARN = 7 * 864e5;
   const dlAll = () => LS.get("dl", []);
-  const dlSave = (l) => { LS.set("dl", l); window.dispatchEvent(new Event("tvo-dl")); };
+  // kind « progress » : seule l'avancée change (pas de nouveau rendu de la page) ; « change » : un téléchargement commence, finit ou disparaît
+  const dlSave = (l, kind = "change") => { LS.set("dl", l); if (kind === "change") DL_STORE = null; window.dispatchEvent(new CustomEvent("tvo-dl", { detail: kind })); };
   const dlMine = () => dlAll().filter((d) => !S.profile || !d.profile || d.profile === S.profile.id);
   const dlGet = (videoId) => dlMine().find((d) => d.videoId === videoId);
   const dlUpd = (videoId, f) => { const l = dlAll(); const d = l.find((x) => x.videoId === videoId && (!S.profile || !x.profile || x.profile === S.profile.id)); if (d) { f(d); dlSave(l); } return d; };
@@ -5607,12 +5610,13 @@ var qrcode = function() {
       const run = dlAll().filter((d) => d.state === "waiting" || d.state === "running");
       if (!run.length) { clearInterval(dlTimer); dlTimer = null; return; }
       let r; try { r = await P.status({ ids: run.map((d) => d.nid) }); } catch { return; }
-      const l = dlAll(); let ch = false;
+      const l = dlAll(); let ch = false, big = false;
       (r.items || []).forEach((it) => { const d = l.find((x) => x.nid === it.nid); if (!d) return;
         const st = it.state === "done" ? "done" : it.state === "failed" ? "failed" : it.state === "running" ? "running" : "waiting";
+        if (d.state !== st) big = true;
         if (d.state !== st || d.bytes !== it.bytes) { ch = true; d.state = st; d.bytes = it.bytes || 0; if (it.total > 0) d.total = it.total;
           if (st === "done") { d.doneAt = Date.now(); d.total = d.total || d.bytes; toast(`« ${d.name}${d.episode != null ? ` S${d.season} É${d.episode}` : ""} » est téléchargé ✓`); } } });
-      if (ch) dlSave(l);
+      if (ch) dlSave(l, big ? "change" : "progress");
     };
     dlTimer = setInterval(tick, 1500); tick();
   }
@@ -5693,6 +5697,16 @@ var qrcode = function() {
       return `<span class="dl-ring" style="--p:${pc}"><i></i></span><span><b>${d.state === "waiting" ? "En attente…" : `Téléchargement ${pc} %`}</b><small>Touche pour annuler</small></span>`; }
     return `${I_DL}<span><b>${d && d.state === "expired" ? "Télécharger à nouveau" : "Télécharger"}</b><small>${d && d.state === "expired" ? "Le téléchargement a expiré" : "Pour regarder sans connexion"}</small></span>`;
   }
+  const dlPct = (d) => d.total > 0 ? Math.round(d.bytes / d.total * 100) : 0;
+  const dlProgText = (d) => `${d.total > 0 ? dlPct(d) + " % · " : ""}${fmtBytes(d.bytes) || "0 Mo"}${d.total > 0 ? " sur " + fmtBytes(d.total) : ""}`;
+  /** Pendant un téléchargement : on met juste à jour la barre et le pourcentage (pas toute la page, ni l'espace du téléphone). */
+  function dlPatch(box) {
+    dlMine().forEach((d) => { const el = box.querySelector(`[data-dlid="${CSS.escape(d.videoId)}"]`); if (!el || d.state !== "running") return;
+      const t = el.querySelector(".dl-pt"); if (t) t.textContent = dlProgText(d);
+      const b = el.querySelector(".dl-bar i"); if (b) b.style.width = Math.max(3, dlPct(d)) + "%";
+      const r = el.querySelector(".dl-ring"); if (r) r.style.setProperty("--p", dlPct(d)); });
+  }
+  let DL_STORE = null;
   /** Page « Téléchargements » (onglet de Ma liste). */
   function dlView(box) {
     const P = DLP(); if (!box) return;
@@ -5705,17 +5719,17 @@ var qrcode = function() {
       : d.state === "expired" ? `<em class="dl-warn">Expiré</em>`
       : d.state === "failed" ? `<em class="dl-err">Échec du téléchargement</em>`
       : d.state === "waiting" ? (o.wifi ? "En attente du Wi-Fi…" : "En attente…")
-      : `${d.total > 0 ? Math.round(d.bytes / d.total * 100) + " % · " : ""}${fmtBytes(d.bytes)}${d.total > 0 ? " sur " + fmtBytes(d.total) : ""}`;
+      : `<span class="dl-pt">${dlProgText(d)}</span>`;
     const action = (d) => d.state === "done" ? `<button class="dl-act play" data-dlplay="${esc(d.videoId)}" aria-label="Lire">${ICON.play}</button>`
       : d.state === "expired" || d.state === "failed" ? `<button class="dl-act again" data-dlagain="${esc(d.videoId)}" aria-label="Télécharger à nouveau">${I_DL}</button>`
       : `<span class="dl-ring" style="--p:${d.total > 0 ? Math.round(d.bytes / d.total * 100) : 0}"><i></i></span>`;
-    const item = (d, ep) => `<div class="dl-item ${d.state}"><button class="dl-main" ${d.state === "done" ? `data-dlplay="${esc(d.videoId)}"` : `data-open="${esc(d.type)}|${esc(d.metaId)}"`}>
+    const item = (d, ep) => `<div class="dl-item ${d.state}" data-dlid="${esc(d.videoId)}"><button class="dl-main" ${d.state === "done" ? `data-dlplay="${esc(d.videoId)}"` : `data-open="${esc(d.type)}|${esc(d.metaId)}"`}>
         <span class="dl-th ${ep ? "dlw" : ""}">${(ep ? (d.backgroundPath ? dlSrc(d.backgroundPath) : d.background) : img(d)) ? `<img src="${esc(ep ? (d.backgroundPath ? dlSrc(d.backgroundPath) : d.background) : img(d))}" alt="" onerror="this.remove()">` : ""}</span>
         <span class="dl-tx"><b>${ep ? `${d.episode}. ${esc(d.epTitle || "Épisode " + d.episode)}` : esc(d.name)}</b>${ep ? `<small>Saison ${d.season}</small>` : ""}<small>${stateLine(d)}</small>
           ${d.state === "running" ? `<span class="dl-bar"><i style="width:${d.total > 0 ? Math.round(d.bytes / d.total * 100) : 3}%"></i></span>` : ""}</span></button>
         ${action(d)}<button class="dl-del" data-dldel="${esc(d.videoId)}" aria-label="Supprimer">${ICON.trash || "✕"}</button></div>`;
     box.innerHTML = `
-      <div class="dl-store" id="dlStore"><div class="dl-sh"><span class="dl-sic">${I_DL}</span><div><b>Espace du téléphone</b><small id="dlStoreT">Calcul…</small></div></div>
+      <div class="dl-store" id="dlStore"><div class="dl-st1"><b>Stockage</b><span id="dlStoreT"></span></div>
         <div class="dl-sbar"><i class="u"></i><i class="o"></i></div>
         <div class="dl-leg"><span><i class="u"></i>TVO <b id="dlU">–</b></span><span><i class="o"></i>Autres <b id="dlO">–</b></span><span><i class="f"></i>Libre <b id="dlF">–</b></span></div></div>
       ${l.length ? groups.map((g) => g.type === "series"
@@ -5737,14 +5751,18 @@ var qrcode = function() {
     const wf = $("#dlWifi"); if (wf) wf.addEventListener("change", () => { LS.set("dlopts", { ...dlOpts(), wifi: wf.checked }); dlView(box); });
     box.querySelectorAll("[data-dlq]").forEach((b) => b.addEventListener("click", () => { LS.set("dlopts", { ...dlOpts(), quality: b.dataset.dlq }); dlView(box); }));
     const sm = $("#dlSmartT"); if (sm) sm.addEventListener("change", () => LS.set("dlopts", { ...dlOpts(), smart: sm.checked }));
-    if (P) P.storage().then((s) => { const t = $("#dlStoreT"), bar = $("#dlStore"); if (!t || !s.total) return;
+    const showStore = (s) => { const t = $("#dlStoreT"), bar = $("#dlStore"); if (!t || !s || !s.total) return;
       const used = s.used || 0, other = Math.max(0, s.total - s.free - used);
       bar.querySelector(".dl-sbar .u").style.width = Math.max(used ? 1.5 : 0, used / s.total * 100) + "%"; bar.querySelector(".dl-sbar .o").style.width = other / s.total * 100 + "%";
       $("#dlU").textContent = fmtBytes(used) || "0 Mo"; $("#dlO").textContent = fmtBytes(other); $("#dlF").textContent = fmtBytes(s.free);
       // Estimation simple : film ≈ 2 Go en Standard (1080p léger), ≈ 5 Go en Supérieure ; épisode ≈ 0,8 Go
       const per = o.quality === "high" ? 5e9 : 2e9, room = Math.max(0, s.free - 2e9);
-      t.innerHTML = s.free < 4e9 ? `<em class="dl-warn">Presque plein : libère de la place pour télécharger</em>`
-        : `Place pour environ <b>${Math.floor(room / per)} films</b> ou <b>${Math.floor(room / (o.quality === "high" ? 2e9 : 8e8))} épisodes</b>`; }).catch(() => {});
+      t.innerHTML = s.free < 4e9 ? `<em class="dl-warn">Presque plein</em>`
+        : `≈ ${Math.floor(room / per)} films ou ${Math.floor(room / (o.quality === "high" ? 2e9 : 8e8))} épisodes`; };
+    // L'espace est relu seulement quand un téléchargement se termine, commence ou est supprimé (pas pendant)
+    if (DL_STORE) showStore(DL_STORE);
+    if (P && (!DL_STORE || dlView.fresh)) P.storage().then((x) => { DL_STORE = x; showStore(x); }).catch(() => {});
+    dlView.fresh = false;
   }
 
   // ------------------------------------------------------------------ icône de l'appli (iPhone) : choisie dans les réglages, sans réinstaller
