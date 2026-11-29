@@ -84,8 +84,23 @@ object Sync {
             store.importDoc(merged)
             rpc("tvo_push", buildJsonObject { put("p_id", id); put("p_doc", json.encodeToJsonElement(merged)) })
             store.lastSync = System.currentTimeMillis()
+            fetchShared(id)
             status.value = "Synchronisé à " + SimpleDateFormat("HH:mm", Locale.FRANCE).format(Date())
         }.onFailure { status.value = "Synchronisation impossible (pas de connexion ?)" }.isSuccess
+    }
+
+    @kotlinx.serialization.Serializable
+    private data class SharedResp(val addons: List<Addon> = emptyList(), val tmdbKey: String? = null)
+
+    /** Add-ons (et clé TMDB) que l'administrateur partage avec ce compte ; rien si l'accès n'est pas donné. */
+    private suspend fun fetchShared(id: String) {
+        runCatching {
+            val raw = rpc("tvo_shared_addons", buildJsonObject { put("p_id", id) }).trim()
+            val r = json.decodeFromString<SharedResp>(raw)
+            val store = Tvo.store
+            if (r.addons != store.shared.value) store.setShared(r.addons)
+            if (store.tmdbKey.value.isNullOrBlank() && !r.tmdbKey.isNullOrBlank()) store.tmdbKey.value = r.tmdbKey
+        }
     }
 
     /** Shows a 6-digit code (valid 10 min) for another device to join this space. */

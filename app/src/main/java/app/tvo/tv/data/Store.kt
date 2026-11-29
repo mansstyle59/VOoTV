@@ -121,7 +121,12 @@ class Store(ctx: Context) {
     /** Administrateur : le profil marqué admin, sinon le premier. */
     fun isAdmin(p: Profile?): Boolean = p != null && (p.admin || (profiles.value.none { it.admin } && profiles.value.firstOrNull()?.id == p.id))
     /** Add-ons autorisés pour le profil en cours (choisis par l'administrateur). */
-    fun allowed(list: List<Addon>): List<Addon> { val off = currentProfile.value?.off ?: emptyList(); return if (off.isEmpty()) list else list.filter { it.manifest.id !in off } }
+    /** Add-ons partagés par l'administrateur du compte TVO (Denis) avec ce compte de la famille. */
+    val shared = MutableStateFlow(load<List<Addon>>("shared_addons") ?: emptyList())
+    fun setShared(l: List<Addon>) { shared.value = l; save("shared_addons", l) }
+    fun allowed(list: List<Addon>): List<Addon> {
+        val all = list + shared.value.filter { s -> list.none { it.url == s.url } }
+        val off = currentProfile.value?.off ?: emptyList(); return if (off.isEmpty()) all else all.filter { it.manifest.id !in off } }
     fun setAddonForProfile(profileId: String, addonId: String, on: Boolean) {
         val list = profiles.value.map { p -> if (p.id != profileId) p else p.copy(off = if (on) p.off - addonId else (p.off + addonId).distinct(), t = now()) }
         profiles.value = list; save("profiles", list)

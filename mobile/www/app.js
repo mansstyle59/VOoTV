@@ -2387,8 +2387,13 @@ var qrcode = function() {
   // Mêmes ambiances en thème clair, avec leur version claire
   const AMBS_LIGHT = { oled: ["Blanc pur", "Blanc lumineux, halo léger"], nuit: ["Bleu ciel", "Bleu très doux"], aurore: ["Aurore pastel", "Halos pastel qui bougent doucement"], profil: ["Couleur du profil", "Le fond prend une touche de la couleur du profil"] };
   const amb = () => { const a = LS.get("amb", "oled"); return AMBS.some((x) => x[0] === a) ? a : "oled"; };
+  // Icône de l'appli choisie (iPhone) : l'accueil prend sa couleur (ex. rouge pour Noël, or pour Or)
+  const ICON_TINT = { IconTurquoise: "#14b8c4", IconNoel: "#d0102b", IconOr: "#d4a13a" };
+  const iconTint = () => ICON_TINT[LS.get("icon_theme", "")] || null;
+  const accentFor = (p) => iconTint() || (p && p.color);
   function setAmb(a) {
-    LS.set("amb", a); document.documentElement.dataset.amb = a;
+    LS.set("amb", a); document.documentElement.dataset.amb = iconTint() ? "profil" : a;
+    document.documentElement.dataset.ic = LS.get("icon_theme", "") || "";
     if (!document.getElementById("amb")) { const d = document.createElement("div"); d.id = "amb"; d.setAttribute("aria-hidden", "true");
       d.innerHTML = '<i class="g1"></i><i class="g2"></i><i class="g3"></i>' + BIMG("logo-mark.png", "wm") + ''; document.body.prepend(d); }
   }
@@ -2513,13 +2518,35 @@ var qrcode = function() {
   }, 30000);
 
   function selectProfile(p) {
-    S.profile = p; LS.set("current", p.id); applyAccent(p.color);
+    S.profile = p; LS.set("current", p.id); applyAccent(accentFor(p));
     S.lib = LS.get("lib." + p.id, []);
     S.prog = LS.get("prog." + p.id, []);
   }
   // Profils : enregistrés tout de suite sur le téléphone, puis envoyés aux autres appareils sans attendre
   const saveProfiles = () => { LS.set("profiles", S.profiles); clearTimeout(syncTimer); setTimeout(() => syncNow(), 300); };
-  const saveAddons = (user = true) => { LS.set("addons", S.addons); if (user) { LS.set("addons_t", Date.now()); changed(); } };
+  const saveAddons = (user = true) => { LS.set("addons", S.addons); if (user) { LS.set("addons_t", Date.now()); changed(); publishShared(); } };
+  // ---------- Add-ons partagés par l'administrateur (Denis) avec les comptes de la famille qu'il autorise
+  let SHARED = LS.get("shared_addons", { addons: [], tmdbKey: null });
+  const shareUrls = () => LS.get("share_urls", []);
+  /** Administrateur : publie la liste des add-ons qu'il partage (et sa clé TMDB). */
+  async function publishShared() {
+    try {
+      if (!isAccountAdmin()) return;
+      const urls = shareUrls();
+      const list = S.addons.filter((a) => urls.includes(a.url)).map((a) => ({ url: a.url, manifest: a.manifest }));
+      await rpc("tvo_admin_set_shared", { p_token: acct().token, p_addons: list, p_tmdb: LS.get("share_tmdb", true) ? LS.get("tmdb_key", null) : null });
+    } catch { /* hors ligne : réessayé au prochain changement */ }
+  }
+  /** Compte de la famille : récupère les add-ons que l'administrateur lui partage (téléphone ; la TV fait pareil). */
+  async function fetchShared() {
+    try {
+      const r = await rpc("tvo_shared_addons", { p_id: syncId() }) || { addons: [] };
+      const next = { addons: Array.isArray(r.addons) ? r.addons.filter((a) => a && a.url && a.manifest) : [], tmdbKey: r.tmdbKey || null };
+      if (JSON.stringify(next) === JSON.stringify(SHARED)) return;
+      SHARED = next; LS.set("shared_addons", SHARED); cache.clear();
+      if ($("#player").hidden && !/^#\/(sources|title)/.test(location.hash)) route();
+    } catch { /* hors ligne */ }
+  }
   const saveLib = () => { if (S.profile) { LS.set("lib." + S.profile.id, S.lib); changed(); } };
   const saveProg = () => { if (S.profile) { LS.set("prog." + S.profile.id, S.prog); changed(); } };
   let syncTimer = null;
@@ -2577,7 +2604,8 @@ var qrcode = function() {
       History: 36, Horror: 27, Mystery: 9648, Romance: 10749, "Sci-Fi": 878, Thriller: 53, War: 10752, Western: 37 },
     TV: { Action: 10759, Animation: 16, Comedy: 35, Crime: 80, Documentary: 99, Drama: 18, Family: 10751, Mystery: 9648, "Sci-Fi": 10765, War: 10768, Western: 37 },
   };
-  const tmdbKey = () => LS.get("tmdb_key", null);
+  // Clé TMDB : celle du compte, sinon celle partagée par l'administrateur
+  const tmdbKey = () => LS.get("tmdb_key", null) || (SHARED.tmdbKey || null);
   // Relais TVO (clé TMDB gardée sur le serveur) : utilisé quand il n'y a pas de clé personnelle.
   const TMDB_PROXY = "https://vfxblubjsxwseacmslnu.supabase.co/functions/v1/tvo-tmdb";
   let proxyOk = LS.get("tmdb_proxy_ok", false);
@@ -2642,7 +2670,9 @@ var qrcode = function() {
   /** Live TV n'apparaît que si un add-on de chaînes TV est installé (liste M3U, chaînes gratuites, add-on « tv »). */
   // Live TV et chaînes TV : retirés de TVO (non souhaités)
   const hasLive = () => false;
-  const myAddons = () => { const off = (S.profile && S.profile.off) || []; return cleanAddons(S.addons.filter((a) => !off.includes(a.manifest.id))); };
+  const myAddons = () => { const off = (S.profile && S.profile.off) || [];
+    const shared = (SHARED.addons || []).filter((x) => !S.addons.some((a) => a.url === x.url)).map((x) => ({ ...x, shared: true }));
+    return cleanAddons([...S.addons, ...shared].filter((a) => !off.includes(a.manifest.id))); };
   function catalogAddons() {
     if (S.profile && S.profile.kids) {
       // Profil enfant : seulement les catalogues jeunesse
@@ -3597,6 +3627,7 @@ var qrcode = function() {
             ${self && !u.email ? `<button class="acc-link" data-myemail="1">Ajouter mon e-mail</button>` : ""}
             ${admin ? "" : `<p class="acc-sub">${u.eff === "pending" ? "Autoriser pour" : "Durée d'accès"}</p>
             <div class="acc-dur">${durations.map(([d, t]) => `<button data-act="${esc(u.user)}|active|${d}">${t}</button>`).join("")}</div>
+            <button class="acc-share ${u.share_addons ? "on" : ""}" data-shareacc="${esc(u.user)}|${u.share_addons ? "0" : "1"}"><span><b>Accès à mes add-ons</b><small>${u.share_addons ? "Ce compte utilise les add-ons et sources que tu partages" : "Donner à ce compte les add-ons que tu partages"}</small></span><i></i></button>
             <div class="acc-links">
               ${u.email ? `<button class="acc-link" data-mail="${esc(u.user)}">Envoyer un mail</button>` : ""}
               ${u.status === "disabled" ? `<button class="acc-link" data-act="${esc(u.user)}|active|">Réactiver</button>` : u.eff !== "pending" ? `<button class="acc-link" data-act="${esc(u.user)}|disabled|">Désactiver</button>` : ""}
@@ -3625,6 +3656,14 @@ var qrcode = function() {
           { label: "Ouvrir dans Gmail", icon: ICON.doc, run: () => window.open(gm, "_blank") },
           { label: "Ouvrir dans l'appli Mail", icon: ICON.doc, run: () => { location.href = `mailto:${ml.to}?subject=${enc(ml.subject)}&body=${enc(ml.body)}`; } },
         ]); return; }
+      const sh = e.target.closest("[data-shareacc]");
+      if (sh) { const [u, on] = sh.dataset.shareacc.split("|");
+        try { await rpc("tvo_admin_share", { p_token: acct().token, p_user: u, p_on: on === "1" }); if (on === "1") publishShared();
+          toast(on === "1" ? `${u} a maintenant accès à tes add-ons ✓` : `Accès aux add-ons retiré pour ${u}`);
+          const keep = [...$("#acL").querySelectorAll("details[open] .acc-av")].map((x) => x.closest("details").querySelector("b").firstChild.textContent);
+          await load(); $("#acL").querySelectorAll("details").forEach((d2) => { if (keep.includes(d2.querySelector("b").firstChild.textContent)) d2.open = true; });
+          if (!shareUrls().length) toast("Pense à choisir les add-ons à partager : Réglages › Add-ons › « Famille »", 5000);
+        } catch (err) { toast(err.message, 4000); } return; }
       const a = e.target.closest("[data-act]"), d = e.target.closest("[data-del]");
       try {
         if (a) { const [u, st, days] = a.dataset.act.split("|");
@@ -3822,7 +3861,7 @@ var qrcode = function() {
       lib[p.id] = m;
       const pm = {}; LS.get("prog." + p.id, []).forEach((x) => (pm[x.videoId] = x)); prog[p.id] = pm;
     });
-    return { v: 1, profiles, addons: S.addons, addonsT: LS.get("addons_t", 0), lib, prog, tmdbKey: tmdbKey(), tmdbT: LS.get("tmdb_t", 0), home: homeLayout(), bad: badMap(), qpref: LS.get("qpref", { v: "all", t: 0 }), porder: LS.get("porder", null), porderT: LS.get("porder_t", 0), fanartKey: fanartKey(), fanartT: LS.get("fanart_t", 0) };
+    return { v: 1, profiles, addons: S.addons, addonsT: LS.get("addons_t", 0), lib, prog, tmdbKey: LS.get("tmdb_key", null), tmdbT: LS.get("tmdb_t", 0), home: homeLayout(), bad: badMap(), qpref: LS.get("qpref", { v: "all", t: 0 }), porder: LS.get("porder", null), porderT: LS.get("porder_t", 0), fanartKey: fanartKey(), fanartT: LS.get("fanart_t", 0) };
   }
   function mergeDocs(a, b) {
     const mm = (x = {}, y = {}, t) => { const o = { ...x }; Object.entries(y).forEach(([k, v]) => { if (!o[k] || t(v) > t(o[k])) o[k] = v; }); return o; };
@@ -5929,8 +5968,11 @@ var qrcode = function() {
           ${a.manifest.description ? `<div class="small muted">${esc(a.manifest.description)}</div>` : ""}</div></div>
           ${isAdmin(p) && S.profiles.length === 1 ? `<div class="ptog"><span class="small muted">Add-on</span><button class="chip ${((p.off || []).includes(a.manifest.id)) ? "" : "on"}" data-pa="${i}|${esc(p.id)}">${(p.off || []).includes(a.manifest.id) ? "Désactivé" : "Activé"}</button></div>` : ""}
           ${isAdmin(p) && S.profiles.length > 1 ? `<div class="ptog"><span class="small muted">Activé pour</span>${S.profiles.map((pp) => `<button class="chip ${((pp.off || []).includes(a.manifest.id)) ? "" : "on"}" data-pa="${i}|${esc(pp.id)}">${esc(pp.name)}</button>`).join("")}</div>` : ""}
+          ${isAdmin(p) && isAccountAdmin() && /^https?:/.test(a.url) ? `<div class="ptog"><span class="small muted">Famille</span><button class="chip ${shareUrls().includes(a.url) ? "on" : ""}" data-share="${i}">${shareUrls().includes(a.url) ? "✓ Partagé avec les comptes autorisés" : "Non partagé"}</button></div>` : ""}
           ${!isAdmin(p) ? "" : `<div class="actions">${i > 0 ? `<button class="btn" data-up="${i}">${ICON.up} Monter</button>` : ""}${a.manifest.configurable && /^https?:/.test(a.url) ? `<a class="btn" href="${esc(a.url)}/configure" target="_blank" rel="noopener">Configurer</a>` : ""}${/^https?:/.test(a.url) ? `<button class="btn" data-rf="${i}">Actualiser</button>` : ""}<button class="btn danger" data-rm="${i}">${ICON.trash} Retirer</button></div>`}</div>`;
       }).join("")).join("")}
+        ${(SHARED.addons || []).length ? `<div class="small" style="color:var(--cyan);font-weight:700;margin-top:6px">Partagés par l'administrateur</div>${SHARED.addons.map((x) => `<div class="card addon shared-ad"><div class="top">${x.manifest.logo ? `<img src="${esc(x.manifest.logo)}" alt="" onerror="this.remove()">` : ""}<div style="min-width:0"><b>${esc(x.manifest.name)}</b> <span class="sh-tag">Partagé</span><div class="small muted">Ajouté par l'administrateur du compte TVO, toujours à jour.</div></div></div></div>`).join("")}` : ""}
+        ${isAccountAdmin() && isAdmin(p) && S.addons.length ? `<div class="card small muted">« Famille » : les add-ons partagés sont donnés aux comptes à qui tu ouvres l'accès dans Gestion des comptes (téléphone et télé). Attention : si l'adresse d'un add-on contient ta clé AllDebrid, ces comptes utilisent ton abonnement.</div>` : ""}
         ${isAdmin(p) ? `<button class="btn accent block" id="addA">${ICON.plus} Ajouter un add-on</button>` : `<div class="card small muted">Seul le profil principal peut ajouter, retirer ou activer des add-ons pour chaque profil.</div>`}</div>
       <h2 class="section-title section"><span>Page d'accueil</span></h2>
       <p class="pad small muted" style="margin-top:-4px">Choisis les rangées affichées et leur ordre. Chaque catalogue d'add-on peut devenir une rangée.</p>
@@ -5944,6 +5986,7 @@ var qrcode = function() {
         ${[["glass", "Liquid Glass", "Effet verre, transparences"], ["classic", "Classique", "Surfaces pleines, sobres"]].map(([k, l, d]) => `<button class="ap-t t-${k === "glass" ? "glass" : "classic"} ${theme() === k ? "on" : ""}" data-theme="${k}">
           <span class="ap-prev th-${k}"><i class="h1"></i><i class="h2"></i><span class="mk"><u></u><u></u><u></u></span><span class="bar"></span></span><em class="ck">✓</em><b>${l}</b><small>${d}</small></button>`).join("")}</div>
       <div class="ap-l">Ambiance <small>${document.documentElement.dataset.mode === "light" ? "thème clair" : "thème sombre"} · suit la couleur du profil</small></div>
+      ${iconTint() ? `<p class="small muted mode-note">Les couleurs suivent l'icône de l'appli choisie plus bas. Pour utiliser une ambiance, reprends l'icône « Classique ».</p>` : ""}
       <div class="amb-pick ap-pick" id="ambPick">${AMBS.map(([k, l, d]) => (document.documentElement.dataset.mode === "light" ? [k, ...AMBS_LIGHT[k]] : [k, l, d])).map(([k, l, d]) => `<button class="ap-t amb-t amb-${k} ${amb() === k ? "on" : ""}" data-amb="${k}"><span class="ap-prev am-${k}"><i class="h1"></i><i class="h2"></i><i class="h3"></i><span class="mk"><u></u><u></u><u></u></span></span><em class="ck">✓</em><b>${l}</b><small>${d}</small></button>`).join("")}</div></div>
       ${APPICON() ? `<h2 class="section-title section"><span>Icône de l'appli</span></h2>
       <div class="list">${SHELL < ICONS_SINCE ? `<div class="card ntc-old"><b>Ton appli installée est ancienne (1.0.${SHELL})</b><div class="small">Elle contient encore les anciennes icônes. Installe le dernier fichier TVO-iOS.ipa avec ESign, par-dessus l'appli, pour avoir les nouvelles.</div></div>` : ""}<div class="card small muted">Change l'icône de TVO sur l'écran d'accueil, sans réinstaller.</div><div class="aicons" id="aicons">${APP_ICONS.map(iconTile).join("")}</div></div>` : ""}
@@ -6055,7 +6098,9 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
           $("#aicons").querySelectorAll("[data-icon]").forEach((b) => b.classList.toggle("on", (b.dataset.icon || null) === cur)); };
         mark();
         $("#aicons").addEventListener("click", async (e) => { const b = e.target.closest("[data-icon]"); if (!b) return;
-          try { if (b.dataset.icon) await APPICON().change({ name: b.dataset.icon, suppressNotification: false }); else await APPICON().reset({ suppressNotification: false }); mark(); }
+          try { if (b.dataset.icon) await APPICON().change({ name: b.dataset.icon, suppressNotification: false }); else await APPICON().reset({ suppressNotification: false }); mark();
+            LS.set("icon_theme", b.dataset.icon || ""); setAmb(amb()); applyAccent(accentFor(S.profile));
+            if (iconTint()) toast("Les couleurs de TVO suivent maintenant l'icône ✓", 3000); }
           catch (err) { toast("Cette icône arrivera avec la prochaine installation de l'appli.", 4500); } });
       }
       const dc = $("#dlCopy"); if (dc) dc.addEventListener("click", async () => { try { await navigator.clipboard.writeText("7971420"); toast("Code copié ✓"); } catch { toast("Code : 7971420"); } });
@@ -6153,6 +6198,11 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
         const off = new Set(pp.off || []); off.has(a.manifest.id) ? off.delete(a.manifest.id) : off.add(a.manifest.id);
         pp.off = [...off]; pp.t = Date.now(); if (S.profile.id === pp.id) S.profile.off = pp.off;
         saveProfiles(); cache.clear(); draw();
+      }));
+      app.querySelectorAll("[data-share]").forEach((b) => b.addEventListener("click", async () => {
+        const a = S.addons[Number(b.dataset.share)]; if (!a) return;
+        const l = shareUrls(); LS.set("share_urls", l.includes(a.url) ? l.filter((u) => u !== a.url) : [...l, a.url]);
+        await publishShared(); toast(l.includes(a.url) ? "Add-on retiré du partage" : "Add-on partagé avec les comptes autorisés ✓"); draw();
       }));
       app.querySelectorAll("[data-up]").forEach((b) => b.addEventListener("click", () => {
         const i = Number(b.dataset.up); const [x] = S.addons.splice(i, 1); S.addons.splice(i - 1, 0, x); saveAddons(); draw();
@@ -6915,7 +6965,7 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
   let introDone = false;
   function route() {
     if (!$("#player").hidden) closePlayer();
-    applyAccent(S.profile && S.profile.color);
+    applyAccent(accentFor(S.profile));
     const parts = location.hash.replace(/^#\/?/, "").split("/").map(decodeURIComponent);
     const isHome = (parts[0] || "home") === "home";
     app.classList.toggle("is-home", isHome);
@@ -7019,6 +7069,12 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
     }, 450);
     setTimeout(adExpiryAlert, 3500);
   })();
+  // Icône déjà choisie avant cette version : on retrouve son nom pour adapter les couleurs
+  setTimeout(async () => { try { if (!APPICON()) return; const cur = (await APPICON().getName()).value || "";
+    if (cur !== LS.get("icon_theme", "")) { LS.set("icon_theme", cur); setAmb(amb()); applyAccent(accentFor(S.profile)); } } catch { /* */ } }, 1500);
+  // Add-ons partagés par l'administrateur : à l'ouverture, puis au plus toutes les 10 min au retour dans l'appli
+  setTimeout(fetchShared, 2500);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - (fetchShared.t || 0) > 6e5) { fetchShared.t = Date.now(); fetchShared(); } });
   // Plus de connexion : on propose les téléchargements (comme Netflix)
   window.addEventListener("offline", () => { if (DLP() && dlMine().some((d) => d.state === "done")) toast("Pas de connexion · tes téléchargements sont dans Ma liste › Téléchargements", 5000); });
   // Téléchargements : suivi, expiration et téléchargements intelligents à l'ouverture et au retour dans l'appli
