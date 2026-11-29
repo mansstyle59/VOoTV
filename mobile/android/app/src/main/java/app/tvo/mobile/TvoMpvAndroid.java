@@ -74,7 +74,7 @@ public class TvoMpvAndroid extends Plugin {
             DefaultRenderersFactory rf = new DefaultRenderersFactory(act)
                 .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER)
                 .setEnableDecoderFallback(true);
-            player = new ExoPlayer.Builder(act, rf).setMediaSourceFactory(new DefaultMediaSourceFactory(http)).build();
+            player = new ExoPlayer.Builder(act, rf).setMediaSourceFactory(new DefaultMediaSourceFactory(new androidx.media3.datasource.DefaultDataSource.Factory(act, http))).build();
             player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
                 .setPreferredAudioLanguages("fr", "fre", "fra")
                 .setPreferredTextLanguage("fr").setSelectUndeterminedTextLanguage(false)

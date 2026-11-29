@@ -4287,7 +4287,8 @@ var qrcode = function() {
         <span class="brandmark" aria-hidden="true"></span>
         <button class="icon-btn round" data-go="#/discover" aria-label="Rechercher">${ICON.search}</button>
         <button class="icon-btn round" data-go="#/settings" aria-label="Réglages">${ICON.settings}</button></header>`)
-      + `<div id="upd"></div><div id="hero"></div><div id="rows"></div>`;
+      + `<div id="upd"></div>${!navigator.onLine && DLP() ? `<div class="pad"><button class="off-bn" id="offBn">${I_DL}<span><b>Pas de connexion Internet</b><small>Regarde tes films et séries téléchargés</small></span><i>›</i></button></div>` : ""}<div id="hero"></div><div id="rows"></div>`;
+    const ob = $("#offBn"); if (ob) ob.addEventListener("click", () => { LS.set("listui", { ...LS.get("listui", {}), tab: "dl" }); go("#/list"); });
     const rowsEl = $("#rows");
 
     const hidden = type ? [] : homeLayout().hidden;
@@ -4954,7 +4955,21 @@ var qrcode = function() {
       return `<div class="lcell">${portraitHTML(x).replace(/(<span class="pimg[^"]*">)/, (m0) => m0 + extra).replace(/<\/button>\s*$/, `<span class="lago">${esc(ago(x.addedAt))}</span></button>`)}
         ${edit ? `<button class="ldel" data-del="${esc(x.id)}" aria-label="Retirer ${esc(x.name)} de Ma liste">✕</button>` : ""}</div>`;
     };
+    // Onglets « Ma liste » / « Téléchargements » (téléchargements : appli téléphone seulement)
+    const tabsHTML = () => { if (!DLP()) return ""; const n = dlMine().filter((d) => d.state !== "expired").length, run = dlMine().filter((d) => d.state === "running" || d.state === "waiting").length;
+      return `<div class="ltabs pad" role="tablist"><button role="tab" class="${st.tab !== "dl" ? "on" : ""}" data-tab="list">${ICON.heart}Ma liste</button><button role="tab" class="${st.tab === "dl" ? "on" : ""}" data-tab="dl">${I_DL}Téléchargements${n ? ` <small class="${run ? "run" : ""}">${n}</small>` : ""}</button></div>`; };
+    const bindTabs = () => app.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => { st.tab = b.dataset.tab; LS.set("listui", st); edit = false; draw(); window.scrollTo(0, 0); }));
+    let dlT = 0;
+    const onDl = () => { if (!document.body.contains(app.querySelector(".ltabs"))) return window.removeEventListener("tvo-dl", onDl);
+      clearTimeout(dlT); dlT = setTimeout(() => { if (st.tab === "dl") { const y = window.scrollY; draw(); window.scrollTo(0, y); } else { const t = app.querySelector(".ltabs"); if (t) t.outerHTML = tabsHTML(); bindTabs(); } }, 250); };
+    window.addEventListener("tvo-dl", onDl);
+    if (DLP()) { dlPurge(); dlWatch(); }
+    const drawDl = () => {
+      app.innerHTML = topBar("") + `<div class="lhead pad"><div><h1 class="page-title">Ma liste</h1><span class="small muted">Téléchargements sur ce téléphone</span></div></div>${tabsHTML()}<div id="dlBox"></div>`;
+      bindTabs(); dlView($("#dlBox"));
+    };
     const draw = () => {
+      if (DLP() && st.tab === "dl") return drawDl();
       let l = [...S.lib];
       if (st.f === "movie" || st.f === "series") l = l.filter((x) => x.type === st.f);
       if (st.f === "todo") l = l.filter((x) => !seenItem(x));
@@ -4976,7 +4991,7 @@ var qrcode = function() {
       const sum = [`${n("movie")} film${n("movie") > 1 ? "s" : ""}`, `${n("series")} série${n("series") > 1 ? "s" : ""}`, n("seen") ? `${n("seen")} vu${n("seen") > 1 ? "s" : ""}` : ""].filter(Boolean).join(" · ");
       app.innerHTML = topBar("") + (S.lib.length ? `
         <div class="lhead pad"><div><h1 class="page-title">Ma liste</h1><span class="small muted">${sum}</span></div>
-          <button class="lbtn ${edit ? "on" : ""}" id="lEdit">${edit ? "Terminé" : "Modifier"}</button></div>
+          <button class="lbtn ${edit ? "on" : ""}" id="lEdit">${edit ? "Terminé" : "Modifier"}</button></div>${tabsHTML()}
         ${hero ? `<div class="lhero" data-open="${esc(hero.type)}|${esc(hero.id)}">${hero.background || hero.poster ? `<img src="${esc(hero.background || hero.poster)}" alt="" onerror="this.remove()">` : ""}<span class="lh-shade"></span>
           <div class="lh-txt"><small>Dernier ajout</small><b>${esc(hero.name)}</b>
             <div class="lh-act"><button class="btn primary sm" data-open="${esc(hero.type)}|${esc(hero.id)}">${ICON.play} Voir</button>${pool.length > 1 ? `<button class="btn sm lh-rand" id="lRand">🎲 Au hasard</button>` : ""}</div></div></div>` : ""}
@@ -4987,7 +5002,8 @@ var qrcode = function() {
           <div class="lseg" role="group" aria-label="Trier"><button class="${st.sort !== "az" ? "on" : ""}" data-sort="recent">Récents</button><button class="${st.sort === "az" ? "on" : ""}" data-sort="az">A → Z</button></div></div>
         ${l.length ? `<div class="grid lgrid ${edit ? "editing" : ""}">${l.map(card).join("")}</div>`
           : `<div class="empty"><h2>Rien ici</h2>Aucun titre dans ce filtre.</div>`}`
-        : `<h1 class="page-title">Ma liste</h1><div class="empty lempty"><span class="lempty-ic">${ICON.heart}</span><h2>Ta liste est vide</h2><p>Ouvre un film ou une série et appuie sur « Ma liste » pour le retrouver ici.</p><a class="btn primary" href="#/home">Découvrir des titres</a></div>`);
+        : `<h1 class="page-title">Ma liste</h1>${tabsHTML()}<div class="empty lempty"><span class="lempty-ic">${ICON.heart}</span><h2>Ta liste est vide</h2><p>Ouvre un film ou une série et appuie sur « Ma liste » pour le retrouver ici.</p><a class="btn primary" href="#/home">Découvrir des titres</a></div>`);
+      bindTabs();
       app.querySelectorAll("[data-f]").forEach((b) => b.addEventListener("click", () => { st.f = b.dataset.f; LS.set("listui", st); draw(); }));
       app.querySelectorAll("[data-sort]").forEach((b) => b.addEventListener("click", () => { st.sort = b.dataset.sort; LS.set("listui", st); draw(); }));
       const qi = $("#lQ"); if (qi) qi.addEventListener("input", () => { q = qi.value.trim(); const pos = qi.selectionStart; draw(); const n2 = $("#lQ"); if (n2) { n2.focus(); try { n2.setSelectionRange(pos, pos); } catch {} } });
@@ -5173,6 +5189,7 @@ var qrcode = function() {
           <button class="nv-rb nv-white" id="more" aria-label="Plus d'options"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="12" cy="19" r="2.2"/></svg></button>
         </div>
         ${started ? `<div class="nv-prog"><i style="width:${Math.round(fraction(prog) * 100)}%"></i></div>` : ""}
+        ${m.type === "movie" && DLP() ? `<button class="nv-dl" id="dlBtn">${dlBtnInner(resumeTarget(m).vid)}</button>` : ""}
         <div class="nv-facts">${year ? `<b>${esc(year)}</b>` : ""}${series && x.seasons ? `<b>${x.seasons} saison${x.seasons > 1 ? "s" : ""}</b>` : m.runtime ? `<b>${esc(fmtRuntime(m.runtime))}</b>` : ""}${x.cert ? `<span class="nv-cert">${esc(x.cert)}</span>` : ""}</div>
         ${x.tmdb || m.imdbRating ? `<div class="nv-rates">${m.imdbRating ? `<span class="nv-r imdb"><i>IMDb</i>${esc(m.imdbRating)}</span>` : ""}${x.tmdb ? `<span class="nv-r tmdb"><i>TMDB</i>${x.tmdb}</span>` : ""}</div>` : ""}
         ${directors.length ? `<p class="nv-line"><span>${dirLabel} :</span> ${esc(directors.slice(0, 2).join(", "))}</p>` : ""}
@@ -5208,13 +5225,21 @@ var qrcode = function() {
               <span class="pl">${ICON.play}</span>${p ? `<span class="bar"><i style="width:${Math.round(fraction(p) * 100)}%"></i></span>` : ""}</span>
             <span class="tx"><b>${e.episode ?? "?"}. ${esc(e.title || "Épisode " + (e.episode ?? ""))}</b>
               <small>${p && finished(p) ? "Vu · " : ""}${e.released ? new Date(e.released).toLocaleDateString("fr-FR") : ""}</small>
-              ${e.overview ? `<span class="ov">${esc(e.overview)}</span>` : ""}</span></button>`;
+              ${e.overview ? `<span class="ov">${esc(e.overview)}</span>` : ""}</span>${DLP() ? `<span class="ep-dl" role="button" aria-label="Télécharger l'épisode" data-dlep="${esc(e.id)}">${dlBadge(e.id)}</span>` : ""}</button>`;
         }).join("")}</div>`;
       box.querySelectorAll("[data-s]").forEach((b) => b.addEventListener("click", () => { season = Number(b.dataset.s); drawEps(); }));
       box.querySelectorAll("[data-v]").forEach((b) => b.addEventListener("click", () => go(`#/sources/${enc(m.type)}/${enc(m.id)}/${enc(b.dataset.v)}`)));
+      box.querySelectorAll("[data-dlep]").forEach((b) => b.addEventListener("click", (e) => { e.stopPropagation(); e.preventDefault(); dlChoose(m, b.dataset.dlep); }));
       const on = box.querySelector(".snum .on"); if (on) on.scrollIntoView({ inline: "center", block: "nearest" });
     };
     drawEps();
+    const dlb = $("#dlBtn"); if (dlb) dlb.addEventListener("click", () => dlChoose(m, resumeTarget(m).vid));
+    const dlRefresh = () => {
+      if (!document.body.contains(app.querySelector(".nv-body"))) return window.removeEventListener("tvo-dl", dlRefresh);
+      const b = $("#dlBtn"); if (b) b.innerHTML = dlBtnInner(resumeTarget(m).vid);
+      app.querySelectorAll("[data-dlep]").forEach((x) => { x.innerHTML = dlBadge(x.dataset.dlep); });
+    };
+    window.addEventListener("tvo-dl", dlRefresh);
 
     // Vidéos (bandes-annonces, teasers, extraits…) en français, avec un sélecteur de type
     if (m.tmdbId && tmdbOn()) tget(`/${m.tmdbKind}/${m.tmdbId}/videos`, { language: "fr-FR", include_video_language: "fr" }).then((r) => {
@@ -5345,6 +5370,10 @@ var qrcode = function() {
     $("#info").innerHTML = m ? `<div class="src-hero">${m.background || m.poster ? `<img class="sh-bg" src="${esc(m.background || m.poster)}" alt="" onerror="this.remove()">` : ""}
         ${m.poster ? `<img class="sh-po" src="${esc(m.poster)}" alt="" onerror="this.remove()">` : ""}
         <div class="sh-t"><b>${esc(m.name)}</b>${v && v.season != null ? `<span class="sh-ep">Saison ${v.season} · Épisode ${v.episode}</span>${v.title ? `<span class="sh-sub">${esc(v.title)}</span>` : ""}` : `<span class="sh-sub">${[m.releaseInfo, typeLabel(m.type, false)].filter(Boolean).map(esc).join(" · ")}</span>`}</div></div>` : "";
+    // Mode « choisir la source à télécharger » (bouton Télécharger d'une fiche ou d'un épisode)
+    const dlMode = !!DLP() && sessionStorage.getItem("tvo.dlmode") === videoId;
+    if (!dlMode) sessionStorage.removeItem("tvo.dlmode");
+    if (dlMode) $("#info").insertAdjacentHTML("afterend", `<div class="pad"><div class="dl-mode">${I_DL}<span><b>Choisis la source à télécharger</b><small>${dlOpts().wifi ? "Le téléchargement se fera en Wi-Fi" : "Le téléchargement commence tout de suite"} · les sources grisées ne se téléchargent pas</small></span></div></div>`);
     const found = []; let done = 0;
     const test = new Map(); // url -> { ms, ok }
     const openQ = new Set();
@@ -5390,7 +5419,7 @@ var qrcode = function() {
       if (/atmos/i.test(t)) o.push("Atmos"); else if (/\b(dts-?hd|truehd)\b/i.test(t)) o.push(/truehd/i.test(t) ? "TrueHD" : "DTS-HD"); else if (/5\.1|ddp|eac3|e-ac-3/i.test(t)) o.push("5.1");
       return o; };
     const row = (s, best) => { const q = s.quality || 0, l = lang(s);
-      return `<button class="card source src2 ${best ? "is-best" : ""}" data-k="${esc(s._k)}">
+      return `<button class="card source src2 ${best ? "is-best" : ""} ${dlMode && !dlOk(s) ? "no-dl" : ""}" data-k="${esc(s._k)}">
         <span class="s2-q q${q}"><b>${q ? qLabel(q) : "SD"}</b>${size(s) ? `<small>${size(s)}</small>` : ""}</span>
         <span class="s2-main"><span class="name">${esc(fileLine(s).replace(/(?<=\w)[._](?=\w)/g, " ").slice(0, 110))}</span>
           <span class="s2-chips">${l ? `<span class="s2-l l-${l.toLowerCase()}">${l}</span>` : ""}${techs(s).map((x) => `<span class="s2-c">${esc(x)}</span>`).join("")}${badge(s)}${best ? `<span class="s2-from">${esc(s.addonName)}</span>` : ""}</span></span>
@@ -5426,8 +5455,18 @@ var qrcode = function() {
           reportSource(s); toast("Source signalée : elle est retirée de la liste."); draw(st.total); });
         b.appendChild(f);
       });
+      // Téléchargement (téléphone) : icône sur chaque source qui peut être téléchargée
+      const canDl = DLP() && m && (m.type === "movie" || m.type === "series");
+      if (canDl) $("#list").querySelectorAll("button.source[data-k]").forEach((b) => {
+        const s = playable.find((x) => x._k === b.dataset.k); if (!dlOk(s)) return;
+        const f = document.createElement("span"); f.className = "sdl"; f.setAttribute("role", "button"); f.setAttribute("aria-label", "Télécharger cette source"); f.innerHTML = I_DL;
+        f.addEventListener("click", (e) => { e.stopPropagation(); e.preventDefault(); dlStart(m, v, s, videoId); });
+        b.appendChild(f);
+      });
       SRC_QUEUE = { list: playable, m, videoId };
-      $("#list").querySelectorAll("[data-k]").forEach((b) => b.addEventListener("click", () => { const s = playable.find((x) => x._k === b.dataset.k); if (s) playStream(m, s, videoId); }));
+      $("#list").querySelectorAll("[data-k]").forEach((b) => b.addEventListener("click", () => { const s = playable.find((x) => x._k === b.dataset.k); if (!s) return;
+        if (dlMode) { if (!dlOk(s)) return toast("Cette source ne peut pas être téléchargée. Choisis-en une autre."); sessionStorage.removeItem("tvo.dlmode"); dlStart(m, v, s, videoId); history.back(); return; }
+        playStream(m, s, videoId); }));
     };
     let k = 0;
     const st = streams(type, videoId, (items) => {
@@ -5436,6 +5475,200 @@ var qrcode = function() {
       done++; schedule(); pump();
     });
     draw(st.total);
+  }
+
+  // ------------------------------------------------------------------ téléchargements hors connexion (téléphone uniquement, comme Netflix)
+  // Règles reprises de Netflix : 100 téléchargements maximum par appareil ; un téléchargement reste 30 jours,
+  // et 48 h après la première lecture ; avertissement quand il reste moins de 7 jours ; Wi-Fi uniquement par défaut ;
+  // « Téléchargements intelligents » pour les séries : l'épisode vu est supprimé et le suivant est téléchargé.
+  const DLP = () => !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform() && /^(ios|android)$/.test(Capacitor.getPlatform())
+    && Capacitor.isPluginAvailable && Capacitor.isPluginAvailable("TvoDownload")) && Capacitor.Plugins.TvoDownload;
+  const DL_MAX = 100, DL_KEEP = 30 * 864e5, DL_AFTER_PLAY = 48 * 36e5, DL_WARN = 7 * 864e5;
+  const dlAll = () => LS.get("dl", []);
+  const dlSave = (l) => { LS.set("dl", l); window.dispatchEvent(new Event("tvo-dl")); };
+  const dlMine = () => dlAll().filter((d) => !S.profile || !d.profile || d.profile === S.profile.id);
+  const dlGet = (videoId) => dlMine().find((d) => d.videoId === videoId);
+  const dlUpd = (videoId, f) => { const l = dlAll(); const d = l.find((x) => x.videoId === videoId && (!S.profile || !x.profile || x.profile === S.profile.id)); if (d) { f(d); dlSave(l); } return d; };
+  const dlOpts = () => ({ wifi: true, smart: true, ...LS.get("dlopts", {}) });
+  const dlSrc = (p) => (p ? (Capacitor.convertFileSrc ? Capacitor.convertFileSrc(p) : "file://" + p) : "");
+  const dlExpiry = (d) => { if (d.state !== "done") return 0; let e = (d.doneAt || Date.now()) + DL_KEEP; if (d.firstPlay) e = Math.min(e, d.firstPlay + DL_AFTER_PLAY); return e; };
+  const dlLeftLabel = (d) => { const left = dlExpiry(d) - Date.now(); if (!left || left > DL_WARN) return "";
+    return left < 36e5 ? "Expire dans moins d'1 h" : left < 864e5 ? `Expire dans ${Math.floor(left / 36e5)} h` : `Expire dans ${Math.ceil(left / 864e5)} j`; };
+  const fmtBytes = (b) => !(b > 0) ? "" : b >= 1e9 ? (b / 1e9).toFixed(1).replace(".", ",") + " Go" : Math.max(1, Math.round(b / 1e6)) + " Mo";
+  /** Source téléchargeable : un vrai fichier vidéo en http(s) (pas un flux découpé HLS/DASH, pas un torrent, pas une chaîne en direct). */
+  const dlOk = (s) => !!(s && s.url && /^https?:/i.test(s.url) && !/\.m3u8(\?|$)|\.mpd(\?|$)|\/manifest|\/hls\//i.test(s.url));
+  const dlActive = () => dlMine().filter((d) => d.state !== "expired" && d.state !== "failed");
+  const dlFile = (videoId) => String(videoId).replace(/[^\w.-]/g, "_");
+  let dlTimer = null;
+
+  async function dlStart(m, v, s, videoId, quiet) {
+    const P = DLP(); if (!P) return toast("Les téléchargements se font dans l'appli TVO sur téléphone.");
+    if (!dlOk(s)) return toast("Cette source ne peut pas être téléchargée. Choisis-en une autre.");
+    const cur = dlGet(videoId);
+    if (cur && (cur.state === "done" || cur.state === "running" || cur.state === "waiting")) return quiet || toast(cur.state === "done" ? "Déjà téléchargé ✓" : "Téléchargement déjà en cours");
+    if (dlAll().filter((d) => d.state !== "expired" && d.state !== "failed").length >= DL_MAX)
+      return quiet || alert(`Tu as atteint la limite de ${DL_MAX} téléchargements sur cet appareil. Supprime des téléchargements pour en ajouter d'autres.`);
+    if (cur) await dlDelete(cur, true);
+    const ext = ((s.url.split("?")[0].match(/\.(mkv|mp4|m4v|mov|avi|webm|ts)$/i) || [])[1] || "mp4").toLowerCase();
+    const base = dlFile(videoId);
+    const title = m.type === "series" && v ? `${m.name} · S${v.season} É${v.episode}` : m.name;
+    let r;
+    try { r = await P.start({ url: s.url, headers: s.headers || {}, file: `${base}.${ext}`, title, wifiOnly: dlOpts().wifi }); }
+    catch (e) { return toast("Téléchargement impossible : " + (e.message || e), 4000); }
+    const sz = (`${s.name} ${s.title}`.match(/(\d+(?:[.,]\d+)?)\s?(GB|Go|MB|Mo)\b/i) || []);
+    const d = { videoId, metaId: m.id, type: m.type, name: m.name, poster: m.poster || "", background: m.background || "",
+      season: v && v.season != null ? v.season : null, episode: v && v.episode != null ? v.episode : null, epTitle: v ? v.title || "" : "",
+      nid: r.nid, path: r.path, state: "waiting", bytes: 0, total: 0, addedAt: Date.now(), profile: S.profile ? S.profile.id : null,
+      src: { addon: s.addonName || "", quality: s.quality || 0, lang: srcLang(s) || "", size: sz[1] ? sz[1].replace(",", ".") + " " + (/g/i.test(sz[2]) ? "Go" : "Mo") : "" } };
+    dlSave([d, ...dlAll().filter((x) => !(x.videoId === videoId && x.profile === d.profile))]);
+    // Affiche et image de fond gardées sur le téléphone, pour la page Téléchargements hors connexion
+    [["poster", "_p"], ["background", "_b"]].forEach(([k, sfx]) => { if (d[k] && /^https?:/.test(d[k])) P.fetchSmall({ url: d[k], file: base + sfx + ".jpg" })
+      .then((x) => dlUpd(videoId, (y) => { y[k + "Path"] = x.path; })).catch(() => {}); });
+    if (!quiet) toast(dlOpts().wifi ? "Téléchargement lancé (en Wi-Fi) · Ma liste › Téléchargements" : "Téléchargement lancé · Ma liste › Téléchargements", 3500);
+    dlWatch();
+  }
+  async function dlDelete(d, silent) {
+    const P = DLP();
+    if (P) {
+      if (d.state !== "done" && d.nid) await P.cancel({ nid: d.nid }).catch(() => {});
+      for (const p of [d.path, d.posterPath, d.backgroundPath]) if (p) await P.remove({ path: p }).catch(() => {});
+    }
+    dlSave(dlAll().filter((x) => !(x.videoId === d.videoId && x.profile === d.profile)));
+    if (!silent) toast("Téléchargement supprimé");
+  }
+  /** Suivi de l'avancement (toutes les 1,5 s tant qu'un téléchargement est en cours). */
+  function dlWatch() {
+    const P = DLP(); if (!P || dlTimer) return;
+    const tick = async () => {
+      const run = dlAll().filter((d) => d.state === "waiting" || d.state === "running");
+      if (!run.length) { clearInterval(dlTimer); dlTimer = null; return; }
+      let r; try { r = await P.status({ ids: run.map((d) => d.nid) }); } catch { return; }
+      const l = dlAll(); let ch = false;
+      (r.items || []).forEach((it) => { const d = l.find((x) => x.nid === it.nid); if (!d) return;
+        const st = it.state === "done" ? "done" : it.state === "failed" ? "failed" : it.state === "running" ? "running" : "waiting";
+        if (d.state !== st || d.bytes !== it.bytes) { ch = true; d.state = st; d.bytes = it.bytes || 0; if (it.total > 0) d.total = it.total;
+          if (st === "done") { d.doneAt = Date.now(); d.total = d.total || d.bytes; toast(`« ${d.name}${d.episode != null ? ` S${d.season} É${d.episode}` : ""} » est téléchargé ✓`); } } });
+      if (ch) dlSave(l);
+    };
+    dlTimer = setInterval(tick, 1500); tick();
+  }
+  /** Téléchargements expirés (30 jours, ou 48 h après la première lecture) : le fichier est supprimé, le titre reste avec « Télécharger à nouveau ». */
+  async function dlPurge() {
+    const P = DLP(); if (!P) return;
+    const l = dlAll(); let ch = false;
+    for (const d of l) if (d.state === "done" && dlExpiry(d) < Date.now()) { if (d.path) await P.remove({ path: d.path }).catch(() => {}); d.state = "expired"; d.path = null; ch = true; }
+    if (ch) dlSave(l);
+  }
+  /** Lecture hors connexion du fichier téléchargé. */
+  async function dlPlay(d) {
+    const P = DLP(); if (!P || !d || d.state !== "done" || !d.path) return toast("Ce téléchargement n'est pas disponible.");
+    const ex = await P.exists({ path: d.path }).catch(() => ({ exists: true }));
+    if (!ex.exists) { dlUpd(d.videoId, (x) => { x.state = "failed"; x.path = null; }); return toast("Le fichier a disparu du téléphone. Télécharge-le à nouveau.", 4000); }
+    if (!d.firstPlay) dlUpd(d.videoId, (x) => { x.firstPlay = Date.now(); });
+    const eps = dlMine().filter((x) => x.metaId === d.metaId && x.season != null).sort((a, b) => a.season - b.season || a.episode - b.episode)
+      .map((x) => ({ id: x.videoId, season: x.season, episode: x.episode, title: x.epTitle }));
+    const v = d.season != null ? { id: d.videoId, season: d.season, episode: d.episode, title: d.epTitle } : null;
+    const m = { id: d.metaId, type: d.type, name: d.name, poster: d.posterPath ? dlSrc(d.posterPath) : d.poster, background: d.backgroundPath ? dlSrc(d.backgroundPath) : d.background,
+      videos: v ? eps : [{ id: d.videoId }], episodes: eps };
+    const native = MPV() || EXO();
+    const url = native ? (isIOS ? d.path : "file://" + d.path) : dlSrc(d.path);
+    const p = S.prog.find((x) => x.videoId === d.videoId);
+    openPlayer({ m, v, videoId: d.videoId, offline: true, subs: [], start: p && !finished(p) && fraction(p) > 0.02 ? p.position / 1000 : 0,
+      s: { url, headers: {}, subtitles: [], name: "Téléchargé", title: d.name, addonName: d.src ? d.src.addon : "", quality: d.src ? d.src.quality : 0 } });
+  }
+  /** Téléchargements intelligents : épisode vu → supprimé, et l'épisode suivant est téléchargé (même add-on et même langue si possible). */
+  async function dlSmart() {
+    if (!DLP() || !dlOpts().smart || !S.profile || dlSmart.busy) return;
+    dlSmart.busy = true;
+    try { await dlSmartRun(); } finally { dlSmart.busy = false; }
+  }
+  async function dlSmartRun() {
+    for (const d of dlMine().filter((x) => x.type === "series" && x.state === "done")) {
+      const p = S.prog.find((x) => x.videoId === d.videoId); if (!p || !finished(p)) continue;
+      await dlDelete(d, true);
+      toast(`Épisode vu supprimé des téléchargements (S${d.season} É${d.episode})`);
+      try {
+        const m = await meta(d.type, d.metaId); if (!m || !m.episodes) continue;
+        const eps = m.episodes.filter((e) => e.season > 0).sort((a, b) => a.season - b.season || a.episode - b.episode);
+        const i = eps.findIndex((e) => e.id === d.videoId), next = eps[i + 1];
+        if (!next || dlGet(next.id)) continue;
+        const all = (await Promise.race([streams(m.type, next.id).done, sleep(30000).then(() => [])])).filter((s) => dlOk(s) && !isBad(s));
+        const want = d.src || {};
+        const pick = all.sort((a, b) => ((b.addonName === want.addon) - (a.addonName === want.addon)) * 100
+          + ((srcLang(b) === want.lang) - (srcLang(a) === want.lang)) * 50 + (langRank(srcLang(b)) - langRank(srcLang(a))) * 10 + ((b.quality || 0) - (a.quality || 0)) / 1000)[0];
+        if (pick) { await dlStart(m, next, pick, next.id, true); toast(`Épisode suivant en téléchargement (S${next.season} É${next.episode})`, 3500); }
+      } catch { /* hors connexion : on réessaiera plus tard */ }
+    }
+  }
+  /** Bouton « Télécharger » (fiche d'un film ou épisode) : on passe par la page des sources pour choisir celle à télécharger. */
+  function dlChoose(m, videoId) {
+    const d = dlGet(videoId);
+    if (d && d.state === "done") return dlPlay(d);
+    if (d && (d.state === "running" || d.state === "waiting")) { if (confirm("Annuler ce téléchargement ?")) dlDelete(d); return; }
+    sessionStorage.setItem("tvo.dlmode", videoId);
+    go(`#/sources/${enc(m.type)}/${enc(m.id)}/${enc(videoId)}`);
+  }
+  const I_DL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5"/><path d="M5 20h14"/></svg>';
+  const I_DLOK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20h14"/><path d="M7 11l3.5 3.5L17 8"/></svg>';
+  /** Petit indicateur d'état (icône, cercle de progression) pour un film ou un épisode. */
+  function dlBadge(videoId) {
+    const d = dlGet(videoId);
+    if (!d || d.state === "expired" || d.state === "failed") return `<span class="dlic" data-dl-ic="${esc(videoId)}">${I_DL}</span>`;
+    if (d.state === "done") return `<span class="dlic ok" data-dl-ic="${esc(videoId)}">${I_DLOK}</span>`;
+    const pc = d.total > 0 ? Math.round(d.bytes / d.total * 100) : 0;
+    return `<span class="dlic run" data-dl-ic="${esc(videoId)}" style="--p:${pc}"><i></i></span>`;
+  }
+  /** Contenu du bouton « Télécharger » de la fiche d'un film. */
+  function dlBtnInner(videoId) {
+    const d = dlGet(videoId);
+    if (d && d.state === "done") return `${I_DLOK}<span><b>Téléchargé</b><small>${[fmtBytes(d.total || d.bytes), dlLeftLabel(d)].filter(Boolean).join(" · ") || "Lire hors connexion"}</small></span>`;
+    if (d && (d.state === "running" || d.state === "waiting")) { const pc = d.total > 0 ? Math.round(d.bytes / d.total * 100) : 0;
+      return `<span class="dl-ring" style="--p:${pc}"><i></i></span><span><b>${d.state === "waiting" ? "En attente…" : `Téléchargement ${pc} %`}</b><small>Touche pour annuler</small></span>`; }
+    return `${I_DL}<span><b>${d && d.state === "expired" ? "Télécharger à nouveau" : "Télécharger"}</b><small>${d && d.state === "expired" ? "Le téléchargement a expiré" : "Pour regarder sans connexion"}</small></span>`;
+  }
+  /** Page « Téléchargements » (onglet de Ma liste). */
+  function dlView(box) {
+    const P = DLP(); if (!box) return;
+    const o = dlOpts();
+    const l = dlMine();
+    const groups = []; l.forEach((d) => { let g = groups.find((x) => x.metaId === d.metaId); if (!g) groups.push(g = { metaId: d.metaId, type: d.type, name: d.name, items: [] }); g.items.push(d); });
+    groups.forEach((g) => g.items.sort((a, b) => (a.season ?? 0) - (b.season ?? 0) || (a.episode ?? 0) - (b.episode ?? 0)));
+    const img = (d) => d.posterPath ? dlSrc(d.posterPath) : d.poster;
+    const stateLine = (d) => d.state === "done" ? [fmtBytes(d.total || d.bytes), d.src && d.src.quality ? qLabel(d.src.quality) : "", d.src && d.src.lang].filter(Boolean).join(" · ") + (dlLeftLabel(d) ? `</small><small><em class="dl-warn">${dlLeftLabel(d)}</em>` : "")
+      : d.state === "expired" ? `<em class="dl-warn">Expiré</em>`
+      : d.state === "failed" ? `<em class="dl-err">Échec du téléchargement</em>`
+      : d.state === "waiting" ? (o.wifi ? "En attente du Wi-Fi…" : "En attente…")
+      : `${d.total > 0 ? Math.round(d.bytes / d.total * 100) + " % · " : ""}${fmtBytes(d.bytes)}${d.total > 0 ? " sur " + fmtBytes(d.total) : ""}`;
+    const action = (d) => d.state === "done" ? `<button class="dl-act play" data-dlplay="${esc(d.videoId)}" aria-label="Lire">${ICON.play}</button>`
+      : d.state === "expired" || d.state === "failed" ? `<button class="dl-act again" data-dlagain="${esc(d.videoId)}" aria-label="Télécharger à nouveau">${I_DL}</button>`
+      : `<span class="dl-ring" style="--p:${d.total > 0 ? Math.round(d.bytes / d.total * 100) : 0}"><i></i></span>`;
+    const item = (d, ep) => `<div class="dl-item ${d.state}"><button class="dl-main" ${d.state === "done" ? `data-dlplay="${esc(d.videoId)}"` : `data-open="${esc(d.type)}|${esc(d.metaId)}"`}>
+        <span class="dl-th ${ep ? "dlw" : ""}">${(ep ? (d.backgroundPath ? dlSrc(d.backgroundPath) : d.background) : img(d)) ? `<img src="${esc(ep ? (d.backgroundPath ? dlSrc(d.backgroundPath) : d.background) : img(d))}" alt="" onerror="this.remove()">` : ""}</span>
+        <span class="dl-tx"><b>${ep ? `${d.episode}. ${esc(d.epTitle || "Épisode " + d.episode)}` : esc(d.name)}</b>${ep ? `<small>Saison ${d.season}</small>` : ""}<small>${stateLine(d)}</small>
+          ${d.state === "running" ? `<span class="dl-bar"><i style="width:${d.total > 0 ? Math.round(d.bytes / d.total * 100) : 3}%"></i></span>` : ""}</span></button>
+        ${action(d)}<button class="dl-del" data-dldel="${esc(d.videoId)}" aria-label="Supprimer">${ICON.trash || "✕"}</button></div>`;
+    box.innerHTML = `
+      <div class="dl-store pad" id="dlStore"><div class="dl-sbar"><i class="u"></i><i class="o"></i></div><span class="small muted" id="dlStoreT">Espace du téléphone…</span></div>
+      ${l.length ? groups.map((g) => g.type === "series"
+        ? `<section class="dl-grp"><div class="dl-gh"><span class="dl-gpo">${img(g.items[0]) ? `<img src="${esc(img(g.items[0]))}" alt="" onerror="this.remove()">` : ""}</span><div><b>${esc(g.name)}</b><small>${g.items.length} épisode${g.items.length > 1 ? "s" : ""} · ${fmtBytes(g.items.reduce((a, d) => a + (d.state === "done" ? d.total || d.bytes : 0), 0)) || "en cours"}</small></div></div>${g.items.map((d) => item(d, true)).join("")}</section>`
+        : `<section class="dl-grp">${g.items.map((d) => item(d, false)).join("")}</section>`).join("")
+        : `<div class="empty lempty"><span class="lempty-ic">${I_DL}</span><h2>Aucun téléchargement</h2><p>Télécharge des films et des séries pour les regarder sans connexion : touche « Télécharger » sur une fiche, ou l'icône ${I_DL.replace("<svg", '<svg class="inl"')} à côté d'une source.</p><a class="btn primary" href="#/home">Trouver des titres</a></div>`}
+      <div class="list dl-opts">
+        <label class="card sw"><span><b>Wi-Fi uniquement</b><small>Ne télécharge pas avec les données mobiles</small></span><input type="checkbox" id="dlWifi" ${o.wifi ? "checked" : ""}><i></i></label>
+        <label class="card sw"><span><b>Téléchargements intelligents</b><small>Séries : l'épisode vu est supprimé et le suivant est téléchargé automatiquement</small></span><input type="checkbox" id="dlSmartT" ${o.smart ? "checked" : ""}><i></i></label>
+        <div class="card small muted">Un téléchargement reste disponible 30 jours, et 48 h après la première lecture. ${DL_MAX} téléchargements maximum sur ce téléphone. Il est gardé dans TVO : il n'apparaît pas dans tes photos.</div>
+      </div>`;
+    box.querySelectorAll("[data-dlplay]").forEach((b) => b.addEventListener("click", (e) => { e.stopPropagation(); dlPlay(dlGet(b.dataset.dlplay)); }));
+    box.querySelectorAll("[data-dldel]").forEach((b) => b.addEventListener("click", (e) => { e.stopPropagation(); const d = dlGet(b.dataset.dldel); if (!d) return;
+      if (!confirm(d.state === "done" || d.state === "expired" || d.state === "failed" ? `Supprimer « ${d.name}${d.episode != null ? ` S${d.season} É${d.episode}` : ""} » du téléphone ?` : "Annuler ce téléchargement ?")) return; dlDelete(d); }));
+    box.querySelectorAll("[data-dlagain]").forEach((b) => b.addEventListener("click", (e) => { e.stopPropagation(); const d = dlGet(b.dataset.dlagain); if (!d) return;
+      dlChoose({ type: d.type, id: d.metaId }, d.videoId); }));
+    const wf = $("#dlWifi"); if (wf) wf.addEventListener("change", () => LS.set("dlopts", { ...dlOpts(), wifi: wf.checked }));
+    const sm = $("#dlSmartT"); if (sm) sm.addEventListener("change", () => LS.set("dlopts", { ...dlOpts(), smart: sm.checked }));
+    if (P) P.storage().then((s) => { const t = $("#dlStoreT"), bar = $("#dlStore"); if (!t || !s.total) return;
+      const used = s.used || 0, other = Math.max(0, s.total - s.free - used);
+      bar.querySelector(".u").style.width = Math.max(used ? 1 : 0, used / s.total * 100) + "%"; bar.querySelector(".o").style.width = other / s.total * 100 + "%";
+      t.innerHTML = `<b>TVO ${fmtBytes(used) || "0 Mo"}</b> · Libre ${fmtBytes(s.free)}`; }).catch(() => {});
   }
 
   // ------------------------------------------------------------------ icône de l'appli (iPhone) : choisie dans les réglages, sans réinstaller
@@ -6062,6 +6295,7 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
     el.innerHTML = ""; el.hidden = true;
     document.body.style.overflow = "";
     setOrient("portrait");
+    if (DLP()) setTimeout(() => dlSmart(), 800);
   }
 
   /** Téléphone Android : lecteur natif (comme la télé) qui permet de choisir la langue audio et lit le son Dolby.
@@ -6077,6 +6311,7 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
     if (r && r.duration > 0) saveProgress({ videoId: ctx.videoId, metaId: m.id, type: m.type, name: m.name, poster: m.poster, background: m.background,
       season: v ? v.season : null, episode: v ? v.episode : null, episodeTitle: v ? v.title : null,
       position: Math.round(r.position * 1000), duration: Math.round(r.duration * 1000), updatedAt: Date.now() });
+    if (DLP()) setTimeout(() => dlSmart(), 800);
     if (r && r.ended && m.type === "series") playNext(ctx);
     else if (typeof route === "function") route();
   }
@@ -6404,6 +6639,10 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
   /** Lance n'importe quel épisode de la série (suivant, précédent ou choisi dans la liste), en gardant la même source si possible. */
   async function playEpisode(ctx, next) {
     const { m } = ctx;
+    // Épisode déjà téléchargé : lecture hors connexion ; en lecture hors connexion, on ne cherche pas de source en ligne
+    const dd = typeof dlGet === "function" ? dlGet(next.id) : null;
+    if (dd && dd.state === "done" && dd.path) { closePlayer(); return dlPlay(dd); }
+    if (ctx.offline) { closePlayer(); return toast("L'épisode suivant n'est pas téléchargé."); }
     toast("Recherche de l'épisode…");
     const all = await streams(m.type, next.id).done;
     const ok = all.filter((x) => x.url && !x.needsHeaders).sort((a, b) => iosBad(a) - iosBad(b));
@@ -6743,6 +6982,11 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
     }, 450);
     setTimeout(adExpiryAlert, 3500);
   })();
+  // Plus de connexion : on propose les téléchargements (comme Netflix)
+  window.addEventListener("offline", () => { if (DLP() && dlMine().some((d) => d.state === "done")) toast("Pas de connexion · tes téléchargements sont dans Ma liste › Téléchargements", 5000); });
+  // Téléchargements : suivi, expiration et téléchargements intelligents à l'ouverture et au retour dans l'appli
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && DLP()) { dlPurge(); dlWatch(); dlSmart(); } });
+  setTimeout(() => { if (DLP()) { dlPurge(); dlWatch(); dlSmart(); } }, 4000);
   document.addEventListener("visibilitychange", () => { if (document.hidden && syncTimer) { clearTimeout(syncTimer); syncTimer = null; syncNow(); } });
   // Catalogues frais chaque jour : en revenant dans l'appli après plus d'une heure, ou un autre jour, on vide les caches
   // et la page se recharge (nouveautés, Top 10 du jour). Avant, ils restaient en mémoire tant que l'appli n'était pas fermée.

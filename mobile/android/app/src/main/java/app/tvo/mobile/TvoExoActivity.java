@@ -62,7 +62,7 @@ public class TvoExoActivity extends Activity {
         DefaultRenderersFactory rf = new DefaultRenderersFactory(this)
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER)
             .setEnableDecoderFallback(true);
-        player = new ExoPlayer.Builder(this, rf).setMediaSourceFactory(new DefaultMediaSourceFactory(http)).build();
+        player = new ExoPlayer.Builder(this, rf).setMediaSourceFactory(new DefaultMediaSourceFactory(new androidx.media3.datasource.DefaultDataSource.Factory(this, http))).build();
         player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
             .setPreferredAudioLanguages("fr", "fre", "fra")
             .setPreferredTextLanguage("fr").setSelectUndeterminedTextLanguage(false)
