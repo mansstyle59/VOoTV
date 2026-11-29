@@ -4273,7 +4273,23 @@ var qrcode = function() {
     fillGenreImages(sec);
     sec.querySelector("#catSeg").addEventListener("click", (e) => { const b = e.target.closest("[data-t]"); if (!b) return;
       sec.querySelectorAll("#catSeg button").forEach((x) => x.classList.toggle("on", x === b));
-      sec.querySelector(".catTiles").innerHTML = genreTilesHTML(b.dataset.t); fillGenreImages(sec); });
+      sec.querySelector(".catTiles").innerHTML = genreTilesHTML(b.dataset.t); fillGenreImages(sec); sec.querySelector(".gtiles").scrollLeft = 0; });
+    // Téléphone : les catégories défilent toutes seules (une par une), pause dès qu'on touche
+    if (!isDesk()) {
+      sec.classList.add("gcar");
+      let hold = 0;
+      const touch = () => { hold = Date.now(); };
+      sec.addEventListener("touchstart", touch, { passive: true }); sec.addEventListener("pointerdown", touch);
+      const t = setInterval(() => {
+        if (!document.body.contains(sec)) return clearInterval(t);
+        if (document.hidden || Date.now() - hold < 7000 || !$("#player").hidden) return;
+        const g = sec.querySelector(".gtiles"), tile = g && g.querySelector(".gtile"); if (!tile) return;
+        const r = g.getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight) return;
+        const step = tile.getBoundingClientRect().width + 12;
+        if (g.scrollLeft + g.clientWidth >= g.scrollWidth - 8) g.scrollTo({ left: 0, behavior: "smooth" });
+        else g.scrollBy({ left: step, behavior: "smooth" });
+      }, 3500);
+    }
     return sec;
   }
 
