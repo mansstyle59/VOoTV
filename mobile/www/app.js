@@ -2505,7 +2505,7 @@ var qrcode = function() {
   const fmtClock = (t) => { t = Math.max(0, Math.floor(t || 0)); const h = Math.floor(t / 3600), mm = Math.floor((t % 3600) / 60), ss = t % 60; return (h ? h + ":" + String(mm).padStart(2, "0") : mm) + ":" + String(ss).padStart(2, "0"); };
   const fmtMin = (m) => (m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? " " + String(Math.round(m % 60)).padStart(2, "0") : ""}` : `${Math.round(m)} min`);
   function profileStatus(p) {
-    if (isAdmin(p)) return ["Profil principal", "admin"];
+    if (isAdmin(p)) return [isAccountAdmin() ? "Profil administrateur" : "Profil principal", "admin"];
     if (p.disabled) return ["Désactivé", "off"];
     if (p.kids) return ["Enfant", "kid"];
     return ["Standard", "std"];
@@ -3591,8 +3591,14 @@ var qrcode = function() {
   async function screenAccounts() {
     setTabs(null);
     const back = `<button class="icon-btn" onclick="history.back()" aria-label="Retour">${ICON.back}</button>`;
-    if (!isAccountAdmin()) { app.innerHTML = header("Gestion des comptes", back) + `<div class="empty">Réservé à l'administrateur.</div>`; return; }
-    app.innerHTML = header("Gestion des comptes", back) + `<div class="acc-top"><div class="acc-seg" id="acF"></div>
+    if (!isAccountAdmin() || !isAdmin(S.profile)) { app.innerHTML = header("Gestion des comptes", back) + `<div class="empty">Réservé au profil administrateur.</div>`; return; }
+    app.innerHTML = header("Gestion des comptes", back) + `
+      <div class="acc-intro pad"><div class="acc-kpi" id="acK"></div>
+        <button class="btn primary acc-new" id="acNew">${ICON.plus} Créer un compte</button>
+        <details class="acc-help"><summary>Compte ou profil, quelle différence ?</summary>
+          <p><b>Un compte</b> = une connexion (identifiant + mot de passe) pour une famille ou une personne : c'est lui qui a une durée d'accès, peut être bloqué, et reçoit (ou non) tes add-ons.</p>
+          <p><b>Un profil</b> = une personne à l'intérieur d'un compte (avatar, Ma liste, reprise). Le profil administrateur, c'est toi, Denis : lui seul gère les comptes.</p></details></div>
+      <div class="acc-top"><div class="acc-seg" id="acF"></div>
       <label class="acc-search">${ICON.search || ""}<input id="acQ" type="search" placeholder="Rechercher un compte" autocomplete="off" autocapitalize="none"></label></div>
       <div class="acc-list" id="acL"><div class="empty small">Chargement…</div></div>`;
     let list = [], f = null, q = "";
@@ -3605,6 +3611,9 @@ var qrcode = function() {
     const draw = () => {
       const groups = [["pending", "En attente"], ["active", "Actifs"], ["off", "Bloqués"]];
       const inG = (u, g) => (g === "off" ? u.eff === "disabled" || u.eff === "expired" : u.eff === g);
+      const soon = list.filter((u) => u.eff === "active" && u.expires_at && new Date(u.expires_at) - Date.now() < 7 * 864e5).length;
+      $("#acK").innerHTML = [[list.filter((u) => u.role !== "admin").length, "comptes"], [list.filter((u) => u.eff === "active" && u.role !== "admin").length, "actifs"],
+        [list.filter((u) => u.eff === "pending").length, "en attente"], [soon, "finissent sous 7 j"]].map(([n, t], i) => `<span class="${i === 2 && n ? "warn" : i === 3 && n ? "soon" : ""}"><b>${n}</b>${t}</span>`).join("");
       $("#acF").innerHTML = groups.map(([g, l]) => { const n = list.filter((u) => inG(u, g)).length;
         return `<button class="${f === g ? "on" : ""}" data-f="${g}">${l}${n ? `<i class="${g}">${n}</i>` : ""}</button>`; }).join("");
       const l = list.filter((u) => inG(u, f) && (!q || u.user.includes(q) || (u.email || "").toLowerCase().includes(q)));
@@ -3620,6 +3629,7 @@ var qrcode = function() {
             <span class="acc-tx"><b>${esc(u.user)}${self ? `<em>Toi</em>` : ""}</b><small>${esc(sub)}</small></span>
             <span class="acc-st ${cls}">${esc(st)}</span><i class="acc-chev"></i></summary>
           <div class="acc-more">
+            <div class="acc-profs"><span class="acc-pl">Profils de ce compte</span>${(u.profiles || []).length ? u.profiles.map((x) => `<span class="acc-pchip ${x.admin ? "adm" : ""}">${esc(x.name)}${x.kids ? " · enfant" : ""}${x.admin ? " · principal" : ""}</span>`).join("") : `<span class="small muted">Aucun profil créé pour l'instant</span>`}</div>
             <dl><div><dt>E-mail</dt><dd>${u.email ? esc(u.email) : "Non renseigné"}</dd></div>
               <div><dt>Accès</dt><dd>${u.expires_at && left > 0 ? `Jusqu'au ${when(u.expires_at)}` : esc(access)}</dd></div>
               <div><dt>Inscrit</dt><dd>${when(u.created_at)}</dd></div>
@@ -3630,11 +3640,39 @@ var qrcode = function() {
             <button class="acc-share ${u.share_addons ? "on" : ""}" data-shareacc="${esc(u.user)}|${u.share_addons ? "0" : "1"}"><span><b>Accès à mes add-ons</b><small>${u.share_addons ? "Ce compte utilise les add-ons et sources que tu partages" : "Donner à ce compte les add-ons que tu partages"}</small></span><i></i></button>
             <div class="acc-links">
               ${u.email ? `<button class="acc-link" data-mail="${esc(u.user)}">Envoyer un mail</button>` : ""}
+              <button class="acc-link" data-pass="${esc(u.user)}">Nouveau mot de passe</button>
               ${u.status === "disabled" ? `<button class="acc-link" data-act="${esc(u.user)}|active|">Réactiver</button>` : u.eff !== "pending" ? `<button class="acc-link" data-act="${esc(u.user)}|disabled|">Désactiver</button>` : ""}
               <button class="acc-link danger" data-del="${esc(u.user)}">Supprimer</button></div>`}
           </div></details>`; }).join("");
       $("#acL").innerHTML = rows ? `<div class="acc-group">${rows}</div>` : `<div class="acc-empty">${q ? "Aucun compte ne correspond." : f === "pending" ? "Aucune demande en attente." : "Aucun compte ici."}</div>`;
     };
+    // Créer un compte (déjà autorisé) : identifiant, mot de passe, durée, accès aux add-ons
+    const sheet = (html) => { closeSheet(); const o = document.createElement("div"); o.className = "acc-modal"; o.innerHTML = `<div class="acc-card" role="dialog" aria-modal="true"><button class="acc-x" aria-label="Fermer">✕</button>${html}</div>`;
+      o.addEventListener("click", (e) => { if (e.target === o || e.target.closest(".acc-x")) closeSheet(); }); document.body.appendChild(o); setTimeout(() => { const i = o.querySelector("input"); if (i) i.focus(); }, 50); };
+    const closeSheet = () => document.querySelectorAll(".acc-modal").forEach((x) => x.remove());
+    const genPass = () => { const c = "abcdefghjkmnpqrstuvwxyz23456789"; let r = ""; const a = new Uint32Array(10); crypto.getRandomValues(a); a.forEach((x) => { r += c[x % c.length]; }); return r; };
+    $("#acNew").addEventListener("click", () => {
+      const durs = [[3, "3 jours"], [7, "7 jours"], [30, "1 mois"], [365, "1 an"], [0, "Illimité"]];
+      sheet(`<div class="acc-form"><h3>Nouveau compte</h3>
+        <label>Identifiant<input id="nfU" autocapitalize="none" autocomplete="off" placeholder="ex. sylvain" maxlength="24"></label>
+        <label>Mot de passe<input id="nfP" autocomplete="off" value="${genPass()}"></label>
+        <label>E-mail (facultatif)<input id="nfE" type="email" autocapitalize="none" placeholder="pour lui envoyer ses accès"></label>
+        <span class="acc-sub">Durée d'accès</span><div class="acc-dur" id="nfD">${durs.map(([d, t]) => `<button data-d="${d}" class="${d === 0 ? "on" : ""}">${t}</button>`).join("")}</div>
+        <label class="acc-share on" id="nfS"><span><b>Accès à mes add-ons</b><small>Il utilise les add-ons et sources que tu partages</small></span><i></i></label>
+        <button class="btn primary block" id="nfGo">Créer le compte</button>
+        <p class="small muted">Il se connecte avec cet identifiant et ce mot de passe, puis crée ses profils (lui, ses enfants…).</p></div>`);
+      let days = 0, share = true;
+      $("#nfD").addEventListener("click", (e) => { const b = e.target.closest("[data-d]"); if (!b) return; days = +b.dataset.d; $("#nfD").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); });
+      $("#nfS").addEventListener("click", () => { share = !share; $("#nfS").classList.toggle("on", share); });
+      $("#nfGo").addEventListener("click", async () => {
+        const u = $("#nfU").value.trim().toLowerCase(), pass = $("#nfP").value, em = $("#nfE").value.trim();
+        try { await rpc("tvo_admin_create", { p_token: acct().token, p_user: u, p_pass: pass, p_days: days, p_share: share, p_email: em || null });
+          if (share) publishShared();
+          try { await navigator.clipboard.writeText(`Identifiant : ${u}\nMot de passe : ${pass}`); } catch { /* */ }
+          closeSheet(); toast(`Compte « ${u} » créé ✓ · identifiant et mot de passe copiés`, 4500); f = "active"; load();
+        } catch (err) { toast(err.message, 4000); }
+      });
+    });
     $("#acQ").addEventListener("input", (e) => { q = e.target.value.trim().toLowerCase(); draw(); });
     $("#acF").addEventListener("click", (e) => { const b = e.target.closest("[data-f]"); if (b) { f = b.dataset.f; draw(); } });
     // Message prêt à envoyer : s'ouvre dans Gmail (ou l'appli Mail), l'administrateur n'a plus qu'à appuyer sur Envoyer
@@ -3656,6 +3694,10 @@ var qrcode = function() {
           { label: "Ouvrir dans Gmail", icon: ICON.doc, run: () => window.open(gm, "_blank") },
           { label: "Ouvrir dans l'appli Mail", icon: ICON.doc, run: () => { location.href = `mailto:${ml.to}?subject=${enc(ml.subject)}&body=${enc(ml.body)}`; } },
         ]); return; }
+      const pw = e.target.closest("[data-pass]");
+      if (pw) { const u = pw.dataset.pass, np = prompt(`Nouveau mot de passe pour « ${u} » (8 caractères minimum). Ses appareils seront déconnectés.`, genPass()); if (!np) return;
+        try { await rpc("tvo_admin_reset_pass", { p_token: acct().token, p_user: u, p_pass: np }); try { await navigator.clipboard.writeText(np); } catch { /* */ }
+          toast(`Mot de passe changé pour ${u} (copié) ✓`, 4000); } catch (err) { toast(err.message, 4000); } return; }
       const sh = e.target.closest("[data-shareacc]");
       if (sh) { const [u, on] = sh.dataset.shareacc.split("|");
         try { await rpc("tvo_admin_share", { p_token: acct().token, p_user: u, p_on: on === "1" }); if (on === "1") publishShared();
@@ -5898,7 +5940,7 @@ var qrcode = function() {
         ${avatar(p)}
         <div class="set-who"><b>${esc(p.name)}</b>
           <span><span class="pstat ${profileStatus(p)[1]}">${esc(profileStatus(p)[0])}</span></span>
-          ${acct() ? `<small>Compte ${esc(acct().user)}${isAccountAdmin() ? " · Administrateur" : ""}</small>` : ""}</div>
+          ${acct() ? `<small>Profil du compte « ${esc(acct().user)} »${isAccountAdmin() ? (isAdmin(p) ? " · gère tous les comptes TVO" : " · compte administrateur") : ""}</small>` : ""}</div>
         <div class="set-acts"><button class="btn" id="editP">${ICON.edit} Modifier</button><button class="btn" id="switchP">${ICON.series} Changer</button></div>
       </div>
       ${acctOk() ? `<h2 class="section-title section"><span>Inviter ma famille</span></h2>
@@ -6008,7 +6050,7 @@ var qrcode = function() {
       <div class="amb-pick ap-pick" id="ambPick">${AMBS.map(([k, l, d]) => (document.documentElement.dataset.mode === "light" ? [k, ...AMBS_LIGHT[k]] : [k, l, d])).map(([k, l, d]) => `<button class="ap-t amb-t amb-${k} ${amb() === k ? "on" : ""}" data-amb="${k}"><span class="ap-prev am-${k}"><i class="h1"></i><i class="h2"></i><i class="h3"></i><span class="mk"><u></u><u></u><u></u></span></span><em class="ck">✓</em><b>${l}</b><small>${d}</small></button>`).join("")}</div></div>
       ${APPICON() ? `<h2 class="section-title section"><span>Icône de l'appli</span></h2>
       <div class="list">${SHELL < ICONS_SINCE ? `<div class="card ntc-old"><b>Ton appli installée est ancienne (1.0.${SHELL})</b><div class="small">Elle contient encore les anciennes icônes. Installe le dernier fichier TVO-iOS.ipa avec ESign, par-dessus l'appli, pour avoir les nouvelles.</div></div>` : ""}<div class="card small muted">Change l'icône de TVO sur l'écran d'accueil, sans réinstaller.</div><div class="aicons" id="aicons">${APP_ICONS.map(iconTile).join("")}</div></div>` : ""}
-      ${isAccountAdmin() ? `<button class="sect-head sect-link" id="goAcc"><span class="sect-ic" style="--ic:#3d7cff">${ICON.doc}</span><span class="sect-t"><b>Gestion des comptes</b><small>Inscriptions, essais et durées d'accès</small></span><i class="chev r"></i></button>` : ""}
+      ${isAccountAdmin() && isAdmin(p) ? `<button class="sect-head sect-link" id="goAcc"><span class="sect-ic" style="--ic:#3d7cff">${ICON.doc}</span><span class="sect-t"><b>Gestion des comptes</b><small>Créer, autoriser, bloquer les comptes · partage des add-ons</small></span><i class="chev r"></i></button>` : ""}
       ${isAdmin(p) ? `<h2 class="section-title section"><span>Gestion des profils</span></h2>
       <div class="list" id="pman"></div>
       ` : ""}${isAccountAdmin() ? `<h2 class="section-title section"><span>Clés API</span></h2>
