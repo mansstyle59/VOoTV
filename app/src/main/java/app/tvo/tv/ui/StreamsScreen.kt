@@ -331,6 +331,16 @@ private fun sizeOf(s: StreamItem): String {
     return m.groupValues[1].replace(",", ".") + " " + (if (m.groupValues[2].startsWith("G", true)) "Go" else "Mo")
 }
 
+/** Image et son : Dolby Vision / HDR, codec, Atmos / TrueHD / 5.1 (comme sur le téléphone). */
+private fun techOf(s: StreamItem): List<String> {
+    val t = s.name + " " + s.title; val o = mutableListOf<String>()
+    if (Regex("dolby vision|\\bdv\\b", RegexOption.IGNORE_CASE).containsMatchIn(t)) o += "Dolby Vision" else if (t.contains("hdr", true)) o += "HDR"
+    if (Regex("hevc|x265|h\\.?265", RegexOption.IGNORE_CASE).containsMatchIn(t)) o += "HEVC" else if (Regex("x264|h\\.?264|avc", RegexOption.IGNORE_CASE).containsMatchIn(t)) o += "H.264"
+    if (t.contains("atmos", true)) o += "Atmos" else if (Regex("\\b(dts-?hd|truehd)\\b", RegexOption.IGNORE_CASE).containsMatchIn(t)) o += (if (t.contains("truehd", true)) "TrueHD" else "DTS-HD")
+    else if (Regex("5\\.1|ddp|eac3", RegexOption.IGNORE_CASE).containsMatchIn(t)) o += "5.1"
+    return o
+}
+
 private fun detailOf(s: StreamItem): String {
     val t = s.name + " " + s.title; val tags = mutableListOf<String>()
     if (Regex("hevc|x265|h\\.?265", RegexOption.IGNORE_CASE).containsMatchIn(t)) tags += "HEVC" else if (Regex("x264|h\\.?264|avc", RegexOption.IGNORE_CASE).containsMatchIn(t)) tags += "H.264"
@@ -390,31 +400,35 @@ private fun StreamRow(s: StreamItem, badge: String, lang: String, best: Boolean,
             focusedContainerColor = androidx.compose.ui.graphics.lerp(TvoColors.Surface, TvoColors.Blue, 0.24f), focusedContentColor = Color.White,
         ),
     ) {
-        Row(Modifier.padding(start = 20.dp, end = 16.dp, top = 16.dp, bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(s.name.replace("\n", " "), fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                val d = detailOf(s).ifEmpty { AddonClient.qualityLabel(s.quality) }
-                Text(d, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = androidx.tv.material3.LocalContentColor.current.copy(alpha = 0.72f))
+        Row(Modifier.padding(start = 14.dp, end = 16.dp, top = if (best) 16.dp else 12.dp, bottom = if (best) 16.dp else 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            // Pastille de qualité (4K or, 1080p bleu, 720p vert) avec le poids du fichier
+            val q = s.quality
+            val qBg = when (q) { 4 -> listOf(Color(0xFFF5B301), Color(0xFFFF7A00)); 3 -> listOf(Color(0xFF3D7CFF), Color(0xFF6A5CFF)); 2 -> listOf(Color(0xFF1F6F43), Color(0xFF1B5E3A)); else -> listOf(TvoColors.Surface2, TvoColors.Surface2) }
+            val qFg = if (q == 4) Color(0xFF1A1100) else Color.White
+            Column(Modifier.width(if (best) 92.dp else 80.dp).height(if (best) 76.dp else 66.dp).clip(SquircleShape(14.dp))
+                .background(androidx.compose.ui.graphics.Brush.linearGradient(qBg)), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(if (q > 0) AddonClient.qualityLabel(q) else "SD", fontSize = if (best) 22.sp else 19.sp, fontWeight = FontWeight.Black, color = qFg)
+                sizeOf(s).takeIf { it.isNotEmpty() }?.let { Text(it, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = qFg.copy(alpha = 0.75f)) }
+            }
+            Spacer(Modifier.width(16.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                val file = s.title.lines().map { it.trim() }.firstOrNull { it.isNotEmpty() && !it.equals(s.name.trim(), true) } ?: s.name.replace("\n", " ")
+                Text(file.replace(Regex("(?<=\\w)[._](?=\\w)"), " "), fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    val chip = Color(0xFF16305E); val chipTx = Color(0xFFE6EEFF)
+                    val chip = Color(0x22FFFFFF); val chipTx = Color(0xFFE6EEFF)
+                    if (lang.isNotEmpty()) Pill(lang, when (lang) { "VF" -> Color(0xFF2563EB); "MULTI" -> Color(0xFF7C3AED); else -> Color(0xFFB45309) }, Color.White)
+                    techOf(s).forEach { Pill(it, chip, chipTx) }
                     val bc = when { badge.startsWith("🔒") -> Color(0xFFF87171); badge.startsWith("⚡") -> Color(0xFF4ADE80); else -> chipTx }
                     Pill(badge, chip, bc)
-                    if (lang.isNotEmpty()) Pill(lang, chip, chipTx)
-                    sizeOf(s).takeIf { it.isNotEmpty() }?.let { Pill(it, chip, chipTx) }
+                    if (best) Text(s.addonName, fontSize = 13.sp, maxLines = 1, color = androidx.tv.material3.LocalContentColor.current.copy(alpha = 0.6f))
                 }
-                Text(s.addonName, fontSize = 13.sp, maxLines = 1, color = androidx.tv.material3.LocalContentColor.current.copy(alpha = 0.6f))
             }
             Spacer(Modifier.width(16.dp))
             Box(Modifier.width(56.dp).height(56.dp).clip(RoundedCornerShape(50))
                 .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFF3D9BFF), TvoColors.Blue))), contentAlignment = Alignment.Center) {
                 androidx.tv.material3.Icon(androidx.compose.material.icons.Icons.Default.PlayArrow, null, Modifier.width(30.dp).height(30.dp), tint = Color.White)
             }
-            if (onLongClick != null) {
-                Spacer(Modifier.width(10.dp))
-                Box(Modifier.width(52.dp).height(52.dp).clip(SquircleShape(14.dp)).background(Color(0xFF3A2A30)), contentAlignment = Alignment.Center) {
-                    Text("⚑", fontSize = 22.sp, color = Color(0xFFFF9A8A))
-                }
-            }
+            if (onLongClick != null) { Spacer(Modifier.width(8.dp)); Text("⚑", fontSize = 15.sp, color = Color(0x99FF9A8A)) } // appui long : signaler
         }
     }
 }

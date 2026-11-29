@@ -5268,9 +5268,10 @@ var qrcode = function() {
       + `<div class="pad" id="info"></div><div class="pad small muted" id="status" style="margin:12px 0"></div><div class="list" id="list"></div>`;
     const m = await meta(type, metaId);
     const v = m && m.videos.find((x) => x.id === videoId);
-    $("#info").innerHTML = m ? `<div style="display:flex;gap:14px;align-items:center">
-        ${m.poster ? `<img src="${esc(m.poster)}" alt="" style="width:64px;border-radius:8px">` : ""}
-        <div><b style="font-size:18px">${esc(m.name)}</b>${v && v.season != null ? `<div class="small" style="color:var(--cyan)">Saison ${v.season} · Épisode ${v.episode}</div><div class="small muted">${esc(v.title)}</div>` : ""}</div></div>` : "";
+    // En-tête : image du titre en fond, affiche, nom, épisode
+    $("#info").innerHTML = m ? `<div class="src-hero">${m.background || m.poster ? `<img class="sh-bg" src="${esc(m.background || m.poster)}" alt="" onerror="this.remove()">` : ""}
+        ${m.poster ? `<img class="sh-po" src="${esc(m.poster)}" alt="" onerror="this.remove()">` : ""}
+        <div class="sh-t"><b>${esc(m.name)}</b>${v && v.season != null ? `<span class="sh-ep">Saison ${v.season} · Épisode ${v.episode}</span>${v.title ? `<span class="sh-sub">${esc(v.title)}</span>` : ""}` : `<span class="sh-sub">${[m.releaseInfo, typeLabel(m.type, false)].filter(Boolean).map(esc).join(" · ")}</span>`}</div></div>` : "";
     const found = []; let done = 0;
     const test = new Map(); // url -> { ms, ok }
     const openQ = new Set();
@@ -5307,11 +5308,20 @@ var qrcode = function() {
       const r = test.get(s.url); if (!r) return `<span class="sp wait">Test…</span>`;
       if (!r.ok) return `<span class="sp bad">Hors ligne</span>`;
       return `<span class="sp ${r.ms < 400 ? "fast" : r.ms < 1200 ? "mid" : "slow"}">⚡ ${r.ms < 1000 ? r.ms + " ms" : (r.ms / 1000).toFixed(1) + " s"}</span>`; };
-    const row = (s) => `<button class="card source" data-k="${esc(s._k)}">
-        <span style="min-width:0;flex:1"><span class="name">${esc(s.name.replace(/\n/g, " ").slice(0, 80))}</span>
-        ${detail(s) ? `<span class="desc2">${esc(detail(s))}</span>` : ""}
-        <span class="tags">${badge(s)}${lang(s) ? `<span class="tag">${lang(s)}</span>` : ""}${size(s) ? `<span class="tag">${size(s)}</span>` : ""}<span class="from">${esc(s.addonName)}</span></span></span>
-        <span class="playic">${ICON.play}</span></button>`;
+    // Carte d'une source : pastille de qualité à gauche, nom du fichier, langue (couleur), poids, codec, vitesse, bouton lecture
+    const fileLine = (s) => String(s.title || "").replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, " ").split("\n").map((x) => x.trim()).filter(Boolean)
+      .filter((x) => x.toLowerCase() !== String(s.name).trim().toLowerCase())[0] || String(s.name || "").replace(/\n/g, " ");
+    const techs = (s) => { const t = `${s.name} ${s.title}`, o = [];
+      if (/dolby vision|\bdv\b/i.test(t)) o.push("Dolby Vision"); else if (/hdr/i.test(t)) o.push("HDR");
+      if (/hevc|x265|h\.?265/i.test(t)) o.push("HEVC"); else if (/x264|h\.?264|avc/i.test(t)) o.push("H.264");
+      if (/atmos/i.test(t)) o.push("Atmos"); else if (/\b(dts-?hd|truehd)\b/i.test(t)) o.push(/truehd/i.test(t) ? "TrueHD" : "DTS-HD"); else if (/5\.1|ddp|eac3|e-ac-3/i.test(t)) o.push("5.1");
+      return o; };
+    const row = (s, best) => { const q = s.quality || 0, l = lang(s);
+      return `<button class="card source src2 ${best ? "is-best" : ""}" data-k="${esc(s._k)}">
+        <span class="s2-q q${q}"><b>${q ? qLabel(q) : "SD"}</b>${size(s) ? `<small>${size(s)}</small>` : ""}</span>
+        <span class="s2-main"><span class="name">${esc(fileLine(s).replace(/(?<=\w)[._](?=\w)/g, " ").slice(0, 110))}</span>
+          <span class="s2-chips">${l ? `<span class="s2-l l-${l.toLowerCase()}">${l}</span>` : ""}${techs(s).map((x) => `<span class="s2-c">${esc(x)}</span>`).join("")}${badge(s)}${best ? `<span class="s2-from">${esc(s.addonName)}</span>` : ""}</span></span>
+        <span class="playic">${ICON.play}</span></button>`; };
     const draw = (total) => {
       const usable = found.filter((s) => (s.url || s.externalUrl) && !isBad(s));
       const qOk = usable.filter(qpass), qFallback = qpref() !== "all" && !qOk.length && usable.length > 0;
@@ -5327,7 +5337,7 @@ var qrcode = function() {
       // Classement : Version française (VF + MULTI) › VOSTFR › Autres langues ; dans chaque partie, rangé par add-on (avec son logo)
       const LSEC = [["fr", "Version française", "VF et MULTI", (l) => l === "VF" || l === "MULTI"], ["vost", "VOSTFR", "VO sous-titrée en français", (l) => l === "VOSTFR"], ["vo", "Autres langues", "Version originale ou langue non précisée", (l) => !l]];
       const addonHead = (n, cnt) => { const lg = addonLogo(n); return `<div class="src-addon"><span class="sa-ic">${esc((n || "?").slice(0, 2).toUpperCase())}${lg ? `<img src="${esc(lg)}" alt="" onerror="this.remove()">` : ""}</span><b>${esc(n)}</b><small>${cnt} lien${cnt > 1 ? "s" : ""}</small></div>`; };
-      $("#list").innerHTML = `<div class="best-src"><div class="src-h"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l4.5 4L12 4l4.5 7L21 7l-2 11H5L3 7zm2 13h14v2H5z"/></svg>Meilleure source</div>${row(best)}</div>` +
+      $("#list").innerHTML = `<div class="best-src"><div class="src-h"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l4.5 4L12 4l4.5 7L21 7l-2 11H5L3 7zm2 13h14v2H5z"/></svg>Meilleure source<small>choisie pour lancer vite, en français</small></div>${row(best, true)}</div>` +
         LSEC.map(([key, title, sub, f]) => { const l = playable.filter((x) => f(lang(x))); if (!l.length) return "";
           const byAddon = []; l.forEach((x) => { let g = byAddon.find((y) => y[0] === x.addonName); if (!g) byAddon.push(g = [x.addonName, []]); g[1].push(x); });
           const open = openQ.has(key) || (key === "fr" && !openQ.has("fr-closed")) || (key !== "fr" && !playable.some((x) => lang(x) === "VF" || lang(x) === "MULTI") && key === "vost");
