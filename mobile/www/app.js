@@ -5449,7 +5449,7 @@ var qrcode = function() {
     if (!stop && document.body.contains(box)) { toast("Code expiré, recommence", 4000); drawAD(); }
   }
   const SECT_INFO = { "Compte": "Ton compte TVO et la synchronisation", "Gestion des profils": "Activer, désactiver et modifier les profils", "Inviter ma famille": "QR code ou code à 6 chiffres pour rejoindre ton compte", "Clés API": "TMDB et clé de synchronisation (masquées)", "Icône de l'appli": "Classique, turquoise, nuit, clair, Noël, or", "Installer sur la télé": "Code Downloader 7971420 et étapes", "Connecter une TV": "QR code ou code à 6 chiffres", "Lecteur": "Lecteur intégré ou appli externe",
-    "Titres et résumés (TMDB)": "Catalogues et fiches en français", "Add-ons": "AllDebrid, catalogues, sources, chaînes, sous-titres, accès par profil", "Page d'accueil": "Rangées affichées et ordre", "Apparence": "Thème Liquid Glass ou classique", "Application": "Version et mises à jour" };
+    "Titres et résumés (TMDB)": "Catalogues et fiches en français", "Add-ons": "AllDebrid, catalogues, sources, chaînes, sous-titres, accès par profil", "Page d'accueil": "Rangées affichées et ordre", "Apparence": "Clair ou sombre, style et ambiance", "Application": "Version et mises à jour" };
   const SECT_GROUPS = [
     ["Mon compte", ["Compte", "Inviter ma famille"]],
     ["Télévision", ["Installer sur la télé", "Connecter une TV"]],
@@ -5593,14 +5593,15 @@ var qrcode = function() {
       <p class="pad small muted" style="margin-top:-4px">Choisis les rangées affichées et leur ordre. Chaque catalogue d'add-on peut devenir une rangée.</p>
       <div class="list" id="homeEd"></div>
       <h2 class="section-title section"><span>Apparence</span></h2>
-      <div class="list"><div class="mode-pick" id="modePick" role="radiogroup" aria-label="Mode d'affichage">
+      <div class="list"><div class="ap-l">Mode</div><div class="mode-pick" id="modePick" role="radiogroup" aria-label="Mode d'affichage">
         ${[["auto", "Auto", ICON.sun2], ["dark", "Sombre", ICON.moon], ["light", "Clair", ICON.sun]].map(([k, l, ic]) => `<button role="radio" aria-checked="${viewMode() === k}" class="${viewMode() === k ? "on" : ""}" data-mode="${k}">${ic}<span>${l}</span></button>`).join("")}</div>
       <p class="small muted mode-note">Auto suit le réglage de ton téléphone ou de ton ordinateur.</p>
-      <div class="theme-pick" id="themePick">
-        <button class="t-glass ${theme() === "glass" ? "on" : ""}" data-theme="glass"><i></i>Liquid Glass</button>
-        <button class="t-classic ${theme() === "classic" ? "on" : ""}" data-theme="classic"><i></i>Classique</button></div>
-      <p class="small muted mode-note">Ambiance du mode sombre (suit la couleur du profil)</p>
-      <div class="amb-pick" id="ambPick">${AMBS.map(([k, l, d]) => `<button class="amb-t amb-${k} ${amb() === k ? "on" : ""}" data-amb="${k}"><span class="amb-prev"><i></i>${BIMG("logo-mark.png")}</span><b>${l}</b><small>${d}</small></button>`).join("")}</div></div>
+      <div class="ap-l">Style</div>
+      <div class="theme-pick ap-pick" id="themePick">
+        ${[["glass", "Liquid Glass", "Effet verre, transparences"], ["classic", "Classique", "Surfaces pleines, sobres"]].map(([k, l, d]) => `<button class="ap-t t-${k === "glass" ? "glass" : "classic"} ${theme() === k ? "on" : ""}" data-theme="${k}">
+          <span class="ap-prev th-${k}"><i class="h1"></i><i class="h2"></i><span class="mk"><u></u><u></u><u></u></span><span class="bar"></span></span><em class="ck">✓</em><b>${l}</b><small>${d}</small></button>`).join("")}</div>
+      <div class="ap-l">Ambiance <small>en mode sombre · suit la couleur du profil</small></div>
+      <div class="amb-pick ap-pick" id="ambPick">${AMBS.map(([k, l, d]) => `<button class="ap-t amb-t amb-${k} ${amb() === k ? "on" : ""}" data-amb="${k}"><span class="ap-prev am-${k}"><i class="h1"></i><i class="h2"></i><i class="h3"></i><span class="mk"><u></u><u></u><u></u></span></span><em class="ck">✓</em><b>${l}</b><small>${d}</small></button>`).join("")}</div></div>
       ${APPICON() ? `<h2 class="section-title section"><span>Icône de l'appli</span></h2>
       <div class="list">${SHELL < ICONS_SINCE ? `<div class="card ntc-old"><b>Ton appli installée est ancienne (1.0.${SHELL})</b><div class="small">Elle contient encore les anciennes icônes. Installe le dernier fichier TVO-iOS.ipa avec ESign, par-dessus l'appli, pour avoir les nouvelles.</div></div>` : ""}<div class="card small muted">Change l'icône de TVO sur l'écran d'accueil, sans réinstaller.</div><div class="aicons" id="aicons">${APP_ICONS.map(iconTile).join("")}</div></div>` : ""}
       ${isAccountAdmin() ? `<button class="sect-head sect-link" id="goAcc"><span class="sect-ic" style="--ic:#3d7cff">${ICON.doc}</span><span class="sect-t"><b>Gestion des comptes</b><small>Inscriptions, essais et durées d'accès</small></span><i class="chev r"></i></button>` : ""}

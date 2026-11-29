@@ -2702,3 +2702,45 @@ html[data-mode="light"] .sect, html[data-mode="light"] details.qgroup { border: 
 html[data-mode="dark"] .sect, html[data-mode="dark"] details.qgroup { border: 1px solid rgba(255,255,255,.07); }
 /* Bouton secondaire posé sur une carte blanche (profil, rubriques) : gris très clair pour rester visible */
 html[data-mode="light"]:root :is(.set-hero, .card, .sect-body, .ntc) .btn:not(.primary):not(.danger):not(.blue):not(.accent):not(.ghost):not(.chip):not(.on) { background: #f1f3f7 !important; border: 1px solid #e1e5ec; box-shadow: none; }
+
+/* ===== Apparence : mode, style et ambiance avec de vrais aperçus ===== */
+.ap-l { margin: 14px 2px 8px; font-size: 13px; font-weight: 800; letter-spacing: .02em; color: var(--text); }
+.ap-l:first-child { margin-top: 2px; }
+.ap-l small { font-weight: 500; color: var(--muted); margin-left: 4px; }
+#themePick.ap-pick, #ambPick.ap-pick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+@media (min-width: 900px) { #ambPick.ap-pick { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+#themePick .ap-t, #ambPick .ap-t { position: relative; display: grid; grid-template-rows: auto auto 1fr; align-content: start; gap: 3px; padding: 8px 8px 12px; text-align: left;
+  border-radius: 18px; background: var(--surface); border: 1.5px solid var(--line); box-shadow: none; color: var(--text); font: inherit; cursor: pointer; transition: border-color .2s, transform .15s; }
+#themePick .ap-t:active, #ambPick .ap-t:active { transform: scale(.98); }
+#themePick .ap-t.on, #ambPick .ap-t.on { border: 2px solid var(--acc, #3d7cff); padding: 7.5px 7.5px 11.5px; box-shadow: 0 6px 18px rgba(var(--acc-rgb, 61,124,255), .18); }
+#themePick .ap-t b, #ambPick .ap-t b { font-size: 14px; font-weight: 800; margin: 6px 4px 0; }
+#themePick .ap-t small, #ambPick .ap-t small { font-size: 12px; line-height: 1.3; color: var(--muted); margin: 0 4px; font-weight: 500; }
+.ap-t .ck { position: absolute; top: 14px; right: 14px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 12px; font-weight: 900;
+  background: var(--acc, #3d7cff); color: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.35); opacity: 0; transform: scale(.6); transition: .2s; z-index: 2; }
+.ap-t.on .ck { opacity: 1; transform: none; }
+/* Aperçu : un mini écran (fond de l'ambiance + 3 affiches + halos) */
+.ap-prev { position: relative; display: block; height: 86px; border-radius: 13px; overflow: hidden; background: #000; isolation: isolate; }
+#themePick .ap-prev i, #ambPick .ap-prev i { position: absolute; display: block; width: 110px; height: 110px; border-radius: 50%; filter: blur(22px); opacity: 0; box-shadow: none; z-index: -1; }
+.ap-prev .h1 { left: -30px; top: -50px; background: var(--acc, #3d7cff); }
+.ap-prev .h2 { right: -40px; bottom: -60px; background: #8b5cf6; }
+.ap-prev .h3 { left: 40%; top: 20%; background: #22d3ee; }
+.ap-prev .mk { position: absolute; left: 10px; bottom: 10px; display: flex; gap: 6px; }
+.ap-prev .mk u { display: block; width: 24px; height: 34px; border-radius: 6px; background: rgba(255,255,255,.16); box-shadow: inset 0 0 0 1px rgba(255,255,255,.12); }
+.ap-prev .mk u:first-child { background: linear-gradient(160deg, var(--acc, #3d7cff), #1e293b); }
+/* Ambiances */
+.am-oled { background: #000; } .am-oled .h1 { opacity: .35 !important; }
+.am-nuit { background: linear-gradient(160deg, #0d1f45 0%, #060d1d 70%); } .am-nuit .h1 { opacity: .28 !important; background: #1e40af !important; }
+.am-aurore { background: #03040a; } .am-aurore .h1 { opacity: .6 !important; background: #14b8a6 !important; } .am-aurore .h2 { opacity: .55 !important; } .am-aurore .h3 { opacity: .35 !important; background: #ec4899 !important; left: 55%; top: -30%; }
+@media (prefers-reduced-motion: no-preference) { .am-aurore .h1 { animation: apA 9s ease-in-out infinite alternate; } .am-aurore .h2 { animation: apA 11s ease-in-out infinite alternate-reverse; } }
+@keyframes apA { to { transform: translate(30px, 18px) scale(1.15); } }
+.am-profil { background: linear-gradient(160deg, color-mix(in srgb, var(--acc, #3d7cff) 45%, #000) 0%, color-mix(in srgb, var(--acc, #3d7cff) 14%, #000) 75%); } .am-profil .h1 { opacity: .5 !important; }
+/* Styles : verre (panneaux translucides) / classique (surfaces pleines) */
+.th-glass { background: radial-gradient(70% 90% at 15% 10%, rgba(52,228,216,.45), transparent), radial-gradient(70% 90% at 90% 30%, rgba(var(--acc-rgb,61,124,255),.55), transparent), #0a0f1e; }
+.th-glass .mk u { background: rgba(255,255,255,.14); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); box-shadow: inset 0 1px 0 rgba(255,255,255,.35), inset 0 0 0 1px rgba(255,255,255,.18); }
+.th-glass .bar, .th-classic .bar { position: absolute; left: 8px; right: 8px; top: 8px; height: 14px; border-radius: 8px; }
+.th-glass .bar { background: rgba(255,255,255,.16); box-shadow: inset 0 1px 0 rgba(255,255,255,.35); }
+.th-classic { background: #0f1424; } .th-classic .bar { background: #1c2236; }
+.th-classic .mk u { background: #232a40; box-shadow: none; }
+html[data-mode="light"] #themePick .ap-t, html[data-mode="light"] #ambPick .ap-t { background: #fff; }
+html[data-mode="light"] #themePick .ap-t:not(.on), html[data-mode="light"] #ambPick .ap-t:not(.on) { border-color: #e3e6ec; }
+@supports (corner-shape: squircle) { .ap-t, .ap-prev { corner-shape: squircle; } }
