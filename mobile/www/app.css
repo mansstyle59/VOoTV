@@ -2805,3 +2805,18 @@ html[data-mode="light"] .nv-play.soon .sn-d { background: #d97706; color: #fff; 
     html[data-mode="light"]:root .tabs { background: rgba(255,255,255,.95) !important; }
   }
 }
+
+/* ===== En-tête carrousel : infos en pastilles, note mise en avant, boutons arrondis ===== */
+.car-info .car-meta { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; margin-top: 8px; }
+.car-info .car-meta i { font-style: normal; font-size: 12.5px; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: rgba(255,255,255,.12); color: rgba(255,255,255,.92); border: 1px solid rgba(255,255,255,.14); }
+.car-info .car-rate { font-style: normal; font-size: 12.5px; font-weight: 800; padding: 3px 10px; border-radius: 999px; background: #f5c518; color: #111; }
+.car-act { margin-top: 14px; gap: 10px; }
+html:root .car-act .btn { min-height: 46px !important; padding: 0 22px !important; border-radius: 999px !important; font-size: 15.5px; font-weight: 800; }
+html:root .car-act .btn.primary { background: var(--acc, #3d7cff) !important; color: #fff !important; box-shadow: 0 8px 22px rgba(var(--acc-rgb, 61,124,255), .4) !important; }
+html:root .car-act .btn.car-list { background: rgba(255,255,255,.14) !important; color: #fff !important; border: 1px solid rgba(255,255,255,.24) !important; box-shadow: none !important; }
+.car-dots { margin-top: 14px; }
+html[data-mode="light"] .car-info .car-meta i { background: rgba(15,23,42,.06); color: var(--text-2); border-color: rgba(15,23,42,.1); }
+html[data-mode="light"]:root .car-act .btn.car-list { background: #fff !important; color: var(--text) !important; border-color: #dfe3ea !important; }
+/* Barre du bas : le flou doit vraiment s'appliquer (une règle générale le désactivait partout) */
+@media (max-width: 1023px) { html:root .tabs, html.glass:root .tabs { -webkit-backdrop-filter: blur(22px) saturate(1.6) !important; backdrop-filter: blur(22px) saturate(1.6) !important; } }
+html:root #app #carList.btn, html:root #app .car-act .btn { border-radius: 999px !important; }

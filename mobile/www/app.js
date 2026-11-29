@@ -4722,7 +4722,9 @@ var qrcode = function() {
   /** Carrousel « Tendances pour toi » : grande affiche au centre. */
   let carTimer = null;
   function renderCarousel(el, list) {
-    const items = list.filter((m) => m.poster).slice(0, 10);
+    // Titres sans affiche ou dont le nom n'est pas traduit (écriture chinoise, japonaise, coréenne…) : pas dans l'en-tête
+    const foreign = /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af\u0600-\u06ff\u0400-\u04ff]/;
+    const items = (list.filter((m) => m.poster && !foreign.test(m.name || "")).length >= 3 ? list.filter((m) => m.poster && !foreign.test(m.name || "")) : list.filter((m) => m.poster)).slice(0, 10);
     clearInterval(carTimer);
     el.innerHTML = `<div class="car-wrap"><div class="car-bg" id="carBg"></div>
       <div class="carousel" id="car">${items.map((m, i) => `<button class="cslide" data-i="${i}" data-open="${esc(m.type)}|${esc(m.id)}" aria-label="${esc(m.name)}">
@@ -4741,9 +4743,9 @@ var qrcode = function() {
       const reveal = () => { bg.appendChild(img); requestAnimationFrame(() => img.classList.add("in")); old.forEach((o) => { o.classList.remove("in"); setTimeout(() => o.remove(), 1400); }); };
       if (img.complete) reveal(); else { img.onload = reveal; img.onerror = reveal; }
       info.classList.remove("swap"); void info.offsetWidth; info.classList.add("swap");
-      info.innerHTML = `<b>${esc(m.name)}</b><span>${[m.releaseInfo, (m.genres || []).slice(0, 2).map(genreLabel).join(", "), m.imdbRating ? "★ " + m.imdbRating : ""].filter(Boolean).map(esc).join("  ·  ")}</span>
+      info.innerHTML = `<b>${esc(m.name)}</b><span class="car-meta">${[m.releaseInfo, typeLabel(m.type, false), (m.genres || []).slice(0, 2).map(genreLabel).join(", ")].filter(Boolean).map((x) => `<i>${esc(x)}</i>`).join("")}${m.imdbRating ? `<em class="car-rate">★ ${esc(m.imdbRating)}</em>` : ""}</span>
         <div class="car-act"><button class="btn primary sm" data-open="${esc(m.type)}|${esc(m.id)}">${ICON.play || "▶"} Regarder</button>
-        <button class="btn sm" id="carList">${inLib(m.id) ? "✓ Ma liste" : "+ Ma liste"}</button></div>`;
+        <button class="btn sm car-list" id="carList">${inLib(m.id) ? "✓ Ma liste" : "+ Ma liste"}</button></div>`;
       $("#carList").addEventListener("click", (e) => { e.stopPropagation(); toggleLib(m); e.currentTarget.textContent = inLib(m.id) ? "✓ Ma liste" : "+ Ma liste"; });
       [...dots.children].forEach((d, k) => d.classList.toggle("on", k === i));
     };
