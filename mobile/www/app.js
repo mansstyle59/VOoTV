@@ -2481,7 +2481,7 @@ var qrcode = function() {
     profile: null,
     lib: [],
     prog: [],
-    player: LS.get("player", "tvo"), // tvo | vlc | infuse
+    player: (LS.get("player_reset1", false) ? LS.get("player", "tvo") : (LS.set("player_reset1", true), LS.set("player", "tvo"), "tvo")), // tvo | vlc | infuse (lecteur TVO par défaut)
   };
 
   // ------------------------------------------------------------------ accès des profils (géré par l'administrateur)
@@ -5199,7 +5199,10 @@ var qrcode = function() {
   /** Source suivante de la liste classée (si la lecture échoue ou ne démarre pas). */
   // iPhone : le lecteur intégré lit MP4 / HLS, mais pas les MKV / AVI, ni le son DTS / TrueHD
   // Lecteur MPV natif (iPhone) : lit MKV, HEVC, DTS, TrueHD… comme Nuvio
-  const MPV = () => !!(isIOS && window.Capacitor && Capacitor.isPluginAvailable && Capacitor.isPluginAvailable("TvoMpv") && Capacitor.Plugins.TvoMpv && LS.get("mpv", true));
+  /** Appli Android installée (pas le site). */
+  const ANDROID_APP = () => !!(window.Capacitor && Capacitor.getPlatform && Capacitor.getPlatform() === "android");
+  // Lecteur de l'iPhone (moteur MPV) ; sur l'appli Android, le même module existe avec le moteur ExoPlayer (même lecteur, mêmes options)
+  const MPV = () => !!((isIOS || ANDROID_APP()) && window.Capacitor && Capacitor.isPluginAvailable && Capacitor.isPluginAvailable("TvoMpv") && Capacitor.Plugins.TvoMpv && LS.get("mpv", true));
   const iosBad = (s) => isIOS && !MPV() && !!s && /\.(mkv|avi|wmv|flv)(\?|$)|\bmkv\b|\bremux\b|\bdts\b|dts-hd|truehd|\bavi\b/i.test(`${s.name || ""} ${s.title || ""} ${s.url || ""}`);
   function nextSource(cur) {
     if (!SRC_QUEUE) return null; const l = SRC_QUEUE.list; const i = l.findIndex((x) => x === cur || (x.url && x.url === cur.url));
@@ -5515,7 +5518,7 @@ var qrcode = function() {
       <div class="pad small" style="margin:12px 0 6px;font-weight:700">Qualité des films</div>
       <div class="chips">${QPREFS.map(([k, l]) => `<button class="chip ${qpref() === k ? "on" : ""}" data-qp="${k}">${l}</button>`).join("")}</div>
       <p class="pad small muted">Choisis la qualité proposée dans les sources : « 4K » ne montre que la 4K, « 1080p » bloque la 4K et le reste, « 720p et moins » pour une connexion lente. Si aucune source n'a cette qualité, toutes sont affichées. Synchronisé avec la télé.</p>
-      <p class="pad small muted">${isIOS ? "Le moteur MPV lit presque tout (MKV, HEVC, DTS, TrueHD, sous-titres intégrés), comme Nuvio. Le moteur Apple ne lit que MP4 et HLS." : "Le lecteur TVO lit MP4, HLS et la plupart des MKV. Pour un fichier au son illisible (DTS, TrueHD), choisis VLC ou Infuse s'ils sont installés."}</p>
+      <p class="pad small muted">${isIOS ? "Le moteur MPV lit presque tout (MKV, HEVC, DTS, TrueHD, sous-titres intégrés), comme Nuvio. Le moteur Apple ne lit que MP4 et HLS." : ANDROID_APP() && MPV() ? "Le lecteur TVO lit presque tout (MKV, HEVC, sons Dolby et DTS, sous-titres intégrés) et te laisse choisir la langue audio, comme sur l'iPhone." : "Le lecteur TVO lit MP4, HLS et la plupart des MKV. Pour un fichier au son illisible (DTS, TrueHD), choisis VLC ou Infuse s'ils sont installés."}</p>
       ${isAccountAdmin() ? "" : `      <h2 class="section-title section"><span>Titres et résumés (TMDB)</span></h2>
       <div class="list">
         <div class="card small muted">${tmdbKey() ? `Clé TMDB active (…${esc(tmdbKey().slice(-4))}). Catalogues, fiches et épisodes en français.` : "Ajoute ta clé API TMDB (gratuite sur themoviedb.org › Paramètres › API) : catalogues, titres, résumés et affiches en français. Elle passe aussi sur la TV par la synchro."}</div>
@@ -5940,7 +5943,7 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
 
   /** Téléphone Android : lecteur natif (comme la télé) qui permet de choisir la langue audio et lit le son Dolby.
    *  Présent à partir de l'appli Android 1.0.301 ; avant, on garde le lecteur intégré. */
-  const EXO = () => !!(window.Capacitor && Capacitor.getPlatform && Capacitor.getPlatform() === "android" && Capacitor.isPluginAvailable && Capacitor.isPluginAvailable("TvoExo") && LS.get("exo", true));
+  const EXO = () => !MPV() && !!(window.Capacitor && Capacitor.getPlatform && Capacitor.getPlatform() === "android" && Capacitor.isPluginAvailable && Capacitor.isPluginAvailable("TvoExo") && LS.get("exo", true));
   async function openExo(ctx) {
     const { m, s, v } = ctx;
     const t = m.type === "series" && v ? `${m.name} · S${v.season}E${v.episode}${v.title ? " · " + v.title : ""}` : m.name;
@@ -6002,7 +6005,7 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
     // Sinon (MKV, DTS, en-têtes…) : moteur MPV. Si Safari échoue, on bascule tout seul sur MPV.
     const safariOk = (x) => !!x && !x.needsHeaders && !(x.headers && Object.keys(x.headers).length) && /\.(mp4|m4v|mov|m3u8)(\?|$)/i.test(x.url || "")
       && !/\bmkv\b|\bremux\b|\bdts\b|dts-hd|truehd|\bavi\b/i.test(`${x.name || ""} ${x.title || ""}`);
-    const useMpv = MPV() && m.type !== "tv" && !ctx.forceNative && (ctx.forceMpv || !LS.get("pip_auto", true) || !safariOk(s));
+    const useMpv = MPV() && m.type !== "tv" && !ctx.forceNative && (ANDROID_APP() || ctx.forceMpv || !LS.get("pip_auto", true) || !safariOk(s));
     if (useMpv) { $("#vid").remove(); mpvVid = new MpvVideo(); document.documentElement.classList.add("mpv-on"); }
     const video = useMpv ? mpvVid : $("#vid");
     const fmt = (t) => { if (!isFinite(t)) return "En direct"; t = Math.max(0, Math.floor(t)); const h = Math.floor(t / 3600), mm = Math.floor((t % 3600) / 60), ss = t % 60; return (h ? h + ":" + String(mm).padStart(2, "0") : mm) + ":" + String(ss).padStart(2, "0"); };
@@ -6247,10 +6250,9 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
       if (typeof video.webkitAudioDecodedByteCount !== "number" || video.webkitAudioDecodedByteCount > 0) return;
       if (el.querySelector(".noaudio")) return;
       el.insertAdjacentHTML("beforeend", `<div class="noaudio"><b>Pas de son ?</b><span>Ce film a un son Dolby que le lecteur du téléphone ne lit pas. VLC le lit.</span>
-        <div class="na-btns"><button class="btn primary sm" id="naVlc">Ouvrir dans VLC</button><button class="btn sm" id="naAlways">Toujours VLC</button><button class="btn sm" id="naX">Fermer</button></div></div>`);
+        <div class="na-btns"><button class="btn primary sm" id="naVlc">Ouvrir dans VLC</button><button class="btn sm" id="naX">Fermer</button></div></div>`);
       const goVlc = () => { save(false); location.href = "vlc://" + s.url; };
       $("#naVlc").addEventListener("click", goVlc);
-      $("#naAlways").addEventListener("click", () => { S.player = "vlc"; LS.set("player", "vlc"); toast("Les films s'ouvriront dans VLC (Réglages › Lecteur pour changer)", 4000); goVlc(); });
       $("#naX").addEventListener("click", () => { const n = el.querySelector(".noaudio"); if (n) n.remove(); });
     }, 4000), { once: true });
     // Vidéo factice de 8 s envoyée par certains add-ons à la place du film (lien expiré ou débrideur manquant)
