@@ -6493,8 +6493,15 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
     const tickClock = () => {
       if (!$("#pNow")) return clearInterval(clockT);
       const now = new Date(); $("#pNow").textContent = hm(now);
-      const rest = isFinite(video.duration) && video.duration > 0 ? (video.duration - video.currentTime) / (video.playbackRate || 1) : null;
-      $("#pEnd").textContent = rest != null ? "Fin à " + hm(new Date(now.getTime() + rest * 1000)) : "";
+      // Durée fiable : celle du lecteur, sinon celle déjà connue (fichier téléchargé, reprise) ; on ignore les valeurs incohérentes
+      const known = (S.prog.find((x) => x.videoId === ctx.videoId) || {}).duration / 1000;
+      let dur = isFinite(video.duration) && video.duration > 0 ? video.duration : (known > 0 ? known : NaN);
+      const cur = Math.max(0, video.currentTime || 0), rate = video.playbackRate > 0 ? video.playbackRate : 1;
+      if (!(dur > 0) || dur > 12 * 3600 || cur > dur + 5) { $("#pEnd").textContent = ""; return; }
+      const end = now.getTime() + Math.max(0, dur - cur) / rate * 1000;
+      // Pas de clignotement : l'heure de fin ne bouge que si elle change vraiment (plus de 45 s), ou en pause
+      if (!tickClock.end || Math.abs(end - tickClock.end) > 45000 || video.paused) tickClock.end = end;
+      $("#pEnd").textContent = "Fin à " + hm(new Date(tickClock.end));
     };
     const clockT = setInterval(tickClock, 1000); tickClock();
     const speeds = [1, 1.25, 1.5, 2, 0.75];
