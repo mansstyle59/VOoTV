@@ -3058,3 +3058,8 @@ html[data-mode="light"]:root .off-bn { background: #fff7e6; color: #0f172a; }
     color: #fff; background: rgba(255,255,255,.2); border: 1px solid rgba(255,255,255,.3); }
   .gcar .gtile:active { transform: scale(.98); }
 }
+/* Lecteur TVO (iPhone/Android) : la vidéo est dessinée SOUS la page, qui doit rester transparente.
+   La règle des ambiances (fond posé sur html) la recouvrait : image noire. */
+html.mpv-on:root, html.mpv-on[data-amb]:root, html.mpv-on[data-amb].glass:root, html.mpv-on[data-mode]:root { background: transparent !important; }
+html.mpv-on #amb { display: none !important; }
+.dl-old { margin: 0 0 12px; border: 1px solid rgba(245,158,11,.45); background: rgba(245,158,11,.12); }

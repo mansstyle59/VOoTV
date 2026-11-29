@@ -4972,7 +4972,9 @@ var qrcode = function() {
         ${edit ? `<button class="ldel" data-del="${esc(x.id)}" aria-label="Retirer ${esc(x.name)} de Ma liste">✕</button>` : ""}</div>`;
     };
     // Onglets « Ma liste » / « Téléchargements » (téléchargements : appli téléphone seulement)
-    const tabsHTML = () => { if (!DLP()) return ""; const n = dlMine().filter((d) => d.state !== "expired").length, run = dlMine().filter((d) => d.state === "running" || d.state === "waiting").length;
+    // Appli téléphone trop ancienne : les téléchargements demandent l'appli 1.0.322 ou plus récente
+    const oldShell = !DLP() && window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform() && /^(ios|android)$/.test(Capacitor.getPlatform());
+    const tabsHTML = () => { if (!DLP()) return oldShell ? `<div class="pad"><div class="card small dl-old"><b>Téléchargements</b> : installe la dernière version de l'appli TVO (${Capacitor.getPlatform() === "ios" ? "fichier TVO-iOS.ipa avec ESign" : "mise à jour proposée à l'ouverture"}) pour télécharger des films et des séries. Appli installée : 1.0.${SHELL}.</div></div>` : ""; const n = dlMine().filter((d) => d.state !== "expired").length, run = dlMine().filter((d) => d.state === "running" || d.state === "waiting").length;
       return `<div class="ltabs pad" role="tablist"><button role="tab" class="${st.tab !== "dl" ? "on" : ""}" data-tab="list">${ICON.heart}Ma liste</button><button role="tab" class="${st.tab === "dl" ? "on" : ""}" data-tab="dl">${I_DL}Téléchargements${n ? ` <small class="${run ? "run" : ""}">${n}</small>` : ""}</button></div>`; };
     const bindTabs = () => app.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => { st.tab = b.dataset.tab; LS.set("listui", st); edit = false; draw(); window.scrollTo(0, 0); }));
     let dlT = 0;
@@ -6414,7 +6416,7 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
     seekZone.addEventListener("click", (e) => e.stopPropagation());
     video.addEventListener("timeupdate", () => {
       if (dragging) return;
-      if (isFinite(video.duration) && video.duration > 0) { seekEl.value = String(Math.round(video.currentTime / video.duration * 1000)); timeEl.textContent = fmt(video.currentTime) + " / " + fmt(video.duration); seekEl.style.setProperty("--p", (video.currentTime / video.duration * 100) + "%"); }
+      if (isFinite(video.duration) && video.duration > 0) { seekEl.disabled = false; seekEl.value = String(Math.round(video.currentTime / video.duration * 1000)); timeEl.textContent = fmt(video.currentTime) + " / " + fmt(video.duration); seekEl.style.setProperty("--p", (video.currentTime / video.duration * 100) + "%"); }
       else { timeEl.textContent = "● En direct"; seekEl.disabled = true; }
     });
     // Heure actuelle et heure de fin (tient compte de la vitesse), en haut à droite, à la seconde près
