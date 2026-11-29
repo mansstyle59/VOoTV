@@ -3063,3 +3063,31 @@ html[data-mode="light"]:root .off-bn { background: #fff7e6; color: #0f172a; }
 html.mpv-on:root, html.mpv-on[data-amb]:root, html.mpv-on[data-amb].glass:root, html.mpv-on[data-mode]:root { background: transparent !important; }
 html.mpv-on #amb { display: none !important; }
 .dl-old { margin: 0 0 12px; border: 1px solid rgba(245,158,11,.45); background: rgba(245,158,11,.12); }
+/* Téléchargements : espace du téléphone, réglages */
+.dl-store { margin: 0 var(--pad) 14px; padding: 14px 16px; border-radius: 18px; display: grid; gap: 10px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.08); }
+html[data-mode="light"]:root .dl-store { background: #fff; border-color: #e3e6ec; }
+.dl-sh { display: flex; align-items: center; gap: 12px; }
+.dl-sh b { display: block; font-size: 15.5px; } .dl-sh small { font-size: 13px; opacity: .8; }
+.dl-sic { flex: none; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: rgba(61,124,255,.16); color: var(--blue); }
+.dl-sic svg { width: 22px; height: 22px; }
+.dl-sbar { height: 10px; }
+.dl-leg { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12.5px; opacity: .85; }
+.dl-leg span { display: inline-flex; align-items: center; gap: 6px; }
+.dl-leg i { width: 9px; height: 9px; border-radius: 50%; } .dl-leg i.u { background: var(--blue); } .dl-leg i.o { background: rgba(255,255,255,.4); } .dl-leg i.f { background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.3); }
+html[data-mode="light"]:root .dl-leg i.o { background: #94a3b8; } html[data-mode="light"]:root .dl-leg i.f { background: #e6e9f0; border-color: #cbd5e1; }
+.dl-opts { display: grid; gap: 10px; }
+.dl-opts .card { padding: 14px 16px !important; border-radius: 16px; margin: 0; }
+.dl-opts .card.sw { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.dl-opts .card.sw > span { display: grid; gap: 3px; min-width: 0; }
+.dl-opts .card small { font-size: 13px; opacity: .75; }
+.dl-q { display: grid; gap: 4px; }
+.dl-qseg { margin-top: 8px; width: 100%; display: grid; grid-template-columns: 1fr 1fr; }
+.dl-qseg button { min-height: 36px; }
+.dl-rules { display: grid; gap: 4px; line-height: 1.4; }
+.dl-rules b { color: var(--text); margin-bottom: 2px; }
+.lempty p { max-width: 320px; margin-left: auto; margin-right: auto; }
+.dl-sh small b { display: inline; font-size: inherit; }
+/* Barre d'état iPhone : le fond sous l'heure et la batterie revient quand on fait défiler (il était devenu transparent avec les ambiances) */
+html[data-amb]:root body.scrolled-bg::after { background: linear-gradient(180deg, var(--bg) 0, var(--bg) var(--safe-top), rgba(0,0,0,0) 100%) !important; }
+html[data-amb][data-sb]:root body::after, html[data-amb][data-sb]:root body.scrolled-bg::after { background: var(--sb-bg) !important; }
+html.mpv-on body::after { display: none !important; }

@@ -5391,7 +5391,7 @@ var qrcode = function() {
     // Mode « choisir la source à télécharger » (bouton Télécharger d'une fiche ou d'un épisode)
     const dlMode = !!DLP() && sessionStorage.getItem("tvo.dlmode") === videoId;
     if (!dlMode) sessionStorage.removeItem("tvo.dlmode");
-    if (dlMode) $("#info").insertAdjacentHTML("afterend", `<div class="pad"><div class="dl-mode">${I_DL}<span><b>Choisis la source à télécharger</b><small>${dlOpts().wifi ? "Le téléchargement se fera en Wi-Fi" : "Le téléchargement commence tout de suite"} · les sources grisées ne se téléchargent pas</small></span></div></div>`);
+    if (dlMode) $("#info").insertAdjacentHTML("afterend", `<div class="pad"><div class="dl-mode">${I_DL}<span><b>Choisis la source à télécharger</b><small>${dlOpts().wifi ? "En Wi-Fi uniquement" : "Wi-Fi, 4G ou 5G"} · le poids est indiqué sous la qualité (1080p ≈ 2 Go, 4K ≈ 15 Go)</small></span></div></div>`);
     const found = []; let done = 0;
     const test = new Map(); // url -> { ms, ok }
     const openQ = new Set();
@@ -5507,7 +5507,8 @@ var qrcode = function() {
   const dlMine = () => dlAll().filter((d) => !S.profile || !d.profile || d.profile === S.profile.id);
   const dlGet = (videoId) => dlMine().find((d) => d.videoId === videoId);
   const dlUpd = (videoId, f) => { const l = dlAll(); const d = l.find((x) => x.videoId === videoId && (!S.profile || !x.profile || x.profile === S.profile.id)); if (d) { f(d); dlSave(l); } return d; };
-  const dlOpts = () => ({ wifi: true, smart: true, ...LS.get("dlopts", {}) });
+  // Par défaut : 4G / 5G autorisées (comme demandé), qualité « Standard » pour économiser l'espace
+  const dlOpts = () => ({ wifi: false, smart: true, quality: "std", ...LS.get("dlopts", {}) });
   const dlSrc = (p) => (p ? (Capacitor.convertFileSrc ? Capacitor.convertFileSrc(p) : "file://" + p) : "");
   const dlExpiry = (d) => { if (d.state !== "done") return 0; let e = (d.doneAt || Date.now()) + DL_KEEP; if (d.firstPlay) e = Math.min(e, d.firstPlay + DL_AFTER_PLAY); return e; };
   const dlLeftLabel = (d) => { const left = dlExpiry(d) - Date.now(); if (!left || left > DL_WARN) return "";
@@ -5515,6 +5516,8 @@ var qrcode = function() {
   const fmtBytes = (b) => !(b > 0) ? "" : b >= 1e9 ? (b / 1e9).toFixed(1).replace(".", ",") + " Go" : Math.max(1, Math.round(b / 1e6)) + " Mo";
   /** Source téléchargeable : un vrai fichier vidéo en http(s) (pas un flux découpé HLS/DASH, pas un torrent, pas une chaîne en direct). */
   const dlOk = (s) => !!(s && s.url && /^https?:/i.test(s.url) && !/\.m3u8(\?|$)|\.mpd(\?|$)|\/manifest|\/hls\//i.test(s.url));
+  /** Poids annoncé par la source (en octets), 0 si inconnu. */
+  const dlSizeOf = (s) => { const m = (`${s.name || ""} ${s.title || ""}`).match(/(\d+(?:[.,]\d+)?)\s?(GB|Go|MB|Mo)\b/i); return m ? parseFloat(m[1].replace(",", ".")) * (/g/i.test(m[2]) ? 1e9 : 1e6) : 0; };
   const dlActive = () => dlMine().filter((d) => d.state !== "expired" && d.state !== "failed");
   const dlFile = (videoId) => String(videoId).replace(/[^\w.-]/g, "_");
   let dlTimer = null;
@@ -5527,6 +5530,10 @@ var qrcode = function() {
     if (dlAll().filter((d) => d.state !== "expired" && d.state !== "failed").length >= DL_MAX)
       return quiet || alert(`Tu as atteint la limite de ${DL_MAX} téléchargements sur cet appareil. Supprime des téléchargements pour en ajouter d'autres.`);
     if (cur) await dlDelete(cur, true);
+    // Place libre : on prévient avant de remplir le téléphone
+    const need = dlSizeOf(s) || 2.5e9;
+    try { const st = await P.storage(); if (st && st.free > 0 && st.free < need + 1.5e9 && !quiet
+      && !confirm(`Il ne reste que ${fmtBytes(st.free)} sur le téléphone et ce fichier fait ${dlSizeOf(s) ? fmtBytes(need) : "environ 2 à 3 Go"}. Télécharger quand même ?`)) return; } catch { /* */ }
     const ext = ((s.url.split("?")[0].match(/\.(mkv|mp4|m4v|mov|avi|webm|ts)$/i) || [])[1] || "mp4").toLowerCase();
     const base = dlFile(videoId);
     const title = m.type === "series" && v ? `${m.name} · S${v.season} É${v.episode}` : m.name;
@@ -5612,8 +5619,11 @@ var qrcode = function() {
         if (!next || dlGet(next.id)) continue;
         const all = (await Promise.race([streams(m.type, next.id).done, sleep(30000).then(() => [])])).filter((s) => dlOk(s) && !isBad(s));
         const want = d.src || {};
+        // Qualité Standard : 1080p au plus et le fichier le plus léger ; Supérieure : la meilleure image
+        const std = dlOpts().quality !== "high";
+        const qs = (x) => std ? ((x.quality || 0) <= 3 ? 1 : 0) * 5 - Math.min(dlSizeOf(x) || 3e9, 2e10) / 4e9 : (x.quality || 0);
         const pick = all.sort((a, b) => ((b.addonName === want.addon) - (a.addonName === want.addon)) * 100
-          + ((srcLang(b) === want.lang) - (srcLang(a) === want.lang)) * 50 + (langRank(srcLang(b)) - langRank(srcLang(a))) * 10 + ((b.quality || 0) - (a.quality || 0)) / 1000)[0];
+          + ((srcLang(b) === want.lang) - (srcLang(a) === want.lang)) * 50 + (langRank(srcLang(b)) - langRank(srcLang(a))) * 10 + (qs(b) - qs(a)))[0];
         if (pick) { await dlStart(m, next, pick, next.id, true); toast(`Épisode suivant en téléchargement (S${next.season} É${next.episode})`, 3500); }
       } catch { /* hors connexion : on réessaiera plus tard */ }
     }
@@ -5666,27 +5676,36 @@ var qrcode = function() {
           ${d.state === "running" ? `<span class="dl-bar"><i style="width:${d.total > 0 ? Math.round(d.bytes / d.total * 100) : 3}%"></i></span>` : ""}</span></button>
         ${action(d)}<button class="dl-del" data-dldel="${esc(d.videoId)}" aria-label="Supprimer">${ICON.trash || "✕"}</button></div>`;
     box.innerHTML = `
-      <div class="dl-store pad" id="dlStore"><div class="dl-sbar"><i class="u"></i><i class="o"></i></div><span class="small muted" id="dlStoreT">Espace du téléphone…</span></div>
+      <div class="dl-store" id="dlStore"><div class="dl-sh"><span class="dl-sic">${I_DL}</span><div><b>Espace du téléphone</b><small id="dlStoreT">Calcul…</small></div></div>
+        <div class="dl-sbar"><i class="u"></i><i class="o"></i></div>
+        <div class="dl-leg"><span><i class="u"></i>TVO <b id="dlU">–</b></span><span><i class="o"></i>Autres <b id="dlO">–</b></span><span><i class="f"></i>Libre <b id="dlF">–</b></span></div></div>
       ${l.length ? groups.map((g) => g.type === "series"
         ? `<section class="dl-grp"><div class="dl-gh"><span class="dl-gpo">${img(g.items[0]) ? `<img src="${esc(img(g.items[0]))}" alt="" onerror="this.remove()">` : ""}</span><div><b>${esc(g.name)}</b><small>${g.items.length} épisode${g.items.length > 1 ? "s" : ""} · ${fmtBytes(g.items.reduce((a, d) => a + (d.state === "done" ? d.total || d.bytes : 0), 0)) || "en cours"}</small></div></div>${g.items.map((d) => item(d, true)).join("")}</section>`
         : `<section class="dl-grp">${g.items.map((d) => item(d, false)).join("")}</section>`).join("")
-        : `<div class="empty lempty"><span class="lempty-ic">${I_DL}</span><h2>Aucun téléchargement</h2><p>Télécharge des films et des séries pour les regarder sans connexion : touche « Télécharger » sur une fiche, ou l'icône ${I_DL.replace("<svg", '<svg class="inl"')} à côté d'une source.</p><a class="btn primary" href="#/home">Trouver des titres</a></div>`}
+        : `<div class="empty lempty"><span class="lempty-ic">${I_DL}</span><h2>Aucun téléchargement</h2><p>Touche « Télécharger » sur la fiche d'un film, ou l'icône ${I_DL.replace("<svg", '<svg class="inl"')} à côté d'un épisode ou d'une source.</p><a class="btn primary" href="#/home">Trouver des titres</a></div>`}
       <div class="list dl-opts">
-        <label class="card sw"><span><b>Wi-Fi uniquement</b><small>Ne télécharge pas avec les données mobiles</small></span><input type="checkbox" id="dlWifi" ${o.wifi ? "checked" : ""}><i></i></label>
+        <div class="card dl-q"><b>Qualité de téléchargement</b><small>Pour les téléchargements automatiques des séries</small>
+          <div class="lseg dl-qseg"><button class="${o.quality !== "high" ? "on" : ""}" data-dlq="std">Standard · plus léger</button><button class="${o.quality === "high" ? "on" : ""}" data-dlq="high">Supérieure</button></div></div>
+        <label class="card sw"><span><b>Wi-Fi uniquement</b><small>${o.wifi ? "Les données mobiles ne sont pas utilisées" : "Télécharge aussi en 4G / 5G (attention à ton forfait)"}</small></span><input type="checkbox" id="dlWifi" ${o.wifi ? "checked" : ""}><i></i></label>
         <label class="card sw"><span><b>Téléchargements intelligents</b><small>Séries : l'épisode vu est supprimé et le suivant est téléchargé automatiquement</small></span><input type="checkbox" id="dlSmartT" ${o.smart ? "checked" : ""}><i></i></label>
-        <div class="card small muted">Un téléchargement reste disponible 30 jours, et 48 h après la première lecture. ${DL_MAX} téléchargements maximum sur ce téléphone. Il est gardé dans TVO : il n'apparaît pas dans tes photos.</div>
+        <div class="card small muted dl-rules"><b>Bon à savoir</b><span>• Disponible 30 jours, puis 48 h après la première lecture</span><span>• ${DL_MAX} téléchargements maximum sur ce téléphone</span><span>• Un film en Standard ≈ 1 à 3 Go, en 4K ≈ 10 à 20 Go : choisis une source légère pour garder de la place</span><span>• Gardé dans TVO, pas dans tes photos</span></div>
       </div>`;
     box.querySelectorAll("[data-dlplay]").forEach((b) => b.addEventListener("click", (e) => { e.stopPropagation(); dlPlay(dlGet(b.dataset.dlplay)); }));
     box.querySelectorAll("[data-dldel]").forEach((b) => b.addEventListener("click", (e) => { e.stopPropagation(); const d = dlGet(b.dataset.dldel); if (!d) return;
       if (!confirm(d.state === "done" || d.state === "expired" || d.state === "failed" ? `Supprimer « ${d.name}${d.episode != null ? ` S${d.season} É${d.episode}` : ""} » du téléphone ?` : "Annuler ce téléchargement ?")) return; dlDelete(d); }));
     box.querySelectorAll("[data-dlagain]").forEach((b) => b.addEventListener("click", (e) => { e.stopPropagation(); const d = dlGet(b.dataset.dlagain); if (!d) return;
       dlChoose({ type: d.type, id: d.metaId }, d.videoId); }));
-    const wf = $("#dlWifi"); if (wf) wf.addEventListener("change", () => LS.set("dlopts", { ...dlOpts(), wifi: wf.checked }));
+    const wf = $("#dlWifi"); if (wf) wf.addEventListener("change", () => { LS.set("dlopts", { ...dlOpts(), wifi: wf.checked }); dlView(box); });
+    box.querySelectorAll("[data-dlq]").forEach((b) => b.addEventListener("click", () => { LS.set("dlopts", { ...dlOpts(), quality: b.dataset.dlq }); dlView(box); }));
     const sm = $("#dlSmartT"); if (sm) sm.addEventListener("change", () => LS.set("dlopts", { ...dlOpts(), smart: sm.checked }));
     if (P) P.storage().then((s) => { const t = $("#dlStoreT"), bar = $("#dlStore"); if (!t || !s.total) return;
       const used = s.used || 0, other = Math.max(0, s.total - s.free - used);
-      bar.querySelector(".u").style.width = Math.max(used ? 1 : 0, used / s.total * 100) + "%"; bar.querySelector(".o").style.width = other / s.total * 100 + "%";
-      t.innerHTML = `<b>TVO ${fmtBytes(used) || "0 Mo"}</b> · Libre ${fmtBytes(s.free)}`; }).catch(() => {});
+      bar.querySelector(".dl-sbar .u").style.width = Math.max(used ? 1.5 : 0, used / s.total * 100) + "%"; bar.querySelector(".dl-sbar .o").style.width = other / s.total * 100 + "%";
+      $("#dlU").textContent = fmtBytes(used) || "0 Mo"; $("#dlO").textContent = fmtBytes(other); $("#dlF").textContent = fmtBytes(s.free);
+      // Estimation simple : film ≈ 2 Go en Standard (1080p léger), ≈ 5 Go en Supérieure ; épisode ≈ 0,8 Go
+      const per = o.quality === "high" ? 5e9 : 2e9, room = Math.max(0, s.free - 2e9);
+      t.innerHTML = s.free < 4e9 ? `<em class="dl-warn">Presque plein : libère de la place pour télécharger</em>`
+        : `Place pour environ <b>${Math.floor(room / per)} films</b> ou <b>${Math.floor(room / (o.quality === "high" ? 2e9 : 8e8))} épisodes</b>`; }).catch(() => {});
   }
 
   // ------------------------------------------------------------------ icône de l'appli (iPhone) : choisie dans les réglages, sans réinstaller
