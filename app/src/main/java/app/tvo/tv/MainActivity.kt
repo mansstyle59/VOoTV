@@ -66,10 +66,22 @@ class MainActivity : ComponentActivity() {
     private var lastCheck = System.currentTimeMillis()
     private var leftAt = 0L
     override fun onStop() { super.onStop(); leftAt = System.currentTimeMillis() }
+    private var freshDay = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(java.util.Date())
+    private var dayWatch: kotlinx.coroutines.Job? = null
     override fun onResume() {
         super.onResume()
+        // Télé restée allumée sur TVO toute la nuit : au changement de jour, les catalogues se rechargent tout seuls
+        if (dayWatch == null) dayWatch = lifecycleScope.launch {
+            while (true) {
+                kotlinx.coroutines.delay(15 * 60_000L)
+                val d = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(java.util.Date())
+                if (d != freshDay) { freshDay = d; Tvo.client.clearCaches(); Tvo.refreshEpoch.intValue++ }
+            }
+        }
         // Absent depuis plus d'une heure : on vide les caches et les catalogues se rechargent tout seuls (dernières nouveautés)
-        if (leftAt > 0 && System.currentTimeMillis() - leftAt > 60 * 60_000) { Tvo.client.clearCaches(); Tvo.refreshEpoch.intValue++ }
+        // Ou si on a changé de jour (télé restée allumée sur TVO) : catalogues du jour
+        val day = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(java.util.Date())
+        if ((leftAt > 0 && System.currentTimeMillis() - leftAt > 60 * 60_000) || day != freshDay) { freshDay = day; Tvo.client.clearCaches(); Tvo.refreshEpoch.intValue++ }
         app.tvo.tv.data.Sync.syncInBackground()
         // Retour dans l'appli : nouvelle recherche de mise à jour (au plus une fois toutes les 20 minutes).
         // Pas de fenêtre en cours d'utilisation : seul le bouton « Mise à jour » de l'accueil apparaît.

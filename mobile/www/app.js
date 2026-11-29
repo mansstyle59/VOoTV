@@ -6673,6 +6673,18 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
     setTimeout(adExpiryAlert, 3500);
   })();
   document.addEventListener("visibilitychange", () => { if (document.hidden && syncTimer) { clearTimeout(syncTimer); syncTimer = null; syncNow(); } });
+  // Catalogues frais chaque jour : en revenant dans l'appli après plus d'une heure, ou un autre jour, on vide les caches
+  // et la page se recharge (nouveautés, Top 10 du jour). Avant, ils restaient en mémoire tant que l'appli n'était pas fermée.
+  let freshAt = Date.now(), hiddenAt = 0;
+  const dayOf = (t) => new Date(t).toDateString();
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) { hiddenAt = Date.now(); return; }
+    const now = Date.now();
+    if ((hiddenAt && now - hiddenAt > 36e5) || dayOf(now) !== dayOf(freshAt)) {
+      freshAt = now; cache.clear(); metaCache.clear();
+      if ($("#player").hidden && ["", "#", "#/", "#/home", "#/movies", "#/series", "#/kids", "#/discover"].includes(location.hash)) route();
+    }
+  });
   document.addEventListener("visibilitychange", () => { if (!document.hidden) checkUpdate().then(async (r) => { if (!r) return; if ($("#player").hidden && await autoUpdate(true)) applyUpdate(); else showUpdateBanner(r); }); });
 })();
 
