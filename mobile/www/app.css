@@ -2782,3 +2782,11 @@ html[data-mode="dark"][data-amb="profil"] #amb .g1 { opacity: .32; } html[data-m
    sinon le fond du corps recouvre les halos, et l'ambiance ne se voit presque pas */
 html[data-amb]:root { background: var(--bg) !important; }
 html[data-amb]:root body, html[data-amb].glass:root body, html[data-amb]:root body::before, html[data-amb]:root body::after { background: transparent !important; }
+/* « Prochainement » : bouton compact sur une ligne (date courte + compte à rebours), plus de texte sur 3 lignes */
+.nv-play.soon { display: flex !important; align-items: center; justify-content: flex-start; gap: 10px; padding: 0 12px 0 14px !important; min-height: 52px; text-align: left; white-space: nowrap; }
+.nv-play.soon > svg { flex: none; width: 22px !important; height: 22px !important; }
+.nv-play.soon .sn-t { display: grid; gap: 1px; min-width: 0; line-height: 1.1; }
+.nv-play.soon .sn-t small { font-size: 10.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; opacity: .85; }
+.nv-play.soon .sn-t b { font-size: 15px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; }
+.nv-play.soon .sn-d { margin-left: auto; flex: none; font-style: normal; font-size: 12px; font-weight: 900; padding: 4px 8px; border-radius: 999px; background: #f59e0b; color: #1a1100; }
+html[data-mode="light"] .nv-play.soon .sn-d { background: #d97706; color: #fff; }

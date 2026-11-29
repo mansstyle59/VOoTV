@@ -5198,11 +5198,15 @@ var qrcode = function() {
       const future = rel && !isNaN(rel) && rel.getTime() > Date.now() + 864e5;
       const markSoon = (why) => {
         if (!document.body.contains(pb)) return;
-        const date = future ? rel.toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }) : "";
+        // Bouton compact sur une ligne : icône · « Prochainement » + date courte · compte à rebours (J-17)
+        const date = future ? rel.toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" }).replace(".", "") : "";
+        const days = future ? Math.ceil((rel.getTime() - Date.now()) / 864e5) : 0;
+        const left = !future ? "" : days <= 1 ? "Demain" : days <= 60 ? `J-${days}` : "";
         pb.classList.add("soon");
-        pb.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>Prochainement${date ? ` · ${esc(date)}` : ""}</span>`;
+        pb.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+          <span class="sn-t"><small>Prochainement</small><b>${date ? esc(date) : "Bientôt disponible"}</b></span>${left ? `<em class="sn-d">${left}</em>` : ""}`;
         pb.dataset.msg = why;
-        const h = $(".nv-hero"); if (h && !h.querySelector(".nv-soon")) h.insertAdjacentHTML("beforeend", `<span class="nv-soon">Prochainement${date ? `<small>${esc(date)}</small>` : ""}</span>`);
+        const h = $(".nv-hero"); if (h && !h.querySelector(".nv-soon")) h.insertAdjacentHTML("beforeend", `<span class="nv-soon">Prochainement${left ? `<small>${left === "Demain" ? "Demain" : "Dans " + days + " jours"}</small>` : date ? `<small>${esc(date)}</small>` : ""}</span>`);
       };
       if (future) { markSoon("Sortie prévue le " + rel.toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }) + "."); return; }
       if (m.type !== "movie") return;

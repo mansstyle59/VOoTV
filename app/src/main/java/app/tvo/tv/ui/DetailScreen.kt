@@ -129,7 +129,9 @@ private fun DetailContent(meta: MetaDetail, nav: Nav) {
         // 1) Sortie à venir : date exacte (TMDB), sinon statut « annoncé / en production », sinon année future
         val rel = meta.extra["released"]?.let { runCatching { java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).parse(it) }.getOrNull() }
         if (rel != null && rel.time > System.currentTimeMillis() + 86_400_000L) {
-            soon = "Sortie le " + java.text.SimpleDateFormat("d MMMM yyyy", java.util.Locale.FRENCH).format(rel); return@LaunchedEffect
+            val days = ((rel.time - System.currentTimeMillis() + 86_399_999L) / 86_400_000L).toInt()
+            soon = "Sortie le " + java.text.SimpleDateFormat("d MMMM yyyy", java.util.Locale.FRENCH).format(rel) +
+                (if (days <= 1) " · demain" else if (days <= 60) " · dans $days jours" else ""); return@LaunchedEffect
         }
         if (rel == null && p.type == "movie" && meta.extra["status"] == "À VENIR") { soon = "Sortie à venir"; return@LaunchedEffect }
         val y = p.releaseInfo?.take(4)?.toIntOrNull()
@@ -582,8 +584,13 @@ private fun SoonButton(why: String, modifier: Modifier, onClick: () -> Unit) {
             androidx.tv.material3.Icon(androidx.compose.material.icons.Icons.Default.DateRange, null, Modifier.size(22.dp))
             Spacer(Modifier.width(10.dp))
             Column {
-                Text("Prochainement", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                Text(why, fontSize = 11.sp, maxLines = 1)
+                Text("PROCHAINEMENT", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+                Text(why.substringBefore(" · "), fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            }
+            why.substringAfter(" · ", "").takeIf { it.isNotEmpty() }?.let { c ->
+                Spacer(Modifier.width(12.dp))
+                Text(c.replaceFirstChar { it.uppercase() }, Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(50)).background(Color(0xFFF59E0B)).padding(horizontal = 10.dp, vertical = 3.dp),
+                    fontSize = 13.sp, fontWeight = FontWeight.Black, color = Color(0xFF1A1100))
             }
         }
     }
