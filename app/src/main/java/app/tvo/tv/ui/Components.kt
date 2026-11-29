@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -93,6 +94,8 @@ fun PosterCard(
     modifier: Modifier = Modifier,
     width: Dp = 128.dp,
     onFocus: () -> Unit = {},
+    progress: Float? = null,
+    badge: String? = null,
 ) {
     val shape = SquircleShape(12.dp)
     var menu by remember { mutableStateOf(false) }
@@ -115,6 +118,13 @@ fun PosterCard(
             FbImage(item.poster, item.id, true, item.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, name = item.name, type = item.type, year = item.releaseInfo)
             if (seen) Text("✓ VU", Modifier.align(Alignment.TopStart).padding(6.dp).clip(RoundedCornerShape(50))
                 .background(TvoColors.Success).padding(horizontal = 7.dp, vertical = 2.dp), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+            if (badge != null) Text(badge, Modifier.align(Alignment.TopEnd).padding(6.dp).clip(RoundedCornerShape(50))
+                .background(Color(0xCC0A0E1C)).padding(horizontal = 7.dp, vertical = 2.dp), fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.White)
+            // Barre de progression : titre commencé et pas encore fini
+            if (progress != null) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp)
+                .height(4.dp).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = .3f))) {
+                Box(Modifier.fillMaxHeight().fillMaxWidth(progress.coerceIn(.04f, 1f)).clip(RoundedCornerShape(50)).background(TvoColors.Blue))
+            }
         }
     }
 }

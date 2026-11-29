@@ -82,29 +82,41 @@ fun LibrarySection(nav: Nav) {
         CenterMessage("Ta liste est vide", "Ouvre un film ou une série et appuie sur « Ma liste » pour le retrouver ici.")
         return
     }
-    // Filtres : Tout, Films, Séries, À voir, Vus ; tri par ajout récent ou A → Z
+    // Filtres : Tout, En cours, Films, Séries, À voir, Vus ; tri par ajout récent ou A → Z
     var f by rememberSaveable { mutableStateOf("all") }
     var az by rememberSaveable { mutableStateOf(false) }
     val seen = remember(prog) { prog.filter { it.type == "movie" && it.finished }.map { it.metaId }.toSet() }
-    fun count(k: String) = library.count { x -> when (k) { "movie", "series" -> x.type == k; "todo" -> x.id !in seen; "seen" -> x.id in seen; else -> true } }
-    val list = library.filter { x -> when (f) { "movie", "series" -> x.type == f; "todo" -> x.id !in seen; "seen" -> x.id in seen; else -> true } }
-        .let { l -> if (az) l.sortedBy { it.name.lowercase() } else l }
-    PosterGrid("Ma liste", list.map { it.toPreview() }, nav, header = {
+    // Avancement du dernier épisode ou du film commencé (pas fini)
+    val started = remember(prog) { prog.filter { !it.finished && it.fraction > .02f }.sortedByDescending { it.updatedAt }
+        .groupBy { it.metaId }.mapValues { it.value.first().fraction } }
+    fun match(k: String, x: app.tvo.tv.data.LibraryItem) = when (k) { "movie", "series" -> x.type == k; "todo" -> x.id !in seen; "seen" -> x.id in seen; "started" -> x.id in started; else -> true }
+    fun count(k: String) = library.count { match(k, it) }
+    val chips = listOf("all" to "Tout", "started" to "En cours", "movie" to "Films", "series" to "Séries", "todo" to "À voir", "seen" to "Vus")
+        .filter { it.first == "all" || count(it.first) > 0 }
+    if (chips.none { it.first == f }) f = "all"
+    val list = library.filter { match(f, it) }.let { l -> if (az) l.sortedBy { it.name.lowercase() } else l }
+    val nm = count("movie"); val ns = count("series"); val nv = count("seen")
+    val summary = listOfNotNull("$nm film" + (if (nm > 1) "s" else ""), "$ns série" + (if (ns > 1) "s" else ""),
+        if (nv > 0) "$nv vu" + (if (nv > 1) "s" else "") else null, if (started.isNotEmpty()) "${library.count { it.id in started }} en cours" else null).joinToString("  ·  ")
+    PosterGrid("Ma liste", list.map { it.toPreview() }, nav, subtitle = summary,
+        progressOf = { started[it.id] }, badgeOf = { if (it.type == "series") "SÉRIE" else null }, header = {
         androidx.compose.foundation.lazy.LazyRow(contentPadding = PaddingValues(horizontal = 48.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            listOf("all" to "Tout", "movie" to "Films", "series" to "Séries", "todo" to "À voir", "seen" to "Vus").forEach { (k, t) ->
-                item { Chip("$t (${count(k)})", f == k, { f = k }) }
-            }
-            item { Chip(if (az) "Tri : A → Z" else "Tri : ajout récent", false, { az = !az }) }
+            chips.forEach { (k, t) -> item { Chip("$t (${count(k)})", f == k, { f = k }) } }
+            item { Spacer(Modifier.width(18.dp)) }
+            item { Chip("Récents", !az, { az = false }) }
+            item { Chip("A → Z", az, { az = true }) }
         }
     })
 }
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-fun PosterGrid(title: String, items: List<MetaPreview>, nav: Nav, onNearEnd: () -> Unit = {}, header: @Composable () -> Unit = {}) {
+fun PosterGrid(title: String, items: List<MetaPreview>, nav: Nav, onNearEnd: () -> Unit = {}, subtitle: String? = null,
+    progressOf: (MetaPreview) -> Float? = { null }, badgeOf: (MetaPreview) -> String? = { null }, header: @Composable () -> Unit = {}) {
     val first = remember { FocusRequester() }
     Column(Modifier.fillMaxSize()) {
-        Text(title, Modifier.padding(start = 48.dp, top = 36.dp, bottom = 8.dp), fontSize = 30.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
+        Text(title, Modifier.padding(start = 48.dp, top = 36.dp, bottom = if (subtitle != null) 2.dp else 8.dp), fontSize = 30.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
+        if (subtitle != null) Text(subtitle, Modifier.padding(start = 48.dp, bottom = 12.dp), fontSize = 15.sp, color = TvoColors.Muted)
         header()
         androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides GridCenterSpec) {
         LazyVerticalGrid(
@@ -115,7 +127,7 @@ fun PosterGrid(title: String, items: List<MetaPreview>, nav: Nav, onNearEnd: () 
         ) {
             itemsIndexed(items, key = { _, it -> it.id }) { i, item ->
                 PosterCard(item, { nav.openMeta(item) }, if (i == 0) Modifier.focusRequester(first) else Modifier, width = GridCardWidth,
-                    onFocus = { if (i >= items.size - 14) onNearEnd() })
+                    onFocus = { if (i >= items.size - 14) onNearEnd() }, progress = progressOf(item), badge = badgeOf(item))
             }
         }
         }
