@@ -6441,6 +6441,34 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
       return true;
     } catch { return false; }
   }
+  /** Téléphone Android : quand une version complète (nouveau moteur, lecteur…) est sortie, l'appli la télécharge et lance
+   *  l'installation, comme sur la télé. Proposée à chaque ouverture tant qu'elle n'est pas installée. mobile/native.json indique
+   *  la dernière version qui demande une installation complète. */
+  async function androidFullUpdate() {
+    if (!ANDROID_APP() || !VERSION.repo) return;
+    let rel, need;
+    try { rel = await latestRelease(); need = await getJson(`https://raw.githubusercontent.com/${VERSION.repo}/${rel.tag}/mobile/native.json`, 8000); } catch { return; }
+    if (!need || !(need.android > SHELL)) return;
+    const url = `https://github.com/${VERSION.repo}/releases/download/${rel.tag}/Android-Mobile-${rel.name}.apk`;
+    const P = window.Capacitor && Capacitor.isPluginAvailable && Capacitor.isPluginAvailable("TvoUpdate") ? Capacitor.Plugins.TvoUpdate : null;
+    notice({ id: "fullUpd", tone: "update", title: "Nouvelle version de l'appli", sub: `TVO ${rel.name} · installation complète, tes réglages sont conservés`,
+      lines: ["Nouveautés qui demandent d'installer l'appli (lecteur, moteur…)."],
+      actions: [
+        { label: "Installer", primary: true, run: async (b, btn) => {
+          if (!P) { window.open(url, "_system"); return; }
+          btn.disabled = true; btn.textContent = "Téléchargement…";
+          const pr = b.querySelector(".ntc-prog"); if (pr) { pr.hidden = false; pr.classList.add("busy"); }
+          const h = await P.addListener("progress", (e) => { if (e.pct >= 0) btn.textContent = `Téléchargement ${e.pct} %`; });
+          try {
+            const r = await P.install({ url });
+            if (r && r.needsPermission) { toast("Autorise TVO à installer des applis, puis reviens et appuie à nouveau sur Installer", 6000); btn.textContent = "Installer"; }
+            else btn.textContent = "Installation…";
+          } catch (e) { toast(String((e && e.message) || "Échec du téléchargement"), 5000); btn.textContent = "Réessayer"; }
+          finally { btn.disabled = false; if (pr) { pr.hidden = true; } try { h.remove(); } catch { /* */ } }
+        } },
+        { label: "Plus tard", run: (b, btn, close) => close() },
+      ] });
+  }
   function applyUpdate() {
     if (!$("#player").hidden) return; // ne jamais couper une vidéo
     LS.set("seen_code", VERSION.code); // le récapitulatif s'affichera après le redémarrage
@@ -6582,6 +6610,7 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
     if (applied) return;
     if (msg) msg.textContent = rel ? `Mise à jour ${rel.name} disponible` : "TVO est à jour ✓";
     if (rel) setTimeout(() => showUpdateBanner(rel), 900);
+    else setTimeout(androidFullUpdate, 1500);
     if (sp) sp.classList.add("done");
     // Nouveautés : affichées une fois, à la première ouverture après une mise à jour (code ou appli réinstallée)
     const seen = LS.get("seen_code", null);

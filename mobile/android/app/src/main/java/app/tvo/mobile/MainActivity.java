@@ -15,6 +15,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(TvoExoPlugin.class);
         registerPlugin(TvoMpvAndroid.class);
+        registerPlugin(TvoUpdatePlugin.class);
         super.onCreate(savedInstanceState);
         getBridge().getWebView().addJavascriptInterface(new Object() {
             @JavascriptInterface public void enter() { runOnUiThread(() -> enterPip()); }
