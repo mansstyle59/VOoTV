@@ -2846,3 +2846,22 @@ html[data-mode="light"]:root #app .car-bg::after { background: linear-gradient(1
 /* L'ombre de l'affiche était coupée net par le bas du carrousel : on lui laisse la place de s'estomper */
 #app .car-wrap .carousel { padding-bottom: 72px; margin-bottom: -56px; }
 html[data-mode="light"]:root #app .cslide.center { box-shadow: 0 22px 44px rgba(15,23,42,.28), 0 0 0 1px rgba(15,23,42,.06); }
+/* Safari iPhone ignore le masque du conteneur quand les images sont animées : on masque chaque image directement */
+#app .car-bg { -webkit-mask-image: none !important; mask-image: none !important; }
+#app .car-bg img, #app .car-bg::before, #app .car-bg::after {
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 22%, #000 40%, rgba(0,0,0,.55) 65%, transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0, #000 22%, #000 40%, rgba(0,0,0,.55) 65%, transparent 100%);
+}
+@media (max-width: 1023px) {
+  #app.is-home .car-bg img, #app.is-home .car-bg::before, #app.is-home .car-bg::after {
+    -webkit-mask-image: linear-gradient(180deg, #000 0, #000 45%, rgba(0,0,0,.55) 68%, transparent 100%);
+    mask-image: linear-gradient(180deg, #000 0, #000 45%, rgba(0,0,0,.55) 68%, transparent 100%);
+  }
+}
+/* Le fond commençait 40px au-dessus du bloc puis était coupé net : il démarre au bord du bloc, à zéro */
+#app .car-bg { top: 0 !important; }
+/* Fondu du haut plus long et progressif (pages Films, Séries, Kids…) */
+#app .car-bg img, #app .car-bg::before, #app .car-bg::after {
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, rgba(0,0,0,.12) 10%, rgba(0,0,0,.45) 22%, rgba(0,0,0,.85) 34%, #000 44%, rgba(0,0,0,.55) 68%, transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0, rgba(0,0,0,.12) 10%, rgba(0,0,0,.45) 22%, rgba(0,0,0,.85) 34%, #000 44%, rgba(0,0,0,.55) 68%, transparent 100%);
+}
