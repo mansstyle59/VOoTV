@@ -2790,3 +2790,18 @@ html[data-amb]:root body, html[data-amb].glass:root body, html[data-amb]:root bo
 .nv-play.soon .sn-t b { font-size: 15px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; }
 .nv-play.soon .sn-d { margin-left: auto; flex: none; font-style: normal; font-size: 12px; font-weight: 900; padding: 4px 8px; border-radius: 999px; background: #f59e0b; color: #1a1100; }
 html[data-mode="light"] .nv-play.soon .sn-d { background: #d97706; color: #fff; }
+
+/* ===== Barre du bas (téléphone) : translucide, le contenu se devine derrière, icônes et textes restent nets ===== */
+@media (max-width: 1023px) {
+  html:root .tabs, html.glass:root .tabs {
+    background: color-mix(in srgb, var(--bg, #000) 72%, transparent) !important;
+    -webkit-backdrop-filter: blur(22px) saturate(1.6); backdrop-filter: blur(22px) saturate(1.6);
+    border-top: 1px solid color-mix(in srgb, var(--text, #fff) 10%, transparent) !important;
+  }
+  html[data-mode="light"]:root .tabs { background: rgba(255,255,255,.72) !important; border-top-color: rgba(15,23,42,.10) !important; }
+  /* Sans flou disponible : fond presque opaque pour rester lisible */
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    html:root .tabs, html.glass:root .tabs { background: color-mix(in srgb, var(--bg, #000) 94%, transparent) !important; }
+    html[data-mode="light"]:root .tabs { background: rgba(255,255,255,.95) !important; }
+  }
+}
