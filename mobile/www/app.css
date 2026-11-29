@@ -2633,3 +2633,6 @@ html[data-mode="light"] .nv-play.soon { color: #b45309 !important; background: #
 .set-out small { color: var(--muted); font-size: 12px; }
 @media (min-width: 1024px) { .set-out { max-width: 420px; margin-left: auto; margin-right: auto; } }
 .fam-join .fam-t { text-align: center; }
+/* Barre de progression du lecteur : grande zone tactile, on peut appuyer ou glisser n'importe où (iPhone, Android) */
+#player .nf-seek { position: relative; touch-action: none; padding: 14px 0; margin: -14px 0; cursor: pointer; }
+#player .nf-seek input { pointer-events: none; }

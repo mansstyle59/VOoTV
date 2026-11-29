@@ -6018,6 +6018,23 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
     const seekEl = $("#pSeek"), timeEl = $("#pTime"); let dragging = false;
     seekEl.addEventListener("input", () => { dragging = true; if (isFinite(video.duration)) timeEl.textContent = fmt(video.duration * seekEl.value / 1000) + " / " + fmt(video.duration); wake(); });
     seekEl.addEventListener("change", () => { if (isFinite(video.duration)) video.currentTime = video.duration * seekEl.value / 1000; dragging = false; });
+    // Doigt posé ou glissé n'importe où sur la barre (zone haute et large) : sur iPhone, le curseur natif ne réagit
+    // qu'en attrapant exactement la petite boule, et un simple appui sur la barre ne fait rien.
+    const seekZone = seekEl.parentElement;
+    const seekAt = (x) => { const r = seekEl.getBoundingClientRect(); const f = Math.min(1, Math.max(0, (x - r.left) / r.width));
+      seekEl.value = String(Math.round(f * 1000)); seekEl.style.setProperty("--p", f * 100 + "%");
+      if (isFinite(video.duration)) timeEl.textContent = fmt(video.duration * f) + " / " + fmt(video.duration); };
+    seekZone.addEventListener("pointerdown", (e) => {
+      if (seekEl.disabled || !isFinite(video.duration) || !(video.duration > 0)) return;
+      e.preventDefault(); e.stopPropagation(); dragging = true; wake();
+      try { seekZone.setPointerCapture(e.pointerId); } catch { /* */ }
+      seekAt(e.clientX);
+    });
+    seekZone.addEventListener("pointermove", (e) => { if (!dragging) return; e.preventDefault(); seekAt(e.clientX); wake(); });
+    const seekEnd = (e) => { if (!dragging) return; dragging = false;
+      if (isFinite(video.duration)) video.currentTime = video.duration * seekEl.value / 1000; e.stopPropagation(); };
+    seekZone.addEventListener("pointerup", seekEnd); seekZone.addEventListener("pointercancel", seekEnd);
+    seekZone.addEventListener("click", (e) => e.stopPropagation());
     video.addEventListener("timeupdate", () => {
       if (dragging) return;
       if (isFinite(video.duration) && video.duration > 0) { seekEl.value = String(Math.round(video.currentTime / video.duration * 1000)); timeEl.textContent = fmt(video.currentTime) + " / " + fmt(video.duration); seekEl.style.setProperty("--p", (video.currentTime / video.duration * 100) + "%"); }
