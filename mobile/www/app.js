@@ -2541,6 +2541,12 @@ var qrcode = function() {
     S.prog = [p, ...S.prog.filter((x) => x.videoId !== p.videoId)].slice(0, 400);
     saveProg();
   }
+  /** Image d'une carte « Reprendre » : fond du titre, sinon celui de Ma liste, sinon image IMDb (metahub). */
+  function contArt(x) {
+    const li = S.lib.find((y) => y.id === x.metaId) || {};
+    const mh = /^tt\d+$/.test(x.metaId) ? `https://images.metahub.space/background/medium/${x.metaId}/img` : "";
+    return x.background || li.background || mh || x.poster || li.poster || "";
+  }
   function continueWatching() {
     const seen = new Set();
     return [...S.prog].sort((a, b) => b.updatedAt - a.updatedAt)
@@ -4288,11 +4294,11 @@ var qrcode = function() {
     const cont = continueWatching().filter((x) => !type || x.type === type);
     if (cont.length && !hidden.includes("continue")) {
       const sec = document.createElement("section"); sec.className = "section";
-      sec.innerHTML = `<h2 class="section-title"><span class="st plain">Continuer à regarder</span></h2><div class="row">${cont.map((x) => `
+      sec.innerHTML = `<h2 class="section-title"><span class="st">${ICON.play}Continuer à regarder</span></h2><div class="row">${cont.map((x) => `
         <button class="ccard" data-resume="${esc(x.type)}|${esc(x.metaId)}|${esc(x.videoId)}" data-menu="cont|${esc(x.videoId)}">
-          <span class="cimg">${x.background || x.poster ? `<img src="${esc(x.background || x.poster)}" alt="" loading="lazy">` : ""}</span><span class="cshade"></span>
+          <span class="cimg">${contArt(x) ? `<img src="${esc(contArt(x))}" alt="" loading="lazy" onerror="if(this.dataset.p!=1&&'${esc(x.poster || "")}'){this.dataset.p=1;this.src='${esc(x.poster || "")}'}else this.remove()">` : ""}</span><span class="cshade"></span>
           <span class="cplay">${ICON.play}</span>
-          <span class="cinfo"><b>${esc(x.name)}</b><span>${x.season != null ? `S${x.season} · É${x.episode} · ` : ""}Reprendre à ${fmtClock(x.position / 1000)} · reste ${fmtMin(Math.max(1, (x.duration - x.position) / 60000))}</span></span>
+          <span class="cinfo"><b>${esc(x.name || (S.lib.find((y) => y.id === x.metaId) || {}).name || "")}</b><span>${x.season != null ? `S${x.season} · É${x.episode} · ` : ""}Reprendre à ${fmtClock(x.position / 1000)} · reste ${fmtMin(Math.max(1, (x.duration - x.position) / 60000))}</span></span>
           <span class="cbar"><i style="width:${Math.round(fraction(x) * 100)}%"></i></span>
         </button>`).join("")}</div>`;
       sec.querySelectorAll("[data-resume]").forEach((b) => b.addEventListener("click", () => {
@@ -4303,7 +4309,7 @@ var qrcode = function() {
     const lib = S.lib.filter((x) => !type || x.type === type);
     if (lib.length && !hidden.includes("library")) {
       const sec = document.createElement("section"); sec.className = "section";
-      sec.innerHTML = `<h2 class="section-title"><span class="st">${ICON.heart}Ma liste</span><a href="#/list">Voir tout →</a></h2><div class="row">${lib.map(portraitHTML).join("")}</div>`;
+      sec.innerHTML = `<h2 class="section-title"><span class="st">${ICON.heart}Ma liste</span><a href="#/list">Voir tout ›</a></h2><div class="row">${lib.map(portraitHTML).join("")}</div>`;
       rowsEl.appendChild(sec);
     }
     // Profil enfant : pas de Top 10 (titres pour adultes), comme sur la télé
@@ -4926,9 +4932,9 @@ var qrcode = function() {
     const lastProg = (x) => S.prog.filter((p) => p.metaId === x.id && !finished(p) && fraction(p) > 0.02).sort((a, b) => (b.t || 0) - (a.t || 0))[0];
     const contCard = (x) => `
         <button class="ccard" data-resume="${esc(x.type)}|${esc(x.metaId)}|${esc(x.videoId)}">
-          <span class="cimg">${x.background || x.poster ? `<img src="${esc(x.background || x.poster)}" alt="" loading="lazy">` : ""}</span><span class="cshade"></span>
+          <span class="cimg">${contArt(x) ? `<img src="${esc(contArt(x))}" alt="" loading="lazy" onerror="if(this.dataset.p!=1&&'${esc(x.poster || "")}'){this.dataset.p=1;this.src='${esc(x.poster || "")}'}else this.remove()">` : ""}</span><span class="cshade"></span>
           <span class="cplay">${ICON.play}</span>
-          <span class="cinfo"><b>${esc(x.name)}</b><span>${x.season != null ? `S${x.season} · É${x.episode} · ` : ""}reste ${fmtMin(Math.max(1, (x.duration - x.position) / 60000))}</span></span>
+          <span class="cinfo"><b>${esc(x.name || (S.lib.find((y) => y.id === x.metaId) || {}).name || "")}</b><span>${x.season != null ? `S${x.season} · É${x.episode} · ` : ""}reste ${fmtMin(Math.max(1, (x.duration - x.position) / 60000))}</span></span>
           <span class="cbar"><i style="width:${Math.round(fraction(x) * 100)}%"></i></span>
         </button>`;
     const card = (x) => {

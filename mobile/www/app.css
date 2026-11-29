@@ -2906,3 +2906,29 @@ html[data-mode="light"]:root .lseg button:not(.on) { color: #475569; }
   .nv-play.soon .sn-t b { font-size: 14px; }
   .nv-play.soon ~ .nv-rb, .nv-play.soon ~ * .nv-rb { width: 46px; height: 46px; }
 }
+
+/* ---------- Rangées (carrousels d'affiches) mobile ---------- */
+/* Arrêt aligné sur la marge de la page, glissé plus doux */
+#rows .row { scroll-padding-inline: var(--pad); scroll-snap-type: x mandatory; gap: 10px; }
+/* Squelette animé pendant le chargement des affiches (l'image le recouvre une fois chargée) */
+#rows .pcard .pimg, .lgrid .pcard .pimg, .ccard .cimg {
+  background: linear-gradient(100deg, rgba(255,255,255,.05) 30%, rgba(255,255,255,.12) 50%, rgba(255,255,255,.05) 70%) 0 0 / 300% 100%, var(--surface);
+  animation: tvoSk 1.4s linear infinite;
+}
+html[data-mode="light"]:root #rows .pcard .pimg, html[data-mode="light"]:root .lgrid .pcard .pimg, html[data-mode="light"]:root .ccard .cimg {
+  background: linear-gradient(100deg, #e6e9f0 30%, #f4f6fa 50%, #e6e9f0 70%) 0 0 / 300% 100%;
+}
+@keyframes tvoSk { from { background-position: 100% 0; } to { background-position: -50% 0; } }
+@media (prefers-reduced-motion: reduce) { #rows .pcard .pimg, .lgrid .pcard .pimg, .ccard .cimg { animation: none; } }
+/* Affiches : coins plus doux, léger relief, appui visible */
+#rows .pcard .pimg { border-radius: 10px; box-shadow: 0 6px 16px rgba(0,0,0,.28); }
+html[data-mode="light"]:root #rows .pcard .pimg { box-shadow: 0 6px 14px rgba(15,23,42,.14); }
+#rows .pcard { transition: transform .15s ease; }
+#rows .pcard:active { transform: scale(.96); }
+/* « Voir tout » en petite pastille */
+#rows .section-title a { padding: 5px 11px; border-radius: 999px; background: rgba(255,255,255,.08); color: var(--text) !important; font-weight: 700; }
+html[data-mode="light"]:root #rows .section-title a { background: #fff; border: 1px solid #e3e6ec; color: #0f172a !important; }
+/* Cartes « Reprendre » : relief et titre lisible */
+.ccard { box-shadow: 0 8px 22px rgba(0,0,0,.3); }
+.ccard .cinfo b { text-shadow: 0 1px 6px rgba(0,0,0,.5); }
+html[data-mode="light"]:root .ccard { box-shadow: 0 8px 20px rgba(15,23,42,.18); border-color: transparent; }
