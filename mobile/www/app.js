@@ -5943,7 +5943,7 @@ var qrcode = function() {
           ${acct() ? `<small>Profil du compte « ${esc(acct().user)} »${isAccountAdmin() ? (isAdmin(p) ? " · gère tous les comptes TVO" : " · compte administrateur") : ""}</small>` : ""}</div>
         <div class="set-acts"><button class="btn" id="editP">${ICON.edit} Modifier</button><button class="btn" id="switchP">${ICON.series} Changer</button></div>
       </div>
-      ${acctOk() ? `<h2 class="section-title section"><span>Inviter ma famille</span></h2>
+      ${acctOk() && isAdmin(p) ? `<h2 class="section-title section"><span>Inviter ma famille</span></h2>
       <div class="list">
         <div class="card small muted">Pour qu'un proche se connecte à ton compte sans ton identifiant ni ton mot de passe : sur l'écran de connexion de TVO, il touche « Scanner le QR » ou « Taper le code ». Il choisit ensuite son profil.</div>
         <button class="btn primary block" id="famGo">Afficher un code famille</button><div id="famBox"></div>
@@ -5951,7 +5951,7 @@ var qrcode = function() {
       <h2 class="section-title section"><span>Compte</span></h2>
       <div class="list">
         ${acct() ? `<div class="card" style="display:flex;align-items:center;gap:12px"><div style="flex:1;min-width:0"><b>${esc(acct().user)}</b><div><span class="pstat ${acct().role === "admin" ? "admin" : "std"}">${acct().role === "admin" ? "Administrateur" : "Compte actif"}</span>${acct().expires_at && acct().role !== "admin" ? ` <span class="small muted">jusqu'au ${new Date(acct().expires_at).toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}</span>` : ""}</div></div></div>
-          <details class="card"><summary class="small">Mon adresse e-mail</summary><div class="list" style="padding:10px 0 0"><div class="small muted">Pour être prévenu quand ton accès est activé ou prolongé.</div>
+${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adresse e-mail</summary><div class="list" style="padding:10px 0 0"><div class="small muted">Pour être prévenu quand ton accès est activé ou prolongé.</div>
             <input class="field" id="myMail" type="email" inputmode="email" autocapitalize="off" placeholder="ton@email.fr"><button class="btn primary block" id="myMailGo">Enregistrer</button></div></details>
           ${acct().role !== "admin" ? `<details class="card"><summary class="small">Supprimer mon compte</summary><div class="list" style="padding:10px 0 0"><div class="small muted">Efface définitivement ton compte, tes profils, ta liste et ta progression.</div>
             <input class="field" id="dPass" type="password" autocomplete="current-password" placeholder="Ton mot de passe"><button class="btn danger block" id="dGo">Supprimer définitivement</button></div></details>` : ""}
@@ -5966,7 +5966,7 @@ var qrcode = function() {
           <details class="card"><summary class="small">Déconnecter tous mes appareils</summary><div class="list" style="padding:10px 0 0">
             <div class="small muted">Si tu penses que quelqu'un utilise ton compte : tous les autres appareils sont déconnectés immédiatement.</div>
             <input class="field" id="rPass" type="password" autocomplete="current-password" placeholder="Ton mot de passe">
-            <button class="btn danger block" id="rGo">Déconnecter les autres appareils</button></div></details>`
+            <button class="btn danger block" id="rGo">Déconnecter les autres appareils</button></div></details>` : `<div class="card small muted">Mot de passe, e-mail et appareils du compte : réservés au profil principal (${esc((S.profiles.find((x) => isAdmin(x)) || {}).name || "principal")}).</div>`}`
         : `<div class="card small muted">Crée ton compte TVO pour retrouver Ma liste, Continuer à regarder, tes profils et tes add-ons sur tous tes appareils.</div>
           <div class="seg wide" id="acctSeg"><button class="on" data-m="in">Se connecter</button><button data-m="up">Créer un compte</button></div>
           <input class="field" id="aUser" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="username" placeholder="Identifiant">
@@ -6010,7 +6010,7 @@ var qrcode = function() {
       <div class="chips">${QPREFS.map(([k, l]) => `<button class="chip ${qpref() === k ? "on" : ""}" data-qp="${k}">${l}</button>`).join("")}</div>
       <p class="pad small muted">Choisis la qualité proposée dans les sources : « 4K » ne montre que la 4K, « 1080p » bloque la 4K et le reste, « 720p et moins » pour une connexion lente. Si aucune source n'a cette qualité, toutes sont affichées. Synchronisé avec la télé.</p>
       <p class="pad small muted">${isIOS ? "Le moteur MPV lit presque tout (MKV, HEVC, DTS, TrueHD, sous-titres intégrés), comme Nuvio. Le moteur Apple ne lit que MP4 et HLS." : ANDROID_APP() && MPV() ? "Le lecteur TVO lit presque tout (MKV, HEVC, sons Dolby et DTS, sous-titres intégrés) et te laisse choisir la langue audio, comme sur l'iPhone." : "Le lecteur TVO lit MP4, HLS et la plupart des MKV. Pour un fichier au son illisible (DTS, TrueHD), choisis VLC ou Infuse s'ils sont installés."}</p>
-      ${isAccountAdmin() ? "" : `      <h2 class="section-title section"><span>Titres et résumés (TMDB)</span></h2>
+      ${isAccountAdmin() || !isAdmin(p) ? "" : `      <h2 class="section-title section"><span>Titres et résumés (TMDB)</span></h2>
       <div class="list">
         <div class="card small muted">${tmdbKey() ? `Clé TMDB active (…${esc(tmdbKey().slice(-4))}). Catalogues, fiches et épisodes en français.` : "Ajoute ta clé API TMDB (gratuite sur themoviedb.org › Paramètres › API) : catalogues, titres, résumés et affiches en français. Elle passe aussi sur la TV par la synchro."}</div>
         <input class="field" id="tmdb" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Clé d'API ou jeton d'accès en lecture">
@@ -6053,7 +6053,7 @@ var qrcode = function() {
       ${isAccountAdmin() && isAdmin(p) ? `<button class="sect-head sect-link" id="goAcc"><span class="sect-ic" style="--ic:#3d7cff">${ICON.doc}</span><span class="sect-t"><b>Gestion des comptes</b><small>Créer, autoriser, bloquer les comptes · partage des add-ons</small></span><i class="chev r"></i></button>` : ""}
       ${isAdmin(p) ? `<h2 class="section-title section"><span>Gestion des profils</span></h2>
       <div class="list" id="pman"></div>
-      ` : ""}${isAccountAdmin() ? `<h2 class="section-title section"><span>Clés API</span></h2>
+      ` : ""}${isAccountAdmin() && isAdmin(p) ? `<h2 class="section-title section"><span>Clés API</span></h2>
       <div class="list">
         <div class="card small muted">Visibles par l'administrateur uniquement. Masquées par défaut.</div>
         <div class="card keyrow"><span class="ht"><b>TMDB</b><small>Titres, résumés, affiches en français</small></span></div>
