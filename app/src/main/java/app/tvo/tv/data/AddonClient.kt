@@ -101,6 +101,7 @@ class AddonClient(private val http: OkHttpClient) {
             ?.map { if (addon.manifest.id == "com.linvo.cinemeta") it.copy(description = null) else it } // résumés anglais masqués
             ?.distinctBy { it.id } ?: emptyList()
         catalogCache[url] = list
+        list.forEach { previewCache[it.id] = it }
         return list
     }
 
@@ -121,12 +122,23 @@ class AddonClient(private val http: OkHttpClient) {
             if (m != null && Tmdb.enabled) m = Tmdb.enrich(type, realId, tmdbId, m)
         }
         if (m == null && Tmdb.enabled) m = Tmdb.enrich(type, realId.takeIf { it.startsWith("tt") }, tmdbId, null)
+        // Add-on sans fiche (ex. French Stream) : fiche faite à partir de la carte du catalogue, complétée par TMDB
+        // (affiche, résumé en français, acteurs) retrouvé par le nom. L'identifiant de l'add-on est gardé pour ses sources.
+        if (m == null) previewCache[id]?.let { p ->
+            val base = MetaDetail(p, null, emptyList(), emptyList(), emptyList(), if (type == "movie") id else null)
+            val tid = runCatching { Tmdb.findId(type, p.name, p.releaseInfo) }.getOrNull()
+            m = (if (tid != null) runCatching { Tmdb.enrich(type, null, tid, base) }.getOrNull() else null)
+                ?.let { e -> e.copy(preview = e.preview.copy(id = id), defaultVideoId = base.defaultVideoId) } ?: base
+        }
         // Certains add-ons renvoient des épisodes en double : une clé en double fait planter la fiche
         if (m != null) m = m.copy(videos = m.videos.distinctBy { it.id })
         if (m != null) m = complete(type, m)
         if (m != null) { metaCache["$type/$id"] = m; metaCache["$type/${m.preview.id}"] = m }
         return m
     }
+
+    /** Cartes des catalogues déjà chargés, pour faire une fiche quand l'add-on n'en fournit pas. */
+    private val previewCache = java.util.concurrent.ConcurrentHashMap<String, MetaPreview>()
 
     fun clearCaches() { catalogCache.clear(); metaCache.clear(); Tmdb.clearCache() }
 

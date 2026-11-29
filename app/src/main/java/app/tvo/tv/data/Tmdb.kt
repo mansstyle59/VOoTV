@@ -186,6 +186,35 @@ object Tmdb {
         .getOrElse { "Clé refusée par TMDB (${it.message})." }
 
     private fun kind(type: String) = if (type == "series") "tv" else "movie"
+
+    private val findCache = java.util.concurrent.ConcurrentHashMap<String, String>()
+    /** Titre d'un add-on sans fiche ni affiche (ex. French Stream) : on retrouve le titre sur TMDB par son nom (et son année).
+     *  Renvoie l'identifiant TMDB ("" si introuvable, mis en cache). */
+    suspend fun findId(type: String, name: String, year: String?): String? {
+        if (!enabled || name.isBlank()) return null
+        val clean = name.replace(Regex("\\s*[\\[(](?:19|20)\\d{2}[\\])]\\s*$"), "").replace(Regex("\\s*-\\s*Saison\\s*\\d+.*$", RegexOption.IGNORE_CASE), "").trim()
+        val y = year?.let { Regex("(19|20)\\d{2}").find(it)?.value }
+        val key = "$type|$clean|$y"
+        findCache[key]?.let { return it.ifEmpty { null } }
+        val k = kind(type)
+        val id = runCatching {
+            fun q(withYear: Boolean) = buildMap { put("query", clean); if (withYear && y != null) put(if (k == "tv") "first_air_date_year" else "year", y) }
+            val r = get("/search/$k", q(true)).arr("results")?.mapNotNull { it as? JsonObject }.orEmpty()
+                .ifEmpty { get("/search/$k", q(false)).arr("results")?.mapNotNull { it as? JsonObject }.orEmpty() }
+            r.firstOrNull()?.i("id")?.toString()
+        }.getOrNull()
+        findCache[key] = id ?: ""
+        return id
+    }
+    private val posterCache = java.util.concurrent.ConcurrentHashMap<String, String>()
+    /** Affiche TMDB d'un titre retrouvé par son nom (affiche manquante ou cassée dans l'add-on). */
+    suspend fun posterFor(type: String, name: String, year: String?): String? {
+        val tid = findId(type, name, year) ?: return null
+        posterCache["$type/$tid"]?.let { return it.ifEmpty { null } }
+        val p = runCatching { img(get("/${kind(type)}/$tid").s("poster_path"), "w342") }.getOrNull()
+        posterCache["$type/$tid"] = p ?: ""
+        return p
+    }
     private fun img(path: String?, size: String) = path?.takeIf { it.isNotBlank() }?.let { IMG + size + it }
 
     private fun preview(o: JsonObject, type: String): MetaPreview? {

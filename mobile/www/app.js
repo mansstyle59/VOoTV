@@ -2802,6 +2802,32 @@ var qrcode = function() {
       .then((r) => (r.ok ? r.json() : null)).then((j) => (j && !j.error ? j : null)).catch(() => null).finally(() => clearTimeout(to));
     FANART_CACHE.set(key, p); return p;
   }
+  /** Titre d'un add-on sans fiche ni affiche (ex. French Stream) : on le retrouve sur TMDB par son nom (et son année). */
+  const tfindCache = new Map();
+  async function tmdbFind(type, name, year) {
+    if (!tmdbOn() || !name) return null;
+    const clean = String(name).replace(/\s*[[(](?:19|20)\d{2}[\])]\s*$/, "").replace(/\s*-\s*Saison\s*\d+.*$/i, "").trim();
+    const y = (String(year || "").match(/(19|20)\d{2}/) || [])[0];
+    const key = `${type}|${clean}|${y}`;
+    if (tfindCache.has(key)) return tfindCache.get(key);
+    const k = tkind(type);
+    const p = (async () => {
+      try {
+        let r = (await tget(`/search/${k}`, { query: clean, ...(y ? { [k === "tv" ? "first_air_date_year" : "year"]: y } : {}) })).results || [];
+        if (!r.length && y) r = (await tget(`/search/${k}`, { query: clean })).results || [];
+        return r[0] ? { id: String(r[0].id), poster: timg(r[0].poster_path, "w342") } : null;
+      } catch { return null; }
+    })();
+    tfindCache.set(key, p);
+    return p;
+  }
+  /** Affiche cassée ou absente dans une carte : on la cherche sur TMDB (une seule fois), sinon le titre reste affiché. */
+  window.tvoImgFb = async (img) => {
+    const b = img.closest("[data-open]"); const n = b && b.getAttribute("aria-label"); const t = b && (b.dataset.open || "").split("|")[0];
+    if (img.dataset.fb || !n || !/^(movie|series)$/.test(t || "")) { img.remove(); return; }
+    img.dataset.fb = "1"; const f = await tmdbFind(t, n, null);
+    if (f && f.poster && img.isConnected) img.src = f.poster; else img.remove();
+  };
   async function tmdbEnrich(type, imdb, tmdbId, base) {
     try {
       const k = tkind(type);
@@ -3210,9 +3236,14 @@ var qrcode = function() {
     const seen = new Set();
     const list = (d.metas || []).map((m) => preview(m, c.type)).filter((m) => m && !seen.has(m.id) && seen.add(m.id))
       .map((m) => (a.manifest.id === "com.linvo.cinemeta" ? { ...m, description: null } : m)); // pas de résumés anglais
+    // Add-on sans affiches (ex. French Stream) : affiches TMDB retrouvées par le nom
+    if (tmdbOn()) await Promise.all(list.filter((m) => !m.poster && /^(movie|series)$/.test(m.type)).slice(0, 30)
+      .map(async (m) => { const f = await tmdbFind(m.type, m.name, m.releaseInfo); if (f && f.poster) m.poster = f.poster; }));
+    list.forEach((m) => previewCache.set(m.id, m));
     cache.set(url, list);
     return list;
   }
+  const previewCache = new Map(); // cartes des catalogues : fiche de secours quand l'add-on n'en fournit pas
   async function meta(type, id) {
     const k = type + "/" + id;
     if (metaCache.has(k)) return metaCache.get(k);
@@ -3222,6 +3253,14 @@ var qrcode = function() {
     const realId = tmdbId ? (await tmdbImdb(id)) || id : id;
     let m = metaCache.get(type + "/" + realId) || (realId.startsWith("tmdb:") ? null : await addonMeta(type, realId));
     if (tmdbOn()) m = await tmdbEnrich(type, realId.startsWith("tt") ? realId : null, tmdbId, m);
+    // Add-on sans fiche (ex. French Stream) : fiche faite à partir de la carte du catalogue, complétée par TMDB retrouvé par le nom.
+    // L'identifiant de l'add-on est gardé pour que ses sources fonctionnent.
+    if (!m && previewCache.has(id)) {
+      const p = previewCache.get(id);
+      const base = { ...p, people: [], runtime: null, videos: [], cast: [], director: [], defaultVideoId: type === "movie" ? id : null };
+      const f = await tmdbFind(type, p.name, p.releaseInfo);
+      m = f ? { ...(await tmdbEnrich(type, null, f.id, base) || base), id, defaultVideoId: base.defaultVideoId } : base;
+    }
     if (m) m = await completeMeta(type, m);
     if (m) { metaCache.set(k, m); metaCache.set(type + "/" + m.id, m); }
     return m;
@@ -3930,14 +3969,14 @@ var qrcode = function() {
     });
   }
   const posterHTML = (m) => `<button class="poster" data-open="${esc(m.type)}|${esc(m.id)}" aria-label="${esc(m.name)}">
-      <span class="fallback">${esc(m.name)}</span>${m.poster ? `<img src="${esc(m.poster)}" alt="" loading="lazy" onerror="this.remove()">` : ""}</button>`;
+      <span class="fallback">${esc(m.name)}</span>${m.poster ? `<img src="${esc(m.poster)}" alt="" loading="lazy" onerror="tvoImgFb(this)">` : ""}</button>`;
   const landHTML = (m) => `<button class="land ${m.type === "tv" || m.type === "channel" ? "channel" : ""}" data-open="${esc(m.type)}|${esc(m.id)}" aria-label="${esc(m.name)}">
       ${m.background || m.poster ? `<img src="${esc(m.type === "tv" || m.type === "channel" ? m.poster : m.background || m.poster)}" alt="" loading="lazy" onerror="this.remove()">` : ""}
       <span class="cap"><b>${esc(m.name)}</b><span>${[m.releaseInfo, typeLabel(m.type, false), m.imdbRating ? "★ " + m.imdbRating : ""].filter(Boolean).map(esc).join(" · ")}</span></span></button>`;
   const portraitHTML = (m) => {
     const tv = m.type === "tv" || m.type === "channel";
     return `<button class="pcard" data-open="${esc(m.type)}|${esc(m.id)}" aria-label="${esc(m.name)}">
-      <span class="pimg ${tv ? "channel" : ""}">${m.poster || m.background ? `<img src="${esc(m.poster || m.background)}" alt="" loading="lazy" onerror="this.remove()">` : `<span class="pfall">${esc(m.name)}</span>`}
+      <span class="pimg ${tv ? "channel" : ""}">${m.poster || m.background ? `<img src="${esc(m.poster || m.background)}" alt="" loading="lazy" onerror="tvoImgFb(this)">` : `<span class="pfall">${esc(m.name)}</span>`}
         ${m.imdbRating ? `<span class="rate">★ ${esc(m.imdbRating)}</span>` : tv ? '<span class="rate live">● En direct</span>' : ""}${m.type === "movie" && seenMovie(m.id) ? '<span class="seen">✓ Vu</span>' : ""}</span>
       <span class="pname">${esc(m.name)}</span></button>`;
   };

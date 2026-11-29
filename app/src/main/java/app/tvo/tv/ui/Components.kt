@@ -109,11 +109,10 @@ fun PosterCard(
         colors = CardDefaults.colors(containerColor = TvoColors.Surface),
     ) {
         Box(Modifier.fillMaxSize()) {
-            if (item.poster == null) {
-                Text(item.name, Modifier.align(Alignment.Center).padding(10.dp), textAlign = TextAlign.Center,
-                    fontSize = 14.sp, color = TvoColors.Text)
-            }
-            FbImage(item.poster, item.id, true, item.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            // Titre sous l'affiche : visible tant que l'image charge, ou si aucune affiche n'est trouvée
+            Text(item.name, Modifier.align(Alignment.Center).padding(10.dp), textAlign = TextAlign.Center,
+                fontSize = 14.sp, color = TvoColors.Text)
+            FbImage(item.poster, item.id, true, item.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, name = item.name, type = item.type, year = item.releaseInfo)
             if (seen) Text("✓ VU", Modifier.align(Alignment.TopStart).padding(6.dp).clip(RoundedCornerShape(50))
                 .background(TvoColors.Success).padding(horizontal = 7.dp, vertical = 2.dp), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.Black)
         }
@@ -697,11 +696,17 @@ val WhiteLogoFilter: androidx.compose.ui.graphics.ColorFilter = androidx.compose
 
 /** Image de titre avec secours : si l'adresse échoue (ou manque), on tente l'image Metahub par id IMDb. */
 @Composable
-fun FbImage(model: String?, id: String, poster: Boolean, contentDescription: String?, modifier: Modifier = Modifier, contentScale: ContentScale = ContentScale.Fit, alignment: Alignment = Alignment.Center) {
+fun FbImage(model: String?, id: String, poster: Boolean, contentDescription: String?, modifier: Modifier = Modifier, contentScale: ContentScale = ContentScale.Fit, alignment: Alignment = Alignment.Center,
+            name: String? = null, type: String? = null, year: String? = null) {
     var url by remember(model) { mutableStateOf(model ?: metahubUrl(poster, id)) }
+    var triedTmdb by remember(model) { mutableStateOf(false) }
+    // Affiche absente ou cassée (add-on comme French Stream) : on la cherche sur TMDB par le nom du titre
+    val askTmdb = poster && name != null && type != null && !triedTmdb && url == null
+    LaunchedEffect(askTmdb) { if (askTmdb) { triedTmdb = true; app.tvo.tv.data.Tmdb.posterFor(type!!, name!!, year)?.let { url = it } } }
     AsyncImage(url, contentDescription, modifier, contentScale = contentScale, alignment = alignment, onError = {
         val fb = metahubUrl(poster, id)
         if (fb != null && url != fb) url = fb
+        else if (poster && name != null && type != null && !triedTmdb) url = null
     })
 }
 
