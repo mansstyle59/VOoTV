@@ -4945,11 +4945,16 @@ var qrcode = function() {
       show(best);
     };
     let raf = 0; car.addEventListener("scroll", () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(layout); }, { passive: true });
-    const goTo = (i, smooth = true) => { const sl = slides[(i + slides.length) % slides.length]; if (sl) car.scrollTo({ left: sl.offsetLeft - (car.clientWidth - sl.offsetWidth) / 2, behavior: smooth ? "smooth" : "auto" }); };
+    const goTo = (i, smooth = true) => { const sl = slides[(i + slides.length) % slides.length]; if (sl) car.scrollTo({ left: sl.offsetLeft - (car.clientWidth - sl.offsetWidth) / 2, behavior: smooth ? "smooth" : "instant" }); };
     dots.addEventListener("click", (e) => { const d = e.target.closest("[data-d]"); if (d) { user = Date.now(); goTo(+d.dataset.d); } });
     ["touchstart", "pointerdown", "wheel"].forEach((ev) => car.addEventListener(ev, () => (user = Date.now()), { passive: true }));
     // Placement immédiat (pas d'image intermédiaire) sur la même affiche qu'au dernier passage sur cette page
     const start = CAR_POS[posKey] != null && CAR_POS[posKey] < slides.length ? CAR_POS[posKey] : Math.min(1, slides.length - 1);
+    // iPhone : le « magnétisme » du défilement (scroll-snap) recalait l'affiche juste après l'ouverture de la page,
+    // ce qui la faisait trembler. Il est coupé pendant la mise en place et revient dès que l'on touche le carrousel.
+    car.style.scrollSnapType = "none";
+    const snapOn = () => { car.style.scrollSnapType = ""; };
+    ["touchstart", "pointerdown", "wheel"].forEach((ev) => car.addEventListener(ev, snapOn, { passive: true, once: true }));
     goTo(start, false); layout();
     requestAnimationFrame(() => { if (cur !== start) { goTo(start, false); layout(); } });
     carTimer = setInterval(() => {
