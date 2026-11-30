@@ -3235,3 +3235,8 @@ body.app-reveal #rows > :nth-child(3) { animation-delay: .9s; } body.app-reveal 
 @media (prefers-reduced-motion: reduce) { .sp-flare, .splash .sp-hello, body.app-reveal #hero, body.app-reveal #rows > * { animation: none !important; } }
 .sp-logo .sp-flare { position: absolute; left: -60vw; right: -60vw; top: 50%; }
 .splash.zoom .sp-logo .sp-flare { animation: spFade .15s ease-out forwards; }
+/* Plongée v3 : pilotée par spDive (un seul mouvement fluide, sans flou ni effets en plus) */
+.splash.zoom { animation: none; }
+.splash.zoom .sp-logo, .splash.zoom .splash-logo.sp-logo { animation: none; will-change: transform; }
+.splash.zoom .sp-tv, .splash.zoom .sp-o { opacity: 1; animation: none; filter: none; }
+.splash.zoom .sp-shine { display: none; }

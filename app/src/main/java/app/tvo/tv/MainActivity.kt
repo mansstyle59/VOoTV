@@ -65,6 +65,9 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.zIndex
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -437,12 +440,13 @@ object PendingUpdate {
 @Composable
 private fun SplashScreen(onDone: () -> Unit) {
     var status by remember { mutableStateOf("Recherche de mise à jour…") }
-    val dive = remember { androidx.compose.animation.core.Animatable(1f) }
+    val dive = remember { androidx.compose.animation.core.Animatable(0f) } // avancée de la plongée, de 0 à 1
+    var logoBox by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
+    var screen by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
     val textAlpha = remember { androidx.compose.animation.core.Animatable(1f) }
     val screenAlpha = remember { androidx.compose.animation.core.Animatable(1f) }
     val tvIn = remember { androidx.compose.animation.core.Animatable(0f) }
     val oIn = remember { androidx.compose.animation.core.Animatable(0f) }
-    val flash = remember { androidx.compose.animation.core.Animatable(0f) }
     // Entrée : « TV » glisse, le rond « lecture » tourne et se pose
     LaunchedEffect(Unit) {
         launch { delay(150); tvIn.animateTo(1f, androidx.compose.animation.core.tween(900, easing = androidx.compose.animation.core.CubicBezierEasing(.2f, .8f, .2f, 1f))) }
@@ -459,41 +463,37 @@ private fun SplashScreen(onDone: () -> Unit) {
         delay(250)
         kotlinx.coroutines.coroutineScope {
             launch { textAlpha.animateTo(0f, androidx.compose.animation.core.tween(220)) }
-            launch { dive.animateTo(0.92f, androidx.compose.animation.core.tween(180)); dive.animateTo(26f, androidx.compose.animation.core.tween(800, easing = androidx.compose.animation.core.CubicBezierEasing(.7f, 0f, .25f, 1f))) }
-            launch { delay(520); flash.animateTo(.9f, androidx.compose.animation.core.tween(170)); flash.animateTo(0f, androidx.compose.animation.core.tween(380)) }
-            launch { delay(620); screenAlpha.animateTo(0f, androidx.compose.animation.core.tween(380)) }
+            launch { dive.animateTo(1f, androidx.compose.animation.core.tween(1050, easing = androidx.compose.animation.core.LinearEasing)) }
+            launch { delay(650); screenAlpha.animateTo(0f, androidx.compose.animation.core.tween(400)) }
         }
         onDone()
     }
     androidx.compose.foundation.layout.Box(
-        Modifier.fillMaxSize().graphicsLayer { alpha = screenAlpha.value }
+        Modifier.fillMaxSize().onSizeChanged { screen = it }.graphicsLayer { alpha = screenAlpha.value }
             .background(androidx.compose.ui.graphics.Brush.radialGradient(listOf(androidx.compose.ui.graphics.Color(0xFF1F1F1F), TvoColors.Bg), radius = 1100f)),
         contentAlignment = androidx.compose.ui.Alignment.Center,
     ) {
-        // Faisceaux de lumière qui tournent lentement derrière le logo
-        val rt = androidx.compose.animation.core.rememberInfiniteTransition(label = "rays")
-        val turn by rt.animateFloat(0f, 360f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(24000, easing = androidx.compose.animation.core.LinearEasing)), label = "turn")
-        androidx.compose.foundation.Canvas(Modifier.fillMaxSize().graphicsLayer { alpha = tvIn.value * textAlpha.value }) {
-            val c = center; val r = size.maxDimension
-            rotate(turn, c) {
-                for (i in 0 until 20) {
-                    val a0 = Math.toRadians(i * 18.0); val a1 = Math.toRadians(i * 18.0 + 6.0)
-                    val path = androidx.compose.ui.graphics.Path().apply {
-                        moveTo(c.x, c.y); lineTo(c.x + r * kotlin.math.cos(a0).toFloat(), c.y + r * kotlin.math.sin(a0).toFloat())
-                        lineTo(c.x + r * kotlin.math.cos(a1).toFloat(), c.y + r * kotlin.math.sin(a1).toFloat()); close()
-                    }
-                    drawPath(path, androidx.compose.ui.graphics.Brush.radialGradient(listOf(androidx.compose.ui.graphics.Color(0x2A009AFF), androidx.compose.ui.graphics.Color.Transparent), c, r * .45f))
-                }
-            }
-        }
         Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(22.dp)) {
             // Centre du rond « lecture » du logo : 80 % de la largeur, au milieu de la hauteur ; le rond commence à 60,4 %
-            androidx.compose.foundation.layout.Box(Modifier.height(110.dp).aspectRatio(1436f / 576f).zIndex(1f).graphicsLayer {
-                scaleX = dive.value; scaleY = dive.value
-                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.8f, 0.5f)
-            }) {
+            // Plongée : le triangle (79 % de la largeur du logo) vient au centre de l'écran pendant un zoom régulier
+            androidx.compose.foundation.layout.Box(Modifier.height(110.dp).aspectRatio(1436f / 576f).zIndex(1f)
+                .onGloballyPositioned { logoBox = it.boundsInRoot() }
+                .graphicsLayer {
+                    val t = dive.value
+                    if (t > 0f && logoBox.width > 0f && screen.width > 0) {
+                        val e = if (t < .5f) 4 * t * t * t else 1 - Math.pow((-2.0 * t + 2), 3.0).toFloat() / 2
+                        val diag = kotlin.math.hypot(screen.width.toFloat(), screen.height.toFloat())
+                        val big = maxOf(40f, diag / (logoBox.width * .14f) * 1.6f)
+                        val k = if (t < .12f) 1f - .05f * kotlin.math.sin(t / .12f * Math.PI.toFloat()) else Math.pow(big.toDouble(), e.toDouble()).toFloat()
+                        val m = minOf(1f, e * 1.8f)
+                        val px = logoBox.left + logoBox.width * .79f; val py = logoBox.top + logoBox.height * .5f
+                        translationX = (screen.width / 2f - px) * m; translationY = (screen.height / 2f - py) * m
+                        scaleX = k; scaleY = k
+                    }
+                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.79f, 0.5f)
+                }) {
                 app.tvo.tv.ui.TvoLogo(Modifier.fillMaxSize()
-                    .graphicsLayer { alpha = tvIn.value * (if (dive.value > 1.5f) 0f else 1f); translationX = (1f - tvIn.value) * -40f }
+                    .graphicsLayer { alpha = tvIn.value; translationX = (1f - tvIn.value) * -40f }
                     .drawWithContent { clipRect(right = size.width * 0.615f) { this@drawWithContent.drawContent() } })
                 app.tvo.tv.ui.TvoLogo(Modifier.fillMaxSize()
                     .graphicsLayer {
@@ -520,8 +520,5 @@ private fun SplashScreen(onDone: () -> Unit) {
                 androidx.compose.foundation.layout.Box(Modifier.fillMaxHeight().width(60.dp).offset(x = (120f * x).dp).background(TvoColors.Blue))
             }
         }
-        // Flash bleu au moment où le triangle remplit l'écran
-        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().graphicsLayer { alpha = flash.value }
-            .background(androidx.compose.ui.graphics.Brush.radialGradient(listOf(androidx.compose.ui.graphics.Color(0xF2A0DCFF), androidx.compose.ui.graphics.Color(0xD9009AFF), androidx.compose.ui.graphics.Color(0x00003CA0)))))
     }
 }

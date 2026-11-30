@@ -2364,6 +2364,32 @@ var qrcode = function() {
   // Logo TVO (fond transparent) ; lettres foncées en thème clair
   const LOGO_SVG = `<span class="tvo-logo" role="img" aria-label="TVO">${BIMG("logo-tvo.png", "tl-w", "TVO")}${BIMG("logo-tvo-sombre.png", "tl-d")}</span>`;
   const LOGO = `<span class="logo">${LOGO_SVG}</span>`;
+  /**
+   * Plongée dans le logo : le triangle « lecture » vient au centre de l'écran pendant que l'on zoome,
+   * avec un zoom régulier à l'œil (chaque étape multiplie la taille), puis le bleu du triangle s'efface sur l'accueil.
+   */
+  function spDive(sp) {
+    const logo = sp.querySelector(".sp-logo") || sp.querySelector(".splash-logo");
+    sp.classList.add("zoom");
+    if (!logo || !logo.animate) { document.body.classList.add("app-reveal"); return; }
+    const r = logo.getBoundingClientRect();
+    // Centre du triangle dans le logo : 79 % de la largeur, 50 % de la hauteur
+    const px = r.left + r.width * 0.79, py = r.top + r.height * 0.5;
+    const dx = innerWidth / 2 - px, dy = innerHeight / 2 - py;
+    const S = Math.max(40, (Math.hypot(innerWidth, innerHeight) / (r.width * 0.14)) * 1.6);
+    const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+    const frames = [];
+    for (let i = 0; i <= 24; i++) {
+      const t = i / 24, e = ease(t);
+      const k = t < 0.12 ? 1 - 0.05 * Math.sin((t / 0.12) * Math.PI) : Math.pow(S, e); // petit recul avant la plongée
+      const m = Math.min(1, e * 1.8);
+      frames.push({ offset: t, transform: `translate(${(dx * m).toFixed(1)}px, ${(dy * m).toFixed(1)}px) scale(${k.toFixed(3)})` });
+    }
+    logo.style.transformOrigin = "79% 50%";
+    logo.animate(frames, { duration: 1050, fill: "forwards" });
+    sp.animate([{ opacity: 1 }, { opacity: 1, offset: 0.62 }, { opacity: 0 }], { duration: 1100, easing: "ease-in", fill: "forwards" });
+    setTimeout(() => document.body.classList.add("app-reveal"), 450);
+  }
   // ---------- Son d'ouverture (fabriqué en direct, aucun fichier) : souffle puis « boum » + accord lumineux à la plongée.
   // Désactivable dans Réglages › Apparence. Respecte le bouton silencieux de l'iPhone.
   let IA = null;
@@ -2401,7 +2427,7 @@ var qrcode = function() {
     let sp = document.getElementById("splash");
     if (!sp) { sp = document.createElement("div"); sp.id = "splash"; sp.className = "splash"; document.body.prepend(sp); }
     // Logo en deux morceaux pour l'animation : « TV » glisse, le rond « lecture » tourne et se pose, puis un reflet passe
-    sp.innerHTML = `<span class="sp-rays" aria-hidden="true"></span><span class="sp-dust" aria-hidden="true"></span><span class="splash-logo sp-logo" role="img" aria-label="TVO"><img class="sp-tv" src="logo-tvo.png" alt=""><img class="sp-o" src="logo-tvo.png" alt=""><i class="sp-shine"></i><i class="sp-flare" aria-hidden="true"></i></span><span class="sp-flash" aria-hidden="true"></span><span class="sp-hello">${(() => { const h = new Date().getHours(); let n = ""; try { const ps = JSON.parse(localStorage.getItem("tvo.profiles") || "[]"), cur = JSON.parse(localStorage.getItem("tvo.current") || "null"); n = ((Array.isArray(ps) ? ps : Object.values(ps || {})).find((x) => x && x.id === cur) || {}).name || ""; } catch { /* */ }
+    sp.innerHTML = `<span class="splash-logo sp-logo" role="img" aria-label="TVO"><img class="sp-tv" src="logo-tvo.png" alt=""><img class="sp-o" src="logo-tvo.png" alt=""><i class="sp-shine"></i></span><span class="sp-hello">${(() => { const h = new Date().getHours(); let n = ""; try { const ps = JSON.parse(localStorage.getItem("tvo.profiles") || "[]"), cur = JSON.parse(localStorage.getItem("tvo.current") || "null"); n = ((Array.isArray(ps) ? ps : Object.values(ps || {})).find((x) => x && x.id === cur) || {}).name || ""; } catch { /* */ }
       return (h >= 5 && h < 18 ? "Bonjour" : "Bonsoir") + (n ? " " + String(n).replace(/[<>&"]/g, "") : ""); })()}</span><span class="stag">Films, séries et TV en direct</span><span class="sbar"><i></i></span><p id="splashMsg">Recherche de mise à jour…</p><small id="splashVer"></small>`;
     introWhoosh();
   })();
@@ -7179,8 +7205,8 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
       const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
       if (calm) { sp.classList.add("hide"); setTimeout(() => sp.remove(), 500); return; }
       introBoom();
-      sp.classList.add("zoom"); document.body.classList.add("app-reveal");
-      setTimeout(() => sp.remove(), 1250); setTimeout(() => document.body.classList.remove("app-reveal"), 1500);
+      spDive(sp);
+      setTimeout(() => sp.remove(), 1300); setTimeout(() => document.body.classList.remove("app-reveal"), 1700);
     }, 450);
     setTimeout(adExpiryAlert, 3500);
   })();
