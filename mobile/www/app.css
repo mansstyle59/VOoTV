@@ -3295,3 +3295,10 @@ html[data-mode="light"]:root #rows .pcard .pimg, html[data-mode="light"]:root .l
 .colcats { padding-left: var(--pad); padding-right: var(--pad); margin: 2px 0 10px; }
 .colcats small { opacity: .65; font-weight: 700; margin-left: 2px; }
 #cg .section-title small { font-size: 13px; font-weight: 700; margin-left: 6px; }
+
+/* ---------- Page plateforme : plus de trait entre l'entête et l'image (l'entête n'a pas la classe topbar) ---------- */
+#app:has(.pv2) > .header { position: absolute !important; top: 0; left: 0; right: 0; z-index: 30; background: transparent !important; border-bottom: 0 !important; box-shadow: none !important; }
+#app:has(.pv2) > .header .icon-btn { background: rgba(0,0,0,.35) !important; border: 1px solid rgba(255,255,255,.2); color: #fff; }
+#app:has(.pv2) .pv-hero.pv2 { border-radius: 0; margin-top: 0; }
+#app:has(.pv2) .pv-hero.pv2 .shade { background: linear-gradient(180deg, rgba(0,0,0,.55) 0%, rgba(0,0,0,0) 26%, rgba(0,0,0,0) 45%, color-mix(in srgb, var(--bg) 60%, transparent) 74%, var(--bg) 100%); }
+#app:has(.pv2) .pv-hero.pv2::before { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; z-index: 2; background: var(--bg); }
