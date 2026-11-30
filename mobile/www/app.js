@@ -5352,7 +5352,7 @@ var qrcode = function() {
     setTabs("search");
     const last = sessionStorage.getItem("tvo.q") || "";
     app.innerHTML = header("Recherche") + `<div class="pad"><div class="search-box">${ICON.search}
-      <input class="field" id="q" type="search" enterkeyhint="search" placeholder="Film, série, acteur…" value="${esc(last)}" autocomplete="off" autocorrect="off"></div></div>
+      <input class="field" id="q" type="search" enterkeyhint="search" placeholder="Film, série, saga, acteur…" value="${esc(last)}" autocomplete="off" autocorrect="off"></div></div>
       <div id="res"></div>`;
     const q = $("#q"), res = $("#res");
     let timer, seq = 0;
@@ -5369,12 +5369,15 @@ var qrcode = function() {
       }));
       let people = [];
       if (tmdbOn()) try { people = ((await tget("/search/person", { query: v })).results || []).filter((x) => x.profile_path && x.popularity > 0.5).slice(0, 15); } catch { /* */ }
+      let sagas = [];
+      if (tmdbOn() && !(S.profile && S.profile.kids)) try { sagas = ((await tget("/search/collection", { query: v })).results || []).filter((x) => x.backdrop_path || x.poster_path).slice(0, 12); } catch { /* */ }
       if (my !== seq) return;
       const found = out.filter((x) => x.list.length);
-      if (found.length || people.length) { const h = LS.get("qhist", []).filter((x) => x.toLowerCase() !== v.toLowerCase()); h.unshift(v); LS.set("qhist", h.slice(0, 8)); }
+      if (found.length || people.length || sagas.length) { const h = LS.get("qhist", []).filter((x) => x.toLowerCase() !== v.toLowerCase()); h.unshift(v); LS.set("qhist", h.slice(0, 8)); }
       const ppl = people.length ? `<section class="section"><h2 class="section-title"><span>Acteurs et actrices</span></h2><div class="row ppl-row">${people.map((pp) =>
         `<a class="bubble" href="#/person/${enc(String(pp.id))}"><span class="ph"><img src="${esc(timg(pp.profile_path, "w185"))}" alt="" loading="lazy"></span><b>${esc(pp.name)}</b>${pp.known_for && pp.known_for[0] ? `<small>${esc(pp.known_for[0].title || pp.known_for[0].name || "")}</small>` : ""}</a>`).join("")}</div></section>` : "";
-      res.innerHTML = (found.length || people.length) ? ppl + found.map((x) => `<section class="section"><h2 class="section-title"><span>${esc(x.title)}</span></h2>
+      const sg = sagas.length ? `<section class="section"><h2 class="section-title"><span class="st">Sagas et collections</span></h2><div class="row colrow">${sagas.map((r) => colCard({ id: r.id, n: r.name, b: timg(r.backdrop_path || r.poster_path, "w780") })).join("")}</div></section>` : "";
+      res.innerHTML = (found.length || people.length || sagas.length) ? sg + ppl + found.map((x) => `<section class="section"><h2 class="section-title"><span>${esc(x.title)}</span></h2>
         <div class="row">${x.list.map(posterHTML).join("")}</div></section>`).join("")
         : `<div class="empty"><h2>Aucun résultat</h2>Essaie un autre titre, en anglais ou en français.</div>`;
     };
