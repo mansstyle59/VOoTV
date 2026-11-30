@@ -2427,8 +2427,7 @@ var qrcode = function() {
     let sp = document.getElementById("splash");
     if (!sp) { sp = document.createElement("div"); sp.id = "splash"; sp.className = "splash"; document.body.prepend(sp); }
     // Logo en deux morceaux pour l'animation : « TV » glisse, le rond « lecture » tourne et se pose, puis un reflet passe
-    sp.innerHTML = `<span class="splash-logo sp-logo" role="img" aria-label="TVO"><img class="sp-tv" src="logo-tvo.png" alt=""><img class="sp-o" src="logo-tvo.png" alt=""><i class="sp-shine"></i></span><span class="sp-hello">${(() => { const h = new Date().getHours(); let n = ""; try { const ps = JSON.parse(localStorage.getItem("tvo.profiles") || "[]"), cur = JSON.parse(localStorage.getItem("tvo.current") || "null"); n = ((Array.isArray(ps) ? ps : Object.values(ps || {})).find((x) => x && x.id === cur) || {}).name || ""; } catch { /* */ }
-      return (h >= 5 && h < 18 ? "Bonjour" : "Bonsoir") + (n ? " " + String(n).replace(/[<>&"]/g, "") : ""); })()}</span><span class="stag">Films, séries et TV en direct</span><span class="sbar"><i></i></span><p id="splashMsg">Recherche de mise à jour…</p><small id="splashVer"></small>`;
+    sp.innerHTML = `<span class="splash-logo sp-logo" role="img" aria-label="TVO"><img class="sp-tv" src="logo-tvo.png" alt=""><img class="sp-o" src="logo-tvo.png" alt=""><i class="sp-shine"></i></span><span class="stag">Films, séries et TV en direct</span><span class="sbar"><i></i></span><p id="splashMsg">Recherche de mise à jour…</p><small id="splashVer"></small>`;
     introWhoosh();
   })();
   const MARK = BIMG("logo-mark.png", "mark", "TVO");

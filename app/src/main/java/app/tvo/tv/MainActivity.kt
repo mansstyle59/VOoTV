@@ -509,13 +509,6 @@ private fun SplashScreen(onDone: () -> Unit) {
                         // Seulement le cercle du rond « lecture » (aucun morceau du V)
                         clipPath(androidx.compose.ui.graphics.Path().apply { addOval(androidx.compose.ui.geometry.Rect(androidx.compose.ui.geometry.Offset(size.width * .7993f, size.height * .4983f), size.height * .4913f)) }) { this@drawWithContent.drawContent() } })
             }
-            // Salutation selon l'heure, avec le prénom du dernier profil utilisé
-            val hello = remember {
-                val h = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
-                val who = runCatching { Tvo.store.currentProfile.value?.name }.getOrNull()?.takeIf { it.isNotBlank() }
-                (if (h in 5..17) "Bonjour" else "Bonsoir") + (if (who != null) " $who" else "")
-            }
-            androidx.tv.material3.Text(hello, Modifier.graphicsLayer { alpha = textAlpha.value * tvIn.value }, fontSize = 26.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = androidx.compose.ui.graphics.Color.White)
             androidx.tv.material3.Text("Films, séries et TV en direct", Modifier.graphicsLayer { alpha = textAlpha.value }, fontSize = 18.sp, color = androidx.compose.ui.graphics.Color(0xFFC9D8FF))
             androidx.tv.material3.Text(status, Modifier.graphicsLayer { alpha = textAlpha.value }, fontSize = 16.sp, color = TvoColors.Muted)
             androidx.compose.foundation.layout.Box(Modifier.graphicsLayer { alpha = textAlpha.value }.width(180.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(TvoColors.Surface2)) {
