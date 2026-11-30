@@ -358,7 +358,10 @@ object Tmdb {
     }.getOrDefault(emptyList())
 
     data class Saga(val id: String, val name: String, val poster: String?, val backdrop: String?)
-    private val SAGA_IDS = listOf(1241, 10, 86311, 645, 9485, 119, 328, 10194, 87359, 295, 2344, 131635, 2150, 404609, 8091, 748, 263, 87096, 86055)
+    private val SAGA_IDS = listOf(1241, 10, 86311, 645, 9485, 119, 328, 10194, 87359, 295, 2344, 131635, 2150, 404609, 8091, 748, 263, 87096, 86055,
+        // Sagas ajoutées (un identifiant inconnu est simplement ignoré)
+        264, 84, 528, 1575, 8945, 121938, 8354, 86066, 14740, 77816, 87118, 89137, 137697, 468222, 2602, 656, 8864, 313086, 1570, 945, 14890, 230,
+        173710, 8650, 531241, 556, 33514, 86119, 2806, 1006, 304, 31562, 135483, 391860, 495527, 85943, 420, 179919, 435259, 726871, 2980, 91361, 383997)
 
     private fun saga(o: JsonObject, id: String) = Saga(id, o.s("name") ?: "", img(o.s("poster_path"), "w342"), img(o.s("backdrop_path"), "w1280"))
 
@@ -383,7 +386,9 @@ object Tmdb {
     }
 
     private val KIDS_SAGAS = listOf("Toy Story", "Shrek", "L'Âge de glace", "Moi, moche et méchant", "Madagascar", "Kung Fu Panda", "Cars", "Le Monde de Nemo",
-        "Les Indestructibles", "Dragons", "Hôtel Transylvanie", "Paddington", "Le Livre de la jungle", "Les Minions", "Les Schtroumpfs", "Garfield", "La Nuit au musée", "Le Monde de Narnia", "Jumanji")
+        "Les Indestructibles", "Dragons", "Hôtel Transylvanie", "Paddington", "Le Livre de la jungle", "Les Minions", "Les Schtroumpfs", "Garfield", "La Nuit au musée", "Le Monde de Narnia", "Jumanji",
+        "La Reine des neiges", "Vaiana", "Monstres et Cie", "Le Roi lion", "Comme des bêtes", "Les Croods", "Rio", "Le Chat potté", "Spider-Verse", "Les Trolls", "Baby Boss", "Les Mondes de Ralph",
+        "Lilo & Stitch", "Stuart Little", "Alvin et les Chipmunks", "Scooby-Doo", "Tous en scène", "Les Bad Guys", "Planes", "Arthur et les Minimoys", "Belle et Sébastien", "Beethoven", "Maman, j'ai raté l'avion", "Pokémon", "Bob l'éponge", "Astérix")
 
     /** Sagas adaptées aux enfants (page Kids). */
     suspend fun kidsSagas(): List<Saga> = coroutineScope {
