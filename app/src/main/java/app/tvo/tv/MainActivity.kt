@@ -65,6 +65,7 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.zIndex
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -450,7 +451,7 @@ private fun SplashScreen(onDone: () -> Unit) {
     // Entrée : « TV » glisse, le rond « lecture » tourne et se pose
     LaunchedEffect(Unit) {
         launch { delay(150); tvIn.animateTo(1f, androidx.compose.animation.core.tween(900, easing = androidx.compose.animation.core.CubicBezierEasing(.2f, .8f, .2f, 1f))) }
-        launch { delay(50); oIn.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = .55f, stiffness = 120f)) }
+        launch { delay(50); oIn.animateTo(1f, androidx.compose.animation.core.tween(1250, easing = androidx.compose.animation.core.CubicBezierEasing(.16f, 1f, .3f, 1f))) }
     }
     LaunchedEffect(Unit) {
         val t0 = System.currentTimeMillis()
@@ -494,14 +495,19 @@ private fun SplashScreen(onDone: () -> Unit) {
                 }) {
                 app.tvo.tv.ui.TvoLogo(Modifier.fillMaxSize()
                     .graphicsLayer { alpha = tvIn.value; translationX = (1f - tvIn.value) * -40f }
-                    .drawWithContent { clipRect(right = size.width * 0.615f) { this@drawWithContent.drawContent() } })
+                    .drawWithContent {
+                        // « TV » sans le rond : on retire le cercle exact du rond « lecture »
+                        clipPath(androidx.compose.ui.graphics.Path().apply { addOval(androidx.compose.ui.geometry.Rect(androidx.compose.ui.geometry.Offset(size.width * .7993f, size.height * .4983f), size.height * .4913f)) },
+                            clipOp = androidx.compose.ui.graphics.ClipOp.Difference) { this@drawWithContent.drawContent() } })
                 app.tvo.tv.ui.TvoLogo(Modifier.fillMaxSize()
                     .graphicsLayer {
-                        val k = oIn.value; alpha = k.coerceIn(0f, 1f); rotationZ = -200f * (1f - k)
-                        scaleX = .2f + .8f * k; scaleY = .2f + .8f * k
-                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.8f, 0.5f)
+                        val k = oIn.value; alpha = k.coerceIn(0f, 1f); rotationZ = -150f * (1f - k)
+                        scaleX = .55f + .45f * k; scaleY = .55f + .45f * k
+                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.7993f, 0.4983f)
                     }
-                    .drawWithContent { clipRect(left = size.width * 0.615f) { this@drawWithContent.drawContent() } })
+                    .drawWithContent {
+                        // Seulement le cercle du rond « lecture » (aucun morceau du V)
+                        clipPath(androidx.compose.ui.graphics.Path().apply { addOval(androidx.compose.ui.geometry.Rect(androidx.compose.ui.geometry.Offset(size.width * .7993f, size.height * .4983f), size.height * .4913f)) }) { this@drawWithContent.drawContent() } })
             }
             // Salutation selon l'heure, avec le prénom du dernier profil utilisé
             val hello = remember {

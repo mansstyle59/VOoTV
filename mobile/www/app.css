@@ -3240,3 +3240,12 @@ body.app-reveal #rows > :nth-child(3) { animation-delay: .9s; } body.app-reveal 
 .splash.zoom .sp-logo, .splash.zoom .splash-logo.sp-logo { animation: none; will-change: transform; }
 .splash.zoom .sp-tv, .splash.zoom .sp-o { opacity: 1; animation: none; filter: none; }
 .splash.zoom .sp-shine { display: none; }
+/* Découpe exacte : le rond « lecture » seul (cercle), et « TV » sans le rond — plus aucun morceau de V qui tourne avec */
+.sp-tv { clip-path: none; -webkit-mask-image: radial-gradient(19.72% 49.13% at 79.93% 49.83%, transparent 99%, #000 100%); mask-image: radial-gradient(19.72% 49.13% at 79.93% 49.83%, transparent 99%, #000 100%); }
+.sp-o { clip-path: ellipse(19.72% 49.13% at 79.93% 49.83%); transform-origin: 79.93% 49.83%; animation: spOIn2 1.25s .1s cubic-bezier(.16,1,.3,1) both, spGlow 3s 1.4s ease-in-out infinite; }
+@keyframes spOIn2 { from { opacity: 0; transform: rotate(-150deg) scale(.55); filter: blur(4px); } 60% { opacity: 1; filter: none; } to { opacity: 1; transform: none; } }
+.sp-tv { animation: spTvIn2 1.1s .25s cubic-bezier(.16,1,.3,1) both; }
+@keyframes spTvIn2 { from { opacity: 0; transform: translateX(-18px); letter-spacing: 0; filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes spGlow { 50% { filter: drop-shadow(0 0 14px rgba(0,154,255,.6)); } }
+.splash .sp-hello { animation-delay: .9s; }
+.splash .sp-shine { animation-delay: 1.35s; animation-duration: 1.2s; }
