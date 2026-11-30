@@ -5370,7 +5370,14 @@ var qrcode = function() {
       let people = [];
       if (tmdbOn()) try { people = ((await tget("/search/person", { query: v })).results || []).filter((x) => x.profile_path && x.popularity > 0.5).slice(0, 15); } catch { /* */ }
       let sagas = [];
-      if (tmdbOn() && !(S.profile && S.profile.kids)) try { sagas = ((await tget("/search/collection", { query: v })).results || []).filter((x) => x.backdrop_path || x.poster_path).slice(0, 12); } catch { /* */ }
+      if (tmdbOn() && !(S.profile && S.profile.kids)) try {
+        // 1) sagas dont le nom correspond ; 2) saga des films trouvés (« Harry Potter à l'école des sorciers » → saga Harry Potter)
+        const [byName, movies] = await Promise.all([tget("/search/collection", { query: v }).catch(() => ({})), tget("/search/movie", { query: v }).catch(() => ({}))]);
+        const viaMovies = await Promise.all(((movies.results || []).slice(0, 6)).map((m) => tget(`/movie/${m.id}`).then((d) => d.belongs_to_collection || null).catch(() => null)));
+        const map = new Map();
+        [...viaMovies.filter(Boolean), ...(byName.results || [])].forEach((x) => { if (x && x.id && (x.backdrop_path || x.poster_path) && !map.has(x.id)) map.set(x.id, x); });
+        sagas = [...map.values()].slice(0, 12);
+      } catch { /* */ }
       if (my !== seq) return;
       const found = out.filter((x) => x.list.length);
       if (found.length || people.length || sagas.length) { const h = LS.get("qhist", []).filter((x) => x.toLowerCase() !== v.toLowerCase()); h.unshift(v); LS.set("qhist", h.slice(0, 8)); }
