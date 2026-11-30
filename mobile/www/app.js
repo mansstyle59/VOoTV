@@ -4478,6 +4478,7 @@ var qrcode = function() {
       const ps = document.createElement("section"); ps.className = "section";
       ps.innerHTML = `<h2 class="section-title"><span class="st">${ICON.tv || ICON.play}Plateformes</span><a href="#/discover" aria-label="Voir tout">Voir tout ›</a></h2><div class="ptiles">${PROVIDERS.map(([id, n, c]) => provTile(id, n, c)).join("")}</div>`;
       rowsEl.appendChild(ps); refreshProvTiles();
+        setTimeout(() => PROVIDERS.forEach(([id]) => provPool(id)), 4000);
     }
     if (!type && tmdbOn() && !hidden.includes("collections")) {
       const cs = document.createElement("section"); cs.className = "section";
@@ -4843,9 +4844,12 @@ var qrcode = function() {
   /** Image de fond de chaque plateforme (une série populaire chez elle), visible même sans clé. */
   const PROV_BG = {"8": "/9P4IIMYY3HifqeruZq0ZZ9g7YUi.jpg", "337": "/9zcbqSxdsRMZWHYtyCd1nXPr2xq.jpg", "119": "/bq28ajZaoMyzEIm6REelqyqtEDZ.jpg", "381": "/3ZIWMs9vRjuss8RJWn2ijGRuwtE.jpg", "350": "/ixgFmf1X59PUZam2qbAfskx2gQr.jpg", "531": "/zW0v2YT74C6tRafzqqBkfSqLAN0.jpg", "1899": "/577eXC8wFQT0eUrJcgznSiFPRmk.jpg"};
   let PROV_IMG = LS.get("provimg", { t: 0, m: {} });
+  let PROV_POOL = LS.get("provpool", {});
   function provTile(id, n, c) {
     const logo = (PROV_LOGOS && PROV_LOGOS.m[id]) || (PROV_DEF[id] ? "https://image.tmdb.org/t/p/w154" + PROV_DEF[id] : null);
-    const bg = (PROV_BG[id] ? "https://image.tmdb.org/t/p/w500" + PROV_BG[id] : null);
+    const pl = (PROV_POOL[id] && PROV_POOL[id].l) || [];
+    const rb = pl.length ? pl[Math.floor(Math.random() * pl.length)].b : PROV_BG[id];
+    const bg = (rb ? "https://image.tmdb.org/t/p/w500" + rb : null);
     return `<a class="prov ptile rich" style="--c:${c}" href="#/provider/${id}" aria-label="${esc(n)}">${bg ? `<img class="pbg" src="${esc(bg)}" alt="" loading="lazy">` : ""}<span class="pshade"></span>
       <span class="plogo">${logo ? `<img src="${esc(logo)}" alt="" onerror="this.remove()">` : esc(n.slice(0, 1))}</span><span class="ptx"><b>${esc(n)}</b><small>Films et séries</small></span></a>`;
   }
@@ -4859,6 +4863,26 @@ var qrcode = function() {
     }
     if (Object.keys(m).length) { PROV_IMG = { t: Date.now(), m }; LS.set("provimg", PROV_IMG); }
   }
+  /** Sélection « À la une » par plateforme : films et séries populaires du moment, renouvelée toutes les 12 h. */
+  async function provPool(pid) {
+    const c = PROV_POOL[pid];
+    if (c && Date.now() - c.t < 12 * 36e5 && c.l.length) return c.l;
+    const l = [];
+    for (const [k, type] of [["movie", "movie"], ["tv", "series"]]) {
+      try { const d = await tget(`/discover/${k}`, { watch_region: "FR", with_watch_providers: pid, with_watch_monetization_types: "flatrate", sort_by: "popularity.desc" });
+        (d.results || []).filter((x) => x.backdrop_path).slice(0, 10).forEach((x) => l.push({ id: `tmdb:${type}:${x.id}`, type, n: x.title || x.name || "", b: x.backdrop_path })); } catch { /* */ }
+    }
+    if (l.length) { PROV_POOL[pid] = { t: Date.now(), l }; LS.set("provpool", PROV_POOL); }
+    return l.length ? l : (c ? c.l : []);
+  }
+  function provPick(pid, l) {
+    if (!l.length) return null;
+    let last = ""; try { last = sessionStorage.getItem("tvo.provlast." + pid) || ""; } catch { /* */ }
+    const pool = l.length > 1 ? l.filter((x) => x.id !== last) : l;
+    const x = pool[Math.floor(Math.random() * pool.length)];
+    try { sessionStorage.setItem("tvo.provlast." + pid, x.id); } catch { /* */ }
+    return x;
+  }
   function refreshProvTiles() {
     if (PROV_LOGOS && Object.keys(PROV_LOGOS.m).length) return;
     provLogos().then(() => document.querySelectorAll(".prov.ptile").forEach((a) => { const id = a.getAttribute("href").split("/").pop(); const p = PROVIDERS.find((x) => x[0] === id); if (p) a.outerHTML = provTile(...p); }));
@@ -4871,12 +4895,24 @@ var qrcode = function() {
     const pr = PROVIDERS.find((x) => x[0] === pid) || [pid, "Plateforme", "#2f5bff"];
     const back = `<button class="icon-btn" onclick="history.back()" aria-label="Retour">${ICON.back}</button>`;
     const logo0 = (PROV_LOGOS && PROV_LOGOS.m[pid]) || (PROV_DEF[pid] ? "https://image.tmdb.org/t/p/w300" + PROV_DEF[pid] : "");
-    const bg0 = PROV_BG[pid] ? "https://image.tmdb.org/t/p/w1280" + PROV_BG[pid] : "";
+    const cached = (PROV_POOL[pid] && PROV_POOL[pid].l) || [];
+    const pick0 = provPick(pid, cached);
+    const bg0 = pick0 ? "https://image.tmdb.org/t/p/w1280" + pick0.b : PROV_BG[pid] ? "https://image.tmdb.org/t/p/w1280" + PROV_BG[pid] : "";
     app.innerHTML = header("", back) + `<div class="pv-hero pv2" id="pvh" style="--c:${pr[2]}">${bg0 ? `<img class="pv-bg" src="${esc(bg0)}" alt="">` : ""}<div class="shade"></div>
-      <div class="pv-brand" id="pvb">${logo0 ? `<img class="pv-logo" src="${esc(logo0)}" alt="">` : ""}<div><h1>${esc(pr[1])}</h1><p>Films et séries disponibles sur ${esc(pr[1])} en France</p></div></div></div>
+      <div class="pv-brand" id="pvb">${logo0 ? `<img class="pv-logo" src="${esc(logo0)}" alt="">` : ""}<div><h1>${esc(pr[1])}</h1><p>Films et séries disponibles sur ${esc(pr[1])} en France</p></div></div>${pick0 ? `<a class="pv-une" href="#/title/${enc(pick0.type)}/${enc(pick0.id)}">À la une · ${esc(pick0.n)} ›</a>` : `<a class="pv-une" hidden></a>`}</div>
       <div class="seg pv-seg" id="pvk" role="tablist"><button class="on" data-k="movie" role="tab">Films</button><button data-k="series" role="tab">Séries</button></div><div id="rows"></div>`;
     if (!tmdbOn()) { $("#rows").innerHTML = `<div class="empty"><h2>Catalogue indisponible</h2>Le service de titres (TMDB) n'est pas joignable pour le moment.</div>`; return; }
     provLogos().then((m) => { const l = $("#pvb .pv-logo"); if (m[pid] && l) l.src = m[pid]; });
+    if (!pick0) provPool(pid).then((l) => {
+      const x = provPick(pid, l), h = $("#pvh"); if (!x || !h) return;
+      let img = h.querySelector(".pv-bg"); const src = "https://image.tmdb.org/t/p/w1280" + x.b;
+      const pre = new Image(); pre.onload = () => { if (!document.body.contains(h)) return;
+        if (!img) { img = document.createElement("img"); img.className = "pv-bg"; img.alt = ""; h.prepend(img); }
+        img.style.opacity = "0"; img.src = src; requestAnimationFrame(() => { img.style.transition = "opacity .5s ease"; img.style.opacity = ""; });
+        const a = h.querySelector(".pv-une"); if (a) { a.hidden = false; a.href = `#/title/${enc(x.type)}/${enc(x.id)}`; a.textContent = `À la une · ${x.n} ›`; } };
+      pre.src = src;
+    });
+    else provPool(pid);
     const mk = (type, sort, name, g) => ({ key: `prov|${pid}|${type}|${sort}|${g || ""}`, title: name, a: TMDB.addon,
       c: { type, id: `pv_${pid}_${sort}_${g || ""}`, name, extra: [{ name: "skip", isRequired: false, options: [] }], extraRequired: [], extraSupported: [] }, extra: {} });
     const draw = (k) => {

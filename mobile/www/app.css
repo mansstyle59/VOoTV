@@ -3302,3 +3302,9 @@ html[data-mode="light"]:root #rows .pcard .pimg, html[data-mode="light"]:root .l
 #app:has(.pv2) .pv-hero.pv2 { border-radius: 0; margin-top: 0; }
 #app:has(.pv2) .pv-hero.pv2 .shade { background: linear-gradient(180deg, rgba(0,0,0,.55) 0%, rgba(0,0,0,0) 26%, rgba(0,0,0,0) 45%, color-mix(in srgb, var(--bg) 60%, transparent) 74%, var(--bg) 100%); }
 #app:has(.pv2) .pv-hero.pv2::before { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; z-index: 2; background: var(--bg); }
+/* Page plateforme : titre « À la une » qui change à chaque visite */
+.pv-une { position: absolute; z-index: 3; right: var(--pad); top: calc(var(--safe-top, env(safe-area-inset-top)) + 72px); max-width: 60%; padding: 7px 12px; border-radius: 999px;
+  background: rgba(0,0,0,.45); border: 1px solid rgba(255,255,255,.2); color: #fff; font-size: 12.5px; font-weight: 700; text-decoration: none;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pv-une[hidden] { display: none; }
+@media (min-width: 900px) { .pv-une { font-size: 14px; } }
