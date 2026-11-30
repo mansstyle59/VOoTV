@@ -526,11 +526,12 @@ class PlayerActivity : ComponentActivity() {
     private fun SourcesPanel() {
         val list = sourceList
         val fr = remember { FocusRequester() }
+        val lst = androidx.compose.foundation.lazy.rememberLazyListState()
         PanelScrim("Sources") {
             when {
                 list == null -> Text("Recherche des sources…", fontSize = 18.sp, color = TvoColors.Muted)
                 list.isEmpty() -> Text("Aucune autre source disponible.", fontSize = 18.sp, color = TvoColors.Muted)
-                else -> androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxWidth(0.7f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                else -> androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxWidth(0.7f), state = lst, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(list.size) { i -> val s = list[i]
                         val cur = s.url == req.url
                         PanelRow(TvSources.label(s),
@@ -540,7 +541,14 @@ class PlayerActivity : ComponentActivity() {
                 }
             }
         }
-        LaunchedEffect(list) { delay(80); runCatching { fr.requestFocus() } }
+        // Focus sur la source en cours (ou la première) : on fait défiler jusqu'à elle, puis on réessaie tant que la ligne n'est pas prête
+        LaunchedEffect(list) {
+            val l = list ?: return@LaunchedEffect
+            if (l.isEmpty()) return@LaunchedEffect
+            val target = l.indexOfFirst { it.url == req.url }.takeIf { it >= 0 } ?: 0
+            runCatching { lst.scrollToItem(target) }
+            repeat(25) { delay(60); if (runCatching { fr.requestFocus() }.isSuccess) return@LaunchedEffect }
+        }
     }
     private fun openEpisodes() { if (req.type != "series") return; hideControls(); episodesMenu = true; options = false; overlayView.requestFocus() }
     private fun closeEpisodes() { episodesMenu = false; showControls() }
