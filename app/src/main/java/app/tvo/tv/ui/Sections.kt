@@ -467,6 +467,14 @@ fun SettingsSection(nav: Nav) {
                         }
                     }
                     item { Text("Adapte la télé à la cadence du film (l'écran peut noircir une seconde).", fontSize = 14.sp, color = TvoColors.Muted) }
+                    item { Heading("Son à l'ouverture de TVO") }
+                    item {
+                        val snd by store.introSound.collectAsState()
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Chip("Oui", snd, { store.setIntroSound(true) })
+                            Chip("Non", !snd, { store.setIntroSound(false) })
+                        }
+                    }
                 }
                 "addons" -> {
                     item { Heading("Add-ons") }

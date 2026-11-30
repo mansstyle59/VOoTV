@@ -60,6 +60,9 @@ class Store(ctx: Context) {
     /** Fréquence d'image auto : la télé passe en 24/25/50 Hz selon le film (supprime les saccades). */
     val afr = MutableStateFlow(prefs.getBoolean("afr", true))
     fun setAfr(v: Boolean) { afr.value = v; prefs.edit().putBoolean("afr", v).apply() }
+    /** Son d'ouverture (logo TVO) : activé par défaut. */
+    val introSound = MutableStateFlow(prefs.getBoolean("introSound", true))
+    fun setIntroSound(v: Boolean) { introSound.value = v; prefs.edit().putBoolean("introSound", v).apply() }
     val tmdbKey = MutableStateFlow(prefs.getString("tmdb_key", null))
     @Volatile var fanartKey: String? = prefs.getString("fanart_key", null)
     fun saveFanartKey(k: String?) { fanartKey = k?.trim()?.ifBlank { null }; prefs.edit().putString("fanart_key", fanartKey).putLong("fanart_t", now()).apply(); onChange() }

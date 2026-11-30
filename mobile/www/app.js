@@ -2364,12 +2364,46 @@ var qrcode = function() {
   // Logo TVO (fond transparent) ; lettres foncées en thème clair
   const LOGO_SVG = `<span class="tvo-logo" role="img" aria-label="TVO">${BIMG("logo-tvo.png", "tl-w", "TVO")}${BIMG("logo-tvo-sombre.png", "tl-d")}</span>`;
   const LOGO = `<span class="logo">${LOGO_SVG}</span>`;
+  // ---------- Son d'ouverture (fabriqué en direct, aucun fichier) : souffle puis « boum » + accord lumineux à la plongée.
+  // Désactivable dans Réglages › Apparence. Respecte le bouton silencieux de l'iPhone.
+  let IA = null;
+  const introOn = () => { try { return JSON.parse(localStorage.getItem("tvo.intro_sound") || "true") !== false; } catch { return true; } };
+  function introCtx() { if (!introOn()) return null; try { IA = IA || new (window.AudioContext || window.webkitAudioContext)(); if (IA.state === "suspended") IA.resume(); return IA.state === "running" || IA.state === "suspended" ? IA : null; } catch { return null; } }
+  function introWhoosh() {
+    const c = introCtx(); if (!c) return;
+    try {
+      const len = c.sampleRate * 1.2, b = c.createBuffer(1, len, c.sampleRate), d = b.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      const src = c.createBufferSource(); src.buffer = b;
+      const f = c.createBiquadFilter(); f.type = "bandpass"; f.Q.value = 0.8; f.frequency.setValueAtTime(300, c.currentTime); f.frequency.exponentialRampToValueAtTime(2600, c.currentTime + 1.1);
+      const g = c.createGain(); g.gain.setValueAtTime(0.0001, c.currentTime); g.gain.exponentialRampToValueAtTime(0.09, c.currentTime + 0.9); g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + 1.2);
+      src.connect(f).connect(g).connect(c.destination); src.start();
+    } catch { /* */ }
+  }
+  function introBoom() {
+    const c = introCtx(); if (!c) return;
+    try {
+      const t = c.currentTime + 0.62, out = c.createGain(); out.gain.value = 0.5; out.connect(c.destination);
+      // Boum grave qui descend
+      const o = c.createOscillator(), g = c.createGain(); o.type = "sine"; o.frequency.setValueAtTime(75, t); o.frequency.exponentialRampToValueAtTime(38, t + 0.9);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.9, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.4);
+      o.connect(g).connect(out); o.start(t); o.stop(t + 1.5);
+      // Accord lumineux (mi majeur)
+      [164.81, 246.94, 329.63, 415.3, 493.88].forEach((fq, k) => {
+        const n = c.createOscillator(), ng = c.createGain(); n.type = k < 2 ? "triangle" : "sine"; n.frequency.value = fq;
+        ng.gain.setValueAtTime(0.0001, t); ng.gain.exponentialRampToValueAtTime(0.11, t + 0.05); ng.gain.exponentialRampToValueAtTime(0.0001, t + 1.6 + k * 0.1);
+        n.connect(ng).connect(out); n.start(t); n.stop(t + 1.9);
+      });
+    } catch { /* */ }
+  }
   // Écran de démarrage : créé ici s'il manque (anciennes installations dont la page d'origine ne l'avait pas)
   (() => {
     let sp = document.getElementById("splash");
     if (!sp) { sp = document.createElement("div"); sp.id = "splash"; sp.className = "splash"; document.body.prepend(sp); }
     // Logo en deux morceaux pour l'animation : « TV » glisse, le rond « lecture » tourne et se pose, puis un reflet passe
-    sp.innerHTML = `<span class="sp-rays" aria-hidden="true"></span><span class="sp-dust" aria-hidden="true"></span><span class="splash-logo sp-logo" role="img" aria-label="TVO"><img class="sp-tv" src="logo-tvo.png" alt=""><img class="sp-o" src="logo-tvo.png" alt=""><i class="sp-shine"></i></span><span class="sp-flash" aria-hidden="true"></span><span class="stag">Films, séries et TV en direct</span><span class="sbar"><i></i></span><p id="splashMsg">Recherche de mise à jour…</p><small id="splashVer"></small>`;
+    sp.innerHTML = `<span class="sp-rays" aria-hidden="true"></span><span class="sp-dust" aria-hidden="true"></span><span class="splash-logo sp-logo" role="img" aria-label="TVO"><img class="sp-tv" src="logo-tvo.png" alt=""><img class="sp-o" src="logo-tvo.png" alt=""><i class="sp-shine"></i><i class="sp-flare" aria-hidden="true"></i></span><span class="sp-flash" aria-hidden="true"></span><span class="sp-hello">${(() => { const h = new Date().getHours(); let n = ""; try { const ps = JSON.parse(localStorage.getItem("tvo.profiles") || "[]"), cur = JSON.parse(localStorage.getItem("tvo.current") || "null"); n = ((Array.isArray(ps) ? ps : Object.values(ps || {})).find((x) => x && x.id === cur) || {}).name || ""; } catch { /* */ }
+      return (h >= 5 && h < 18 ? "Bonjour" : "Bonsoir") + (n ? " " + String(n).replace(/[<>&"]/g, "") : ""); })()}</span><span class="stag">Films, séries et TV en direct</span><span class="sbar"><i></i></span><p id="splashMsg">Recherche de mise à jour…</p><small id="splashVer"></small>`;
+    introWhoosh();
   })();
   const MARK = BIMG("logo-mark.png", "mark", "TVO");
 
@@ -6042,6 +6076,7 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
       <div class="list"><div class="ap-l">Mode</div><div class="mode-pick" id="modePick" role="radiogroup" aria-label="Mode d'affichage">
         ${[["auto", "Auto", ICON.sun2], ["dark", "Sombre", ICON.moon], ["light", "Clair", ICON.sun]].map(([k, l, ic]) => `<button role="radio" aria-checked="${viewMode() === k}" class="${viewMode() === k ? "on" : ""}" data-mode="${k}">${ic}<span>${l}</span></button>`).join("")}</div>
       <p class="small muted mode-note">Auto suit le réglage de ton téléphone ou de ton ordinateur.</p>
+      <label class="card sw intro-sw"><span><b>Son à l'ouverture</b><small>Petit générique sonore quand TVO s'ouvre (coupé si le téléphone est en silencieux)</small></span><input type="checkbox" id="introSnd" ${introOn() ? "checked" : ""}><i></i></label>
       <div class="ap-l">Style</div>
       <div class="theme-pick ap-pick" id="themePick">
         ${[["glass", "Liquid Glass", "Effet verre, transparences"], ["classic", "Classique", "Surfaces pleines, sobres"]].map(([k, l, d]) => `<button class="ap-t t-${k === "glass" ? "glass" : "classic"} ${theme() === k ? "on" : ""}" data-theme="${k}">
@@ -6171,6 +6206,7 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
       }
       const dc = $("#dlCopy"); if (dc) dc.addEventListener("click", async () => { try { await navigator.clipboard.writeText("7971420"); toast("Code copié ✓"); } catch { toast("Code : 7971420"); } });
       const ga = $("#goAcc"); if (ga) ga.addEventListener("click", () => go("#/accounts"));
+      const isn = $("#introSnd"); if (isn) isn.addEventListener("change", () => { LS.set("intro_sound", isn.checked); if (isn.checked) { introWhoosh(); setTimeout(introBoom, 600); } });
       const dG = $("#dGo"); if (dG) dG.addEventListener("click", async () => {
         if (!confirm("Supprimer définitivement ton compte et toutes tes données ?")) return;
         try { const ok = await rpc("tvo_delete_me", { p_token: acct().token, p_pass: $("#dPass").value }); if (!ok) return toast("Mot de passe incorrect");
@@ -7142,6 +7178,7 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
       if (!sp) return;
       const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
       if (calm) { sp.classList.add("hide"); setTimeout(() => sp.remove(), 500); return; }
+      introBoom();
       sp.classList.add("zoom"); document.body.classList.add("app-reveal");
       setTimeout(() => sp.remove(), 1250); setTimeout(() => document.body.classList.remove("app-reveal"), 1500);
     }, 450);

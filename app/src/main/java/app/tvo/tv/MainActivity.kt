@@ -454,7 +454,9 @@ private fun SplashScreen(onDone: () -> Unit) {
         if (r != null) { status = "Mise à jour ${r.versionName} trouvée"; PendingUpdate.release.value = r; PendingUpdate.reopen.intValue++ }
         else status = "TVO est à jour ✓"
         delay((2400 - (System.currentTimeMillis() - t0)).coerceAtLeast(500))
-        // Sortie cinéma : on plonge dans le rond « lecture » du logo, qui ouvre l'appli
+        // Sortie cinéma : on plonge dans le rond « lecture » du logo, qui ouvre l'appli (avec son, si activé)
+        if (Tvo.store.introSound.value) IntroSound.play()
+        delay(250)
         kotlinx.coroutines.coroutineScope {
             launch { textAlpha.animateTo(0f, androidx.compose.animation.core.tween(220)) }
             launch { dive.animateTo(0.92f, androidx.compose.animation.core.tween(180)); dive.animateTo(26f, androidx.compose.animation.core.tween(800, easing = androidx.compose.animation.core.CubicBezierEasing(.7f, 0f, .25f, 1f))) }
@@ -492,15 +494,22 @@ private fun SplashScreen(onDone: () -> Unit) {
             }) {
                 app.tvo.tv.ui.TvoLogo(Modifier.fillMaxSize()
                     .graphicsLayer { alpha = tvIn.value * (if (dive.value > 1.5f) 0f else 1f); translationX = (1f - tvIn.value) * -40f }
-                    .drawWithContent { clipRect(right = size.width * 0.604f) { this@drawWithContent.drawContent() } })
+                    .drawWithContent { clipRect(right = size.width * 0.615f) { this@drawWithContent.drawContent() } })
                 app.tvo.tv.ui.TvoLogo(Modifier.fillMaxSize()
                     .graphicsLayer {
                         val k = oIn.value; alpha = k.coerceIn(0f, 1f); rotationZ = -200f * (1f - k)
                         scaleX = .2f + .8f * k; scaleY = .2f + .8f * k
                         transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.8f, 0.5f)
                     }
-                    .drawWithContent { clipRect(left = size.width * 0.604f) { this@drawWithContent.drawContent() } })
+                    .drawWithContent { clipRect(left = size.width * 0.615f) { this@drawWithContent.drawContent() } })
             }
+            // Salutation selon l'heure, avec le prénom du dernier profil utilisé
+            val hello = remember {
+                val h = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+                val who = runCatching { Tvo.store.currentProfile.value?.name }.getOrNull()?.takeIf { it.isNotBlank() }
+                (if (h in 5..17) "Bonjour" else "Bonsoir") + (if (who != null) " $who" else "")
+            }
+            androidx.tv.material3.Text(hello, Modifier.graphicsLayer { alpha = textAlpha.value * tvIn.value }, fontSize = 26.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = androidx.compose.ui.graphics.Color.White)
             androidx.tv.material3.Text("Films, séries et TV en direct", Modifier.graphicsLayer { alpha = textAlpha.value }, fontSize = 18.sp, color = androidx.compose.ui.graphics.Color(0xFFC9D8FF))
             androidx.tv.material3.Text(status, Modifier.graphicsLayer { alpha = textAlpha.value }, fontSize = 16.sp, color = TvoColors.Muted)
             androidx.compose.foundation.layout.Box(Modifier.graphicsLayer { alpha = textAlpha.value }.width(180.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(TvoColors.Surface2)) {
