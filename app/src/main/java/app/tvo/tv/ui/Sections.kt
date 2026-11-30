@@ -537,8 +537,24 @@ private fun AddonRow(a: Addon, index: Int) {
     }
     Column(Modifier.fillMaxWidth().clip(SquircleShape(16.dp)).background(Color(0x66101A36)).border(1.dp, Color(0x33FFFFFF), SquircleShape(16.dp)).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("${m.name}  ${m.version}", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = TvoColors.Text)
-        Text(kinds.joinToString(" · ").ifEmpty { "—" }, fontSize = 13.sp, color = TvoColors.Cyan)
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(52.dp).clip(SquircleShape(14.dp)).background(Color(0xFF3B5BDB)), contentAlignment = Alignment.Center) {
+                Text(m.name.trim().take(1).uppercase().ifEmpty { "?" }, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White)
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(m.name, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = TvoColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (m.version.isNotBlank()) Text("v${m.version.removePrefix("v")}", fontSize = 12.sp, color = TvoColors.Muted,
+                        modifier = Modifier.clip(SquircleShape(8.dp)).background(Color(0x22FFFFFF)).padding(horizontal = 7.dp, vertical = 2.dp))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    kinds.ifEmpty { listOf("—") }.forEach { k ->
+                        Text(k, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = TvoColors.Cyan,
+                            modifier = Modifier.clip(SquircleShape(10.dp)).background(Color(0x2200E5FF)).padding(horizontal = 8.dp, vertical = 2.dp))
+                    }
+                }
+            }
+        }
         if (m.description.isNotBlank()) Text(m.description, fontSize = 13.sp, color = TvoColors.Muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
         if (m.configurable && a.url.startsWith("http")) Text("Configurer depuis le téléphone : ${a.url}/configure", fontSize = 12.sp, color = TvoColors.Cyan, maxLines = 1, overflow = TextOverflow.Ellipsis)
         val prof by store.currentProfile.collectAsState()
