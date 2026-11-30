@@ -3312,3 +3312,7 @@ html[data-mode="light"]:root #rows .pcard .pimg, html[data-mode="light"]:root .l
 .eplist .ep .th { background-size: cover; background-position: center; background-color: var(--surface); }
 .eplist .ep .th.nost::before { content: ""; position: absolute; inset: 0; background: rgba(0,0,0,.35); z-index: 0; }
 .eplist .ep .th > .pl, .eplist .ep .th > .bar { z-index: 1; }
+
+/* Mobile : « Ma liste » (cœur) en haut, « Recherche » dans la barre du bas. Ordinateur inchangé. */
+@media (min-width: 1024px) { .mob-only, .tab.mob-only { display: none !important; } }
+@media (max-width: 1023.98px) { .dsk-only { display: none !important; } }

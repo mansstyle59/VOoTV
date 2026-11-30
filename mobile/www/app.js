@@ -4175,8 +4175,8 @@ var qrcode = function() {
     if (!active) { tabs.hidden = true; document.body.classList.add("no-tabs"); return; }
     document.body.classList.remove("no-tabs");
     tabs.hidden = false;
-    const items = [["home", "Accueil", ICON.home], ["movies", "Films", ICON.movie], ["series", "Séries", ICON.series], ["kids", "Kids", ICON.smile], ["discover", "Découvrir", ICON.search, 1], ["live", "Live TV", ICON.live], ["list", "Ma liste", ICON.heart], ["settings", "Profil", ICON.settings, 1]].filter(([k]) => k !== "live" || hasLive());
-    tabs.innerHTML = `<span class="tlogo" data-tab="home">${LOGO_SVG}</span>` + items.map(([k, l, i, desk]) => `<button class="tab ${desk ? "desk-only" : ""} ${k === active ? "active" : ""}" data-tab="${k}"><span class="ico">${i}</span><span>${l}</span></button>`).join("")
+    const items = [["home", "Accueil", ICON.home], ["movies", "Films", ICON.movie], ["series", "Séries", ICON.series], ["kids", "Kids", ICON.smile], ["discover", "Découvrir", ICON.search, 1], ["live", "Live TV", ICON.live], ["search", "Recherche", ICON.search, 2], ["list", "Ma liste", ICON.heart, 1], ["settings", "Profil", ICON.settings, 1]].filter(([k]) => k !== "live" || hasLive());
+    tabs.innerHTML = `<span class="tlogo" data-tab="home">${LOGO_SVG}</span>` + items.map(([k, l, i, desk]) => `<button class="tab ${desk === 2 ? "mob-only" : desk ? "desk-only" : ""} ${k === active || (k === "search" && active === "discover") ? "active" : ""}" data-tab="${k}"><span class="ico">${i}</span><span>${l}</span></button>`).join("")
       + (S.profile ? `<span class="tright"><button class="icon-btn" data-tab="search" aria-label="Rechercher">${ICON.search}</button><button class="tav" data-tab="profiles" aria-label="Changer de profil">${avatar(S.profile, "sm")}</button></span>` : "");
     tabs.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => {
       if (location.hash === "#/" + b.dataset.tab) window.scrollTo({ top: 0, behavior: "smooth" }); else go("#/" + b.dataset.tab);
@@ -4231,7 +4231,8 @@ var qrcode = function() {
     // Même en-tête que l'accueil : profil à gauche, recherche et réglages ronds à droite
     return `<header class="header topbar hb-like">
       <button class="hb-av" data-go="#/profiles" aria-label="Changer de profil">${avatar(p, "sm")}</button>${LOGO}<span class="spacer"></span>
-      <button class="icon-btn round" data-go="#/search" aria-label="Rechercher">${ICON.search}</button>
+      <button class="icon-btn round mob-only" data-go="#/list" aria-label="Ma liste">${ICON.heart}</button>
+      <button class="icon-btn round dsk-only" data-go="#/search" aria-label="Rechercher">${ICON.search}</button>
       <button class="icon-btn round" data-go="#/settings" aria-label="Réglages">${ICON.settings}</button></header>
       ${title ? `<h1 class="page-title">${esc(title)}</h1>` : ""}`;
   }
