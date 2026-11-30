@@ -4456,7 +4456,8 @@ var qrcode = function() {
     app.innerHTML = (type ? topBar(typeLabel(type)) : `<header class="header homebar">
         <button data-go="#/profiles" aria-label="Changer de profil">${avatar(p, "sm")}</button>
         <span class="brandmark" aria-hidden="true"></span>
-        <button class="icon-btn round" data-go="#/discover" aria-label="Rechercher">${ICON.search}</button>
+        <button class="icon-btn round mob-only" data-go="#/list" aria-label="Ma liste">${ICON.heart}</button>
+        <button class="icon-btn round dsk-only" data-go="#/discover" aria-label="Rechercher">${ICON.search}</button>
         <button class="icon-btn round" data-go="#/settings" aria-label="Réglages">${ICON.settings}</button></header>`)
       + `<div id="upd"></div>${!navigator.onLine && DLP() ? `<div class="pad"><button class="off-bn" id="offBn">${I_DL}<span><b>Pas de connexion Internet</b><small>Regarde tes films et séries téléchargés</small></span><i>›</i></button></div>` : ""}<div id="hero"></div><div id="rows"></div>`;
     const ob = $("#offBn"); if (ob) ob.addEventListener("click", () => { LS.set("listui", { ...LS.get("listui", {}), tab: "dl" }); go("#/list"); });
@@ -6248,21 +6249,22 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
 `}
       <h2 class="section-title section"><span>Add-ons</span></h2>
       <div class="list" style="margin-bottom:12px"><div class="card ad-card" id="adCard"></div></div>
-      <p class="pad small muted" style="margin-top:-4px">Compatible avec les add-ons Stremio / Nuvio existants : colle l'adresse de leur manifest.json. Le premier est prioritaire. Les sources torrent seules ne sont pas lisibles.</p>
-      <div class="list">${CATEGORIES.map((cat) => [cat, S.addons.map((a, i) => [a, i]).filter(([a]) => addonCategory(a) === cat)]).filter(([, g]) => g.length).map(([cat, g]) => `<div class="small" style="color:var(--cyan);font-weight:700;margin-top:6px">${cat}</div>` + g.map(([a, i]) => {
+      <p class="pad small muted ad-intro" style="margin-top:-4px">Compatible avec les add-ons Stremio / Nuvio existants : colle l'adresse de leur manifest.json. Le premier est prioritaire. Les sources torrent seules ne sont pas lisibles.</p>
+      <div class="list">${CATEGORIES.map((cat) => [cat, S.addons.map((a, i) => [a, i]).filter(([a]) => addonCategory(a) === cat)]).filter(([, g]) => g.length).map(([cat, g]) => `<div class="ad-cat">${cat}<span>${g.length}</span></div>` + g.map(([a, i]) => {
         const kinds = a.manifest.resources.map((r) => ({ catalog: "catalogues", meta: "fiches", stream: "vidéos", subtitles: "sous-titres" }[r.name])).filter(Boolean);
-        return `<div class="card addon"><div class="top">${a.manifest.logo ? `<img src="${esc(a.manifest.logo)}" alt="" onerror="this.remove()">` : ""}
-          <div style="min-width:0"><b>${esc(a.manifest.name)}</b> <span class="small muted">${esc(a.manifest.version)}</span>
-          <div class="small" style="color:var(--cyan)">${kinds.join(" · ") || "—"}</div>
+        const ini = esc((a.manifest.name || "?").trim().charAt(0).toUpperCase() || "?");
+        return `<div class="card addon"><div class="top">${a.manifest.logo ? `<img src="${esc(a.manifest.logo)}" alt="" onerror="this.outerHTML='<span class=&quot;ad-ic&quot;>${ini}</span>'">` : `<span class="ad-ic">${ini}</span>`}
+          <div style="min-width:0"><div class="ad-name"><b>${esc(a.manifest.name)}</b>${a.manifest.version ? `<span class="ad-ver">v${esc(String(a.manifest.version).replace(/^v/i, ""))}</span>` : ""}</div>
+          <div class="ad-kinds">${kinds.length ? kinds.map((k) => `<i>${k}</i>`).join("") : "<i>—</i>"}</div>
           ${a.manifest.description ? `<div class="small muted">${esc(a.manifest.description)}</div>` : ""}</div></div>
           ${isAdmin(p) && S.profiles.length === 1 ? `<div class="ptog"><span class="small muted">Add-on</span><button class="chip ${((p.off || []).includes(a.manifest.id)) ? "" : "on"}" data-pa="${i}|${esc(p.id)}">${(p.off || []).includes(a.manifest.id) ? "Désactivé" : "Activé"}</button></div>` : ""}
           ${isAdmin(p) && S.profiles.length > 1 ? `<div class="ptog"><span class="small muted">Activé pour</span>${S.profiles.map((pp) => `<button class="chip ${((pp.off || []).includes(a.manifest.id)) ? "" : "on"}" data-pa="${i}|${esc(pp.id)}">${esc(pp.name)}</button>`).join("")}</div>` : ""}
           ${isAdmin(p) && isAccountAdmin() && /^https?:/.test(a.url) ? `<div class="ptog"><span class="small muted">Famille</span><button class="chip ${shareUrls().includes(a.url) ? "on" : ""}" data-share="${i}">${shareUrls().includes(a.url) ? "✓ Partagé avec les comptes autorisés" : "Non partagé"}</button></div>` : ""}
           ${!isAdmin(p) ? "" : `<div class="actions">${i > 0 ? `<button class="btn" data-up="${i}">${ICON.up} Monter</button>` : ""}${a.manifest.configurable && /^https?:/.test(a.url) ? `<a class="btn" href="${esc(a.url)}/configure" target="_blank" rel="noopener">Configurer</a>` : ""}${/^https?:/.test(a.url) ? `<button class="btn" data-rf="${i}">Actualiser</button>` : ""}<button class="btn danger" data-rm="${i}">${ICON.trash} Retirer</button></div>`}</div>`;
       }).join("")).join("")}
-        ${(SHARED.addons || []).length ? `<div class="small" style="color:var(--cyan);font-weight:700;margin-top:6px">Partagés par l'administrateur</div>${SHARED.addons.map((x) => `<div class="card addon shared-ad"><div class="top">${x.manifest.logo ? `<img src="${esc(x.manifest.logo)}" alt="" onerror="this.remove()">` : ""}<div style="min-width:0"><b>${esc(x.manifest.name)}</b> <span class="sh-tag">Partagé</span><div class="small muted">Ajouté par l'administrateur du compte TVO, toujours à jour.</div></div></div></div>`).join("")}` : ""}
-        ${isAccountAdmin() && isAdmin(p) && S.addons.length ? `<div class="card small muted">« Famille » : les add-ons partagés sont donnés aux comptes à qui tu ouvres l'accès dans Gestion des comptes (téléphone et télé). Attention : si l'adresse d'un add-on contient ta clé AllDebrid, ces comptes utilisent ton abonnement.</div>` : ""}
-        ${isAdmin(p) ? `<button class="btn accent block" id="addA">${ICON.plus} Ajouter un add-on</button>` : `<div class="card small muted">Seul le profil principal peut ajouter, retirer ou activer des add-ons pour chaque profil.</div>`}</div>
+        ${(SHARED.addons || []).length ? `<div class="ad-cat">Partagés par l'administrateur<span>${SHARED.addons.length}</span></div>${SHARED.addons.map((x) => `<div class="card addon shared-ad"><div class="top">${x.manifest.logo ? `<img src="${esc(x.manifest.logo)}" alt="" onerror="this.remove()">` : ""}<div style="min-width:0"><b>${esc(x.manifest.name)}</b> <span class="sh-tag">Partagé</span><div class="small muted">Ajouté par l'administrateur du compte TVO, toujours à jour.</div></div></div></div>`).join("")}` : ""}
+        ${isAccountAdmin() && isAdmin(p) && S.addons.length ? `<div class="card small muted ad-note">« Famille » : les add-ons partagés sont donnés aux comptes à qui tu ouvres l'accès dans Gestion des comptes (téléphone et télé). Attention : si l'adresse d'un add-on contient ta clé AllDebrid, ces comptes utilisent ton abonnement.</div>` : ""}
+        ${isAdmin(p) ? `<button class="btn accent block" id="addA">${ICON.plus} Ajouter un add-on</button>` : `<div class="card small muted ad-note">Seul le profil principal peut ajouter, retirer ou activer des add-ons pour chaque profil.</div>`}</div>
       <h2 class="section-title section"><span>Page d'accueil</span></h2>
       <p class="pad small muted" style="margin-top:-4px">Choisis les rangées affichées et leur ordre. Chaque catalogue d'add-on peut devenir une rangée.</p>
       <div class="list" id="homeEd"></div>
