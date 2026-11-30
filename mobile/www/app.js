@@ -7136,8 +7136,13 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
     // Nouveautés : affichées une fois, à la première ouverture après une mise à jour (code ou appli réinstallée)
     const seen = LS.get("seen_code", null);
     if (VERSION.code) { if (seen !== null && VERSION.code > seen) releaseNotes(seen, VERSION.code).then((l) => showWhatsNew(l, VERSION.name)); LS.set("seen_code", VERSION.code); }
+    // Sortie cinéma : on plonge dans le rond du logo (le triangle « lecture ») qui ouvre l'appli
     setTimeout(() => {
-      if (sp) { sp.classList.add("hide"); setTimeout(() => sp.remove(), 500); }
+      if (!sp) return;
+      const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (calm) { sp.classList.add("hide"); setTimeout(() => sp.remove(), 500); return; }
+      sp.classList.add("zoom"); document.body.classList.add("app-reveal");
+      setTimeout(() => sp.remove(), 1250); setTimeout(() => document.body.classList.remove("app-reveal"), 1500);
     }, 450);
     setTimeout(adExpiryAlert, 3500);
   })();

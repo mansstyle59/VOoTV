@@ -3149,3 +3149,23 @@ html:root #app .acc-new { background: var(--acc, #3d7cff) !important; color: #ff
 html[data-mode="light"]:root .acc-kpi span.warn { background: #fff7e6; border-color: #f5c46b; }
 html[data-mode="light"]:root .acc-kpi span.soon { background: #fdecec; border-color: #f3a5a5; }
 html:root .acc-form .acc-dur button.on, html[data-mode="light"]:root .acc-form .acc-dur button.on { background: var(--acc, #3d7cff) !important; color: #fff !important; }
+
+/* ---------- Ouverture cinéma : zoom dans le rond + triangle du logo ---------- */
+/* Centre du rond « lecture » dans le logo : 80 % de la largeur, 50 % de la hauteur */
+.splash.zoom { pointer-events: none; animation: spOut 1.2s cubic-bezier(.6,0,.3,1) forwards; }
+.splash.zoom .stag, .splash.zoom .sbar, .splash.zoom p, .splash.zoom small { animation: spFade .22s ease-out forwards; }
+.splash.zoom .splash-logo, .splash.zoom > img { transform-origin: 80% 50%; animation: spDive 1.15s cubic-bezier(.7,0,.25,1) forwards; will-change: transform, filter, opacity; }
+@keyframes spFade { to { opacity: 0; transform: translateY(6px); } }
+@keyframes spDive {
+  0% { transform: scale(1); filter: none; }
+  16% { transform: scale(.92); filter: drop-shadow(0 0 26px rgba(0,154,255,.7)); }
+  78% { transform: scale(26); filter: blur(0); opacity: 1; }
+  100% { transform: scale(46); filter: blur(6px); opacity: 0; }
+}
+@keyframes spOut { 0%, 58% { opacity: 1; } 100% { opacity: 0; } }
+/* L'appli apparaît derrière : léger recul puis mise au point, comme après un générique */
+body.app-reveal #app { animation: appIn 1.15s cubic-bezier(.2,.7,.2,1) both; }
+body.app-reveal .tabs { animation: tabsIn .9s .45s cubic-bezier(.2,.7,.2,1) both; }
+@keyframes appIn { 0%, 45% { transform: scale(1.12); filter: blur(10px) brightness(1.3); opacity: 0; } 100% { transform: none; filter: none; opacity: 1; } }
+@keyframes tabsIn { from { transform: translateY(30px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .splash.zoom, .splash.zoom * , body.app-reveal #app, body.app-reveal .tabs { animation: none !important; } }

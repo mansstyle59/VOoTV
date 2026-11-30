@@ -59,6 +59,8 @@ import app.tvo.tv.ui.StreamsScreen
 import app.tvo.tv.ui.TvoButton
 import app.tvo.tv.ui.TvoColors
 import app.tvo.tv.ui.TvoTheme
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.zIndex
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -431,23 +433,37 @@ object PendingUpdate {
 @Composable
 private fun SplashScreen(onDone: () -> Unit) {
     var status by remember { mutableStateOf("Recherche de mise à jour…") }
+    val dive = remember { androidx.compose.animation.core.Animatable(1f) }
+    val textAlpha = remember { androidx.compose.animation.core.Animatable(1f) }
+    val screenAlpha = remember { androidx.compose.animation.core.Animatable(1f) }
     LaunchedEffect(Unit) {
         val t0 = System.currentTimeMillis()
         val r = kotlinx.coroutines.withTimeoutOrNull(5000) { Updater.check() }
         if (r != null) { status = "Mise à jour ${r.versionName} trouvée"; PendingUpdate.release.value = r; PendingUpdate.reopen.intValue++ }
         else status = "TVO est à jour ✓"
         delay((2400 - (System.currentTimeMillis() - t0)).coerceAtLeast(500))
+        // Sortie cinéma : on plonge dans le rond « lecture » du logo, qui ouvre l'appli
+        kotlinx.coroutines.coroutineScope {
+            launch { textAlpha.animateTo(0f, androidx.compose.animation.core.tween(220)) }
+            launch { dive.animateTo(0.92f, androidx.compose.animation.core.tween(180)); dive.animateTo(26f, androidx.compose.animation.core.tween(800, easing = androidx.compose.animation.core.CubicBezierEasing(.7f, 0f, .25f, 1f))) }
+            launch { delay(620); screenAlpha.animateTo(0f, androidx.compose.animation.core.tween(380)) }
+        }
         onDone()
     }
     androidx.compose.foundation.layout.Box(
-        Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.radialGradient(listOf(androidx.compose.ui.graphics.Color(0xFF1F1F1F), TvoColors.Bg), radius = 1100f)),
+        Modifier.fillMaxSize().graphicsLayer { alpha = screenAlpha.value }
+            .background(androidx.compose.ui.graphics.Brush.radialGradient(listOf(androidx.compose.ui.graphics.Color(0xFF1F1F1F), TvoColors.Bg), radius = 1100f)),
         contentAlignment = androidx.compose.ui.Alignment.Center,
     ) {
         Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(22.dp)) {
-            app.tvo.tv.ui.TvoLogo(Modifier.height(110.dp))
-            androidx.tv.material3.Text("Films, séries et TV en direct", fontSize = 18.sp, color = androidx.compose.ui.graphics.Color(0xFFC9D8FF))
-            androidx.tv.material3.Text(status, fontSize = 16.sp, color = TvoColors.Muted)
-            androidx.compose.foundation.layout.Box(Modifier.width(180.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(TvoColors.Surface2)) {
+            // Centre du rond « lecture » du logo : 80 % de la largeur, au milieu de la hauteur
+            app.tvo.tv.ui.TvoLogo(Modifier.height(110.dp).zIndex(1f).graphicsLayer {
+                scaleX = dive.value; scaleY = dive.value
+                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.8f, 0.5f)
+            })
+            androidx.tv.material3.Text("Films, séries et TV en direct", Modifier.graphicsLayer { alpha = textAlpha.value }, fontSize = 18.sp, color = androidx.compose.ui.graphics.Color(0xFFC9D8FF))
+            androidx.tv.material3.Text(status, Modifier.graphicsLayer { alpha = textAlpha.value }, fontSize = 16.sp, color = TvoColors.Muted)
+            androidx.compose.foundation.layout.Box(Modifier.graphicsLayer { alpha = textAlpha.value }.width(180.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(TvoColors.Surface2)) {
                 val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "s")
                 val x: Float by t.animateFloat(
                     initialValue = 0f, targetValue = 1f,
