@@ -3861,11 +3861,22 @@ var qrcode = function() {
     const pb = passProblem(user, pass); if (pb) throw new Error(pb);
     if (await passLeaked(pass)) throw new Error("Ce mot de passe a déjà fuité sur Internet : choisis-en un autre");
   }
+  /** Efface du téléphone les données propres à un compte (profils, listes, progression, add-ons)
+   *  pour qu'un autre compte ne récupère jamais les profils du précédent. Les réglages de l'appareil restent. */
+  function wipeAccountData() {
+    try {
+      Object.keys(localStorage).forEach((k) => { if (/^tvo\.(lib|libdel|prog)\./.test(k)) localStorage.removeItem(k); });
+      ["profiles", "profdel", "porder", "porder_t", "addons", "addons_t", "shared_addons", "share_urls", "home", "qpref", "badsrc", "last_profile", "profile"].forEach((k) => LS.del(k));
+    } catch { /* */ }
+    S.profiles = []; S.profile = null; S.addons = [CINEMETA]; try { cache.clear(); metaCache.clear(); } catch { /* */ }
+  }
   async function acctRegister(user, pass, email) {
     user = cleanUser(user);
     if (!/^[a-z0-9._-]{3,24}$/.test(user)) throw new Error("Identifiant : 3 à 24 caractères (lettres, chiffres, . _ -)");
     await checkNewPass(user, pass);
-    await syncNow();
+    // Déjà connecté à un compte sur ce téléphone : le nouveau compte part de zéro (nouvel espace, aucun profil repris)
+    if (acct()) { await syncNow().catch(() => {}); LS.del("sync_id"); wipeAccountData(); }
+    else await syncNow();
     const id = await rpc("tvo_register", { p_user: user, p_pass: pass, p_id: syncId(), p_email: email || null });
     if (id && id !== syncId()) LS.set("sync_id", id);
     await acctLogin(user, pass);
@@ -3874,7 +3885,9 @@ var qrcode = function() {
     user = cleanUser(user);
     const r = await rpc("tvo_auth", { p_user: user, p_pass: pass });
     if (!r) throw new Error("Identifiant ou mot de passe incorrect");
-    LS.set("sync_id", r.sync_id);
+    const prev = LS.get("sync_id", null);
+    if (prev && r.sync_id && prev !== r.sync_id && (acct() || LS.get("was_acct", false))) { await syncNow().catch(() => {}); wipeAccountData(); } // autre compte : on ne mélange pas les profils
+    LS.set("sync_id", r.sync_id); LS.set("was_acct", true);
     LS.set("acct", { user: r.user, token: r.token, role: r.role, status: r.status, expires_at: r.expires_at, checked: Date.now() });
     await syncNow();
   }
@@ -3898,8 +3911,8 @@ var qrcode = function() {
   const isAccountAdmin = () => { const a = acct(); return !!(a && a.role === "admin" && a.status === "active"); };
   function acctLogout() {
     const a = acct(); if (a && a.token) rpc("tvo_logout", { p_token: a.token }).catch(() => {});
-    LS.set("acct", null); LS.set("auth", null); LS.del("sync_id");
-    toast("Déconnecté. Ce téléphone n'est plus synchronisé avec ton compte.");
+    LS.set("acct", null); LS.set("auth", null); LS.del("sync_id"); wipeAccountData();
+    toast("Déconnecté. Les profils de ce compte ont été retirés de ce téléphone.");
   }
   function signOut() { LS.set("auth", null); toast("Déconnecté. Tes données restent sur ce téléphone."); }
   async function authToken() {
