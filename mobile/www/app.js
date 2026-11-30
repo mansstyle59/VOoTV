@@ -4659,6 +4659,20 @@ var qrcode = function() {
     "Jason Bourne", "Taken", "Underworld", "Resident Evil", "Ghostbusters", "SOS Fantômes", "Sherlock Holmes", "Charlie et ses drôles de dames", "Rush Hour",
     "Equalizer", "Sonic", "Les Minions", "Les Schtroumpfs", "Garfield", "Cinquante nuances", "Bridget Jones", "Mamma Mia", "Night at the Museum", "La Nuit au musée",
     "Le Monde de Narnia", "Percy Jackson", "Les Animaux fantastiques", "Dune", "Avatar", "Godzilla", "King Kong", "Predator", "Tremors", "Paranormal Activity"];
+  // Sagas rangées par catégorie (page « Sagas et collections »)
+  const COL_CATS = [
+    ["Super-héros", ["X-Men", "Avengers", "Spider-Man", "Iron Man", "Captain America", "Thor", "Les Gardiens de la Galaxie", "Black Panther", "The Dark Knight", "Batman", "Deadpool", "Ant-Man", "Superman", "Les 4 Fantastiques", "Venom", "Wolverine", "Hellboy"]],
+    ["Animation et famille", ["Toy Story", "Shrek", "L'Âge de glace", "Moi, moche et méchant", "Madagascar", "Kung Fu Panda", "Cars", "Le Monde de Nemo", "Les Indestructibles", "Dragons", "Hôtel Transylvanie", "Paddington", "Le Livre de la jungle", "Sonic", "Les Minions", "Les Schtroumpfs", "Garfield", "Toy", "Shaun", "La Reine des neiges", "Vaiana", "Zootopie", "Monstres et Cie", "Le Roi lion", "Comme des bêtes", "Les Croods", "Rio", "Le Chat potté", "Spider-Verse", "Astérix", "Bob l'éponge", "Pokémon", "Cars", "Raiponce", "Ralph"]],
+    ["Action", ["Fast & Furious", "Mission Impossible", "James Bond", "John Wick", "Die Hard", "L'Arme fatale", "Bad Boys", "Taxi", "Rambo", "Expendables", "Jason Bourne", "Taken", "Equalizer", "Rush Hour", "Kingsman", "Ocean's", "Le Transporteur", "Top Gun", "Nos jours heureux", "Sicario", "Hitman"]],
+    ["Science-fiction", ["Star Wars", "Matrix", "Terminator", "Alien", "Predator", "Transformers", "La Planète des singes", "Dune", "Avatar", "Men in Black", "Jurassic Park", "Retour vers le futur", "Star Trek", "Godzilla", "King Kong", "Pacific Rim", "Mad Max", "Hunger Games", "Divergente", "Le Labyrinthe", "Tron", "RoboCop"]],
+    ["Fantastique et aventure", ["Harry Potter", "Les Animaux fantastiques", "Le Seigneur des anneaux", "Le Hobbit", "Indiana Jones", "Pirates des Caraïbes", "Le Monde de Narnia", "Percy Jackson", "Jumanji", "La Nuit au musée", "Night at the Museum", "La Momie", "Benjamin Gates", "Twilight", "Underworld", "Ghostbusters", "SOS Fantômes", "Sherlock Holmes", "Tomb Raider", "Uncharted"]],
+    ["Horreur", ["Conjuring", "Insidious", "Annabelle", "Saw", "Scream", "Destination finale", "Paranormal Activity", "Resident Evil", "Tremors", "Halloween", "Vendredi 13", "Les Griffes de la nuit", "Chucky", "La Nonne", "Sinister", "American Nightmare", "Evil Dead", "Ça", "Le Projet Blair Witch", "Massacre à la tronçonneuse"]],
+    ["Comédie", ["American Pie", "Very Bad Trip", "Scary Movie", "Austin Powers", "Pitch Perfect", "Charlie et ses drôles de dames", "Bridget Jones", "Mamma Mia", "Cinquante nuances", "Mon beau-père et moi", "Ted", "Zoolander", "Hot Shots", "Y a-t-il un flic", "Jackass", "Bad Moms"]],
+    ["Cinéma français", ["Les Visiteurs", "Astérix", "OSS 117", "Les Tuche", "Qu'est-ce qu'on a fait au Bon Dieu", "Les Bronzés", "La Grande Vadrouille", "Taxi", "Bienvenue chez les Ch'tis", "Le Gendarme", "Fantômas", "Les Profs", "Babysitting", "Camping", "Le Dîner de cons", "La Cage aux folles", "Les Couloirs du temps", "Brice de Nice", "Les Bodin's", "Le Corniaud"]],
+    ["Drame et légendes", ["Le Parrain", "Rocky", "Creed", "Mad Max", "Les Dents de la mer", "L'Exorciste", "Rambo", "Scarface", "Ip Man", "Kill Bill", "Le Prince d'Égypte", "La Ligne verte"]],
+  ];
+  const colCat = (q) => (COL_CATS.find(([, l]) => l.includes(q)) || ["Autres"])[0];
+  COL_CATS.forEach(([, l]) => l.forEach((q) => { if (!COLLECTIONS.includes(q)) COLLECTIONS.push(q); }));
   const KIDS_COLS = new Set(["Toy Story", "Shrek", "L'Âge de glace", "Moi, moche et méchant", "Madagascar", "Kung Fu Panda", "Cars", "Le Monde de Nemo", "Les Indestructibles",
     "Dragons", "Hôtel Transylvanie", "Paddington", "Le Livre de la jungle", "Sonic", "Les Minions", "Les Schtroumpfs", "Garfield", "La Nuit au musée", "Le Monde de Narnia", "Harry Potter", "Jumanji"]);
   let COLS = LS.get("collections", { t: 0, list: [], q: {} });
@@ -4689,23 +4703,40 @@ var qrcode = function() {
   }
   function screenCollections(a) {
     const kidsOnly = a === "kids" || !!(S.profile && S.profile.kids);
-    if (kidsOnly) setTimeout(() => { const h = app.querySelector("h1"); if (h) h.textContent = "Sagas pour enfants"; }, 0);
     setTabs("discover");
-    app.innerHTML = header("Sagas et collections", `<button class="icon-btn" onclick="history.back()" aria-label="Retour">${ICON.back}</button>`)
-      + `<div class="pad"><input class="field" id="cq" type="search" placeholder="Chercher une saga (Toy Story, Fast & Furious…)" autocomplete="off"></div><div class="colgrid pad" id="cg"><div class="empty small">Chargement…</div></div>`;
+    const st = { cat: sessionStorage.getItem("tvo.colcat") || "Tout" };
+    app.innerHTML = header(kidsOnly ? "Sagas pour enfants" : "Sagas et collections", `<button class="icon-btn" onclick="history.back()" aria-label="Retour">${ICON.back}</button>`)
+      + `<div class="pad"><input class="field" id="cq" type="search" placeholder="Chercher une saga (Toy Story, Fast & Furious…)" autocomplete="off"></div>
+      <div class="chips colcats" id="cc"></div><div id="cg"><div class="empty small">Chargement des sagas…</div></div>`;
     let all = [];
-    const draw = () => { const q = $("#cq").value.trim().toLowerCase();
-      $("#cg").innerHTML = all.filter((c) => !q || c.n.toLowerCase().includes(q)).map(colCard).join("") || `<div class="empty small">Aucune saga trouvée. Essaie la recherche TMDB ci-dessous.</div>`; };
+    const tidy = (n) => n.replace(/\s*[-–]\s*(Saga|Collection)$/i, "").replace(/^(Saga|Collection)\s+/i, "");
+    const draw = () => {
+      const q = $("#cq").value.trim().toLowerCase();
+      const list = all.filter((c) => !q || c.n.toLowerCase().includes(q));
+      const groups = []; list.forEach((c) => { const k = c.cat || (c.q ? colCat(c.q) : "Autres"); let g = groups.find((x) => x[0] === k); if (!g) groups.push(g = [k, []]); g[1].push(c); });
+      groups.sort((x, y) => { const ix = COL_CATS.findIndex(([k]) => k === x[0]), iy = COL_CATS.findIndex(([k]) => k === y[0]); return (ix < 0 ? 99 : ix) - (iy < 0 ? 99 : iy); });
+      groups.forEach((g) => g[1].sort((a, b) => tidy(a.n).localeCompare(tidy(b.n), "fr")));
+      const cats = ["Tout", ...groups.map(([k]) => k)];
+      if (!cats.includes(st.cat)) st.cat = "Tout";
+      $("#cc").innerHTML = cats.map((k) => `<button class="chip ${st.cat === k ? "on" : ""}" data-cc="${esc(k)}">${esc(k)}${k === "Tout" ? ` <small>${list.length}</small>` : ` <small>${(groups.find((g) => g[0] === k) || [0, []])[1].length}</small>`}</button>`).join("");
+      $("#cc").querySelectorAll("[data-cc]").forEach((b) => b.addEventListener("click", () => { st.cat = b.dataset.cc; sessionStorage.setItem("tvo.colcat", st.cat); draw(); window.scrollTo(0, 0); }));
+      if (!list.length) { $("#cg").innerHTML = `<div class="empty small">${all.length ? "Aucune saga trouvée. Essaie un autre nom." : "Chargement des sagas…"}</div>`; return; }
+      // « Tout » : une rangée par catégorie (avec « Voir tout ») ; une catégorie : toutes ses sagas en grille
+      $("#cg").innerHTML = st.cat === "Tout" && !q
+        ? groups.map(([k, l]) => `<section class="section"><h2 class="section-title"><span class="st">${esc(k)} <small class="muted">${l.length}</small></span><a href="#" data-cat="${esc(k)}">Voir tout ›</a></h2><div class="row colrow">${l.map(colCard).join("")}</div></section>`).join("")
+        : `<div class="colgrid pad">${(st.cat === "Tout" ? list : (groups.find((g) => g[0] === st.cat) || [0, []])[1]).map(colCard).join("")}</div>`;
+      $("#cg").querySelectorAll("[data-cat]").forEach((b) => b.addEventListener("click", (e) => { e.preventDefault(); st.cat = b.dataset.cat; sessionStorage.setItem("tvo.colcat", st.cat); draw(); window.scrollTo(0, 0); }));
+    };
     $("#cq").addEventListener("input", () => {
       draw(); clearTimeout(screenCollections.t);
       const q = $("#cq").value.trim(); if (q.length < 3) return;
       screenCollections.t = setTimeout(async () => {
         try { const d = await tget("/search/collection", { query: q });
-          (d.results || []).forEach((r) => { if (r.backdrop_path && !all.some((c) => c.id === r.id)) all.push({ id: r.id, n: r.name, b: timg(r.backdrop_path, "w780") }); });
+          (d.results || []).forEach((r) => { if (r.backdrop_path && !all.some((c) => c.id === r.id)) all.push({ id: r.id, n: r.name, b: timg(r.backdrop_path, "w780"), cat: "Résultats de recherche" }); });
           draw(); } catch {}
       }, 400);
     });
-    loadCollections((l) => { all = [...l].sort((a, b) => a.n.localeCompare(b.n, "fr")); draw(); }, kidsOnly);
+    loadCollections((l) => { all = [...l]; draw(); }, kidsOnly);
   }
   async function screenCollection(id) {
     setTabs("discover");
