@@ -4473,6 +4473,12 @@ var qrcode = function() {
     // Profil enfant : pas de Top 10 (titres pour adultes), comme sur la télé
     if (type !== "none" && !hidden.includes("top10") && !(S.profile && S.profile.kids)) rowsEl.appendChild(top10Section(type));
     if (!type && !hidden.includes("genres")) rowsEl.appendChild(categoriesSection());
+    // Plateformes (Netflix, Prime Video, Disney+…) : ouvre le catalogue de la plateforme ; pas pour les profils enfants
+    if (!type && tmdbOn() && !hidden.includes("platforms") && !(S.profile && S.profile.kids)) {
+      const ps = document.createElement("section"); ps.className = "section";
+      ps.innerHTML = `<h2 class="section-title"><span class="st">${ICON.tv || ICON.play}Plateformes</span><a href="#/discover" aria-label="Voir tout">Voir tout ›</a></h2><div class="ptiles">${PROVIDERS.map(([id, n, c]) => provTile(id, n, c)).join("")}</div>`;
+      rowsEl.appendChild(ps); refreshProvTiles();
+    }
     if (!type && tmdbOn() && !hidden.includes("collections")) {
       const cs = document.createElement("section"); cs.className = "section";
       cs.innerHTML = `<h2 class="section-title"><span class="st">${ICON.layers}Sagas et collections</span><a href="#/collections" aria-label="Voir tout">Voir tout ›</a></h2><div class="row colrow" id="colrow"><div class="empty small">Chargement des sagas…</div></div>`;
@@ -6208,7 +6214,7 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
         $("#themePick").querySelectorAll("[data-theme]").forEach((x) => x.classList.toggle("on", x === b)); });
       const drawHome = () => {
         const h = homeLayout();
-        const special = [["continue", "Continuer à regarder", "Reprends là où tu t'es arrêté"], ["library", "Ma liste", "Tes films et séries enregistrés"], ["top10", "Top 10 de la semaine", "Les films et séries les plus regardés"], ["genres", "Catégories", "Action, comédie, horreur…"], ["collections", "Sagas et collections", "Toy Story, Fast & Furious, Harry Potter…"]];
+        const special = [["continue", "Continuer à regarder", "Reprends là où tu t'es arrêté"], ["library", "Ma liste", "Tes films et séries enregistrés"], ["top10", "Top 10 de la semaine", "Les films et séries les plus regardés"], ["genres", "Catégories", "Action, comédie, horreur…"], ["collections", "Sagas et collections", "Toy Story, Fast & Furious, Harry Potter…"], ["platforms", "Plateformes", "Netflix, Prime Video, Disney+, Canal+…"]];
         const idx = (k) => { const i = h.order.indexOf(k); return i < 0 ? 1e9 : i; };
         const all = buildRows(null).sort((a, b) => idx(a.key) - idx(b.key)).map((r) => [r.key, r.title]);
         const shown = all.filter(([k]) => !h.hidden.includes(k)), off = all.filter(([k]) => h.hidden.includes(k));
