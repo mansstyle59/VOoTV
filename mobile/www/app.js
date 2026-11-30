@@ -4924,6 +4924,18 @@ var qrcode = function() {
 
   const PROV_GENRES = [["28|10759", "Action et aventure"], ["35", "Comédies"], ["18", "Drames"], ["53|80", "Thrillers et policiers"], ["878|10765", "Science-fiction et fantastique"],
     ["16", "Animation"], ["10751|10762", "En famille"], ["27", "Horreur"], ["10749", "Romance"], ["99", "Documentaires"]];
+  /** Rangée d'une page plateforme (utilisée par la page et par « Voir tout »). */
+  const provRow = (pid, type, sort, name, g) => ({ key: `prov|${pid}|${type}|${sort}|${g || ""}`, title: name, a: TMDB.addon,
+    c: { type, id: `pv_${pid}_${sort}_${g || ""}`, name, extra: [{ name: "skip", isRequired: false, options: [] }], extraRequired: [], extraSupported: [] }, extra: {} });
+  /** Retrouve une rangée de plateforme à partir de sa clé « prov|id|type|tri|genre » (pour « Voir tout »). */
+  function provRowFromKey(key) {
+    const [, pid, type, sort, g] = String(key).split("|");
+    if (!pid || !type || !sort) return null;
+    const mv = type === "movie";
+    let name = sort === "pop" && !g ? (mv ? "Films tendance" : "Séries tendance") : sort === "new" ? (mv ? "Nouveaux films" : "Nouvelles séries") : sort === "top" ? (mv ? "Films les mieux notés" : "Séries les mieux notées") : "";
+    if (!name && g) { const f = PROV_GENRES.find(([ids]) => { const a = ids.split("|"); return (mv ? a[0] : a[1] || a[0]) === g; }); name = f ? f[1] : "Catalogue"; }
+    return provRow(pid, type, sort, name || "Catalogue", g);
+  }
   async function screenProvider(pid) {
     setTabs("home");
     const pr = PROVIDERS.find((x) => x[0] === pid) || [pid, "Plateforme", "#2f5bff"];
@@ -4947,8 +4959,7 @@ var qrcode = function() {
       pre.src = src;
     });
     else provPool(pid);
-    const mk = (type, sort, name, g) => ({ key: `prov|${pid}|${type}|${sort}|${g || ""}`, title: name, a: TMDB.addon,
-      c: { type, id: `pv_${pid}_${sort}_${g || ""}`, name, extra: [{ name: "skip", isRequired: false, options: [] }], extraRequired: [], extraSupported: [] }, extra: {} });
+    const mk = (type, sort, name, g) => provRow(pid, type, sort, name, g);
     const draw = (k) => {
       const types = k === "all" ? ["movie", "series"] : [k];
       const L = (t, a, b) => (t === "movie" ? a : b);
@@ -5212,7 +5223,7 @@ var qrcode = function() {
   // « Voir tout » d'une rangée
   async function screenCatalog(key) {
     setTabs("home");
-    const row = [...buildRows(null, true), ...buildRows("movie"), ...buildRows("series")].find((r) => r.key === key);
+    const row = String(key).startsWith("prov|") ? provRowFromKey(key) : [...buildRows(null, true), ...buildRows("movie"), ...buildRows("series")].find((r) => r.key === key);
     app.innerHTML = header(row ? row.title : "Catalogue", `<button class="icon-btn" onclick="history.back()" aria-label="Retour">${ICON.back}</button>`)
       + `<div class="grid" id="g" style="margin-top:8px"></div><div id="more" class="empty small">Chargement…</div>`;
     if (!row) { $("#more").textContent = "Catalogue introuvable."; return; }
