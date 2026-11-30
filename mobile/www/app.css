@@ -3316,3 +3316,20 @@ html[data-mode="light"]:root #rows .pcard .pimg, html[data-mode="light"]:root .l
 /* Mobile : « Ma liste » (cœur) en haut, « Recherche » dans la barre du bas. Ordinateur inchangé. */
 @media (min-width: 1024px) { .mob-only, .tab.mob-only { display: none !important; } }
 @media (max-width: 1023.98px) { .dsk-only { display: none !important; } }
+
+/* =====================  Add-ons : cartes plus lisibles (téléphone)  ===================== */
+.ad-cat { display: flex; align-items: center; gap: 8px; margin: 14px 2px 2px; font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--cyan); }
+.ad-cat span { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; display: inline-grid; place-items: center; font-size: 11px; letter-spacing: 0; background: color-mix(in srgb, var(--cyan) 16%, transparent); color: var(--cyan); }
+.addon .ad-ic { width: 44px; height: 44px; border-radius: 12px; flex: none; display: grid; place-items: center; font-size: 19px; font-weight: 800; color: #fff; background: linear-gradient(135deg, #5b7bff, #8b5cf6); }
+.addon .top img { width: 44px; height: 44px; border-radius: 12px; }
+.ad-name { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.ad-name b { font-size: 16px; line-height: 1.2; }
+.ad-ver { padding: 1px 7px; border-radius: 8px; font-size: 11px; font-weight: 700; color: var(--text-2, #9aa6c8); background: color-mix(in srgb, currentColor 12%, transparent); }
+.ad-kinds { display: flex; flex-wrap: wrap; gap: 5px; margin: 6px 0 4px; }
+.ad-kinds i { font-style: normal; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 700; color: var(--cyan); background: color-mix(in srgb, var(--cyan) 13%, transparent); }
+.addon .ptog { margin-top: 2px; padding-top: 10px; border-top: 1px solid color-mix(in srgb, currentColor 10%, transparent); justify-content: space-between; }
+.addon .ptog > .small { font-weight: 700; }
+.addon .actions { padding-top: 10px; border-top: 1px solid color-mix(in srgb, currentColor 10%, transparent); }
+.addon .actions .btn { flex: 1 1 auto; justify-content: center; }
+.ad-note { line-height: 1.45; border-left: 3px solid var(--cyan); }
+.ad-intro { line-height: 1.45; }
