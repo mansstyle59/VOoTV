@@ -399,6 +399,23 @@ object Tmdb {
             .awaitAll().filterNotNull().distinctBy { it.id }
     }
 
+    private val sagaCache = ConcurrentHashMap<String, List<Saga>>()
+    private val SAGA_STOP = setOf("les", "le", "la", "de", "des", "du", "et", "the", "of", "un", "une", "en", "au", "aux", "pour", "chez", "qui", "est", "ce", "on")
+    private fun normSaga(t: String) = java.text.Normalizer.normalize(t.lowercase(), java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
+
+    /** Les sagas TMDB qui correspondent à un nom (avec image), gardées en mémoire pour la session. */
+    suspend fun sagaByName(q: String): List<Saga> {
+        sagaCache[q]?.let { return it }
+        val key = normSaga(q).split(Regex("[^a-z0-9]+")).filter { it.length >= 2 && it !in SAGA_STOP }.maxByOrNull { it.length } ?: normSaga(q)
+        val res = runCatching {
+            get("/search/collection", mapOf("query" to q)).arr("results")?.mapNotNull { it as? JsonObject }
+                ?.filter { !it.s("backdrop_path").isNullOrBlank() && normSaga(it.s("name") ?: "").contains(key) }?.take(3)
+                ?.mapNotNull { o -> o.i("id")?.let { saga(o, it.toString()) } } ?: emptyList()
+        }.getOrNull() ?: return emptyList() // échec réseau : on n'enregistre rien, on réessaiera
+        sagaCache[q] = res
+        return res
+    }
+
     suspend fun searchSagas(q: String): List<Saga> = runCatching {
         get("/search/collection", mapOf("query" to q)).arr("results")?.mapNotNull { it as? JsonObject }
             ?.filter { !it.s("poster_path").isNullOrBlank() }?.take(10)

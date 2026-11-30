@@ -244,6 +244,7 @@ private fun CollectionScreen(id: String, nav: Nav) {
 @Composable
 fun GenreScreen(type: String, genre: String, nav: Nav) {
     if (genre.startsWith("prov:")) return ProviderGrid(genre.removePrefix("prov:"), nav, type)
+    if (genre == "sagas") return SagasScreen(nav)
     if (genre.startsWith("col:")) return CollectionScreen(genre.removePrefix("col:"), nav)
     val rawAddons by Tvo.store.addons.collectAsState()
     val tmdbKey by Tvo.store.tmdbKey.collectAsState()

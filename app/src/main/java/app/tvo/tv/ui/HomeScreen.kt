@@ -765,6 +765,7 @@ private fun SagaTiles(nav: Nav, kids: Boolean = false) {
             itemsIndexed(sagas, key = { _, sg -> sg.id }) { i, sg -> RowItem(rf, i) {
                 SagaTile(sg, onFocus = { select(MetaPreview("col:${sg.id}", "collection", sagaName(sg.name), null, sg.backdrop, null, "Tous les films de la saga, dans l'ordre de sortie.")) }) { nav.openGenre("movie", "col:${sg.id}") }
             } }
+            item(key = "all-sagas") { RowItem(rf, sagas.size) { TvoButton("Voir toutes les sagas", { nav.openGenre("movie", "sagas") }, primary = true) } }
         }
     }
 }
