@@ -3308,3 +3308,7 @@ html[data-mode="light"]:root #rows .pcard .pimg, html[data-mode="light"]:root .l
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pv-une[hidden] { display: none; }
 @media (min-width: 900px) { .pv-une { font-size: 14px; } }
+/* Épisodes sans image : on affiche l'image de la série, légèrement assombrie, au lieu d'une case vide */
+.eplist .ep .th { background-size: cover; background-position: center; background-color: var(--surface); }
+.eplist .ep .th.nost::before { content: ""; position: absolute; inset: 0; background: rgba(0,0,0,.35); z-index: 0; }
+.eplist .ep .th > .pl, .eplist .ep .th > .bar { z-index: 1; }

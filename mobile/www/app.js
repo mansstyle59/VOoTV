@@ -5491,10 +5491,11 @@ var qrcode = function() {
     const drawEps = () => {
       const box = $("#nvEps"); if (!box) return;
       const eps = m.episodes.filter((e) => e.season === season);
+      const epBg = m.background || m.poster || ""; // image de la série si l'épisode n'a pas sa propre image (ou si elle ne charge pas)
       box.innerHTML = `<h2 class="nv-h">Épisodes</h2><div class="snum">${seasons.map((s2) => `<button class="${s2 === season ? "on" : ""}" data-s="${s2}">${s2 === 0 ? "Bonus" : "Saison " + s2}</button>`).join("")}</div>
         <div class="eplist">${eps.map((e) => {
           const p = S.prog.find((q) => q.videoId === e.id);
-          return `<button class="ep" data-v="${esc(e.id)}"><span class="th">${e.thumbnail || m.background ? `<img src="${esc(e.thumbnail || m.background)}" alt="" loading="lazy">` : ""}
+          return `<button class="ep" data-v="${esc(e.id)}"><span class="th${e.thumbnail ? "" : " nost"}"${epBg ? ` style="background-image:url('${esc(epBg)}')"` : ""}>${e.thumbnail ? `<img src="${esc(e.thumbnail)}" alt="" loading="lazy" onerror="this.parentNode.classList.add('nost');this.remove()">` : ""}
               <span class="pl">${ICON.play}</span>${p ? `<span class="bar"><i style="width:${Math.round(fraction(p) * 100)}%"></i></span>` : ""}</span>
             <span class="tx"><b>${e.episode ?? "?"}. ${esc(e.title || "Épisode " + (e.episode ?? ""))}</b>
               <small>${p && finished(p) ? "Vu · " : ""}${e.released ? new Date(e.released).toLocaleDateString("fr-FR") : ""}</small>

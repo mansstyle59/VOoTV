@@ -142,8 +142,11 @@ fun WideCard(
     onLongClick: (() -> Unit)? = null,
     badge: String? = null,
     showPlay: Boolean = false,
+    fallbackImage: String? = null,
 ) {
     val shape = SquircleShape(12.dp)
+    // Image de secours (ex. image de la série) si l'image de l'épisode manque ou ne charge pas
+    var src by androidx.compose.runtime.remember(image, fallbackImage) { androidx.compose.runtime.mutableStateOf(image ?: fallbackImage) }
     Card(
         onClick = onClick,
         onLongClick = onLongClick,
@@ -154,7 +157,8 @@ fun WideCard(
         colors = CardDefaults.colors(containerColor = TvoColors.Surface2),
     ) {
         Box(Modifier.fillMaxSize()) {
-            AsyncImage(image, title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            AsyncImage(src, title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
+                onError = { if (fallbackImage != null && src != fallbackImage) src = fallbackImage })
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.35f to Color.Transparent, 1f to Color(0xEE000000))))
             if (showPlay) Box(Modifier.align(Alignment.Center).size(40.dp).clip(CircleShape).background(Color(0x99FFFFFF)),
                 contentAlignment = Alignment.Center) { Icon(androidx.compose.material.icons.Icons.Filled.PlayArrow, null, Modifier.size(24.dp), tint = Color.Black) }

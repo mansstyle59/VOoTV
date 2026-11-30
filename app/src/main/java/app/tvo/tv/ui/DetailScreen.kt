@@ -393,6 +393,7 @@ private fun EpisodeCard(v: Video, fallback: String?, pr: Progress?, onClick: () 
     Column(Modifier.width(260.dp)) {
         WideCard(
             image = v.thumbnail ?: fallback,
+            fallbackImage = fallback,
             title = "É${v.episode ?: "?"} · ${v.title.ifBlank { "Épisode ${v.episode ?: ""}" }}",
             subtitle = v.released?.take(10)?.let { d -> d.split("-").takeIf { it.size == 3 }?.let { "${it[2]}/${it[1]}/${it[0]}" } },
             progress = pr?.fraction,
