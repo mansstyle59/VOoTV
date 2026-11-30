@@ -358,10 +358,7 @@ object Tmdb {
     }.getOrDefault(emptyList())
 
     data class Saga(val id: String, val name: String, val poster: String?, val backdrop: String?)
-    private val SAGA_IDS = listOf(1241, 10, 86311, 645, 9485, 119, 328, 10194, 87359, 295, 2344, 131635, 2150, 404609, 8091, 748, 263, 87096, 86055,
-        // Sagas ajoutées (un identifiant inconnu est simplement ignoré)
-        264, 84, 528, 1575, 8945, 121938, 8354, 86066, 14740, 77816, 87118, 89137, 137697, 468222, 2602, 656, 8864, 313086, 1570, 945, 14890, 230,
-        173710, 8650, 531241, 556, 33514, 86119, 2806, 1006, 304, 31562, 135483, 391860, 495527, 85943, 420, 179919, 435259, 726871, 2980, 91361, 383997)
+    private val SAGA_IDS = listOf(1241, 10, 86311, 645, 9485, 119, 328, 10194, 87359, 295, 2344, 131635, 2150, 404609, 8091, 748, 263, 87096, 86055)
 
     private fun saga(o: JsonObject, id: String) = Saga(id, o.s("name") ?: "", img(o.s("poster_path"), "w342"), img(o.s("backdrop_path"), "w1280"))
 
@@ -377,7 +374,7 @@ object Tmdb {
 
     /** Grandes sagas du cinéma (Harry Potter, Star Wars, James Bond…). */
     suspend fun sagas(): List<Saga> = coroutineScope {
-        SAGA_IDS.map { cid -> async { runCatching {
+        SAGA_IDS.take(14).map { cid -> async { runCatching {
             val o = get("/collection/$cid")
             // Image d'un film au hasard de la saga : elle change à chaque lancement
             val bd = o.arr("parts")?.mapNotNull { (it as? JsonObject)?.s("backdrop_path")?.takeIf { b -> b.isNotBlank() } }?.randomOrNull() ?: o.s("backdrop_path")
@@ -392,7 +389,7 @@ object Tmdb {
 
     /** Sagas adaptées aux enfants (page Kids). */
     suspend fun kidsSagas(): List<Saga> = coroutineScope {
-        KIDS_SAGAS.map { q -> async { runCatching {
+        KIDS_SAGAS.take(12).map { q -> async { runCatching {
             val o = get("/search/collection", mapOf("query" to q)).arr("results")?.mapNotNull { it as? JsonObject }
                 ?.firstOrNull { !it.s("poster_path").isNullOrBlank() && !it.s("backdrop_path").isNullOrBlank() }
             o?.let { r -> r.i("id")?.let { saga(r, it.toString()) } } }.getOrNull() } }
