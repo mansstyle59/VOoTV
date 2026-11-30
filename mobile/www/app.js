@@ -4910,17 +4910,20 @@ var qrcode = function() {
       <div class="car-dots" id="carDots">${items.map((_, i) => `<i data-d="${i}"></i>`).join("")}</div></div>`;
     const car = $("#car"), bg = $("#carBg"), info = $("#carInfo"), dots = $("#carDots");
     const slides = [...car.children];
-    let cur = -1, user = 0, first = true;
+    let cur = -1, user = 0, first = true; const born = Date.now();
     const posKey = location.hash || "#/home";
     const show = (i) => {
       if (i === cur || !items[i]) return; cur = i; const m = items[i]; CAR_POS[posKey] = i;
-      const instant = first; first = false;
+      // Pendant la mise en place de la page (0,8 s), aucun fondu : sinon le fond « tremble » à l'ouverture
+      const instant = first || Date.now() - born < 800; first = false;
       // Fond cinématique : fondu enchaîné + lent zoom (Ken Burns) sur l'image du film
       const img = new Image(); img.alt = ""; img.className = "kb kb" + (i % 3); img.decoding = "async";
       img.src = m.background || m.poster;
       const old = [...bg.querySelectorAll("img")];
       // Première image (arrivée sur la page) : affichée tout de suite, sans fondu, pour éviter le clignotement
-      const reveal = () => { bg.appendChild(img); if (instant) { img.style.transition = "none"; img.classList.add("in"); requestAnimationFrame(() => { img.style.transition = ""; }); } else requestAnimationFrame(() => img.classList.add("in")); old.forEach((o) => { o.classList.remove("in"); setTimeout(() => o.remove(), 1400); }); };
+      const reveal = () => { bg.appendChild(img);
+        if (instant) { img.style.transition = "none"; img.classList.add("in"); old.forEach((o) => o.remove()); setTimeout(() => { img.style.transition = ""; }, 60); return; }
+        requestAnimationFrame(() => img.classList.add("in")); old.forEach((o) => { o.classList.remove("in"); setTimeout(() => o.remove(), 1400); }); };
       if (instant) reveal(); else if (img.complete) reveal(); else { img.onload = reveal; img.onerror = reveal; }
       info.classList.remove("swap"); if (!instant) { void info.offsetWidth; info.classList.add("swap"); }
       info.innerHTML = `<b>${esc(m.name)}</b><span class="car-meta">${[m.releaseInfo, typeLabel(m.type, false), (m.genres || []).slice(0, 2).map(genreLabel).join(", ")].filter(Boolean).map((x) => `<i>${esc(x)}</i>`).join("")}${m.imdbRating ? `<em class="car-rate">★ ${esc(m.imdbRating)}</em>` : ""}</span>
