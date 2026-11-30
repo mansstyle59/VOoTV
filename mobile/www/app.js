@@ -5073,19 +5073,35 @@ var qrcode = function() {
 
 
   /** Découvrir : recherche + Films / Séries + catégories + plateformes. */
-  function screenDiscover() {
+  function screenDiscover(focusSearch) {
     setTabs("discover");
     const di = LS.get("discimg", { t: 0, m: {} });
     const dtile = (k, href, icon, label, sub, cls = "") => `<a class="dx ${cls}" href="${href}" data-dx="${k}">${di.m[k] ? `<img src="${esc(di.m[k])}" alt="" loading="lazy">` : ""}
       <span class="dx-shade"></span><span class="dx-txt">${icon}<b>${label}</b><small>${sub}</small></span></a>`;
-    app.innerHTML = topBar("Découvrir") + `<div class="pad"><button class="search-pill big" data-go="#/search">${ICON.search}<span>Film, série, acteur…</span></button></div>
-      <div class="dx-grid pad">
+    app.innerHTML = topBar("Découvrir") + `<div class="pad"><div class="search-box">${ICON.search}
+      <input class="field" id="q" type="search" enterkeyhint="search" placeholder="Film, série, saga, acteur…" value="" autocomplete="off" autocorrect="off"></div></div>
+      <div id="dxRes" hidden></div>
+      <div id="dxBody"><div class="dx-grid pad">
         ${dtile("movie", "#/movies", ICON.clap, "Films", "Nouveautés, tendances, classiques")}
         ${dtile("series", "#/series", ICON.series, "Séries", "Les séries du moment")}
         ${dtile("kids", "#/kids", ICON.smile, "Kids", "Pour toute la famille")}
         ${dtile("saga", "#/collections", ICON.movie, "Sagas", "Collections complètes")}</div>
       <section class="section" id="top10" hidden><h2 class="section-title"><span class="st plain">Top 10 de la semaine</span></h2><div class="row top10" id="top10Row"></div></section>
-      <div id="rows"></div>`;
+      <div id="rows"></div></div>`;
+    // Recherche intégrée : en tapant, les résultats remplacent les tuiles ; champ vide, on retrouve Découvrir
+    {
+      const q = $("#q"), res = $("#dxRes"), body = $("#dxBody");
+      const show = (b) => { body.hidden = !b; res.hidden = b; };
+      let keep = 0;
+      res.addEventListener("pointerdown", () => { keep = Date.now(); });
+      const run = bindSearch(q, res, {
+        active: () => show(false),
+        empty: () => { if (document.activeElement === q) { show(false); searchHome(res, (t) => { q.value = t; run(); }); } else show(true); },
+      });
+      q.addEventListener("focus", () => { if (q.value.trim().length < 2) run(); });
+      q.addEventListener("blur", () => setTimeout(() => { if (q.value.trim().length < 2 && Date.now() - keep > 700) show(true); }, 350));
+      if (focusSearch) setTimeout(() => q.focus(), 150);
+    }
     // Images des tuiles et Top 10 : films tendance (rafraîchis une fois par jour)
     if (tmdbOn()) (async () => {
       try {
@@ -5348,18 +5364,14 @@ var qrcode = function() {
       $("#qTrend").hidden = !tr.innerHTML;
     }).catch(() => {});
   }
-  function screenSearch() {
-    setTabs("search");
-    const last = sessionStorage.getItem("tvo.q") || "";
-    app.innerHTML = header("Recherche") + `<div class="pad"><div class="search-box">${ICON.search}
-      <input class="field" id="q" type="search" enterkeyhint="search" placeholder="Film, série, saga, acteur…" value="${esc(last)}" autocomplete="off" autocorrect="off"></div></div>
-      <div id="res"></div>`;
-    const q = $("#q"), res = $("#res");
+  /** Recherche (utilisée dans la page Découvrir) : résultats films, séries, sagas, acteurs. */
+  function bindSearch(q, res, opts) {
     let timer, seq = 0;
     const run = async () => {
       const v = q.value.trim(); sessionStorage.setItem("tvo.q", v);
       const my = ++seq;
-      if (v.length < 2) { searchHome(res, (t) => { q.value = t; run(); }); return; }
+      if (v.length < 2) { opts.empty(); return; }
+      opts.active();
       res.innerHTML = `<div class="empty">Recherche…</div>`;
       const cats = [];
       catalogAddons().forEach((a) => a.manifest.catalogs.filter((c) => catSupports(c, "search") && catOnlyRequires(c, "search")).forEach((c) => cats.push({ a, c })));
@@ -5390,9 +5402,10 @@ var qrcode = function() {
     };
     q.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(run, 400); });
     q.addEventListener("keydown", (e) => { if (e.key === "Enter") { q.blur(); run(); } });
-    run();
-    if (!last) setTimeout(() => q.focus(), 150);
+    return run;
   }
+  /** « Recherche » et « Découvrir » ne font plus qu'une seule page. */
+  function screenSearch() { return screenDiscover(true); }
 
   async function screenGenre(type, genre) {
     setTabs(type === "series" ? "series" : "movies");
