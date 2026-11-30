@@ -2368,7 +2368,8 @@ var qrcode = function() {
   (() => {
     let sp = document.getElementById("splash");
     if (!sp) { sp = document.createElement("div"); sp.id = "splash"; sp.className = "splash"; document.body.prepend(sp); }
-    sp.innerHTML = `<span class="splash-logo">${LOGO_SVG}</span><span class="stag">Films, séries et TV en direct</span><span class="sbar"><i></i></span><p id="splashMsg">Recherche de mise à jour…</p><small id="splashVer"></small>`;
+    // Logo en deux morceaux pour l'animation : « TV » glisse, le rond « lecture » tourne et se pose, puis un reflet passe
+    sp.innerHTML = `<span class="sp-rays" aria-hidden="true"></span><span class="sp-dust" aria-hidden="true"></span><span class="splash-logo sp-logo" role="img" aria-label="TVO"><img class="sp-tv" src="logo-tvo.png" alt=""><img class="sp-o" src="logo-tvo.png" alt=""><i class="sp-shine"></i></span><span class="sp-flash" aria-hidden="true"></span><span class="stag">Films, séries et TV en direct</span><span class="sbar"><i></i></span><p id="splashMsg">Recherche de mise à jour…</p><small id="splashVer"></small>`;
   })();
   const MARK = BIMG("logo-mark.png", "mark", "TVO");
 

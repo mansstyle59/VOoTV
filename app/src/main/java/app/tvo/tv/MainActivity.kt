@@ -59,6 +59,10 @@ import app.tvo.tv.ui.StreamsScreen
 import app.tvo.tv.ui.TvoButton
 import app.tvo.tv.ui.TvoColors
 import app.tvo.tv.ui.TvoTheme
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.zIndex
 import kotlinx.coroutines.delay
@@ -436,6 +440,14 @@ private fun SplashScreen(onDone: () -> Unit) {
     val dive = remember { androidx.compose.animation.core.Animatable(1f) }
     val textAlpha = remember { androidx.compose.animation.core.Animatable(1f) }
     val screenAlpha = remember { androidx.compose.animation.core.Animatable(1f) }
+    val tvIn = remember { androidx.compose.animation.core.Animatable(0f) }
+    val oIn = remember { androidx.compose.animation.core.Animatable(0f) }
+    val flash = remember { androidx.compose.animation.core.Animatable(0f) }
+    // Entrée : « TV » glisse, le rond « lecture » tourne et se pose
+    LaunchedEffect(Unit) {
+        launch { delay(150); tvIn.animateTo(1f, androidx.compose.animation.core.tween(900, easing = androidx.compose.animation.core.CubicBezierEasing(.2f, .8f, .2f, 1f))) }
+        launch { delay(50); oIn.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = .55f, stiffness = 120f)) }
+    }
     LaunchedEffect(Unit) {
         val t0 = System.currentTimeMillis()
         val r = kotlinx.coroutines.withTimeoutOrNull(5000) { Updater.check() }
@@ -446,6 +458,7 @@ private fun SplashScreen(onDone: () -> Unit) {
         kotlinx.coroutines.coroutineScope {
             launch { textAlpha.animateTo(0f, androidx.compose.animation.core.tween(220)) }
             launch { dive.animateTo(0.92f, androidx.compose.animation.core.tween(180)); dive.animateTo(26f, androidx.compose.animation.core.tween(800, easing = androidx.compose.animation.core.CubicBezierEasing(.7f, 0f, .25f, 1f))) }
+            launch { delay(520); flash.animateTo(.9f, androidx.compose.animation.core.tween(170)); flash.animateTo(0f, androidx.compose.animation.core.tween(380)) }
             launch { delay(620); screenAlpha.animateTo(0f, androidx.compose.animation.core.tween(380)) }
         }
         onDone()
@@ -455,12 +468,39 @@ private fun SplashScreen(onDone: () -> Unit) {
             .background(androidx.compose.ui.graphics.Brush.radialGradient(listOf(androidx.compose.ui.graphics.Color(0xFF1F1F1F), TvoColors.Bg), radius = 1100f)),
         contentAlignment = androidx.compose.ui.Alignment.Center,
     ) {
+        // Faisceaux de lumière qui tournent lentement derrière le logo
+        val rt = androidx.compose.animation.core.rememberInfiniteTransition(label = "rays")
+        val turn by rt.animateFloat(0f, 360f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(24000, easing = androidx.compose.animation.core.LinearEasing)), label = "turn")
+        androidx.compose.foundation.Canvas(Modifier.fillMaxSize().graphicsLayer { alpha = tvIn.value * textAlpha.value }) {
+            val c = center; val r = size.maxDimension
+            rotate(turn, c) {
+                for (i in 0 until 20) {
+                    val a0 = Math.toRadians(i * 18.0); val a1 = Math.toRadians(i * 18.0 + 6.0)
+                    val path = androidx.compose.ui.graphics.Path().apply {
+                        moveTo(c.x, c.y); lineTo(c.x + r * kotlin.math.cos(a0).toFloat(), c.y + r * kotlin.math.sin(a0).toFloat())
+                        lineTo(c.x + r * kotlin.math.cos(a1).toFloat(), c.y + r * kotlin.math.sin(a1).toFloat()); close()
+                    }
+                    drawPath(path, androidx.compose.ui.graphics.Brush.radialGradient(listOf(androidx.compose.ui.graphics.Color(0x2A009AFF), androidx.compose.ui.graphics.Color.Transparent), c, r * .45f))
+                }
+            }
+        }
         Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(22.dp)) {
-            // Centre du rond « lecture » du logo : 80 % de la largeur, au milieu de la hauteur
-            app.tvo.tv.ui.TvoLogo(Modifier.height(110.dp).zIndex(1f).graphicsLayer {
+            // Centre du rond « lecture » du logo : 80 % de la largeur, au milieu de la hauteur ; le rond commence à 60,4 %
+            androidx.compose.foundation.layout.Box(Modifier.height(110.dp).aspectRatio(1436f / 576f).zIndex(1f).graphicsLayer {
                 scaleX = dive.value; scaleY = dive.value
                 transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.8f, 0.5f)
-            })
+            }) {
+                app.tvo.tv.ui.TvoLogo(Modifier.fillMaxSize()
+                    .graphicsLayer { alpha = tvIn.value * (if (dive.value > 1.5f) 0f else 1f); translationX = (1f - tvIn.value) * -40f }
+                    .drawWithContent { clipRect(right = size.width * 0.604f) { this@drawWithContent.drawContent() } })
+                app.tvo.tv.ui.TvoLogo(Modifier.fillMaxSize()
+                    .graphicsLayer {
+                        val k = oIn.value; alpha = k.coerceIn(0f, 1f); rotationZ = -200f * (1f - k)
+                        scaleX = .2f + .8f * k; scaleY = .2f + .8f * k
+                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.8f, 0.5f)
+                    }
+                    .drawWithContent { clipRect(left = size.width * 0.604f) { this@drawWithContent.drawContent() } })
+            }
             androidx.tv.material3.Text("Films, séries et TV en direct", Modifier.graphicsLayer { alpha = textAlpha.value }, fontSize = 18.sp, color = androidx.compose.ui.graphics.Color(0xFFC9D8FF))
             androidx.tv.material3.Text(status, Modifier.graphicsLayer { alpha = textAlpha.value }, fontSize = 16.sp, color = TvoColors.Muted)
             androidx.compose.foundation.layout.Box(Modifier.graphicsLayer { alpha = textAlpha.value }.width(180.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(TvoColors.Surface2)) {
@@ -471,5 +511,8 @@ private fun SplashScreen(onDone: () -> Unit) {
                 androidx.compose.foundation.layout.Box(Modifier.fillMaxHeight().width(60.dp).offset(x = (120f * x).dp).background(TvoColors.Blue))
             }
         }
+        // Flash bleu au moment où le triangle remplit l'écran
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().graphicsLayer { alpha = flash.value }
+            .background(androidx.compose.ui.graphics.Brush.radialGradient(listOf(androidx.compose.ui.graphics.Color(0xF2A0DCFF), androidx.compose.ui.graphics.Color(0xD9009AFF), androidx.compose.ui.graphics.Color(0x00003CA0)))))
     }
 }
