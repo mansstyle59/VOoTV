@@ -7137,7 +7137,8 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
     const hash = location.hash || "#/home";
     const kind = navKind(hash); NAV.last = hash;
     const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (kind && !calm && document.startViewTransition && $("#player").hidden && !document.getElementById("splash")) {
+    // Onglets : changement instantané (comme les applis iPhone). Glissement seulement pour ouvrir / quitter une fiche.
+    if (kind && (kind === "fwd" || kind === "back") && LS.get("page_anim", false) && !calm && document.startViewTransition && $("#player").hidden && !document.getElementById("splash")) {
       document.documentElement.dataset.vt = kind;
       // Sécurité : si la transition ne démarre pas vite (appareil lent, onglet en arrière-plan), la page s'affiche quand même
       let done = false;
@@ -7162,7 +7163,7 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
     const [page, a, b, c] = parts;
     window.scrollTo(0, 0);
     // Transition douce entre les pages : simple fondu court (pas de flash, pas de glissement)
-    app.classList.remove("pg-in"); if (!vt) { void app.offsetWidth; app.classList.add("pg-in"); }
+    app.classList.remove("pg-in"); // plus de fondu : la nouvelle page s'affiche directement, sans clignotement
     if (page === "legal") return screenLegal(a);
     // Lien du QR code famille : connexion directe avec le code (si l'appareil n'est pas déjà connecté)
     if (page === "join") {

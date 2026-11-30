@@ -3282,3 +3282,12 @@ html[data-vt="tab-l"]::view-transition-new(root) { animation: vtTabInL .3s cubic
 @keyframes vtDeskIn { from { opacity: 0; transform: scale(.985); } }
 @keyframes vtDeskOut { to { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { ::view-transition-old(root), ::view-transition-new(root) { animation: none !important; } }
+/* Changement de page sans « clignotement » : l'ancien fondu partait du noir complet ; maintenant on part de la page à demi visible */
+@keyframes pgIn2 { from { opacity: .55; } to { opacity: 1; } }
+#app.pg-in { animation: pgIn2 .2s ease-out both; }
+/* Les transitions iPhone gardent aussi le fond (ambiance) immobile : seul le contenu bouge */
+::view-transition-old(root), ::view-transition-new(root) { background: transparent; }
+/* Anti-clignotement : plus de reflet animé derrière les affiches (il s'allumait sur toutes les affiches à chaque changement de page) */
+#rows .pcard .pimg, .lgrid .pcard .pimg, .ccard .cimg { animation: none !important; background: var(--surface) !important; }
+html[data-mode="light"]:root #rows .pcard .pimg, html[data-mode="light"]:root .lgrid .pcard .pimg, html[data-mode="light"]:root .ccard .cimg { background: #e6e9f0 !important; }
+#app.pg-in { animation: none !important; }
