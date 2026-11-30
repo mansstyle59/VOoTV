@@ -4482,12 +4482,17 @@ var qrcode = function() {
     const rows = applyHome(buildRows(type || null));
     if (!rows.length) rowsEl.insertAdjacentHTML("beforeend", `<div class="empty"><h2>Aucun catalogue</h2>Ajoute un add-on de catalogue dans Réglages.</div>`);
     let heroDone = false;
+    // En revenant sur l'accueil : l'en-tête déjà connu s'affiche tout de suite, avant les rangées
+    if (!type && HERO_CACHE.home && $("#hero")) (isDesk() ? renderHero : renderCarousel)($("#hero"), HERO_CACHE.home.list);
     lazyRows(rowsEl, rows, (list) => {
       if (heroDone) return; heroDone = true;
       // Films et Séries : pas d'affiche qui défile, la page commence par les rangées
       if (type) { const h = $("#hero"); if (h) h.remove(); return; }
       // Accueil : l'en-tête montre le Top 10 de la semaine (catalogue de secours si le Top 10 ne répond pas ; profil enfant : catalogues enfants)
-      const show = (l) => { if (l.length && $("#hero")) (isDesk() ? renderHero : renderCarousel)($("#hero"), l); };
+      const show = (l) => { if (!l.length || !$("#hero")) return;
+        const sig = l.slice(0, 10).map((m) => m.id).join(",");
+        if (HERO_CACHE.home && HERO_CACHE.home.sig === sig && $("#hero").childElementCount) return; // même en-tête : on ne le refait pas (pas de clignotement)
+        HERO_CACHE.home = { sig, list: l }; (isDesk() ? renderHero : renderCarousel)($("#hero"), l); };
       if (tmdbOn() && !(S.profile && S.profile.kids)) top10Items(null).then((t) => show(t && t.length >= 3 ? t.slice(0, 10) : list)).catch(() => show(list));
       else show(list);
     });
@@ -4519,7 +4524,12 @@ var qrcode = function() {
       const ids = (GROUPS.find((g) => g[0] === st.f) || [])[2];
       const rows = ids ? allRows.filter((r) => ids.includes(String(r.c.id))) : st.f === "all" ? allRows : [];
       if (!allRows.length) rowsEl.innerHTML = `<div class="empty"><h2>Pas de catalogue</h2>Ajoute ta clé TMDB dans Réglages pour voir les films pour enfants.</div>`;
-      else if (st.f !== "sagas") lazyRows(rowsEl, rows, (list) => { if (!heroDone && list.length) { heroDone = true; (isDesk() ? renderHero : renderCarousel)($("#hero"), list); } });
+      else if (st.f !== "sagas") {
+        if (HERO_CACHE.kids && $("#hero")) (isDesk() ? renderHero : renderCarousel)($("#hero"), HERO_CACHE.kids.list);
+        lazyRows(rowsEl, rows, (list) => { if (!heroDone && list.length) { heroDone = true; const sig = list.slice(0, 10).map((m) => m.id).join(",");
+          if (HERO_CACHE.kids && HERO_CACHE.kids.sig === sig && $("#hero") && $("#hero").childElementCount) return;
+          HERO_CACHE.kids = { sig, list }; (isDesk() ? renderHero : renderCarousel)($("#hero"), list); } });
+      }
       if (st.f === "all" || st.f === "sagas") sagas();
     };
     app.querySelectorAll("[data-k]").forEach((b) => b.addEventListener("click", () => {
@@ -4886,6 +4896,8 @@ var qrcode = function() {
 
   /** Carrousel « Tendances pour toi » : grande affiche au centre. */
   let carTimer = null;
+  const HERO_CACHE = {}; // dernier en-tête affiché (accueil, Kids) : réaffiché tout de suite en revenant
+  const CAR_POS = {}; // affiche centrale du carrousel, par page (retrouvée en revenant)
   function renderCarousel(el, list) {
     // Titres sans affiche ou dont le nom n'est pas traduit (écriture chinoise, japonaise, coréenne…) : pas dans l'en-tête
     const foreign = /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af\u0600-\u06ff\u0400-\u04ff]/;
@@ -4898,16 +4910,19 @@ var qrcode = function() {
       <div class="car-dots" id="carDots">${items.map((_, i) => `<i data-d="${i}"></i>`).join("")}</div></div>`;
     const car = $("#car"), bg = $("#carBg"), info = $("#carInfo"), dots = $("#carDots");
     const slides = [...car.children];
-    let cur = -1, user = 0;
+    let cur = -1, user = 0, first = true;
+    const posKey = location.hash || "#/home";
     const show = (i) => {
-      if (i === cur || !items[i]) return; cur = i; const m = items[i];
+      if (i === cur || !items[i]) return; cur = i; const m = items[i]; CAR_POS[posKey] = i;
+      const instant = first; first = false;
       // Fond cinématique : fondu enchaîné + lent zoom (Ken Burns) sur l'image du film
       const img = new Image(); img.alt = ""; img.className = "kb kb" + (i % 3); img.decoding = "async";
       img.src = m.background || m.poster;
       const old = [...bg.querySelectorAll("img")];
-      const reveal = () => { bg.appendChild(img); requestAnimationFrame(() => img.classList.add("in")); old.forEach((o) => { o.classList.remove("in"); setTimeout(() => o.remove(), 1400); }); };
-      if (img.complete) reveal(); else { img.onload = reveal; img.onerror = reveal; }
-      info.classList.remove("swap"); void info.offsetWidth; info.classList.add("swap");
+      // Première image (arrivée sur la page) : affichée tout de suite, sans fondu, pour éviter le clignotement
+      const reveal = () => { bg.appendChild(img); if (instant) { img.style.transition = "none"; img.classList.add("in"); requestAnimationFrame(() => { img.style.transition = ""; }); } else requestAnimationFrame(() => img.classList.add("in")); old.forEach((o) => { o.classList.remove("in"); setTimeout(() => o.remove(), 1400); }); };
+      if (instant) reveal(); else if (img.complete) reveal(); else { img.onload = reveal; img.onerror = reveal; }
+      info.classList.remove("swap"); if (!instant) { void info.offsetWidth; info.classList.add("swap"); }
       info.innerHTML = `<b>${esc(m.name)}</b><span class="car-meta">${[m.releaseInfo, typeLabel(m.type, false), (m.genres || []).slice(0, 2).map(genreLabel).join(", ")].filter(Boolean).map((x) => `<i>${esc(x)}</i>`).join("")}${m.imdbRating ? `<em class="car-rate">★ ${esc(m.imdbRating)}</em>` : ""}</span>
         <div class="car-act"><button class="btn primary sm" data-open="${esc(m.type)}|${esc(m.id)}">${ICON.play || "▶"} Regarder</button>
         <button class="btn sm car-list" id="carList">${inLib(m.id) ? "✓ Ma liste" : "+ Ma liste"}</button></div>`;
@@ -4930,7 +4945,10 @@ var qrcode = function() {
     const goTo = (i, smooth = true) => { const sl = slides[(i + slides.length) % slides.length]; if (sl) car.scrollTo({ left: sl.offsetLeft - (car.clientWidth - sl.offsetWidth) / 2, behavior: smooth ? "smooth" : "auto" }); };
     dots.addEventListener("click", (e) => { const d = e.target.closest("[data-d]"); if (d) { user = Date.now(); goTo(+d.dataset.d); } });
     ["touchstart", "pointerdown", "wheel"].forEach((ev) => car.addEventListener(ev, () => (user = Date.now()), { passive: true }));
-    requestAnimationFrame(() => { goTo(Math.min(1, slides.length - 1), false); layout(); });
+    // Placement immédiat (pas d'image intermédiaire) sur la même affiche qu'au dernier passage sur cette page
+    const start = CAR_POS[posKey] != null && CAR_POS[posKey] < slides.length ? CAR_POS[posKey] : Math.min(1, slides.length - 1);
+    goTo(start, false); layout();
+    requestAnimationFrame(() => { if (cur !== start) { goTo(start, false); layout(); } });
     carTimer = setInterval(() => {
       if (!document.body.contains(car)) return clearInterval(carTimer);
       if (document.hidden || Date.now() - user < 8000) return;
