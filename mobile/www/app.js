@@ -4911,7 +4911,7 @@ var qrcode = function() {
       info.innerHTML = `<b>${esc(m.name)}</b><span class="car-meta">${[m.releaseInfo, typeLabel(m.type, false), (m.genres || []).slice(0, 2).map(genreLabel).join(", ")].filter(Boolean).map((x) => `<i>${esc(x)}</i>`).join("")}${m.imdbRating ? `<em class="car-rate">★ ${esc(m.imdbRating)}</em>` : ""}</span>
         <div class="car-act"><button class="btn primary sm" data-open="${esc(m.type)}|${esc(m.id)}">${ICON.play || "▶"} Regarder</button>
         <button class="btn sm car-list" id="carList">${inLib(m.id) ? "✓ Ma liste" : "+ Ma liste"}</button></div>`;
-      $("#carList").addEventListener("click", (e) => { e.stopPropagation(); toggleLib(m); e.currentTarget.textContent = inLib(m.id) ? "✓ Ma liste" : "+ Ma liste"; });
+      const cl = info.querySelector("#carList"); if (cl) cl.addEventListener("click", (e) => { e.stopPropagation(); toggleLib(m); e.currentTarget.textContent = inLib(m.id) ? "✓ Ma liste" : "+ Ma liste"; });
       [...dots.children].forEach((d, k) => d.classList.toggle("on", k === i));
     };
     const layout = () => {
@@ -7097,7 +7097,44 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
   } catch { /* navigateur */ }
 
   let introDone = false;
+  // ---------- Transitions entre les pages (comme une appli iPhone)
+  // Onglets : glissement latéral dans le sens de l'onglet choisi ; fiche, réglages… : la page arrive par la droite ;
+  // retour : elle repart vers la droite. Sur les appareils récents (View Transitions), l'ancienne et la nouvelle page
+  // bougent ensemble ; sinon simple fondu.
+  const TAB_ORDER = ["home", "movies", "series", "kids", "list"];
+  const NAV = { stack: [], last: null };
+  function navKind(hash) {
+    const pg = (h) => (h || "").replace(/^#\/?/, "").split("/")[0] || "home";
+    const prev = NAV.last;
+    if (prev === null || prev === hash) return null;
+    const a = TAB_ORDER.indexOf(pg(prev)), b = TAB_ORDER.indexOf(pg(hash));
+    let k;
+    if (a > -1 && b > -1) { k = b > a ? "tab-r" : "tab-l"; NAV.stack = [hash]; }
+    else if (NAV.stack.length > 1 && NAV.stack[NAV.stack.length - 2] === hash) { k = "back"; NAV.stack.pop(); }
+    else { k = b > -1 && a === -1 ? "back" : "fwd"; if (b > -1) NAV.stack = [hash]; else NAV.stack.push(hash); }
+    if (NAV.stack.length > 40) NAV.stack = NAV.stack.slice(-40);
+    return k;
+  }
   function route() {
+    const hash = location.hash || "#/home";
+    const kind = navKind(hash); NAV.last = hash;
+    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (kind && !calm && document.startViewTransition && $("#player").hidden && !document.getElementById("splash")) {
+      document.documentElement.dataset.vt = kind;
+      // Sécurité : si la transition ne démarre pas vite (appareil lent, onglet en arrière-plan), la page s'affiche quand même
+      let done = false;
+      const clear = () => { if (document.documentElement.dataset.vt === kind) delete document.documentElement.dataset.vt; };
+      try {
+        const t = document.startViewTransition(() => { if (done) return; done = true; routeInner(true); });
+        t.finished.finally(clear);
+        setTimeout(() => { if (done) return; done = true; try { t.skipTransition(); } catch { /* */ } clear(); routeInner(false); }, 350);
+        setTimeout(clear, 1200);
+        return;
+      } catch { /* */ }
+    }
+    routeInner(false);
+  }
+  function routeInner(vt) {
     if (!$("#player").hidden) closePlayer();
     applyAccent(accentFor(S.profile));
     const parts = location.hash.replace(/^#\/?/, "").split("/").map(decodeURIComponent);
@@ -7107,7 +7144,7 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
     const [page, a, b, c] = parts;
     window.scrollTo(0, 0);
     // Transition douce entre les pages : simple fondu court (pas de flash, pas de glissement)
-    app.classList.remove("pg-in"); void app.offsetWidth; app.classList.add("pg-in");
+    app.classList.remove("pg-in"); if (!vt) { void app.offsetWidth; app.classList.add("pg-in"); }
     if (page === "legal") return screenLegal(a);
     // Lien du QR code famille : connexion directe avec le code (si l'appareil n'est pas déjà connecté)
     if (page === "join") {

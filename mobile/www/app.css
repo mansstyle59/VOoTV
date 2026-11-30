@@ -3249,3 +3249,36 @@ body.app-reveal #rows > :nth-child(3) { animation-delay: .9s; } body.app-reveal 
 @keyframes spGlow { 50% { filter: drop-shadow(0 0 14px rgba(0,154,255,.6)); } }
 .splash .sp-hello { animation-delay: .9s; }
 .splash .sp-shine { animation-delay: 1.35s; animation-duration: 1.2s; }
+
+/* ---------- Transitions entre les pages (View Transitions) ---------- */
+/* La barre d'onglets ne bouge pas : seul le contenu change */
+.tabs { view-transition-name: tvo-tabs; }
+::view-transition-group(tvo-tabs) { animation: none; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .38s; animation-timing-function: cubic-bezier(.22,.8,.2,1); mix-blend-mode: normal; }
+/* Aller plus loin (fiche, réglages…) : la nouvelle page arrive par la droite, l'ancienne recule un peu en s'assombrissant */
+html[data-vt="fwd"]::view-transition-old(root) { animation-name: vtOutL; }
+html[data-vt="fwd"]::view-transition-new(root) { animation-name: vtInR; }
+/* Retour : l'inverse */
+html[data-vt="back"]::view-transition-old(root) { animation-name: vtOutR; z-index: 2; }
+html[data-vt="back"]::view-transition-new(root) { animation-name: vtInL; }
+/* Onglets : petit glissement latéral + fondu, plus court */
+html[data-vt="tab-r"]::view-transition-old(root) { animation: vtTabOutL .26s cubic-bezier(.3,.7,.3,1) both; }
+html[data-vt="tab-r"]::view-transition-new(root) { animation: vtTabInR .3s cubic-bezier(.2,.8,.2,1) both; }
+html[data-vt="tab-l"]::view-transition-old(root) { animation: vtTabOutR .26s cubic-bezier(.3,.7,.3,1) both; }
+html[data-vt="tab-l"]::view-transition-new(root) { animation: vtTabInL .3s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes vtInR { from { transform: translateX(100%); box-shadow: -20px 0 40px rgba(0,0,0,.35); } to { transform: none; box-shadow: -20px 0 40px rgba(0,0,0,0); } }
+@keyframes vtOutL { to { transform: translateX(-28%); filter: brightness(.6); } }
+@keyframes vtOutR { from { transform: none; box-shadow: -20px 0 40px rgba(0,0,0,.35); } to { transform: translateX(100%); box-shadow: -20px 0 40px rgba(0,0,0,0); } }
+@keyframes vtInL { from { transform: translateX(-28%); filter: brightness(.6); } to { transform: none; filter: none; } }
+@keyframes vtTabOutL { to { opacity: 0; transform: translateX(-6%); } }
+@keyframes vtTabInR { from { opacity: 0; transform: translateX(6%); } }
+@keyframes vtTabOutR { to { opacity: 0; transform: translateX(6%); } }
+@keyframes vtTabInL { from { opacity: 0; transform: translateX(-6%); } }
+/* Ordinateur : pas de glissement plein écran, un fondu avec léger zoom (design différent du téléphone) */
+@media (min-width: 1024px) {
+  html[data-vt="fwd"]::view-transition-new(root), html[data-vt="back"]::view-transition-new(root) { animation: vtDeskIn .32s cubic-bezier(.2,.8,.2,1) both; }
+  html[data-vt="fwd"]::view-transition-old(root), html[data-vt="back"]::view-transition-old(root) { animation: vtDeskOut .22s ease-out both; }
+}
+@keyframes vtDeskIn { from { opacity: 0; transform: scale(.985); } }
+@keyframes vtDeskOut { to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { ::view-transition-old(root), ::view-transition-new(root) { animation: none !important; } }
