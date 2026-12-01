@@ -514,7 +514,7 @@ private fun PillButton(text: String, onClick: () -> Unit, modifier: Modifier = M
         contentPadding = PaddingValues(horizontal = 26.dp),
         colors = androidx.tv.material3.ButtonDefaults.colors(containerColor = TvoColors.Blue, contentColor = Color.White, focusedContainerColor = Color.White, focusedContentColor = Color.Black),
         scale = androidx.tv.material3.ButtonDefaults.scale(focusedScale = 1.06f),
-        border = androidx.tv.material3.ButtonDefaults.border(focusedBorder = androidx.tv.material3.Border(androidx.compose.foundation.BorderStroke(3.dp, TvoColors.Cyan), shape = shape)),
+        border = androidx.tv.material3.ButtonDefaults.border(focusedBorder = androidx.tv.material3.Border(androidx.compose.foundation.BorderStroke(0.dp, Color.Transparent), shape = shape)),
     ) {
         androidx.tv.material3.Icon(androidx.compose.material.icons.Icons.Filled.PlayArrow, null, Modifier.size(22.dp))
         androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp))

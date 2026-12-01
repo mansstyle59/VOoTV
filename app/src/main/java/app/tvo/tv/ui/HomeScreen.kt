@@ -445,7 +445,8 @@ fun BlueButton(text: String, onClick: () -> Unit, filled: Boolean, modifier: Mod
         ),
         border = androidx.tv.material3.ButtonDefaults.border(
             border = Border(BorderStroke(0.dp, Color.Transparent), shape = shape),
-            focusedBorder = Border(BorderStroke(2.dp, Color.White), shape = shape)),
+            // Pas de liseré au focus : seul le fond change, plus discret
+            focusedBorder = Border(BorderStroke(0.dp, Color.Transparent), shape = shape)),
         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 9.dp),
     ) { Text(text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
 }
