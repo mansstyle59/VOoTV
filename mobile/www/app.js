@@ -2484,7 +2484,7 @@ var qrcode = function() {
   }
   /** Mode d'affichage : « auto » (suit l'iPhone / l'ordinateur), « dark » (sombre) ou « light » (clair). */
   const MODES = ["auto", "dark", "light"];
-  const viewMode = () => { const m = LS.get("mode", "auto"); return MODES.includes(m) ? m : "auto"; };
+  const viewMode = () => { const m = LS.get("mode", "dark"); return MODES.includes(m) ? m : "dark"; };
   const mq = window.matchMedia ? window.matchMedia("(prefers-color-scheme: light)") : null;
   function applyMode() {
     const m = viewMode(), light = m === "light" || (m === "auto" && !!(mq && mq.matches));
