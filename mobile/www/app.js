@@ -4609,6 +4609,33 @@ var qrcode = function() {
     document.body.appendChild(box);
     requestAnimationFrame(() => box.classList.add("on"));
     const close = () => { window.removeEventListener("popstate", close); box.classList.remove("on"); setTimeout(() => box.remove(), 180); };
+    // Geste : glisser vers le bas pour fermer. Pendant le glissement le menu suit le doigt 1:1 (pas d'animation),
+    // puis il se ferme (distance ou vitesse suffisante) ou revient (courbe rapide). Le fond s'estompe avec le doigt.
+    (() => {
+      const inn = box.querySelector(".nvm-in"); const EASE = "cubic-bezier(.32,.72,0,1)";
+      let y0 = null, id = null, dy = 0, vel = 0, ly = 0, lt = 0, drag = false, swallow = false;
+      box.addEventListener("pointerdown", (e) => { if (e.pointerType === "mouse" && e.button) return; y0 = e.clientY; id = e.pointerId; dy = 0; vel = 0; ly = e.clientY; lt = performance.now(); drag = false; });
+      box.addEventListener("pointermove", (e) => {
+        if (y0 == null || e.pointerId !== id) return;
+        const d = e.clientY - y0;
+        if (!drag) { if (d <= 8) return; drag = true; try { box.setPointerCapture(id); } catch (_) {} inn.style.transition = "none"; box.style.transition = "none"; }
+        dy = d > 0 ? d : d * 0.15; // un peu de résistance si on remonte
+        const now = performance.now(); if (now > lt) vel = 0.8 * vel + 0.2 * ((e.clientY - ly) / (now - lt)); ly = e.clientY; lt = now;
+        inn.style.transform = `translateY(${dy}px)`; box.style.opacity = String(1 - Math.min(Math.max(dy, 0) / 320, 1) * 0.75);
+      });
+      const end = () => {
+        if (y0 == null) return; const was = drag; y0 = null; drag = false;
+        if (!was) return; swallow = true; setTimeout(() => (swallow = false), 60);
+        if (dy > 110 || vel > 0.5) { // fermer : on repart dans le sens du geste
+          inn.style.transition = `transform .18s ${EASE}`; inn.style.transform = "translateY(110vh)"; box.style.transition = "opacity .18s ease-out"; box.style.opacity = "0"; close();
+        } else { // revenir vite
+          inn.style.transition = `transform .3s ${EASE}`; inn.style.transform = ""; box.style.transition = "opacity .2s ease-out"; box.style.opacity = "";
+          setTimeout(() => { inn.style.transition = ""; box.style.transition = ""; }, 320);
+        }
+      };
+      box.addEventListener("pointerup", end); box.addEventListener("pointercancel", end);
+      box.addEventListener("click", (e) => { if (swallow) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+    })();
     box.addEventListener("click", (e) => {
       const b2 = e.target.closest("[data-a]"); if (b2) { close(); actions[+b2.dataset.a].run(); return; }
       if (!e.target.closest(".nvm-list, .nvm-card")) close();

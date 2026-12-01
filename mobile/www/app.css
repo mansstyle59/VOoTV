@@ -2286,7 +2286,7 @@ html[data-mode="light"]:root .nv-tb, html[data-mode="light"]:root .nv-more { col
 .nvm.on { opacity: 1; }
 .nvm-bg { position: absolute; inset: -40px; width: calc(100% + 80px); height: calc(100% + 80px); object-fit: cover; filter: blur(40px) saturate(1.2); transform: scale(1.1); opacity: .55; }
 .nvm-dim { position: absolute; inset: 0; background: rgba(8,8,12,.72); }
-.nvm-in { position: relative; width: 100%; max-width: 380px; display: grid; justify-items: center; gap: 14px; transform: scale(.94); transition: transform .22s cubic-bezier(.2,.9,.3,1.2); }
+.nvm-in { position: relative; width: 100%; max-width: 380px; display: grid; justify-items: center; gap: 14px; transform: scale(.94); transition: transform .22s cubic-bezier(.23,1,.32,1); }
 .nvm.on .nvm-in { transform: none; }
 .nvm-card { position: relative; width: 62%; aspect-ratio: 2/3; border-radius: 22px; overflow: hidden; background: var(--surface-2); box-shadow: 0 24px 60px rgba(0,0,0,.6); }
 .nvm-card.wide { width: 92%; aspect-ratio: 16/9; }
@@ -3341,3 +3341,7 @@ html, body { overscroll-behavior-y: none; }
 :where(.icon-btn, .chip, .gtile, .ptile, .colcard, .ccard, .ktile, .qchip, .hb-av) { transition-property: transform, background-color, opacity, box-shadow; transition-duration: .14s; transition-timing-function: ease-out; }
 .icon-btn:active, .chip:active, .gtile:active, .ptile:active, .colcard:active, .ccard:active, .ktile:active, .qchip:active { transform: scale(.96); }
 @media (prefers-reduced-motion: reduce) { .icon-btn:active, .chip:active, .gtile:active, .ptile:active, .colcard:active, .ccard:active, .ktile:active, .qchip:active { transform: none; } }
+
+/* Menu d'actions : le glissement vers le bas est géré en JS, le navigateur ne doit pas défiler à la place */
+.nvm { touch-action: none; }
+.nvm-btn:active { background: rgba(255,255,255,.07); }
