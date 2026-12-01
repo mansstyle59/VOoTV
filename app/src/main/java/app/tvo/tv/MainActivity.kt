@@ -254,6 +254,7 @@ private fun UpdatePrompt() {
     var msg by remember { mutableStateOf<String?>(null) }
     var prog by remember { mutableStateOf<Float?>(null) }
     var file by remember { mutableStateOf<java.io.File?>(null) }
+    var failed by remember { mutableStateOf(false) }
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     fun install() { file?.let { f -> prog = null; msg = Updater.install(ctx, f) ?: "Valide « Installer » sur l'écran suivant." } }
@@ -271,10 +272,11 @@ private fun UpdatePrompt() {
     fun start() {
         val r = release ?: return
         if (file != null) { install(); return }
+        if (prog != null) return // téléchargement déjà en cours
         scope.launch {
-            msg = "Téléchargement…"; prog = 0f
-            file = runCatching { Updater.download(ctx, r.apkUrl) { p -> prog = p; msg = "Téléchargement ${(p * 100).toInt()} %" } }
-                .onFailure { prog = null; msg = "Échec du téléchargement, vérifie la connexion puis réessaie." }.getOrNull()
+            msg = null; failed = false; prog = 0f
+            file = runCatching { Updater.download(ctx, r.apkUrl) { p -> prog = p } }
+                .onFailure { prog = null; failed = true; msg = "Échec du téléchargement, vérifie la connexion puis réessaie." }.getOrNull()
             install()
         }
     }
@@ -286,9 +288,23 @@ private fun UpdatePrompt() {
             .filter { it.isNotBlank() && !Regex("^(Mobile|Lecteur mobile|iPhone|Téléphone|Mac)\\b", RegexOption.IGNORE_CASE).containsMatchIn(it) }
             .map { it.replace(Regex("^(TV|Android TV)\\s*:?\\s*", RegexOption.IGNORE_CASE), "") }.take(2)
     }
-    NoticeCard(NoticeBlue, "⬆", "Mise à jour disponible · TVO ${r.versionName}", msg ?: "Tes réglages et ta liste sont conservés", if (msg == null) tvLines else emptyList(), prog) {
-        TvoButton(if (file != null) "Installer" else if (prog != null) "Téléchargement…" else "Installer", { start() }, Modifier.focusRequester(fr), primary = true)
-        TvoButton("Plus tard", { later(r) })
+    // Un seul bouton principal, dont le texte suit l'étape : Télécharger → Téléchargement x % → Installer (ou Réessayer si ça a échoué)
+    val downloading = prog != null && file == null
+    val label = when {
+        file != null -> "Installer"
+        downloading -> "Téléchargement… ${((prog ?: 0f) * 100).toInt()} %"
+        failed -> "Réessayer"
+        else -> "Télécharger"
+    }
+    val sub = when {
+        msg != null -> msg
+        downloading -> "Ne quitte pas TVO pendant le téléchargement"
+        file != null -> "Prêt : valide « Installer » sur l'écran suivant"
+        else -> "TVO ${r.versionName} · tu as la ${BuildConfig.VERSION_NAME} · tes réglages sont conservés"
+    }
+    NoticeCard(NoticeBlue, "⬆", "Nouvelle version disponible", sub, if (msg == null && !downloading) tvLines else emptyList(), if (downloading) prog else null) {
+        TvoButton(label, { start() }, Modifier.focusRequester(fr), primary = true)
+        if (!downloading) TvoButton("Plus tard", { later(r) })
     }
     LaunchedEffect(r) { delay(100); runCatching { fr.requestFocus() } }
 }

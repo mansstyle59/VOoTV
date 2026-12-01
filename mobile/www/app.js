@@ -7200,14 +7200,15 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
     const sn = LS.get("upd_snooze", null);
     if (!force && sn && sn.code === rel.code && Date.now() < sn.until) return;
     const lines = phoneNotes([{ notes: rel.notes || "" }]).slice(0, 2);
-    notice({ id: "updBanner", tone: "update", title: "Mise à jour disponible", sub: `TVO ${rel.name} · tes réglages sont conservés`, lines,
+    notice({ id: "updBanner", tone: "update", title: "Nouvelle version disponible", sub: `TVO ${rel.name} · tu as la ${VERSION.name} · tes réglages sont conservés`, lines,
       onClose: () => LS.set("upd_snooze", { code: rel.code, until: Date.now() + 12 * 3600e3 }),
       actions: [
-        { label: "Installer", primary: true, run: async (b, btn) => {
+        { label: "Mettre à jour", primary: true, run: async (b, btn) => {
           btn.disabled = true; btn.textContent = "Téléchargement…";
+          const later = b.querySelector('[data-i="1"]'); if (later) later.hidden = true; // pas de « Plus tard » pendant le téléchargement
           const pr = b.querySelector(".ntc-prog"); pr.hidden = false; pr.classList.add("busy");
           if (await autoUpdate(true)) { btn.textContent = "Redémarrage…"; applyUpdate(); }
-          else { pr.hidden = true; btn.disabled = false; btn.textContent = "Réessayer"; toast("Échec du téléchargement, vérifie ta connexion."); }
+          else { pr.hidden = true; btn.disabled = false; btn.textContent = "Réessayer"; if (later) later.hidden = false; toast("Échec du téléchargement, vérifie ta connexion."); }
         } },
         { label: "Plus tard", run: (b, btn, close) => close() },
       ] });
