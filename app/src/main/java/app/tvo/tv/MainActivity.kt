@@ -218,26 +218,27 @@ private suspend fun refreshAddons() {
     store.setAddons(fresh, userChange = false)
 }
 
-/** Bannière commune (mise à jour, AllDebrid) en haut à droite : icône de couleur, titre, détail, lignes, barre de progression, boutons. */
+/** Bannière commune (mise à jour, AllDebrid) : barre pleine largeur collée en haut, comme une barre d'annonce de site.
+ *  À gauche l'icône, le titre, le détail et les nouveautés ; à droite les boutons ; la progression longe le bord bas de la barre. */
 @Composable
 private fun NoticeCard(tone: Color, icon: String, title: String, sub: String?, lines: List<String> = emptyList(), progress: Float? = null, buttons: @Composable () -> Unit) {
-    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().padding(top = 22.dp, end = 36.dp), contentAlignment = androidx.compose.ui.Alignment.TopEnd) {
-        Column(Modifier.width(500.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xFF16171D))
-            .border(1.dp, tone.copy(alpha = 0.45f), RoundedCornerShape(20.dp)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                androidx.compose.foundation.layout.Box(Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)).background(tone), contentAlignment = androidx.compose.ui.Alignment.Center) {
-                    Text(icon, fontSize = 20.sp, fontWeight = FontWeight.Black, color = if (tone == NoticeWarn) Color(0xFF111111) else Color.White)
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.TopCenter) {
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().background(Color(0xFF16171D))) {
+            Row(Modifier.fillMaxWidth().padding(start = 48.dp, end = 48.dp, top = 22.dp, bottom = 22.dp),
+                horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                androidx.compose.foundation.layout.Box(Modifier.size(46.dp).clip(RoundedCornerShape(13.dp)).background(tone), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                    Text(icon, fontSize = 22.sp, fontWeight = FontWeight.Black, color = if (tone == NoticeWarn) Color(0xFF111111) else Color.White)
                 }
-                Column(Modifier.weight(1f)) {
-                    Text(title, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                    if (!sub.isNullOrBlank()) Text(sub, fontSize = 14.sp, color = Color(0xFFB9C0CF))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(title, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1)
+                    if (!sub.isNullOrBlank()) Text(sub, fontSize = 15.sp, color = Color(0xFFB9C0CF), maxLines = 2)
+                    lines.forEach { Text("•  $it", fontSize = 14.sp, color = Color(0xFFDFE4EE), maxLines = 1) }
                 }
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) { buttons() }
             }
-            lines.forEach { Text("•  $it", Modifier.padding(start = 56.dp), fontSize = 14.sp, color = Color(0xFFDFE4EE), maxLines = 2) }
-            if (progress != null) androidx.compose.foundation.layout.Box(Modifier.padding(start = 56.dp).fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)).background(Color.White.copy(alpha = 0.12f))) {
-                androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth(progress.coerceIn(0.02f, 1f)).height(5.dp).background(tone))
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, androidx.compose.ui.Alignment.End)) { buttons() }
+            // Filet de couleur en bas de la barre ; devient la barre de progression pendant le téléchargement
+            androidx.compose.foundation.layout.Box(Modifier.align(androidx.compose.ui.Alignment.BottomStart).fillMaxWidth().height(4.dp).background(tone.copy(alpha = 0.35f)))
+            if (progress != null) androidx.compose.foundation.layout.Box(Modifier.align(androidx.compose.ui.Alignment.BottomStart).fillMaxWidth(progress.coerceIn(0.02f, 1f)).height(4.dp).background(tone))
         }
     }
 }

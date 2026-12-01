@@ -3351,3 +3351,22 @@ html, body { overscroll-behavior-y: none; }
 #bioMore { display: block; margin: 4px 0 0; padding: 6px var(--pad) 6px; min-height: 32px; }
 #fkind, #fsort { overscroll-behavior-x: contain; }
 .ntc-acts [hidden] { display: none; }
+
+/* Mise à jour : barre pleine largeur collée en haut (comme une barre d'annonce de site), fond opaque, sous la zone de sécurité iPhone */
+.ntc.update { top: 0; left: 0; right: 0; border-radius: 0; border-width: 0 0 1px; gap: 8px; overflow: hidden;
+  padding: calc(var(--safe-top) + 10px) var(--pad) 12px; box-shadow: 0 10px 28px rgba(0,0,0,.5); border-color: rgba(61,124,255,.5); }
+.ntc.update .ntc-ic { width: 34px; height: 34px; border-radius: 10px; font-size: 16px; }
+.ntc.update .ntc-prog { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; margin: 0; border-radius: 0; }
+.ntc.update .ntc-prog i { border-radius: 0; }
+.ntc.update .ntc-acts { justify-content: stretch; }
+.ntc.update .ntc-acts .btn { flex: 1; }
+.ntc.update .ntc-acts .btn.ghost { flex: 0 0 auto; }
+/* Tablette / ordinateur : tout sur une seule ligne, texte à gauche, boutons à droite */
+@media (min-width: 700px) {
+  .ntc.update { grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 20px; padding-bottom: 10px; }
+  .ntc.update .ntc-row { grid-column: 1; }
+  .ntc.update .ntc-lines { grid-column: 1; grid-row: 2; }
+  .ntc.update .ntc-acts { grid-column: 2; grid-row: 1 / span 2; }
+  .ntc.update .ntc-acts .btn { flex: none; min-width: 150px; }
+}
+@media (prefers-reduced-motion: reduce) { .ntc { transition: opacity .2s; transform: none; } }
