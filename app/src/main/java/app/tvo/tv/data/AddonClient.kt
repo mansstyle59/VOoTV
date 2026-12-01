@@ -269,6 +269,7 @@ class AddonClient(private val http: OkHttpClient) {
         )
     }
 
+    private val NO_RESULT = Regex("(?:^|[\\s\\[(|:-])(?:aucun(?:e)?\\s+(?:r[ée]sultat|source|stream|lien|fichier|torrent|flux)|pas de\\s+(?:r[ée]sultat|source|stream|lien)|no\\s+(?:results?|streams?|sources?|torrents?|links?)(?:\\s+(?:found|available))?|nothing found|not found|introuvable)", RegexOption.IGNORE_CASE)
     private fun parseStream(o: JsonObject, addonName: String): StreamItem? {
         val url = o.s("url")
         val yt = o.s("ytId")
@@ -282,6 +283,8 @@ class AddonClient(private val http: OkHttpClient) {
             (e as? JsonObject)?.let { so -> so.s("url")?.let { SubtitleItem(it, so.s("lang") ?: "und") } }
         } ?: emptyList()
         val name = o.s("name") ?: addonName
+        // Faux « résultat » d'add-on (« Aucun résultat pour ce titre… ») : ce n'est pas une source, on l'ignore
+        if (NO_RESULT.containsMatchIn(((name) + " " + (o.s("title") ?: o.s("description") ?: "")).take(200))) return null
         val title = o.s("title") ?: o.s("description") ?: ""
         return StreamItem(addonName, name, title, url, ext, infoHash, headers, subs, hints?.s("bingeGroup"), qualityOf("$name $title"))
     }

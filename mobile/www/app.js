@@ -3403,6 +3403,10 @@ var qrcode = function() {
     Object.keys(m).forEach((k) => { if (now - m[k] > BAD_TTL) { delete m[k]; ch = true; } }); if (ch) LS.set("badsrc", m); return m; };
   const isBad = (s) => !!s.url && srcKey(s.url) in badMap();
   function reportSource(s) { const m = badMap(); m[srcKey(s.url)] = Date.now(); LS.set("badsrc", m); syncNow && syncNow(); }
+  /** Certains add-ons renvoient un faux « résultat » pour dire qu'ils n'ont rien trouvé (« Aucun résultat pour ce titre… ») :
+   *  ce n'est pas une source, on l'ignore (sinon il s'affiche comme une vraie source et bloque le message « Prochainement »). */
+  const NO_RESULT = /(?:^|[\s\[(|:-])(?:aucun(?:e)?\s+(?:r[ée]sultat|source|stream|lien|fichier|torrent|flux)|pas de\s+(?:r[ée]sultat|source|stream|lien)|aucun(?:e)? r[ée]sultat|no\s+(?:results?|streams?|sources?|torrents?|links?)(?:\s+(?:found|available))?|nothing found|not found|introuvable)/i;
+  const isNoResult = (name, title) => NO_RESULT.test(`${name || ""} ${title || ""}`.slice(0, 200));
   function parseStream(o, addonName) {
     const url = o.url || null;
     const ext = o.externalUrl || (o.ytId ? "https://www.youtube.com/watch?v=" + o.ytId : null);
@@ -3411,6 +3415,7 @@ var qrcode = function() {
     const headers = (hints.proxyHeaders && hints.proxyHeaders.request) || {};
     const name = o.name || addonName;
     const title = o.title || o.description || "";
+    if (isNoResult(name, title)) return null;
     return { addonName, name, title, url, externalUrl: ext, infoHash: o.infoHash || null, headers,
       needsHeaders: Object.keys(headers).length > 0, subtitles: (o.subtitles || []).filter((s) => s && s.url).map((s) => ({ url: s.url, lang: s.lang || "und" })),
       bingeGroup: hints.bingeGroup || null, quality: quality(name + " " + title) };
@@ -5667,10 +5672,12 @@ var qrcode = function() {
         const h = $(".nv-hero"); if (h && !h.querySelector(".nv-soon")) h.insertAdjacentHTML("beforeend", `<span class="nv-soon">Prochainement${left ? `<small>${left === "Demain" ? "Demain" : "Dans " + days + " jours"}</small>` : date ? `<small>${esc(date)}</small>` : ""}</span>`);
       };
       if (future) { markSoon("Sortie prévue le " + rel.toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }) + "."); return; }
-      if (m.type !== "movie") return;
-      const st = streams("movie", m.id);
+      // Film : sa source ; série : la source de l'épisode proposé (les autres épisodes se choisissent dans la liste)
+      const sid = m.type === "movie" ? m.id : vid;
+      if (!sid) return;
+      const st = streams(m.type, sid);
       if (!st.total) return;
-      st.done.then((list) => { if (!list.length) markSoon("Pas encore disponible dans tes sources. Reviens bientôt !"); }).catch(() => {});
+      st.done.then((list) => { if (!list.length) markSoon(m.type === "movie" ? "Pas encore disponible dans tes sources. Reviens bientôt !" : "Cet épisode n'a pas encore de source. Reviens bientôt, ou choisis-en un autre dans la liste."); }).catch(() => {});
     })();
     const toggleL = () => { toggleLib(m); const ic = inLib(m.id) ? ICON.check : I_PLUS; $("#libTop").innerHTML = ic; $("#lib").innerHTML = ic; toast(inLib(m.id) ? "Ajouté à ta liste" : "Retiré de ta liste"); };
     $("#libTop").addEventListener("click", toggleL);
@@ -5800,7 +5807,18 @@ var qrcode = function() {
         : done < total ? `Recherche des sources… (${done}/${total} add-ons)`
         : tested < toTest ? `${playable.length} sources · test des liens ${tested}/${toTest}…`
         : `${playable.length} sources testées et classées` + (qpref() !== "all" ? ` · filtre ${QPREFS.find((x) => x[0] === qpref())[1]}${qFallback ? " (aucune source, toutes affichées)" : ""}` : "") + (torrents ? ` · ${torrents} torrent(s) non pris en charge` : "");
-      if (!playable.length) { $("#list").innerHTML = done >= total ? `<div class="empty">${total === 0 ? "Ajoute un add-on qui fournit des vidéos dans Réglages › Add-ons." : "Aucune source lisible pour ce titre."}</div>` : ""; return; }
+      if (!playable.length) {
+        if (done < total) { $("#list").innerHTML = ""; return; }
+        const ep = v && v.season != null;
+        // Aucune source du tout : message clair « Prochainement » (au lieu d'une page vide ou d'une fausse source)
+        $("#status").textContent = total === 0 ? "Aucun add-on de sources installé." : (found.length ? "Aucune source lisible pour le moment" : "Aucune source pour le moment");
+        $("#list").innerHTML = total === 0 ? `<div class="empty">Ajoute un add-on qui fournit des vidéos dans Réglages › Add-ons.</div>`
+          : `<div class="src-soon"><span class="ss-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
+            <h3>Prochainement</h3><p>${ep ? "Cet épisode n'a pas encore de source." : "Ce titre n'a pas encore de source."} Elles arrivent souvent après la sortie : reviens un peu plus tard.${ep ? " Les autres épisodes peuvent déjà être disponibles." : ""}</p>
+            <button class="btn primary" id="srcRetry">Réessayer</button></div>`;
+        const rb = $("#srcRetry"); if (rb) rb.addEventListener("click", () => screenSources(type, metaId, videoId));
+        return;
+      }
       const best = playable.find((s) => !s.url || (test.get(s.url) || {}).ok !== false) || playable[0];
       // Classement : Version française (VF + MULTI) › VOSTFR › Autres langues ; dans chaque partie, rangé par add-on (avec son logo)
       const LSEC = [["fr", "Version française", "VF et MULTI", (l) => l === "VF" || l === "MULTI"], ["vost", "VOSTFR", "VO sous-titrée en français", (l) => l === "VOSTFR"], ["vo", "Autres langues", "Version originale ou langue non précisée", (l) => !l]];

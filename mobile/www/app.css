@@ -3384,3 +3384,11 @@ html[data-mode="light"]:root #app:has(.pv2) .pv-brand p { color: rgba(255,255,25
   html[data-mode="light"]:root .tabs, html[data-mode="light"]:root.glass .tabs { background: rgba(255,255,255,.94) !important; }
   html[data-mode="light"]:root .tabs .tab:not(.active) { color: #4b5563; }
 }
+
+/* Page Sources : aucune source pour le moment */
+.src-soon { display: grid; justify-items: center; gap: 10px; text-align: center; padding: 34px var(--pad) 24px; margin: 8px var(--pad); border-radius: 22px; background: var(--panel); border: 1px solid var(--line); }
+.src-soon .ss-ic { width: 54px; height: 54px; border-radius: 16px; display: grid; place-items: center; background: color-mix(in srgb, var(--blue, #3d7cff) 16%, transparent); color: var(--blue, #3d7cff); }
+.src-soon .ss-ic svg { width: 28px; height: 28px; }
+.src-soon h3 { margin: 4px 0 0; font-size: 20px; font-weight: 800; }
+.src-soon p { margin: 0; max-width: 34ch; font-size: 14.5px; line-height: 1.45; color: var(--text-2, var(--muted)); }
+.src-soon .btn { margin-top: 8px; min-height: 44px; padding: 0 26px; border-radius: 999px; border: 0; background: var(--blue, #3d7cff); color: #fff; font-weight: 700; }

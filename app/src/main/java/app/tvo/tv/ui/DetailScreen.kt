@@ -137,12 +137,12 @@ private fun DetailContent(meta: MetaDetail, nav: Nav) {
         val y = p.releaseInfo?.take(4)?.toIntOrNull()
         if (rel == null && y != null && y > java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)) { soon = "Sortie prévue en $y"; return@LaunchedEffect }
         // 2) Film sans aucune source dans les add-ons (identifiant de la vidéo, comme la page Sources)
-        if (p.type != "movie") return@LaunchedEffect
+        // Série : on regarde l'épisode proposé (les autres épisodes se choisissent dans la liste)
         val addons = Tvo.store.allowed(Tvo.store.addons.value)
-        if (Tvo.client.streamAddonCount(addons, "movie", target) == 0) return@LaunchedEffect
+        if (Tvo.client.streamAddonCount(addons, p.type, target) == 0) return@LaunchedEffect
         var any = false
-        Tvo.client.streams(addons, "movie", target).collect { if (it.items.isNotEmpty()) any = true }
-        soon = if (any) null else "Pas encore disponible dans tes sources"
+        Tvo.client.streams(addons, p.type, target).collect { if (it.items.isNotEmpty()) any = true }
+        soon = if (any) null else if (p.type == "movie") "Pas encore disponible dans tes sources" else "Cet épisode n'a pas encore de source"
     }
     // Bande-annonce VF : jamais en fond de l'affiche ; le bouton la lance en plein écran avec le son (Retour = fermer).
     val trailer by produceState<String?>(null, p.id) { value = if (app.tvo.tv.data.Tmdb.enabled) app.tvo.tv.data.Tmdb.trailerVF(p.type, p.id) else null }
