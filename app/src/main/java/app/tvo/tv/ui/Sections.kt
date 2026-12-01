@@ -985,9 +985,9 @@ fun PlatformsGrid(type: String, nav: Nav) {
         Spacer(Modifier.height(20.dp))
         androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
             columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(4),
-            contentPadding = PaddingValues(bottom = 40.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 48.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
+            horizontalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             itemsIndexed(PLATFORMS.sortedBy { it.first.second }) { _, (pl, logo) ->
                 val (id, name, color) = pl

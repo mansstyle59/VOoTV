@@ -813,16 +813,12 @@ private fun PlatformTiles(nav: Nav, type: String? = null) {
                 }
             } }
             item(key = "platforms-all") {
-                Surface(
-                    onClick = { nav.openGenre(type ?: "movie", "platforms") },
-                    modifier = Modifier.width(250.dp).height(124.dp),
-                    shape = ClickableSurfaceDefaults.shape(SquircleShape(12.dp)),
-                    scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
-                    border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(3.dp, Color.White), shape = SquircleShape(12.dp))),
-                    colors = ClickableSurfaceDefaults.colors(containerColor = Color(0xFF1B2A55), focusedContainerColor = Color(0xFF2F5BFF)),
-                ) { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("Voir toutes les plateformes ›", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                } }
+                GlassMoreTile(250.dp, 124.dp, { nav.openGenre(type ?: "movie", "platforms") }) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("Toutes les plateformes", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Color.White, textAlign = TextAlign.Center)
+                        Text("›", fontSize = 18.sp, color = Color.White.copy(alpha = 0.7f))
+                    }
+                }
             }
         }
     }

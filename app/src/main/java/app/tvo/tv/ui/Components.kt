@@ -506,25 +506,37 @@ fun ExpandCard(item: MetaPreview, onClick: () -> Unit, onFocus: () -> Unit = {},
 /** Carte d'une saga / collection : fond de la saga, voile et nom. */
 fun sagaName(n: String) = n.replace(" - Saga", "").replace(" Collection", "").replace("— Saga", "").trim()
 
+/** Carte « Voir tout » façon verre dépoli : fond translucide, reflet léger, liseré fin (plus clair au focus). */
+@Composable
+fun GlassMoreTile(width: androidx.compose.ui.unit.Dp, height: androidx.compose.ui.unit.Dp, onClick: () -> Unit, content: @Composable () -> Unit) {
+    val shape = SquircleShape(16.dp)
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.width(width).height(height),
+        shape = ClickableSurfaceDefaults.shape(shape),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
+        border = ClickableSurfaceDefaults.border(
+            border = Border(BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)), shape = shape),
+            focusedBorder = Border(BorderStroke(1.5.dp, Color.White.copy(alpha = 0.7f)), shape = shape),
+        ),
+        colors = ClickableSurfaceDefaults.colors(containerColor = Color.White.copy(alpha = 0.10f), focusedContainerColor = Color.White.copy(alpha = 0.24f)),
+    ) {
+        Box(
+            Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.White.copy(alpha = 0.16f), 0.5f to Color.White.copy(alpha = 0.03f), 1f to Color.Transparent)),
+            contentAlignment = Alignment.Center,
+        ) { content() }
+    }
+}
+
 /** Dernière carte des rangées de sagas : même taille que les cartes, ouvre la page complète. */
 @Composable
 fun SagaMoreTile(onClick: () -> Unit) {
-    val shape = SquircleShape(12.dp)
-    Surface(
-        onClick = onClick,
-        modifier = Modifier.width(240.dp).height(135.dp),
-        shape = ClickableSurfaceDefaults.shape(shape),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
-        border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(3.dp, Color.White), shape = shape)),
-        colors = ClickableSurfaceDefaults.colors(containerColor = Color(0xFF1B2A55), focusedContainerColor = Color(0xFF2F5BFF)),
-    ) {
-        Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF2F5BFF).copy(alpha = 0.55f), Color(0xFF111A3A)))), contentAlignment = Alignment.Center) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("⭐", fontSize = 26.sp)
-                Spacer(Modifier.height(6.dp))
-                Text("Voir toutes les sagas", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, textAlign = TextAlign.Center)
-                Text("par catégories  ›", fontSize = 13.sp, color = Color.White.copy(alpha = 0.8f))
-            }
+    GlassMoreTile(240.dp, 135.dp, onClick) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("⭐", fontSize = 24.sp)
+            Spacer(Modifier.height(6.dp))
+            Text("Toutes les sagas", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Color.White, textAlign = TextAlign.Center)
+            Text("par catégories  ›", fontSize = 13.sp, color = Color.White.copy(alpha = 0.7f))
         }
     }
 }
