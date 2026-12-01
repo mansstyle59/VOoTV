@@ -984,12 +984,12 @@ fun PlatformsGrid(type: String, nav: Nav) {
         Text("Choisis une plateforme pour voir son catalogue", fontSize = 14.sp, color = TvoColors.Muted)
         Spacer(Modifier.height(20.dp))
         androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
-            columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(5),
+            columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(4),
             contentPadding = PaddingValues(bottom = 40.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            itemsIndexed(PLATFORMS) { _, (pl, logo) ->
+            itemsIndexed(PLATFORMS.sortedBy { it.first.second }) { _, (pl, logo) ->
                 val (id, name, color) = pl
                 val shape = SquircleShape(14.dp)
                 Surface(

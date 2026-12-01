@@ -4991,8 +4991,8 @@ var qrcode = function() {
     const tmdbNames = {};
     ids.forEach((id) => { if (!names[id]) tmdbNames[id] = "Plateforme " + id; });
     const logoOf = (id) => logos[id] || (PROV_DEF[id] ? "https://image.tmdb.org/t/p/w154" + PROV_DEF[id] : "");
-    // Plateformes connues en premier, dans l'ordre de l'accueil, puis le reste
-    const ordered = [...PROVIDERS.map((p) => p[0]), ...ids.filter((id) => !names[id])];
+    // Plateformes triées par nom (ordre alphabétique)
+    const ordered = [...PROVIDERS.map((p) => p[0]), ...ids.filter((id) => !names[id])].sort((x, y) => name(x).localeCompare(name(y), "fr"));
     $("#plGrid").innerHTML = ordered.map((id) => {
       const lg = logoOf(id);
       return `<a class="plcard" href="#/provider/${id}" aria-label="${esc(name(id))}" title="${esc(name(id))}" style="--c:${cols[id] || "#2f5bff"}">
