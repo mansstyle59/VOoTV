@@ -175,6 +175,11 @@ private fun DetailContent(meta: MetaDetail, nav: Nav) {
     //    la fiche disparaît d'un coup ; ensuite on ne défile que du nécessaire ;
     //  - dans une rangée (défilement horizontal) : la carte se cale à gauche.
     val heroFocus = remember { java.util.concurrent.atomic.AtomicBoolean(true) }
+    var onHero by remember(p.id) { mutableStateOf(true) }
+    // Retour depuis les rangées du bas : on remonte d'abord sur « Regarder » ; un 2e Retour quitte la fiche
+    androidx.activity.compose.BackHandler(enabled = !onHero && trailerMode == 0) {
+        scope.launch { mainState.scrollToItem(0); delay(90); runCatching { playFr.requestFocus() } }
+    }
     val pageSpec = remember(widthPx, density, mainState) {
         object : androidx.compose.foundation.gestures.BringIntoViewSpec {
             override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
@@ -213,7 +218,7 @@ private fun DetailContent(meta: MetaDetail, nav: Nav) {
         androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides pageSpec) {
         LazyColumn(Modifier.fillMaxSize(), state = mainState, contentPadding = PaddingValues(top = 0.dp, bottom = 56.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item(key = "hero") {
-        Box(Modifier.fillMaxWidth().heightIn(min = heroFull).onSizeChanged { heroMeasured = it.height.toFloat() }.padding(top = 28.dp, bottom = 8.dp).onFocusChanged { heroFocus.set(it.hasFocus) }) {
+        Box(Modifier.fillMaxWidth().heightIn(min = heroFull).onSizeChanged { heroMeasured = it.height.toFloat() }.padding(top = 28.dp, bottom = 8.dp).onFocusChanged { heroFocus.set(it.hasFocus); onHero = it.hasFocus }) {
                     Column(Modifier.padding(start = 48.dp).width(680.dp)) {
                         // Logo manquant ou cassé : le titre du film en texte stylé à la place
                         var logoFail by remember(p.logo) { mutableStateOf(false) }
@@ -440,6 +445,9 @@ fun PersonScreen(id: String, nav: Nav) {
     }
     val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
     val gridScope = androidx.compose.runtime.rememberCoroutineScope()
+    val deep by remember { androidx.compose.runtime.derivedStateOf { gridState.firstVisibleItemIndex > 6 } }
+    // Filmographie longue : Retour remonte en haut (sur les filtres), le Retour suivant quitte la page
+    BackToTop(deep) { gridState.scrollToItem(0); androidx.compose.runtime.withFrameNanos { }; androidx.compose.runtime.withFrameNanos { }; runCatching { first.requestFocus() } }
     // Quand le focus remonte sur « Connu pour » (1re zone cliquable), on remonte la page tout en haut : bio et photo visibles
     var topFocus by remember { mutableStateOf(false) }
     val backToTop = Modifier.onFocusChanged { topFocus = it.hasFocus }

@@ -76,6 +76,7 @@ import app.tvo.tv.Tvo
 import app.tvo.tv.data.MetaPreview
 import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 val RowPadding = PaddingValues(horizontal = 32.dp, vertical = 10.dp)
 
@@ -810,4 +811,15 @@ fun TvoLogo(modifier: Modifier, file: String = "art/logo-tv.png", fallback: Int 
     }
     val local = androidx.compose.ui.res.painterResource(fallback)
     coil.compose.AsyncImage(req, "TVO", modifier, placeholder = local, error = local, fallback = local, contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+}
+
+
+/**
+ * « Retour » remonte d'abord en haut d'une longue liste ou grille (comme Netflix), puis seulement au Retour suivant on quitte l'écran.
+ * [scrolled] doit passer à vrai quand on est loin du haut ; [toTop] remonte et redonne le focus à un élément du haut.
+ */
+@Composable
+fun BackToTop(scrolled: Boolean, toTop: suspend () -> Unit) {
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    androidx.activity.compose.BackHandler(enabled = scrolled) { scope.launch { toTop() } }
 }

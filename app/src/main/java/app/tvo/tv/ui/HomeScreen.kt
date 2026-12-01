@@ -394,6 +394,9 @@ fun Immersive(hero: List<MetaPreview>, nav: Nav, key: Any?, rows: androidx.compo
                     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
                     val upScope = rememberCoroutineScope()
                     val fm = androidx.compose.ui.platform.LocalFocusManager.current
+                    val deepRows by remember { androidx.compose.runtime.derivedStateOf { listState.firstVisibleItemIndex > 1 } }
+                    // Retour depuis une rangée du bas : on remonte en haut sur « Regarder » (comme Netflix) ; le Retour suivant garde son rôle
+                    BackToTop(deepRows && inRows) { listState.scrollToItem(0); androidx.compose.runtime.withFrameNanos { }; androidx.compose.runtime.withFrameNanos { }; runCatching { watchFr.requestFocus() } }
                     LazyColumn(
                         // Haut : remonte d'une seule rangée à la fois ; l'en-tête n'est atteint qu'en étant sur la première rangée
                         // Haut : la télécommande cherche d'abord normalement la rangée du dessus (fonctionne partout, même tout en bas).

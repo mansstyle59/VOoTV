@@ -119,7 +119,11 @@ fun PosterGrid(title: String, items: List<MetaPreview>, nav: Nav, onNearEnd: () 
         if (subtitle != null) Text(subtitle, Modifier.padding(start = 48.dp, bottom = 12.dp), fontSize = 15.sp, color = TvoColors.Muted)
         header()
         androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides GridCenterSpec) {
+        val gs = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+        val deep by remember { androidx.compose.runtime.derivedStateOf { gs.firstVisibleItemIndex > 8 } }
+        BackToTop(deep) { gs.scrollToItem(0); androidx.compose.runtime.withFrameNanos { }; androidx.compose.runtime.withFrameNanos { }; runCatching { first.requestFocus() } }
         LazyVerticalGrid(
+            state = gs,
             columns = GridCells.FixedSize(GridCardWidth),
             contentPadding = PaddingValues(horizontal = 48.dp, vertical = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(GridGap),
@@ -190,14 +194,19 @@ private fun UniversePage(
                     Modifier.padding(start = 56.dp, top = 20.dp), fontSize = 17.sp, color = Color.White.copy(alpha = 0.7f))
                 else androidx.compose.runtime.key(type) {
                     androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides GridCenterSpec) {
+                    val gs2 = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+                    val gFirst = remember { FocusRequester() }
+                    val deep2 by remember { androidx.compose.runtime.derivedStateOf { gs2.firstVisibleItemIndex > 8 } }
+                    BackToTop(deep2) { gs2.scrollToItem(0); androidx.compose.runtime.withFrameNanos { }; androidx.compose.runtime.withFrameNanos { }; runCatching { gFirst.requestFocus() } }
                     LazyVerticalGrid(
+                        state = gs2,
                         columns = GridCells.FixedSize(GridCardWidth),
                         contentPadding = PaddingValues(start = 56.dp, end = 56.dp, top = 14.dp, bottom = 40.dp),
                         horizontalArrangement = Arrangement.spacedBy(GridGap),
                         verticalArrangement = Arrangement.spacedBy(GridRowGap),
                     ) {
                         itemsIndexed(items, key = { _, it -> it.id }) { i, item ->
-                            PosterCard(item, { nav.openMeta(item) }, Modifier, width = GridCardWidth, onFocus = { if (i >= items.size - 14) onNearEnd() })
+                            PosterCard(item, { nav.openMeta(item) }, if (i == 0) Modifier.focusRequester(gFirst) else Modifier, width = GridCardWidth, onFocus = { if (i >= items.size - 14) onNearEnd() })
                         }
                     }
                     }
