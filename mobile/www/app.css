@@ -3370,3 +3370,17 @@ html, body { overscroll-behavior-y: none; }
   .ntc.update .ntc-acts .btn { flex: none; min-width: 150px; }
 }
 @media (prefers-reduced-motion: reduce) { .ntc { transition: opacity .2s; transform: none; } }
+
+/* Thème clair — page plateforme : le texte posé sur la photo reste blanc, donc le bas de la photo s'assombrit
+   (au lieu de se fondre dans le fond blanc, où le texte blanc devenait illisible) ; logo TVO clair sur la photo */
+html[data-mode="light"]:root .pv-hero .shade, html[data-mode="light"]:root #app:has(.pv2) .pv-hero.pv2 .shade {
+  background: linear-gradient(180deg, rgba(8,12,24,.5) 0%, rgba(8,12,24,.08) 28%, rgba(8,12,24,.38) 58%, rgba(8,12,24,.82) 100%); }
+html[data-mode="light"]:root #app:has(.pv2) .pv-hero.pv2 { box-shadow: 0 10px 28px rgba(15,23,42,.18); }
+html[data-mode="light"] #app:has(.pv2) .header span.tvo-logo .tl-w { display: block; } html[data-mode="light"] #app:has(.pv2) .header span.tvo-logo .tl-d { display: none; }
+html[data-mode="light"]:root #app:has(.pv2) .pv-brand p { color: rgba(255,255,255,.9); }
+
+/* Thème clair, mobile : barre du bas plus opaque (les affiches qui défilent dessous ne gênent plus la lecture) et libellés plus foncés */
+@media (max-width: 1023px) {
+  html[data-mode="light"]:root .tabs, html[data-mode="light"]:root.glass .tabs { background: rgba(255,255,255,.94) !important; }
+  html[data-mode="light"]:root .tabs .tab:not(.active) { color: #4b5563; }
+}
