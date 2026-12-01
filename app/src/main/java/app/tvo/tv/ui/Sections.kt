@@ -252,6 +252,7 @@ private fun CollectionScreen(id: String, nav: Nav) {
 
 @Composable
 fun GenreScreen(type: String, genre: String, nav: Nav) {
+    if (genre == "platforms") return PlatformsGrid(type, nav)
     if (genre.startsWith("prov:")) return ProviderGrid(genre.removePrefix("prov:"), nav, type)
     if (genre == "sagas") return SagasScreen(nav)
     if (genre.startsWith("col:")) return CollectionScreen(genre.removePrefix("col:"), nav)
@@ -969,6 +970,44 @@ private fun IconChoice(key: String, label: String, on: Boolean, onClick: () -> U
                 Modifier.width(160.dp).height(90.dp).clip(SquircleShape(10.dp)), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
             Spacer(Modifier.height(6.dp))
             Text((if (on) "✓ " else "") + label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = TvoColors.Text)
+        }
+    }
+}
+
+/** Page « Toutes les plateformes » : grille de logos cliquables (ouvre le catalogue de la plateforme). */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+fun PlatformsGrid(type: String, nav: Nav) {
+    Column(Modifier.fillMaxSize().padding(start = 48.dp, top = 40.dp, end = 48.dp)) {
+        Text("Plateformes", fontSize = 26.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = TvoColors.Text)
+        Spacer(Modifier.height(6.dp))
+        Text("Choisis une plateforme pour voir son catalogue", fontSize = 14.sp, color = TvoColors.Muted)
+        Spacer(Modifier.height(20.dp))
+        androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
+            columns = androidx.compose.foundation.lazy.grid.GridCells.Adaptive(minSize = 220.dp),
+            contentPadding = PaddingValues(bottom = 40.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            itemsIndexed(PLATFORMS) { _, (pl, logo) ->
+                val (id, name, color) = pl
+                val shape = SquircleShape(14.dp)
+                Surface(
+                    onClick = { nav.openGenre(type, "prov:$id") },
+                    modifier = Modifier.height(150.dp),
+                    shape = ClickableSurfaceDefaults.shape(shape),
+                    scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
+                    border = ClickableSurfaceDefaults.border(focusedBorder = androidx.tv.material3.Border(androidx.compose.foundation.BorderStroke(3.dp, Color.White), shape = shape)),
+                    colors = ClickableSurfaceDefaults.colors(containerColor = Color(0xFF1B1B26), focusedContainerColor = Color(0xFF1B1B26)),
+                ) {
+                    Column(Modifier.fillMaxSize().padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                        coil.compose.AsyncImage(app.tvo.tv.ui.TMDB_IMG + "w154" + logo, name,
+                            Modifier.width(150.dp).height(72.dp).clip(SquircleShape(12.dp)).background(Color(color)).padding(8.dp), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+                        Spacer(Modifier.height(12.dp))
+                        Text(name, fontSize = 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = TvoColors.Text, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    }
+                }
+            }
         }
     }
 }
