@@ -4496,7 +4496,7 @@ var qrcode = function() {
     // Plateformes (Netflix, Prime Video, Disney+…) : ouvre le catalogue de la plateforme ; pas pour les profils enfants
     if (!type && tmdbOn() && !hidden.includes("platforms") && !(S.profile && S.profile.kids)) {
       const ps = document.createElement("section"); ps.className = "section";
-      ps.innerHTML = `<h2 class="section-title"><span class="st">${ICON.tv || ICON.play}Plateformes</span><a href="#/discover" aria-label="Voir tout">Voir tout ›</a></h2><div class="ptiles">${PROVIDERS.map(([id, n, c]) => provTile(id, n, c)).join("")}</div>`;
+      ps.innerHTML = `<h2 class="section-title"><span class="st">${ICON.tv || ICON.play}Plateformes</span><a href="#/platforms" aria-label="Voir toutes les plateformes">Voir tout ›</a></h2><div class="ptiles">${PROVIDERS.map(([id, n, c]) => provTile(id, n, c)).join("")}</div>`;
       rowsEl.appendChild(ps); refreshProvTiles();
         setTimeout(() => PROVIDERS.forEach(([id]) => provPool(id)), 4000);
     }
@@ -4977,6 +4977,29 @@ var qrcode = function() {
     let name = sort === "pop" && !g ? (mv ? "Films tendance" : "Séries tendance") : sort === "new" ? (mv ? "Nouveaux films" : "Nouvelles séries") : sort === "top" ? (mv ? "Films les mieux notés" : "Séries les mieux notées") : "";
     if (!name && g) { const f = PROV_GENRES.find(([ids]) => { const a = ids.split("|"); return (mv ? a[0] : a[1] || a[0]) === g; }); name = f ? f[1] : "Catalogue"; }
     return provRow(pid, type, sort, name || "Catalogue", g);
+  }
+  /** Toutes les plateformes (logos cliquables). Liste TMDB pour la France ; à défaut, les plateformes intégrées. */
+  async function screenPlatforms() {
+    setTabs("home");
+    app.innerHTML = header("Plateformes", `<button class="icon-btn" onclick="history.back()" aria-label="Retour">${ICON.back}</button>`)
+      + `<div class="pad small muted" id="plStatus" style="margin:10px 0 14px">Chargement…</div><div class="plgrid" id="plGrid"></div>`;
+    const logos = tmdbOn() ? await provLogos() : {};
+    const ids = [...new Set([...PROVIDERS.map((p) => p[0]), ...Object.keys(logos)])];
+    const names = Object.fromEntries(PROVIDERS.map((p) => [p[0], p[1]]));
+    const cols = Object.fromEntries(PROVIDERS.map((p) => [p[0], p[2]]));
+    const name = (id) => names[id] || (tmdbNames[id]) || "Plateforme";
+    const tmdbNames = {};
+    ids.forEach((id) => { if (!names[id]) tmdbNames[id] = "Plateforme " + id; });
+    const logoOf = (id) => logos[id] || (PROV_DEF[id] ? "https://image.tmdb.org/t/p/w154" + PROV_DEF[id] : "");
+    // Plateformes connues en premier, dans l'ordre de l'accueil, puis le reste
+    const ordered = [...PROVIDERS.map((p) => p[0]), ...ids.filter((id) => !names[id])];
+    $("#plGrid").innerHTML = ordered.map((id) => {
+      const lg = logoOf(id);
+      return `<a class="plcard" href="#/provider/${id}" aria-label="${esc(name(id))}" style="--c:${cols[id] || "#2f5bff"}">
+        <span class="pllogo">${lg ? `<img src="${esc(lg)}" alt="" loading="lazy" onerror="this.remove()">` : `<b>${esc(name(id).slice(0, 1))}</b>`}</span>
+        <span class="plname">${esc(name(id))}</span></a>`;
+    }).join("");
+    $("#plStatus").textContent = tmdbOn() ? `${ordered.length} plateformes disponibles en France` : "Ajoute ta clé TMDB pour voir toutes les plateformes";
   }
   async function screenProvider(pid) {
     setTabs("home");
@@ -7420,6 +7443,7 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
       case "discover": return screenDiscover();
       case "person": return screenPerson(a);
       case "provider": return screenProvider(a);
+      case "platforms": return screenPlatforms();
       case "collections": return screenCollections(a);
       case "collection": return screenCollection(a);
       case "catalog": return screenCatalog(a);
