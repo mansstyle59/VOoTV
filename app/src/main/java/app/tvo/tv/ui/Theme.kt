@@ -18,6 +18,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.darkColorScheme
 
+/** Courbe d'entrée commune (ease-out marqué) : démarre vite, se pose en douceur. Même courbe que le mobile. */
+val TvoEaseOut = androidx.compose.animation.core.CubicBezierEasing(0.23f, 1f, 0.32f, 1f)
+
 object TvoColors {
     /** Ambiance (même choix que sur le téléphone) : « oled », « nuit », « aurore » ou « profil ». */
     var amb by androidx.compose.runtime.mutableStateOf("oled")

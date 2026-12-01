@@ -152,10 +152,10 @@ private fun AppNav(testTarget: Pair<String, String>? = null) {
     LaunchedEffect(Unit) { refreshAddons() }
     // Transitions entre pages : fondu court et calme (par défaut, Android fait un fondu lent de 0,7 s)
     NavHost(nc, startDestination = if (testTarget != null) "test" else "splash",
-        enterTransition = { androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(170)) },
-        exitTransition = { androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(110)) },
-        popEnterTransition = { androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(170)) },
-        popExitTransition = { androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(110)) }) {
+        enterTransition = { androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(180, easing = app.tvo.tv.ui.TvoEaseOut)) },
+        exitTransition = { androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(100, easing = androidx.compose.animation.core.LinearEasing)) },
+        popEnterTransition = { androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(180, easing = app.tvo.tv.ui.TvoEaseOut)) },
+        popExitTransition = { androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(100, easing = androidx.compose.animation.core.LinearEasing)) }) {
         composable("test") {
             LaunchedEffect(Unit) { testTarget?.let { (t, id) ->
                 // « home » : parcours client depuis l'accueil (premier profil choisi d'office)
