@@ -4995,9 +4995,9 @@ var qrcode = function() {
     const ordered = [...PROVIDERS.map((p) => p[0]), ...ids.filter((id) => !names[id])];
     $("#plGrid").innerHTML = ordered.map((id) => {
       const lg = logoOf(id);
-      return `<a class="plcard" href="#/provider/${id}" aria-label="${esc(name(id))}" style="--c:${cols[id] || "#2f5bff"}">
+      return `<a class="plcard" href="#/provider/${id}" aria-label="${esc(name(id))}" title="${esc(name(id))}" style="--c:${cols[id] || "#2f5bff"}">
         <span class="pllogo">${lg ? `<img src="${esc(lg)}" alt="" loading="lazy" onerror="this.remove()">` : `<b>${esc(name(id).slice(0, 1))}</b>`}</span>
-        <span class="plname">${esc(name(id))}</span></a>`;
+      </a>`;
     }).join("");
     $("#plStatus").textContent = tmdbOn() ? `${ordered.length} plateformes disponibles en France` : "Ajoute ta clé TMDB pour voir toutes les plateformes";
   }

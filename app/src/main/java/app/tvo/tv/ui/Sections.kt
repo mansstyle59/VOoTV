@@ -984,7 +984,7 @@ fun PlatformsGrid(type: String, nav: Nav) {
         Text("Choisis une plateforme pour voir son catalogue", fontSize = 14.sp, color = TvoColors.Muted)
         Spacer(Modifier.height(20.dp))
         androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
-            columns = androidx.compose.foundation.lazy.grid.GridCells.Adaptive(minSize = 220.dp),
+            columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(5),
             contentPadding = PaddingValues(bottom = 40.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -994,17 +994,15 @@ fun PlatformsGrid(type: String, nav: Nav) {
                 val shape = SquircleShape(14.dp)
                 Surface(
                     onClick = { nav.openGenre(type, "prov:$id") },
-                    modifier = Modifier.height(150.dp),
+                    modifier = Modifier.height(110.dp),
                     shape = ClickableSurfaceDefaults.shape(shape),
                     scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
                     border = ClickableSurfaceDefaults.border(focusedBorder = androidx.tv.material3.Border(androidx.compose.foundation.BorderStroke(3.dp, Color.White), shape = shape)),
-                    colors = ClickableSurfaceDefaults.colors(containerColor = Color(0xFF1B1B26), focusedContainerColor = Color(0xFF1B1B26)),
+                    colors = ClickableSurfaceDefaults.colors(containerColor = Color(color), focusedContainerColor = Color(color)),
                 ) {
-                    Column(Modifier.fillMaxSize().padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                    Box(Modifier.fillMaxSize().padding(22.dp), contentAlignment = Alignment.Center) {
                         coil.compose.AsyncImage(app.tvo.tv.ui.TMDB_IMG + "w154" + logo, name,
-                            Modifier.width(150.dp).height(72.dp).clip(SquircleShape(12.dp)).background(Color(color)).padding(8.dp), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
-                        Spacer(Modifier.height(12.dp))
-                        Text(name, fontSize = 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = TvoColors.Text, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
                     }
                 }
             }
