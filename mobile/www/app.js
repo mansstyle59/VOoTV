@@ -5749,7 +5749,7 @@ var qrcode = function() {
     if (dlMode) $("#info").insertAdjacentHTML("afterend", `<div class="pad"><div class="dl-mode">${I_DL}<span><b>Choisis la source à télécharger</b><small>${dlOpts().wifi ? "En Wi-Fi uniquement" : "Wi-Fi, 4G ou 5G"} · le poids est indiqué sous la qualité (1080p ≈ 2 Go, 4K ≈ 15 Go)</small></span></div></div>`);
     const found = []; let done = 0;
     const test = new Map(); // url -> { ms, ok }
-    const openQ = new Set();
+    const openQ = new Set(); let showOther = false; // par défaut : uniquement les sources en français (VF / VFQ)
     const lang = srcLang;
     const size = (s) => { const m = (s.name + " " + s.title).match(/(\d+(?:[.,]\d+)?)\s?(GB|Go|MB|Mo)\b/i); return m ? m[1].replace(",", ".") + " " + (/g/i.test(m[2]) ? "Go" : "Mo") : ""; };
     // Détail lisible : ligne du titre de l'add-on (nom du fichier, langue, codec…) + codec détecté
@@ -5800,13 +5800,24 @@ var qrcode = function() {
     const draw = (total) => {
       const usable = found.filter((s) => (s.url || s.externalUrl) && !isBad(s));
       const qOk = usable.filter(qpass), qFallback = qpref() !== "all" && !qOk.length && usable.length > 0;
-      const playable = (qFallback ? usable : qOk).sort((a, b) => score(b) - score(a));
-      const torrents = found.length - playable.length;
+      const allPlay = (qFallback ? usable : qOk).sort((a, b) => score(b) - score(a));
+      const isFr = (s) => { const l = lang(s); return l === "VF" || l === "MULTI"; };
+      const hidden = allPlay.filter((s) => !isFr(s));
+      const playable = showOther ? allPlay : allPlay.filter(isFr);
+      const torrents = found.length - allPlay.length;
+      const otherBtn = hidden.length ? `<button class="btn src-other" id="srcOther">${showOther ? "Masquer les autres langues" : `Afficher les autres langues (${hidden.length}) · VOSTFR, VO`}</button>` : "";
+      const bindOther = () => { const ob = $("#srcOther"); if (ob) ob.addEventListener("click", () => { showOther = !showOther; draw(total); }); };
       const tested = playable.filter((s) => s.url && test.has(s.url)).length, toTest = playable.filter((s) => s.url).length;
       $("#status").textContent = total === 0 ? "Aucun add-on de sources installé."
         : done < total ? `Recherche des sources… (${done}/${total} add-ons)`
         : tested < toTest ? `${playable.length} sources · test des liens ${tested}/${toTest}…`
         : `${playable.length} sources testées et classées` + (qpref() !== "all" ? ` · filtre ${QPREFS.find((x) => x[0] === qpref())[1]}${qFallback ? " (aucune source, toutes affichées)" : ""}` : "") + (torrents ? ` · ${torrents} torrent(s) non pris en charge` : "");
+      if (!playable.length && hidden.length && done >= total) {
+        $("#status").textContent = "Aucune source en français pour le moment";
+        $("#list").innerHTML = `<div class="src-soon"><span class="ss-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
+          <h3>Pas encore en français</h3><p>Il n'y a pas encore de version VF ou VFQ. ${hidden.length} source${hidden.length > 1 ? "s" : ""} en VOSTFR ou VO ${hidden.length > 1 ? "existent" : "existe"}.</p>${otherBtn}</div>`;
+        bindOther(); return;
+      }
       if (!playable.length) {
         if (done < total) { $("#list").innerHTML = ""; return; }
         const ep = v && v.season != null;
@@ -5829,6 +5840,7 @@ var qrcode = function() {
           const open = openQ.has(key) || (key === "fr" && !openQ.has("fr-closed")) || (key !== "fr" && !playable.some((x) => lang(x) === "VF" || lang(x) === "MULTI") && key === "vost");
           return `<details class="qgroup lgroup" data-q="${key}" ${open ? "open" : ""}><summary><b>${title}</b><span class="small muted">${l.length} lien${l.length > 1 ? "s" : ""} · ${sub}</span><i class="chev"></i></summary>
             ${byAddon.map(([n, xs]) => addonHead(n, xs.length) + `<div class="list">${xs.map(row).join("")}</div>`).join("")}</details>`; }).join("");
+      if (otherBtn) { $("#list").insertAdjacentHTML("beforeend", `<div class="pad">${otherBtn}</div>`); bindOther(); }
       $("#list").querySelectorAll("details.qgroup").forEach((d) => d.addEventListener("toggle", () => { const q = d.dataset.q;
         if (q === "fr") { d.open ? openQ.delete("fr-closed") : openQ.add("fr-closed"); } else d.open ? openQ.add(q) : openQ.delete(q); }));
       $("#list").querySelectorAll("button.source[data-k]").forEach((b) => {

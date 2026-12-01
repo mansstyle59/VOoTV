@@ -132,6 +132,7 @@ fun StreamsScreen(type: String, metaId: String, videoId: String) {
         return alive * 100_000_000L + langRank(langOf(s)) * 1_000_000L + s.quality * 100_000L - (if (r != null && r.ok) r.ms.coerceAtMost(99_999) else 50_000) }
     var qFilter by remember(videoId) { mutableStateOf<Int?>(null) }
     var showLocked by remember(videoId) { mutableStateOf(false) }
+    var showOther by remember(videoId) { mutableStateOf(false) } // par défaut : uniquement les sources en français (VF / VFQ)
     var reportFor by remember { mutableStateOf<StreamItem?>(null) }
     val badMap by Tvo.store.badSources.collectAsState()
     val qprefV by Tvo.store.qpref.collectAsState()
@@ -139,7 +140,9 @@ fun StreamsScreen(type: String, metaId: String, videoId: String) {
     val qOk = usableAll.filter { Tvo.store.qpass(it.quality) }
     val qFallback = qprefV.v != "all" && qOk.isEmpty() && usableAll.isNotEmpty()
     val sorted = if (qFallback) usableAll else qOk
-    val all = sorted.filter { lockOf(it) == null }
+    val allLang = sorted.filter { lockOf(it) == null }
+    val all = if (showOther) allLang else allLang.filter { val l = langOf(it); l == "VF" || l == "MULTI" }
+    val hiddenLang = allLang.size - all.size
     val locked = sorted.filter { lockOf(it) != null }
     val playable = all.filter { qFilter == null || it.quality == qFilter }
     val torrents = streams.count { !it.playable }
@@ -179,7 +182,10 @@ fun StreamsScreen(type: String, metaId: String, videoId: String) {
                         if (n > 0) item { Chip("${if (q == 0) "Autres" else AddonClient.qualityLabel(q)} ($n)", qFilter == q, { qFilter = q }) } }
                 }
             }
-            if (playable.isEmpty() && (done >= total)) {
+            if (playable.isEmpty() && (done >= total) && hiddenLang > 0) {
+                Text("Pas encore en français : aucune version VF ou VFQ pour le moment.", fontSize = 16.sp, color = TvoColors.Text, modifier = Modifier.width(560.dp).padding(bottom = 10.dp))
+            }
+            if (playable.isEmpty() && (done >= total) && hiddenLang == 0) {
                 Text(
                     if (total == 0) "Ajoute un add-on qui fournit des vidéos dans Réglages > Add-ons (comme dans Nuvio ou Stremio)."
                     else if (locked.isNotEmpty()) "Toutes les sources trouvées sont bloquées 🔒 : elles demandent un service payant ou ne répondent pas. Essaie un autre add-on."
@@ -216,6 +222,9 @@ fun StreamsScreen(type: String, metaId: String, videoId: String) {
                             StreamRow(x, badgeOf(x), langOf(x), false, Modifier, onLongClick = { if (x.url != null) reportFor = x }) { start(x) }
                         }
                     }
+                }
+                if (hiddenLang > 0 || showOther) item(key = "otherlang") {
+                    Chip(if (showOther) "Masquer les autres langues" else "Afficher les autres langues ($hiddenLang) · VOSTFR, VO", showOther, { showOther = !showOther })
                 }
                 if (locked.isNotEmpty()) item(key = "lockhead") {
                     Chip(if (showLocked) "🔒 Masquer les sources bloquées (${locked.size})" else "🔒 Sources bloquées (${locked.size}) · voir pourquoi", showLocked, { showLocked = !showLocked })

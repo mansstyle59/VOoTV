@@ -3417,3 +3417,6 @@ html[data-mode="light"]:root #app:has(.pv2) .pv-brand p { color: rgba(255,255,25
 @media (prefers-reduced-motion: reduce) {
   .poster, .wide, .pcard .pimg, .chip, .icon-btn, .gtile, .ptile, .colcard, .ccard, .ltile, .ktile, .btn { transition: none; }
 }
+
+.src-other { width: 100%; margin-top: 10px; min-height: 46px; background: var(--surface-2); color: var(--text); font-weight: 700; }
+.src-soon .src-other { width: auto; padding: 0 22px; }
