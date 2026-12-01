@@ -2839,7 +2839,7 @@ var qrcode = function() {
   async function tmdbPerson(id) {
     const d = await tget(`/person/${id}`, { append_to_response: "combined_credits" });
     const cc = d.combined_credits || {}; const seen = new Set();
-    const ok = (o) => o.media_type === "movie" || (o.media_type === "tv" && !(o.episode_count < 2) && !/self/i.test(o.character || ""));
+    const ok = (o) => (o.media_type === "movie" && !/archive/i.test(o.character || "")) || (o.media_type === "tv" && !(o.episode_count < 2) && !/self/i.test(o.character || ""));
     const kind = (o) => (o.media_type === "tv" ? "series" : "movie");
     const directed = new Set((cc.crew || []).filter((o) => ok(o) && ["Director", "Writer", "Screenplay", "Creator"].includes(o.job)).map((o) => `tmdb:${kind(o)}:${o.id}`));
     const works = [...(cc.cast || []), ...(cc.crew || [])].filter(ok)
@@ -4867,7 +4867,7 @@ var qrcode = function() {
     app.innerHTML = header("", `<button class="icon-btn" onclick="history.back()" aria-label="Retour">${ICON.back}</button>`) + `
       <div class="person-head pad"><span class="ph big">${p.photo ? `<img src="${esc(p.photo)}" alt="">` : ""}</span>
         <div><h1>${esc(p.name)}</h1><div class="small" style="color:var(--cyan)">${p.works.length} films et séries</div>${p.born ? `<div class="small" style="margin-top:2px">${esc(p.born)}</div>` : ""}</div></div>
-      ${p.bio ? `<p class="pad desc clamp" id="bio" style="margin-top:12px">${esc(p.bio)}</p>` : ""}
+      ${p.bio ? `<p class="pad desc clamp" id="bio" style="margin-top:12px">${esc(p.bio)}</p><button class="pad nv-moretxt" id="bioMore" aria-expanded="false">Lire la suite ▾</button>` : ""}
       ${p.knownFor.length >= 3 ? `<h2 class="section-title section"><span class="st">Connu pour</span></h2><div class="row">${p.knownFor.map(portraitHTML).join("")}</div>` : ""}
       <h2 class="section-title section"><span class="st">${ICON.movie}Filmographie</span></h2>
       <div class="chips" id="fkind">${[["all", `Tout (${p.works.length})`], ["movie", `Films (${p.works.filter((w) => w.type === "movie").length})`], ["series", `Séries (${p.works.filter((w) => w.type === "series").length})`], ...(p.directed.size ? [["dir", `Réalisation (${p.works.filter((w) => p.directed.has(w.id)).length})`]] : [])].map(([k, l]) => `<button class="chip ${k === "all" ? "on" : ""}" data-k="${k}">${l}</button>`).join("")}</div>
@@ -4875,18 +4875,26 @@ var qrcode = function() {
       <div class="grid" id="fgrid"></div>`;
     const st = { k: "all", s: "new" };
     const yr = (w) => Number(String(w.releaseInfo || "").slice(0, 4)) || 0;
+    const POP = new Map(p.works.map((w, i) => [w.id, i])); // ordre de popularité d'origine (TMDB)
+    const withYear = (w) => portraitHTML(w).replace(/<\/button>$/, `${yr(w) ? `<span class="pyear">${yr(w)}</span>` : ""}</button>`);
     const drawF = () => {
       let l = p.works.filter((w) => st.k === "all" || w.type === st.k || (st.k === "dir" && p.directed.has(w.id)));
       if (st.s === "new") l = [...l].sort((a, b) => yr(b) - yr(a));
       if (st.s === "old") l = [...l.filter(yr).sort((a, b) => yr(a) - yr(b)), ...l.filter((w) => !yr(w))];
-      $("#fgrid").innerHTML = l.map(portraitHTML).join("") || `<div class="empty">Rien dans cette catégorie.</div>`;
+      if (st.s === "pop") l = [...l].sort((a, b) => POP.get(a.id) - POP.get(b.id));
+      $("#fgrid").innerHTML = l.map(withYear).join("") || `<div class="empty">Rien dans cette catégorie.</div>`;
       document.querySelectorAll("#fkind .chip").forEach((c) => c.classList.toggle("on", c.dataset.k === st.k));
       document.querySelectorAll("#fsort .chip").forEach((c) => c.classList.toggle("on", c.dataset.s === st.s));
     };
     $("#fkind").addEventListener("click", (e) => { const b = e.target.closest("[data-k]"); if (b) { st.k = b.dataset.k; drawF(); } });
     $("#fsort").addEventListener("click", (e) => { const b = e.target.closest("[data-s]"); if (b) { st.s = b.dataset.s; drawF(); } });
     drawF();
-    const bio = $("#bio"); if (bio) bio.addEventListener("click", () => bio.classList.toggle("clamp"));
+    const bio = $("#bio"), bm = $("#bioMore");
+    if (bio && bm) {
+      requestAnimationFrame(() => { if (bio.scrollHeight <= bio.clientHeight + 2) bm.remove(); }); // bio courte : pas de bouton
+      const tog = () => { const closed = bio.classList.toggle("clamp"); bm.textContent = closed ? "Lire la suite ▾" : "Réduire ▴"; bm.setAttribute("aria-expanded", String(!closed)); };
+      bm.addEventListener("click", tog); bio.addEventListener("click", tog);
+    }
   }
 
   const PROVIDERS = [["8", "Netflix", "#e50914"], ["119", "Prime Video", "#00a8e1"], ["337", "Disney+", "#113ccf"], ["381", "Canal+", "#111111"],
@@ -5532,7 +5540,7 @@ var qrcode = function() {
         <span class="nv-tlogo">${m.logo ? `<img src="${esc(m.logo)}" alt="" onerror="this.outerHTML=this.dataset.fb" data-fb="${esc(`<b>${esc(m.name)}</b>`)}">` : `<b>${esc(m.name)}</b>`}</span>
         <button class="nv-tb" id="libTop" aria-label="Ma liste">${inLib(m.id) ? ICON.check : ICON.plus}</button></div>
       <div class="dt-hero nv-hero">
-        <img src="${esc(heroImg || "")}" alt="">
+        <img src="${esc(heroImg || "")}" alt="" onerror="this.style.display='none'">
         <div class="shade"></div>
         <button class="icon-btn round floating-back" onclick="history.back()" aria-label="Retour">${ICON.back}</button>
         <div class="nv-hinfo">${logoImg("nv-logo")}
@@ -5588,7 +5596,7 @@ var qrcode = function() {
       box.querySelectorAll("[data-s]").forEach((b) => b.addEventListener("click", () => { season = Number(b.dataset.s); drawEps(); }));
       box.querySelectorAll("[data-v]").forEach((b) => b.addEventListener("click", () => go(`#/sources/${enc(m.type)}/${enc(m.id)}/${enc(b.dataset.v)}`)));
       box.querySelectorAll("[data-dlep]").forEach((b) => b.addEventListener("click", (e) => { e.stopPropagation(); e.preventDefault(); dlChoose(m, b.dataset.dlep); }));
-      const on = box.querySelector(".snum .on"); if (on) on.scrollIntoView({ inline: "center", block: "nearest" });
+      const sn = box.querySelector(".snum"), on = box.querySelector(".snum .on"); if (sn && on) sn.scrollLeft = on.offsetLeft - (sn.clientWidth - on.offsetWidth) / 2; // seulement la rangée de saisons, jamais la page
     };
     drawEps();
     const dlb = $("#dlBtn"); if (dlb) dlb.addEventListener("click", () => dlChoose(m, resumeTarget(m).vid));
@@ -7313,9 +7321,23 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
     if (NAV.stack.length > 40) NAV.stack = NAV.stack.slice(-40);
     return k;
   }
+  // Position de défilement par page : au retour (ou quand la page se recharge sur place) on retrouve sa place, comme une appli native
+  const SCROLLS = new Map(); let RESTORE_Y = 0;
+  function restoreScroll(y) {
+    let n = 0, stop = false; const cancel = () => { stop = true; };
+    window.addEventListener("touchstart", cancel, { once: true, passive: true }); window.addEventListener("wheel", cancel, { once: true, passive: true });
+    const t = setInterval(() => { // la page se remplit au fur et à mesure (réseau) : on attend qu'elle soit assez haute
+      const max = document.documentElement.scrollHeight - innerHeight;
+      if (stop || n++ > 30) { clearInterval(t); return; }
+      if (max >= y - 2) { window.scrollTo(0, y); clearInterval(t); }
+    }, 60);
+  }
   function route() {
     const hash = location.hash || "#/home";
-    const kind = navKind(hash); NAV.last = hash;
+    if (NAV.last) { SCROLLS.set(NAV.last, window.scrollY); if (SCROLLS.size > 60) SCROLLS.delete(SCROLLS.keys().next().value); }
+    const kind = navKind(hash);
+    RESTORE_Y = kind === "back" || (kind === null && NAV.last === hash) ? SCROLLS.get(hash) || 0 : 0;
+    NAV.last = hash;
     const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
     // Onglets : changement instantané (comme les applis iPhone). Glissement seulement pour ouvrir / quitter une fiche.
     if (kind && (kind === "fwd" || kind === "back") && LS.get("page_anim", false) && !calm && document.startViewTransition && $("#player").hidden && !document.getElementById("splash")) {
@@ -7342,6 +7364,7 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
 
     const [page, a, b, c] = parts;
     window.scrollTo(0, 0);
+    if (RESTORE_Y > 60) { const y = RESTORE_Y; RESTORE_Y = 0; restoreScroll(y); } else RESTORE_Y = 0;
     // Transition douce entre les pages : simple fondu court (pas de flash, pas de glissement)
     app.classList.remove("pg-in"); // plus de fondu : la nouvelle page s'affiche directement, sans clignotement
     if (page === "legal") return screenLegal(a);

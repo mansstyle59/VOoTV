@@ -3345,3 +3345,8 @@ html, body { overscroll-behavior-y: none; }
 /* Menu d'actions : le glissement vers le bas est géré en JS, le navigateur ne doit pas défiler à la place */
 .nvm { touch-action: none; }
 .nvm-btn:active { background: rgba(255,255,255,.07); }
+
+/* Page acteur : année sous chaque titre, bio dépliable */
+.pcard .pyear { display: block; padding: 1px 3px 0; font-size: 12px; color: var(--muted); }
+#bioMore { display: block; margin: 4px 0 0; padding: 6px var(--pad) 6px; min-height: 32px; }
+#fkind, #fsort { overscroll-behavior-x: contain; }

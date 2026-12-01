@@ -603,6 +603,7 @@ object Tmdb {
         fun conv(o: JsonObject): Pair<MetaPreview, Double>? {
             val t = when (o.s("media_type")) { "tv" -> "series"; "movie" -> "movie"; else -> null } ?: return null
             if (t == "series" && (o.s("character")?.contains("Self", true) == true || o.i("episode_count")?.let { it < 2 } == true)) return null
+            if (t == "movie" && o.s("character")?.contains("archive", true) == true) return null // images d'archives
             return preview(o, t)?.let { it to (o.s("popularity")?.toDoubleOrNull() ?: 0.0) }
         }
         val directed = crew.filter { it.s("job") in setOf("Director", "Writer", "Screenplay", "Creator") }.mapNotNull { conv(it)?.first?.id }.toSet()
