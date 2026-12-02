@@ -2588,6 +2588,8 @@ var qrcode = function() {
   // ---------- Add-ons partagés par l'administrateur (Denis) avec les comptes de la famille qu'il autorise
   let SHARED = LS.get("shared_addons", { addons: [], tmdbKey: null });
   const shareUrls = () => LS.get("share_urls", []);
+  /** Si rien n'est encore partagé, partage d'office tous les add-ons à lien (les seuls partageables) : donner l'accès à un compte suffit. */
+  const autoShare = () => { if (shareUrls().length) return; const l = S.addons.filter((x) => /^https?:/.test(x.url)).map((x) => x.url); if (l.length) LS.set("share_urls", l); };
   /** Administrateur : publie la liste des add-ons qu'il partage (et sa clé TMDB). */
   async function publishShared() {
     try {
@@ -3732,7 +3734,7 @@ var qrcode = function() {
       $("#nfGo").addEventListener("click", async () => {
         const u = $("#nfU").value.trim().toLowerCase(), pass = $("#nfP").value, em = $("#nfE").value.trim();
         try { await rpc("tvo_admin_create", { p_token: acct().token, p_user: u, p_pass: pass, p_days: days, p_share: share, p_email: em || null });
-          if (share) publishShared();
+          if (share) { autoShare(); publishShared(); }
           try { await navigator.clipboard.writeText(`Identifiant : ${u}\nMot de passe : ${pass}`); } catch { /* */ }
           closeSheet(); toast(`Compte « ${u} » créé ✓ · identifiant et mot de passe copiés`, 4500); f = "active"; load();
         } catch (err) { toast(err.message, 4000); }
@@ -3765,11 +3767,11 @@ var qrcode = function() {
           toast(`Mot de passe changé pour ${u} (copié) ✓`, 4000); } catch (err) { toast(err.message, 4000); } return; }
       const sh = e.target.closest("[data-shareacc]");
       if (sh) { const [u, on] = sh.dataset.shareacc.split("|");
-        try { await rpc("tvo_admin_share", { p_token: acct().token, p_user: u, p_on: on === "1" }); if (on === "1") publishShared();
+        try { await rpc("tvo_admin_share", { p_token: acct().token, p_user: u, p_on: on === "1" }); if (on === "1") { autoShare(); await publishShared(); }
           toast(on === "1" ? `${u} a maintenant accès à tes add-ons ✓` : `Accès aux add-ons retiré pour ${u}`);
           const keep = [...$("#acL").querySelectorAll("details[open] .acc-av")].map((x) => x.closest("details").querySelector("b").firstChild.textContent);
           await load(); $("#acL").querySelectorAll("details").forEach((d2) => { if (keep.includes(d2.querySelector("b").firstChild.textContent)) d2.open = true; });
-          if (!shareUrls().length) toast("Pense à choisir les add-ons à partager : Réglages › Add-ons › « Famille »", 5000);
+          if (!shareUrls().length) toast("Aucun add-on à lien à partager : ajoute-en dans Réglages › Add-ons", 5000);
         } catch (err) { toast(err.message, 4000); } return; }
       const a = e.target.closest("[data-act]"), d = e.target.closest("[data-del]");
       try {
