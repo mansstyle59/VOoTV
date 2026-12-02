@@ -6805,6 +6805,50 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
     if (r && r.ended && m.type === "series") playNext(ctx);
     else if (typeof route === "function") route();
   }
+  /** Lien web uniquement : vérifie si un lecteur intégré (réemballage MKV dans le navigateur) pourrait lire cette source.
+   *  Lit seulement les 256 premiers Ko : droit de téléchargement (CORS), lecture par morceaux, codecs. Ne change rien d'autre. */
+  async function webDiag(s, el) {
+    const box = document.createElement("div"); box.className = "err";
+    box.innerHTML = `<div class="card"><b style="font-size:20px">Test de compatibilité</b><div class="muted small" id="dgOut">Test en cours…</div>
+      <button class="btn primary" id="dgCopy">Copier le résultat</button><button class="btn" id="dgClose">Fermer</button></div>`;
+    el.appendChild(box);
+    const out = box.querySelector("#dgOut"), L = [];
+    const put = (ok, t) => { L.push((ok === null ? "• " : ok ? "✓ " : "✗ ") + t); out.innerHTML = L.map(esc).join("<br>"); };
+    box.querySelector("#dgClose").addEventListener("click", () => box.remove());
+    box.querySelector("#dgCopy").addEventListener("click", async () => { try { await navigator.clipboard.writeText(L.join("\n")); toast("Résultat copié ✓"); } catch { toast("Copie impossible"); } });
+    put(null, "Navigateur : " + BROWSER + (isIOS ? " (iPhone/iPad)" : ""));
+    const MS = window.ManagedMediaSource || window.MediaSource;
+    put(!!MS, "Lecture par morceaux (MediaSource) : " + (window.ManagedMediaSource ? "oui (Managed)" : window.MediaSource ? "oui" : "non"));
+    const sup = (c) => { try { return !!MS && MS.isTypeSupported(c); } catch { return false; } };
+    put(sup('video/mp4; codecs="avc1.640028"'), "Image H.264");
+    put(sup('video/mp4; codecs="hvc1.1.6.L120.90"'), "Image HEVC");
+    put(sup('audio/mp4; codecs="mp4a.40.2"'), "Son AAC");
+    put(sup('audio/mp4; codecs="ac-3"'), "Son Dolby AC3");
+    put(sup('audio/mp4; codecs="ec-3"'), "Son Dolby E-AC3 / Atmos");
+    let r;
+    try { r = await fetch(s.url, { headers: { Range: "bytes=0-262143" }, mode: "cors", redirect: "follow" }); }
+    catch (e) { put(false, "Téléchargement direct refusé (CORS) : le lecteur intégré ne pourra pas lire cette source"); return; }
+    let host = ""; try { host = new URL(r.url).host; } catch { /* */ }
+    put(r.ok, `Téléchargement direct autorisé (${r.status}) · serveur ${host}`);
+    put(r.status === 206, r.status === 206 ? "Lecture par morceaux acceptée (avance rapide possible)" : "Le serveur renvoie tout le fichier d'un coup (avance rapide difficile)");
+    const len = (r.headers.get("content-range") || "").split("/")[1] || r.headers.get("content-length");
+    if (len) put(null, "Taille : " + (Number(len) / 1e9).toFixed(2) + " Go");
+    let b;
+    try { const rd = r.body.getReader(), parts = []; let n = 0;
+      while (n < 262144) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; }
+      try { rd.cancel(); } catch { /* */ }
+      b = new Uint8Array(n); let o = 0; parts.forEach((p) => { b.set(p.subarray(0, Math.min(p.length, n - o)), o); o += p.length; });
+    } catch { put(false, "Lecture du début du fichier impossible"); return; }
+    const mkv = b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3;
+    const mp4 = String.fromCharCode(...b.subarray(4, 8)) === "ftyp";
+    put(null, "Emballage : " + (mkv ? "MKV" : mp4 ? "MP4" : "autre"));
+    const txt = new TextDecoder("latin1").decode(b);
+    const codecs = ["V_MPEG4/ISO/AVC", "V_MPEGH/ISO/HEVC", "V_AV1", "A_AAC", "A_AC3", "A_EAC3", "A_DTS", "A_TRUEHD", "A_OPUS", "S_TEXT/UTF8", "S_TEXT/ASS", "S_HDMV/PGS"].filter((c) => txt.includes(c));
+    if (mkv) put(codecs.length > 0, "Pistes trouvées : " + (codecs.join(", ") || "aucune dans le début du fichier"));
+    const audioOk = codecs.some((c) => (c === "A_AAC" && sup('audio/mp4; codecs="mp4a.40.2"')) || (c === "A_AC3" && sup('audio/mp4; codecs="ac-3"')) || (c === "A_EAC3" && sup('audio/mp4; codecs="ec-3"')));
+    const videoOk = codecs.some((c) => (c === "V_MPEG4/ISO/AVC" && sup('video/mp4; codecs="avc1.640028"')) || (c === "V_MPEGH/ISO/HEVC" && sup('video/mp4; codecs="hvc1.1.6.L120.90"')));
+    if (mkv) put(videoOk && audioOk, videoOk && audioOk ? "VERDICT : un lecteur intégré pourrait lire cette source ici" : "VERDICT : pas lisible ici même avec un lecteur intégré (" + (!videoOk ? "image" : "son") + " non pris en charge)");
+  }
   function openPlayer(ctx) {
     if (EXO() && ctx.m.type !== "tv" && !ctx.forceNative) { const el = $("#player"); if (el) el._save = null; return openExo(ctx); }
     const { m, s, v } = ctx;
@@ -7085,11 +7129,12 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
       const nx = nextSource(s);
       el.insertAdjacentHTML("beforeend", `<div class="err"><div class="card"><b style="font-size:20px">${esc(why)}</b>
         <div class="muted">${isIOS ? "L'iPhone ne lit que certains formats. Choisis une autre source (MP4), ou ouvre celle-ci dans VLC / Infuse." : WEB_ONLY() ? "Ce navigateur ne lit pas toujours tous les formats (MKV, Dolby, DTS…). Essaie une source en MP4, ou ouvre celle-ci dans VLC. L'appli TVO les lit tous." : "Cette source ne répond pas ou n'est pas lisible ici."} ${nx ? "La suivante dans la liste est prête." : ""}</div>
-        ${nx ? `<button class="btn primary" id="eNext">Essayer la source suivante</button>` : ""}<button class="btn" id="eVlc">Ouvrir dans VLC</button>${isIOS ? `<button class="btn" id="eInfuse">Ouvrir dans Infuse</button>` : ""}<button class="btn" id="eBack">Retour aux sources</button></div></div>`);
+        ${nx ? `<button class="btn primary" id="eNext">Essayer la source suivante</button>` : ""}${WEB_ONLY() ? `<button class="btn" id="eDiag">Tester la compatibilité (lien web)</button>` : ""}<button class="btn" id="eVlc">Ouvrir dans VLC</button>${isIOS ? `<button class="btn" id="eInfuse">Ouvrir dans Infuse</button>` : ""}<button class="btn" id="eBack">Retour aux sources</button></div></div>`);
       if (nx) $("#eNext").addEventListener("click", () => { closePlayer(); playStream(m, nx, ctx.videoId); });
       $("#eVlc").addEventListener("click", () => { location.href = isIOS ? "vlc-x-callback://x-callback-url/stream?url=" + enc(s.url) : "vlc://" + s.url; });
       const inf = $("#eInfuse"); if (inf) inf.addEventListener("click", () => { location.href = "infuse://x-callback-url/play?url=" + enc(s.url); });
       $("#eBack").addEventListener("click", closePlayer);
+      const dg = $("#eDiag"); if (dg) dg.addEventListener("click", () => webDiag(s, el));
     };
     video.addEventListener("error", () => fail("Lecture impossible"));
     // iPhone : le lecteur intégré ne lit pas les MKV / AVI. On le dit tout de suite au lieu de charger dans le vide.
