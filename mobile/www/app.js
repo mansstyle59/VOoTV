@@ -2312,6 +2312,21 @@ var qrcode = function() {
   const enc = encodeURIComponent;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  // Lien web uniquement : l'adresse affichée reste celle du site (pas de #/title/… visible ni modifiable à la main).
+  // La page en cours est gardée en mémoire et dans l'historique du navigateur (retour arrière intact). Applis : inchangé.
+  const MASK_URL = !(window.Capacitor && Capacitor.getPlatform && Capacitor.getPlatform() !== "web");
+  let VHASH = (MASK_URL && history.state && history.state.tvoH) || "";
+  const curHash = () => (MASK_URL ? VHASH : location.hash);
+  /** Change de page (même chose que location.hash = …, mais la page est connue tout de suite sur le lien web). */
+  const setHash = (h) => { if (MASK_URL) VHASH = h; location.hash = h; };
+  /** Prend la page demandée dans l'adresse, puis efface l'adresse (même entrée d'historique). */
+  function maskUrl() {
+    if (!MASK_URL) return;
+    const h = location.hash;
+    if (h && h.startsWith("#/")) VHASH = h;
+    else if (h) return; // autre chose qu'une page TVO : on n'y touche pas
+    try { history.replaceState({ ...(history.state || {}), tvoH: VHASH }, "", location.pathname + location.search); } catch { /* */ }
+  }
   const isNative = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
   const VERSION = window.TVO_VERSION || { code: 0, name: "dev", repo: "mansstyle59/VOoTV" };
   // Vrai site web dans Safari (ni appli installée, ni écran d'accueil) : la barre d'adresse occupe déjà le bas
@@ -2609,7 +2624,7 @@ var qrcode = function() {
       const next = { addons: Array.isArray(r.addons) ? r.addons.filter((a) => a && a.url && a.manifest) : [], tmdbKey: r.tmdbKey || null };
       if (JSON.stringify(next) === JSON.stringify(SHARED)) return;
       SHARED = next; LS.set("shared_addons", SHARED); cache.clear();
-      if ($("#player").hidden && !/^#\/(sources|title)/.test(location.hash)) route();
+      if ($("#player").hidden && !/^#\/(sources|title)/.test(curHash())) route();
     } catch { /* hors ligne */ }
   }
   const saveLib = () => { if (S.profile) { LS.set("lib." + S.profile.id, S.lib); changed(); } };
@@ -3496,7 +3511,7 @@ var qrcode = function() {
       clearInterval(tvPoll);
       let st = "active"; try { const r = await rpc("tvo_device_status", { p_id: syncId() }); st = (r && r.status) || st; } catch {}
       LS.set("acct", { user: "Télé", device: true, role: "user", status: st, checked: Date.now() });
-      await syncNow(); toast("Télé connectée ✓"); location.hash = "#/home"; route();
+      await syncNow(); toast("Télé connectée ✓"); setHash("#/home"); route();
     };
     const start = async () => {
       clearInterval(tvPoll);
@@ -3585,7 +3600,7 @@ var qrcode = function() {
       if (!(await pairClaim(code))) { toast("Code incorrect ou expiré : demande un nouveau code", 4000); return false; }
       let st = "active"; try { const r = await rpc("tvo_device_status", { p_id: syncId() }); st = (r && r.status) || st; } catch {}
       LS.set("acct", { user: "Compte famille", device: true, role: "user", status: st, checked: Date.now() });
-      toast("Connecté au compte ✓ Choisis ton profil"); location.hash = "#/profiles"; route(); return true;
+      toast("Connecté au compte ✓ Choisis ton profil"); setHash("#/profiles"); route(); return true;
     } catch (e) { toast(String(e.message || "Pas de connexion"), 4000); return false; }
   }
   function screenAuth() {
@@ -3642,7 +3657,7 @@ var qrcode = function() {
       if (mode === "up") { if (pw !== $("#auPass2").value) return ($("#auMsg").textContent = "Les mots de passe ne correspondent pas");
         if (!$("#auAccept").checked) return ($("#auMsg").textContent = "Accepte les conditions pour créer ton compte"); }
       b.disabled = true; b.textContent = "Patiente…";
-      try { if (mode === "up") await acctRegister(u, pw, $("#auMail").value.trim()); else await acctLogin(u, pw); LS.set("cgu", Date.now()); location.hash = "#/profiles"; route(); }
+      try { if (mode === "up") await acctRegister(u, pw, $("#auMail").value.trim()); else await acctLogin(u, pw); LS.set("cgu", Date.now()); setHash("#/profiles"); route(); }
       catch (e) { $("#auMsg").textContent = String(e.message || "").replace(/^HTTP \d+$/, "Pas de connexion internet"); b.disabled = false; b.textContent = mode === "up" ? "Créer mon compte" : "Se connecter"; }
     });
   }
@@ -3653,7 +3668,7 @@ var qrcode = function() {
       <b style="font-size:20px">${esc(t)}</b><p class="small muted" style="margin:0">${esc(d)}</p><p class="small" style="margin:0;color:var(--cyan)">Compte « ${esc(a.user || "")} »</p>
       <button class="btn primary block" id="blkRetry">Vérifier à nouveau</button><button class="btn block" id="blkOut">Changer de compte</button></div>
       <div class="legal-links"><a href="#/legal/help">Aide</a><a href="#/legal/terms">Conditions</a><a href="#/legal/privacy">Confidentialité</a></div></div>`;
-    $("#blkRetry").addEventListener("click", async () => { await acctRefresh(); if (acctOk()) { toast("Compte validé ✓"); location.hash = "#/profiles"; } route(); });
+    $("#blkRetry").addEventListener("click", async () => { await acctRefresh(); if (acctOk()) { toast("Compte validé ✓"); setHash("#/profiles"); } route(); });
     $("#blkOut").addEventListener("click", () => { acctLogout(); route(); });
   }
 
@@ -3961,7 +3976,7 @@ var qrcode = function() {
       try { email = (await (await fetch(`${AUTH_BASE}/user`, { headers: { apikey: SB.key, Authorization: "Bearer " + q.get("access_token") } })).json()).email || ""; } catch {}
       LS.set("auth", { access: q.get("access_token"), refresh: q.get("refresh_token"), exp: Date.now() + Number(q.get("expires_in") || 3600) * 1000, email });
       try { await linkAccount(); toast("Connecté ✓ Tes appareils sont synchronisés."); } catch { toast("Connecté, synchro à réessayer."); }
-      if (location.hash.startsWith("#/settings")) route();
+      if (curHash().startsWith("#/settings")) route();
     } else if (u.pathname === "/login" && q.get("code")) {
       const k = q.get("k");
       if (!/^[0-9a-f]{64}$/.test(k || "")) { toast("QR code non reconnu."); return; }
@@ -4065,7 +4080,7 @@ var qrcode = function() {
     const t = $("#toast"); t.textContent = msg; t.hidden = false;
     clearTimeout(toast._t); toast._t = setTimeout(() => (t.hidden = true), ms);
   }
-  const go = (hash) => { location.hash = hash; };
+  const go = (hash) => setHash(hash);
   const AVATAR_ICONS = ["", "🦊", "🐼", "🐯", "🦁", "🐸", "🐙", "🦄", "🐶", "🐱", "🚀", "⭐", "🎮", "⚽", "🎧", "🍿"];
   const avatar = (p, cls = "") => `<div class="avatar ${cls} ${p.icon ? "emoji" : ""}" style="background:linear-gradient(135deg, ${p.color}, ${p.color}99)">${p.icon ? esc(p.icon) : esc((p.name || "?").slice(0, 1).toUpperCase())}</div>`;
   async function pinHash(pin) {
@@ -4189,7 +4204,7 @@ var qrcode = function() {
     tabs.innerHTML = `<span class="tlogo" data-tab="home">${LOGO_SVG}</span>` + items.map(([k, l, i, desk]) => `<button class="tab ${desk === 2 ? "mob-only" : desk ? "desk-only" : ""} ${k === active || (k === "search" && active === "discover") ? "active" : ""}" data-tab="${k}"><span class="ico">${i}</span><span>${l}</span></button>`).join("")
       + (S.profile ? `<span class="tright"><button class="icon-btn" data-tab="search" aria-label="Rechercher">${ICON.search}</button><button class="tav" data-tab="profiles" aria-label="Changer de profil">${avatar(S.profile, "sm")}</button></span>` : "");
     tabs.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => {
-      if (location.hash === "#/" + b.dataset.tab) window.scrollTo({ top: 0, behavior: "smooth" }); else go("#/" + b.dataset.tab);
+      if (curHash() === "#/" + b.dataset.tab) window.scrollTo({ top: 0, behavior: "smooth" }); else go("#/" + b.dataset.tab);
     }));
   }
 
@@ -4462,7 +4477,7 @@ var qrcode = function() {
     setTabs(type === "movie" ? "movies" : type === "series" ? "series" : "home");
     const p = S.profile;
     // Récupère la position exacte venant de la télé / des autres appareils (au plus toutes les 20 s)
-    if (!type && Date.now() - (window.__homePull || 0) > 20000) { window.__homePull = Date.now(); syncNow().then((ch) => { if (ch && $("#player").hidden && /^#\/(home)?$/.test(location.hash || "#/")) route(); }); }
+    if (!type && Date.now() - (window.__homePull || 0) > 20000) { window.__homePull = Date.now(); syncNow().then((ch) => { if (ch && $("#player").hidden && /^#\/(home)?$/.test(curHash() || "#/")) route(); }); }
     app.innerHTML = (type ? topBar(typeLabel(type)) : `<header class="header homebar">
         <button data-go="#/profiles" aria-label="Changer de profil">${avatar(p, "sm")}</button>
         <span class="brandmark" aria-hidden="true"></span>
@@ -5099,7 +5114,7 @@ var qrcode = function() {
     const car = $("#car"), bg = $("#carBg"), info = $("#carInfo"), dots = $("#carDots");
     const slides = [...car.children];
     let cur = -1, user = 0, first = true; const born = Date.now();
-    const posKey = location.hash || "#/home";
+    const posKey = curHash() || "#/home";
     const show = (i) => {
       if (i === cur || !items[i]) return; cur = i; const m = items[i]; CAR_POS[posKey] = i;
       // Pendant la mise en place de la page (0,8 s), aucun fondu : sinon le fond « tremble » à l'ouverture
@@ -5404,7 +5419,7 @@ var qrcode = function() {
         e.stopPropagation(); const x = S.lib.find((y) => y.id === b.dataset.del); if (!x) return;
         const idx = S.lib.indexOf(x);
         toggleLib(x); if (!S.lib.length) edit = false; draw();
-        undoSnack(`« ${x.name} » retiré`, () => { if (inLib(x.id)) return; toggleLib(x); const k = S.lib.findIndex((y) => y.id === x.id); if (k > -1 && idx > -1) { const [it] = S.lib.splice(k, 1); it.addedAt = x.addedAt; S.lib.splice(Math.min(idx, S.lib.length), 0, it); saveLib(); } if (location.hash === "#/list") draw(); });
+        undoSnack(`« ${x.name} » retiré`, () => { if (inLib(x.id)) return; toggleLib(x); const k = S.lib.findIndex((y) => y.id === x.id); if (k > -1 && idx > -1) { const [it] = S.lib.splice(k, 1); it.addedAt = x.addedAt; S.lib.splice(Math.min(idx, S.lib.length), 0, it); saveLib(); } if (curHash() === "#/list") draw(); });
       }));
       if (edit) app.querySelectorAll(".lgrid .pcard").forEach((c) => c.addEventListener("click", (e) => { e.preventDefault(); e.stopImmediatePropagation(); }, true));
       app.querySelectorAll("[data-resume]").forEach((b) => b.addEventListener("click", () => {
@@ -7412,9 +7427,9 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
       const open = document.querySelector(".tr-sheet, .as-sheet, .pin-sheet");
       if (open) return open.remove();
       if (!$("#player").hidden) { const pl = $("#player"); if (!pl.classList.contains("idle")) { pl.classList.add("idle"); return; } return closePlayer(); } // 1er appui : cacher les boutons, 2e : quitter
-      const h = location.hash || "#/home";
+      const h = curHash() || "#/home";
       if (h === "#/home" || h === "#/" || h === "" || !acctOk()) return CapApp.exitApp();
-      history.length > 1 ? history.back() : (location.hash = "#/home");
+      history.length > 1 ? history.back() : setHash("#/home");
     });
   } catch { /* navigateur */ }
 
@@ -7449,7 +7464,7 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
     }, 60);
   }
   function route() {
-    const hash = location.hash || "#/home";
+    const hash = curHash() || "#/home";
     if (NAV.last) { SCROLLS.set(NAV.last, window.scrollY); if (SCROLLS.size > 60) SCROLLS.delete(SCROLLS.keys().next().value); }
     const kind = navKind(hash);
     RESTORE_Y = kind === "back" || (kind === null && NAV.last === hash) ? SCROLLS.get(hash) || 0 : 0;
@@ -7474,7 +7489,7 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
   function routeInner(vt) {
     if (!$("#player").hidden) closePlayer();
     applyAccent(accentFor(S.profile));
-    const parts = location.hash.replace(/^#\/?/, "").split("/").map(decodeURIComponent);
+    const parts = curHash().replace(/^#\/?/, "").split("/").map(decodeURIComponent);
     const isHome = (parts[0] || "home") === "home";
     app.classList.toggle("is-home", isHome);
 
@@ -7487,9 +7502,9 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
     // Lien du QR code famille : connexion directe avec le code (si l'appareil n'est pas déjà connecté)
     if (page === "join") {
       const c = String(a || "").replace(/\D/g, "");
-      if (acctOk()) { toast("Cet appareil est déjà connecté à un compte"); location.hash = "#/profiles"; return; }
+      if (acctOk()) { toast("Cet appareil est déjà connecté à un compte"); setHash("#/profiles"); return; }
       if (c.length === 6) pendingJoin = c;
-      history.replaceState(null, "", "#/");
+      if (MASK_URL) { VHASH = "#/"; history.replaceState({ tvoH: "#/" }, "", location.pathname + location.search); } else history.replaceState(null, "", "#/");
       return screenAuth();
     }
     if (!acct() || !(acct().token || acct().device)) return screenAuth();
@@ -7530,26 +7545,29 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
   const cur = LS.get("current", null);
   const curP = S.profiles.find((p) => p.id === cur);
   if (curP) selectProfile(curP); // téléphone : reprend le dernier profil utilisé (la télé, elle, redemande toujours)
-  window.addEventListener("hashchange", route);
+  maskUrl();
+  window.addEventListener("hashchange", () => { maskUrl(); route(); });
+  // Retour / avance du navigateur : l'adresse ne change pas, la page vient de l'historique
+  if (MASK_URL) window.addEventListener("popstate", (e) => { if (e.state && e.state.tvoH && !location.hash) { VHASH = e.state.tvoH; route(); } });
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) { const el = $("#player"); if (el._save && !el.hidden) el._save(); syncNow(); }
     else syncNow().then((ch) => { if (ch && $("#player").hidden) route(); });
   });
-  if (!location.hash || location.hash === "#/home") location.hash = S.profile ? "#/home" : "#/profiles";
+  if (!curHash() || curHash() === "#/home") setHash(S.profile ? "#/home" : "#/profiles");
   route();
   const wasOn = proxyOk;
   checkProxy().then((ok) => { if (ok !== wasOn && $("#player").hidden) { cache.clear(); route(); } });
   syncNow().then((ch) => { if (ch && $("#player").hidden) route(); }).finally(() => refreshAddons());
   setInterval(() => document.hidden || syncNow(), 120000);
-  acctRefresh().then(() => { if (!acctOk() && !location.hash.startsWith("#/legal")) route(); });
-  setInterval(() => { if (!document.hidden) acctRefresh().then(() => { if (!acctOk() && !location.hash.startsWith("#/legal")) route(); }); }, 30 * 60000);
+  acctRefresh().then(() => { if (!acctOk() && !curHash().startsWith("#/legal")) route(); });
+  setInterval(() => { if (!document.hidden) acctRefresh().then(() => { if (!acctOk() && !curHash().startsWith("#/legal")) route(); }); }, 30 * 60000);
   // Retour dans l'appli après plus d'une heure : on vide les catalogues et on recharge la page de catalogue ouverte (dernières nouveautés)
   let leftAt = 0;
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) { leftAt = Date.now(); return; }
     if (!leftAt || Date.now() - leftAt < 3600000) return;
     leftAt = 0; cache.clear(); metaCache.clear(); refreshRemote();
-    const h = (location.hash.replace(/^#\/?/, "").split("/")[0] || "home");
+    const h = (curHash().replace(/^#\/?/, "").split("/")[0] || "home");
     const pl = $("#player"); if (pl && !pl.hidden) return;
     if (["home", "movies", "series", "kids", "discover", "films", "series"].includes(h)) route();
   });
@@ -7606,7 +7624,7 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
     const now = Date.now();
     if ((hiddenAt && now - hiddenAt > 36e5) || dayOf(now) !== dayOf(freshAt)) {
       freshAt = now; cache.clear(); metaCache.clear();
-      if ($("#player").hidden && ["", "#", "#/", "#/home", "#/movies", "#/series", "#/kids", "#/discover"].includes(location.hash)) route();
+      if ($("#player").hidden && ["", "#", "#/", "#/home", "#/movies", "#/series", "#/kids", "#/discover"].includes(curHash())) route();
     }
   });
   document.addEventListener("visibilitychange", () => { if (!document.hidden) checkUpdate().then(async (r) => { if (!r) return; if ($("#player").hidden && await autoUpdate(true)) applyUpdate(); else showUpdateBanner(r); }); });
