@@ -2595,9 +2595,12 @@ var qrcode = function() {
     try {
       if (!isAccountAdmin()) return;
       const urls = shareUrls();
-      const list = S.addons.filter((a) => urls.includes(a.url)).map((a) => ({ url: a.url, manifest: a.manifest }));
+      let list = S.addons.filter((a) => urls.includes(a.url) && a.manifest).map((a) => ({ url: a.url, manifest: a.manifest }));
+      // Rien de coché (ou liste qui ne correspond plus à cet appareil) : on partage tous les add-ons à lien
+      if (!list.length) list = S.addons.filter((a) => /^https?:/.test(a.url) && a.manifest).map((a) => ({ url: a.url, manifest: a.manifest }));
       await rpc("tvo_admin_set_shared", { p_token: acct().token, p_addons: list, p_tmdb: LS.get("share_tmdb", true) ? LS.get("tmdb_key", null) : null });
-    } catch { /* hors ligne : réessayé au prochain changement */ }
+      if (!list.length) toast("Aucun add-on à lien sur cet appareil : rien à partager", 5000);
+    } catch (err) { if (navigator.onLine) toast("Partage des add-ons impossible : " + (err && err.message || "erreur"), 6000); }
   }
   /** Compte de la famille : récupère les add-ons que l'administrateur lui partage (téléphone ; la TV fait pareil). */
   async function fetchShared() {
