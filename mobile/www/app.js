@@ -6822,6 +6822,7 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
   }
   /** Lien web uniquement : vérifie si un lecteur intégré (réemballage MKV dans le navigateur) pourrait lire cette source.
    *  Lit seulement les 256 premiers Ko : droit de téléchargement (CORS), lecture par morceaux, codecs. Ne change rien d'autre. */
+  const WEB_RELAY = "https://tvo-relais.tvo-relais-dn.workers.dev";
   async function webDiag(s, el) {
     const box = document.createElement("div"); box.className = "err";
     box.innerHTML = `<div class="card"><b style="font-size:20px">Test de compatibilité</b><div class="muted small" id="dgOut">Test en cours…</div>
@@ -6842,7 +6843,12 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
     put(sup('audio/mp4; codecs="ec-3"'), "Son Dolby E-AC3 / Atmos");
     let r;
     try { r = await fetch(s.url, { headers: { Range: "bytes=0-262143" }, mode: "cors", redirect: "follow" }); }
-    catch (e) { put(false, "Téléchargement direct refusé (CORS) : le lecteur intégré ne pourra pas lire cette source"); return; }
+    catch (e) {
+      put(false, "Téléchargement direct refusé (CORS) : essai par le relais TVO…");
+      try { r = await fetch(WEB_RELAY + "/?u=" + encodeURIComponent(s.url), { headers: { Range: "bytes=0-262143" }, mode: "cors" }); put(r.ok, "Relais TVO : " + (r.ok ? "répond" : "erreur " + r.status)); }
+      catch { put(false, "Relais TVO injoignable"); return; }
+      if (!r.ok) return;
+    }
     let host = ""; try { host = new URL(r.url).host; } catch { /* */ }
     put(r.ok, `Téléchargement direct autorisé (${r.status}) · serveur ${host}`);
     put(r.status === 206, r.status === 206 ? "Lecture par morceaux acceptée (avance rapide possible)" : "Le serveur renvoie tout le fichier d'un coup (avance rapide difficile)");
