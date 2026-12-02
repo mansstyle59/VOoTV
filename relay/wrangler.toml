@@ -2,3 +2,4 @@ name = "tvo-relais"
 main = "worker.js"
 compatibility_date = "2026-11-01"
 workers_dev = true
+account_id = "6d8d28e1f86567b36ab8325bc66aba34"
