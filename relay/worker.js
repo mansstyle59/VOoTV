@@ -1,5 +1,6 @@
 // Relais TVO (lien web uniquement) : transmet une source vidéo au lecteur du navigateur avec l'autorisation CORS.
 // Ne stocke rien, ne convertit rien : il recopie les octets demandés (lecture par morceaux).
+// Mis en ligne automatiquement par GitHub (Relais web) dès que les clés Cloudflare sont ajoutées.
 const ALLOWED = ["https://tvo-app-chi.vercel.app", "https://mansstyle59.github.io"];
 
 function cors(origin) {
