@@ -1,0 +1,35 @@
+// Relais TVO (lien web uniquement) : transmet une source vidéo au lecteur du navigateur avec l'autorisation CORS.
+// Ne stocke rien, ne convertit rien : il recopie les octets demandés (lecture par morceaux).
+const ALLOWED = ["https://tvo-app-chi.vercel.app", "https://mansstyle59.github.io"];
+
+function cors(origin) {
+  return {
+    "Access-Control-Allow-Origin": origin,
+    "Access-Control-Allow-Methods": "GET, HEAD, OPTIONS",
+    "Access-Control-Allow-Headers": "Range",
+    "Access-Control-Expose-Headers": "Content-Range, Content-Length, Accept-Ranges, Content-Type",
+    "Vary": "Origin",
+  };
+}
+
+export default {
+  async fetch(req) {
+    const origin = req.headers.get("Origin") || "";
+    const ok = ALLOWED.includes(origin) || /^https:\/\/tvo-app[a-z0-9-]*\.vercel\.app$/.test(origin);
+    if (!ok) return new Response("Accès refusé", { status: 403 });
+    if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(origin) });
+    if (req.method !== "GET" && req.method !== "HEAD") return new Response("Méthode refusée", { status: 405, headers: cors(origin) });
+    const u = new URL(req.url).searchParams.get("u") || "";
+    if (!/^https?:\/\//i.test(u)) return new Response("Lien manquant", { status: 400, headers: cors(origin) });
+    const h = new Headers();
+    const range = req.headers.get("Range");
+    if (range) h.set("Range", range);
+    h.set("User-Agent", "Mozilla/5.0");
+    let r;
+    try { r = await fetch(u, { method: req.method, headers: h, redirect: "follow" }); }
+    catch { return new Response("Source injoignable", { status: 502, headers: cors(origin) }); }
+    const out = new Headers(cors(origin));
+    ["Content-Type", "Content-Length", "Content-Range", "Accept-Ranges"].forEach((k) => { const v = r.headers.get(k); if (v) out.set(k, v); });
+    return new Response(r.body, { status: r.status, headers: out });
+  },
+};
