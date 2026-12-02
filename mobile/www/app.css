@@ -3431,3 +3431,10 @@ html[data-mode="light"]:root #app:has(.pv2) .pv-brand p { color: rgba(255,255,25
 .plname { font-size: 13.5px; font-weight: 700; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
 @media (hover: hover) and (pointer: fine) and (min-width: 1024px) { .plcard:hover { border-color: var(--blue, #3d7cff); } }
 @media (prefers-reduced-motion: reduce) { .plcard { transition: none; } }
+
+/* Lien web : fenêtre « Il faut VLC ou Infuse » (fond opaque, zones de sécurité iPhone) */
+.webext { position: fixed; inset: 0; z-index: 9000; display: grid; place-items: center; box-sizing: border-box; padding: calc(16px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left)); background: rgba(0, 0, 0, .8); }
+.webext-card { width: min(420px, 100%); box-sizing: border-box; display: grid; gap: 12px; padding: 22px; border-radius: 16px; background: var(--surface); color: var(--text); border: 1px solid var(--line); }
+.webext-card h2 { margin: 0; font-size: 20px; line-height: 1.25; }
+.webext-card p { margin: 0 0 4px; color: var(--muted, #aab1bb); line-height: 1.5; }
+.webext-card .btn { display: block; width: 100%; box-sizing: border-box; text-align: center; text-decoration: none; }

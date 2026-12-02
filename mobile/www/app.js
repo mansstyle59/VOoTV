@@ -6686,8 +6686,41 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
     return null;
   }
 
+  // Lien web : la lecture se fait uniquement dans VLC ou Infuse. Safari ne dit pas si une appli est
+  // installée : si la page reste visible après l'essai, on propose de télécharger VLC ou Infuse.
+  const STORE_LINKS = { vlc: "https://apps.apple.com/app/vlc-for-mobile/id650377962", infuse: "https://apps.apple.com/app/infuse/id1136220934" };
+  function openExternalOnWeb(url) {
+    const app = externalUrl(url) || (isIOS ? "vlc-x-callback://x-callback-url/stream?url=" + enc(url) : "vlc://" + url);
+    if (!isIOS) { location.href = app; return; }
+    let opened = false;
+    const onVis = () => { if (document.hidden) opened = true; };
+    document.addEventListener("visibilitychange", onVis);
+    location.href = app;
+    setTimeout(() => {
+      document.removeEventListener("visibilitychange", onVis);
+      if (!opened && !document.hidden) showInstallSheet(url);
+    }, 1800);
+  }
+  function showInstallSheet(url) {
+    if (document.getElementById("webext")) return;
+    const d = document.createElement("div");
+    d.id = "webext"; d.className = "webext"; d.setAttribute("role", "dialog"); d.setAttribute("aria-modal", "true");
+    d.innerHTML = `<div class="webext-card">
+      <h2>Il faut VLC ou Infuse pour lire ce film</h2>
+      <p>Le navigateur ne lit pas ce format. Installe l'une de ces applis gratuites, puis reviens ici et relance la lecture.</p>
+      <a class="btn primary" href="${STORE_LINKS.vlc}" target="_blank" rel="noopener">Télécharger VLC</a>
+      <a class="btn" href="${STORE_LINKS.infuse}" target="_blank" rel="noopener">Télécharger Infuse</a>
+      <button class="btn" id="webextTry" type="button">J'ai déjà VLC ou Infuse : réessayer</button>
+      <button class="btn" id="webextClose" type="button">Fermer</button>
+    </div>`;
+    document.body.appendChild(d);
+    d.querySelector("#webextTry").addEventListener("click", () => { d.remove(); openExternalOnWeb(url); });
+    d.querySelector("#webextClose").addEventListener("click", () => d.remove());
+  }
+
   async function playStream(m, s, videoId) {
     if (!s.url && s.externalUrl) { window.open(s.externalUrl, "_blank"); return; }
+    if (WEB_ONLY() && s.url) { openExternalOnWeb(s.url); return; }
     const ext = externalUrl(s.url);
     if (ext || (s.needsHeaders && !MPV())) {
       if (!ext) toast("Cette source demande un lecteur externe (VLC).");
@@ -6868,7 +6901,7 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
     if (mkv) put(codecs.length > 0, "Pistes trouvées : " + (codecs.join(", ") || "aucune dans le début du fichier"));
     const audioOk = codecs.some((c) => (c === "A_AAC" && sup('audio/mp4; codecs="mp4a.40.2"')) || (c === "A_AC3" && sup('audio/mp4; codecs="ac-3"')) || (c === "A_EAC3" && sup('audio/mp4; codecs="ec-3"')));
     const videoOk = codecs.some((c) => (c === "V_MPEG4/ISO/AVC" && sup('video/mp4; codecs="avc1.640028"')) || (c === "V_MPEGH/ISO/HEVC" && sup('video/mp4; codecs="hvc1.1.6.L120.90"')));
-    if (mkv) put(videoOk && audioOk, videoOk && audioOk ? "VERDICT : un lecteur intégré pourrait lire cette source ici" : "VERDICT : pas lisible ici même avec un lecteur intégré (" + (!videoOk ? "image" : "son") + " non pris en charge)");
+    if (mkv) { const seek = r.status === 206; put(videoOk && audioOk && seek, !(videoOk && audioOk) ? "VERDICT : pas lisible ici même avec un lecteur intégré (" + (!videoOk ? "image" : "son") + " non pris en charge)" : seek ? "VERDICT : un lecteur intégré pourrait lire cette source ici" : "VERDICT : pas de lecteur intégré possible sur cette source (le serveur ne découpe pas le fichier)"); }
   }
   function openPlayer(ctx) {
     if (EXO() && ctx.m.type !== "tv" && !ctx.forceNative) { const el = $("#player"); if (el) el._save = null; return openExo(ctx); }
