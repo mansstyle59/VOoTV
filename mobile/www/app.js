@@ -5741,7 +5741,19 @@ var qrcode = function() {
   const ANDROID_APP = () => !!(window.Capacitor && Capacitor.getPlatform && Capacitor.getPlatform() === "android");
   // Lecteur de l'iPhone (moteur MPV) ; sur l'appli Android, le même module existe avec le moteur ExoPlayer (même lecteur, mêmes options)
   const MPV = () => !!((isIOS || ANDROID_APP()) && window.Capacitor && Capacitor.isPluginAvailable && Capacitor.isPluginAvailable("TvoMpv") && Capacitor.Plugins.TvoMpv && LS.get("mpv", true));
-  const iosBad = (s) => isIOS && !MPV() && !!s && /\.(mkv|avi|wmv|flv)(\?|$)|\bmkv\b|\bremux\b|\bdts\b|dts-hd|truehd|\bavi\b/i.test(`${s.name || ""} ${s.title || ""} ${s.url || ""}`);
+  // Navigateur seul (lien web : Safari, Chrome, Firefox, Edge, Opera…) : jamais dans les applis mobile/TV (qui ont leur propre moteur)
+  const WEB_ONLY = () => !(window.Capacitor && Capacitor.getPlatform && Capacitor.getPlatform() !== "web");
+  const BROWSER = (() => { const u = navigator.userAgent; return isIOS ? "safari" : /Firefox\//.test(u) ? "firefox" : /Chrome\/|Chromium\/|OPR\/|Edg\//.test(u) ? "chromium" : /Safari\//.test(u) ? "safari" : "autre"; })();
+  /** Formats que le navigateur ne sait pas lire (selon le navigateur) : on les range après les autres et on les signale. */
+  const webBad = (s) => {
+    if (!s || !WEB_ONLY() || isIOS) return false;
+    const t = `${s.name || ""} ${s.title || ""} ${s.url || ""}`;
+    if (/\.(avi|wmv|flv|ts|iso)(\?|$)|\bavi\b|\bdts\b|dts-hd|truehd|\batmos\b/i.test(t)) return true;
+    if (/\.mkv(\?|$)|\bmkv\b|\bremux\b/i.test(t) && BROWSER !== "chromium") return true; // Chrome, Edge, Opera lisent le MKV (H.264 + AAC) ; Firefox et Safari non
+    if (/hevc|x265|h\.?265|hvc1/i.test(t)) { try { return !document.createElement("video").canPlayType('video/mp4; codecs="hvc1.1.6.L93.B0"'); } catch { return true; } }
+    return false;
+  };
+  const iosBad = (s) => (isIOS && !MPV() && !!s && /\.(mkv|avi|wmv|flv)(\?|$)|\bmkv\b|\bremux\b|\bdts\b|dts-hd|truehd|\bavi\b/i.test(`${s.name || ""} ${s.title || ""} ${s.url || ""}`)) || webBad(s);
   function nextSource(cur) {
     if (!SRC_QUEUE) return null; const l = SRC_QUEUE.list; const i = l.findIndex((x) => x === cur || (x.url && x.url === cur.url));
     const rest = l.slice(i + 1).filter((x) => x.url && (!x.needsHeaders || MPV()));
@@ -5807,7 +5819,7 @@ var qrcode = function() {
     };
     let raf = 0; const schedule = () => { if (raf) return; raf = setTimeout(() => { raf = 0; if (document.body.contains($("#list") || document.body)) draw(st.total); }, 400); };
     const badge = (s) => { if (!s.url) return `<span class="sp ext">Lien externe</span>`;
-      if (iosBad(s)) return `<span class="sp bad">Pas lisible sur iPhone (VLC)</span>`;
+      if (iosBad(s)) return `<span class="sp bad">${isIOS ? "Pas lisible sur iPhone (VLC)" : "Peut ne pas se lire dans ce navigateur"}</span>`;
       const r = test.get(s.url); if (!r) return `<span class="sp wait">Test…</span>`;
       if (!r.ok) return `<span class="sp bad">Hors ligne</span>`;
       return `<span class="sp ${r.ms < 400 ? "fast" : r.ms < 1200 ? "mid" : "slow"}">⚡ ${r.ms < 1000 ? r.ms + " ms" : (r.ms / 1000).toFixed(1) + " s"}</span>`; };
@@ -7072,7 +7084,7 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
       if (useMpv) { video.alive = false; clearInterval(video._poll); }
       const nx = nextSource(s);
       el.insertAdjacentHTML("beforeend", `<div class="err"><div class="card"><b style="font-size:20px">${esc(why)}</b>
-        <div class="muted">${isIOS ? "L'iPhone ne lit que certains formats. Choisis une autre source (MP4), ou ouvre celle-ci dans VLC / Infuse." : "Cette source ne répond pas ou n'est pas lisible ici."} ${nx ? "La suivante dans la liste est prête." : ""}</div>
+        <div class="muted">${isIOS ? "L'iPhone ne lit que certains formats. Choisis une autre source (MP4), ou ouvre celle-ci dans VLC / Infuse." : WEB_ONLY() ? "Ce navigateur ne lit pas toujours tous les formats (MKV, Dolby, DTS…). Essaie une source en MP4, ou ouvre celle-ci dans VLC. L'appli TVO les lit tous." : "Cette source ne répond pas ou n'est pas lisible ici."} ${nx ? "La suivante dans la liste est prête." : ""}</div>
         ${nx ? `<button class="btn primary" id="eNext">Essayer la source suivante</button>` : ""}<button class="btn" id="eVlc">Ouvrir dans VLC</button>${isIOS ? `<button class="btn" id="eInfuse">Ouvrir dans Infuse</button>` : ""}<button class="btn" id="eBack">Retour aux sources</button></div></div>`);
       if (nx) $("#eNext").addEventListener("click", () => { closePlayer(); playStream(m, nx, ctx.videoId); });
       $("#eVlc").addEventListener("click", () => { location.href = isIOS ? "vlc-x-callback://x-callback-url/stream?url=" + enc(s.url) : "vlc://" + s.url; });
@@ -7082,7 +7094,7 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
     video.addEventListener("error", () => fail("Lecture impossible"));
     // iPhone : le lecteur intégré ne lit pas les MKV / AVI. On le dit tout de suite au lieu de charger dans le vide.
     const label = (s.name + " " + (s.title || "") + " " + s.url).toLowerCase();
-    if (iosBad(s)) setTimeout(() => fail("Format non lisible par l'iPhone (MKV, DTS…)"), 60);
+    if (isIOS && iosBad(s)) setTimeout(() => fail("Format non lisible par l'iPhone (MKV, DTS…)"), 60); // navigateur de bureau : on essaie quand même (le délai de 15 s propose la source suivante)
     // Si rien ne démarre au bout de 15 s, on propose tout de suite une autre source au lieu d'attendre
     const watchdog = setTimeout(() => { if (!video.currentTime && video.readyState < 3) fail("La vidéo ne démarre pas"); }, useMpv ? 30000 : 15000);
     video.addEventListener("playing", () => clearTimeout(watchdog), { once: true });
