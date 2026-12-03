@@ -6689,7 +6689,16 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
   // Lien web : la lecture se fait uniquement dans VLC ou Infuse. Safari ne dit pas si une appli est
   // installée : si la page reste visible après l'essai, on propose de télécharger VLC ou Infuse.
   const STORE_LINKS = { vlc: "https://apps.apple.com/app/vlc-for-mobile/id650377962", infuse: "https://apps.apple.com/app/infuse/id1136220934" };
+  // Une transition de page restée en cours (ancienne et nouvelle image superposées) est arrêtée
+  // au départ vers VLC et au retour dans Safari.
+  function clearStuckTransition() {
+    try { if (document.activeViewTransition) document.activeViewTransition.skipTransition(); } catch { /* */ }
+    document.documentElement.removeAttribute("data-vt");
+  }
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) clearStuckTransition(); });
+  window.addEventListener("pageshow", clearStuckTransition);
   function openExternalOnWeb(url) {
+    clearStuckTransition();
     const app = externalUrl(url) || (isIOS ? "vlc-x-callback://x-callback-url/stream?url=" + enc(url) : "vlc://" + url);
     if (!isIOS) { location.href = app; return; }
     let opened = false;
