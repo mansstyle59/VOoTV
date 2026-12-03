@@ -782,7 +782,7 @@ private fun PlatformTiles(nav: Nav, type: String? = null) {
     PanelSection("Plateformes") {
         val rf = rememberRowFocus()
         LazyRow(Modifier.rowEnter(rf), contentPadding = PaddingValues(horizontal = 48.dp, vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            itemsIndexed(PLATFORMS) { pi, (pl, logo) -> RowItem(rf, pi) {
+            itemsIndexed(rememberAllPlatforms(true)) { pi, (pl, logo) -> RowItem(rf, pi) {
                 val (id, name, color) = pl
                 val shape = SquircleShape(12.dp)
                 Surface(

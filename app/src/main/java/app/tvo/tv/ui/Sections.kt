@@ -152,6 +152,22 @@ val PLATFORMS = listOf(
     Triple("1899", "Max", 0xFF002BE7) to "/skypuy7SXuugIQeYg0IglmzoKaS.png",
 )
 
+/** Plateformes ajoutées en plus des principales (seules celles que TMDB propose en France sont affichées). */
+val PROV_EXTRA = listOf("283", "56", "234", "415", "513", "1754", "1968", "2", "10", "1870", "35")
+
+/** Plateformes principales + celles proposées par TMDB en France, avec leur nom officiel. */
+@Composable
+fun rememberAllPlatforms(onlyExtra: Boolean): List<Pair<Triple<String, String, Long>, String>> {
+    val tmdb by produceState<List<Triple<String, String, String>>>(emptyList()) {
+        value = if (app.tvo.tv.data.Tmdb.enabled) app.tvo.tv.data.Tmdb.allProviders() else emptyList()
+    }
+    val known = PLATFORMS.map { it.first.first }.toSet()
+    val extra = tmdb.filter { it.first !in known && (!onlyExtra || it.first in PROV_EXTRA) }
+        .map { Triple(it.first, it.second, 0xFF2F5BFFL) to it.third }
+        .let { l -> if (onlyExtra) PROV_EXTRA.mapNotNull { id -> l.firstOrNull { it.first.first == id } } else l }
+    return PLATFORMS + extra
+}
+
 /**
  * Page « univers » commune aux plateformes et aux catégories : en-tête fixe (image, logo, titre),
  * onglets Films / Séries qui changent dès qu'on bouge avec les flèches (pas besoin de cliquer), puis la grille.
@@ -218,7 +234,11 @@ private fun UniversePage(
 
 @Composable
 private fun ProviderGrid(id: String, nav: Nav, initial: String = "movie") {
-    val p = PLATFORMS.firstOrNull { it.first.first == id }
+    val known = PLATFORMS.firstOrNull { it.first.first == id }
+    val online by produceState<Triple<String, String, String>?>(null, id) {
+        value = if (known == null && app.tvo.tv.data.Tmdb.enabled) app.tvo.tv.data.Tmdb.allProviders().firstOrNull { it.first == id } else null
+    }
+    val p = known ?: online?.let { Triple(it.first, it.second, 0xFF2F5BFFL) to it.third }
     val name = p?.first?.second ?: "Plateforme"
     var type by rememberSaveable { mutableStateOf(if (initial == "series") "series" else "movie") }
     val items = remember { mutableStateListOf<MetaPreview>() }
@@ -989,7 +1009,7 @@ fun PlatformsGrid(type: String, nav: Nav) {
             verticalArrangement = Arrangement.spacedBy(20.dp),
             horizontalArrangement = Arrangement.spacedBy(20.dp),
         ) {
-            itemsIndexed(PLATFORMS.sortedBy { it.first.second }) { _, (pl, logo) ->
+            itemsIndexed(rememberAllPlatforms(false).sortedBy { it.first.second.lowercase() }) { _, (pl, logo) ->
                 val (id, name, color) = pl
                 val shape = SquircleShape(14.dp)
                 Surface(

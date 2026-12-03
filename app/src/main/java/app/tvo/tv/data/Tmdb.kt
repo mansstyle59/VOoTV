@@ -459,6 +459,23 @@ object Tmdb {
         }.getOrNull() } }.awaitAll().filterNotNull().toMap()
     }
 
+    private var provCache: List<Triple<String, String, String>>? = null
+
+    /** Toutes les plateformes proposées en France (identifiant, nom officiel, logo), lues chez TMDB et gardées en mémoire. */
+    suspend fun allProviders(): List<Triple<String, String, String>> {
+        provCache?.let { return it }
+        val out = LinkedHashMap<String, Triple<String, String, String>>()
+        for (k in listOf("movie", "tv")) runCatching {
+            get("/watch/providers/$k", mapOf("watch_region" to "FR")).arr("results")?.mapNotNull { it as? JsonObject }?.forEach { o ->
+                val id = o.i("provider_id")?.toString() ?: return@forEach
+                val name = o.s("provider_name") ?: return@forEach
+                val logo = o.s("logo_path") ?: return@forEach
+                out.putIfAbsent(id, Triple(id, name, logo))
+            }
+        }
+        return out.values.toList().also { if (it.isNotEmpty()) provCache = it }
+    }
+
     /** Image de fond fraîche de chaque plateforme : un titre très populaire chez elle, au hasard parmi les premiers. */
     suspend fun providerBackdrops(ids: List<String>): Map<String, String> = coroutineScope {
         ids.map { pid -> async { runCatching {
