@@ -7586,8 +7586,7 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
 
   // Pas de zoom (pincement ou double appui) sur iPhone
   ["gesturestart", "gesturechange", "gestureend"].forEach((ev) => document.addEventListener(ev, (e) => e.preventDefault(), { passive: false }));
-  let lastTouchEnd = 0;
-  document.addEventListener("touchend", (e) => { const n = Date.now(); if (n - lastTouchEnd < 300 && !e.target.closest("video, input, textarea")) e.preventDefault(); lastTouchEnd = n; }, { passive: false });
+  // (le double appui est déjà bloqué par touch-action: manipulation ; l'ancien anti-double-appui avalait les appuis rapides, ex. code PIN)
 
   // ------------------------------------------------------------------ démarrage
   const cur = LS.get("current", null);

@@ -33,7 +33,7 @@ body {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   font-size: 16px; line-height: 1.4;
   min-height: 100vh; min-height: 100dvh;
-  overflow-x: hidden;
+  overflow-x: hidden; overflow-x: clip; /* clip : ne crée pas de conteneur de défilement (pas de saccades iOS) */
   -webkit-font-smoothing: antialiased;
 }
 img { display: block; max-width: 100%; }
@@ -327,8 +327,8 @@ a.btn { text-decoration: none; }
 .land.channel img { object-fit: contain; padding: 14px 22% 40px; }
 
 /* ---------- Correctifs iPhone (1.0.9) ---------- */
-html { overflow-x: hidden; }
-#app { max-width: 100vw; overflow-x: hidden; }
+html { overflow-x: hidden; overflow-x: clip; }
+#app { max-width: 100vw; overflow-x: hidden; overflow-x: clip; }
 .list > *, .grid > * { min-width: 0; }
 .section-title.section { margin-top: 30px; }
 .addon .top > div { min-width: 0; flex: 1; }
@@ -3438,3 +3438,8 @@ html[data-mode="light"]:root #app:has(.pv2) .pv-brand p { color: rgba(255,255,25
 .webext-card h2 { margin: 0; font-size: 20px; line-height: 1.25; }
 .webext-card p { margin: 0 0 4px; color: var(--muted, #aab1bb); line-height: 1.5; }
 .webext-card .btn { display: block; width: 100%; box-sizing: border-box; text-align: center; text-decoration: none; }
+
+/* Audit défilement : les listes internes ne passent plus la main à la page au bout de leur course,
+   et les rangées horizontales (puces, onglets) ne déclenchent plus de geste de retour du système. */
+.nf-sheet, .nf-sheet .sh-list, .wn-list, .wn-bar .wn-drop, .mv-list, .ntc-lines.all, #player .nv2-side .sd-list { overscroll-behavior-y: contain; }
+.chips, .genres, .navchips, .cats, .snum, .dt-tabs, .ktiles, .castgrid, .nv-row, .lsugg, #player .nv2-side .sd-seasons { overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
