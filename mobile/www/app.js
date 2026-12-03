@@ -4517,7 +4517,7 @@ var qrcode = function() {
     if (!type && tmdbOn() && !hidden.includes("platforms") && !(S.profile && S.profile.kids)) {
       const ps = document.createElement("section"); ps.className = "section";
       ps.innerHTML = `<h2 class="section-title"><span class="st">${ICON.tv || ICON.play}Plateformes</span><a href="#/platforms" aria-label="Voir toutes les plateformes">Voir tout ›</a></h2><div class="ptiles">${PROVIDERS.map(([id, n, c]) => provTile(id, n, c)).join("")}</div>`;
-      rowsEl.appendChild(ps); refreshProvTiles();
+      rowsEl.appendChild(ps); refreshProvTiles(); addExtraProvTiles(ps.querySelector(".ptiles"));
         setTimeout(() => PROVIDERS.forEach(([id]) => provPool(id)), 4000);
     }
     if (!type && tmdbOn() && !hidden.includes("collections")) {
@@ -4929,13 +4929,25 @@ var qrcode = function() {
   /** Logos officiels des plateformes (fournis par TMDB), mis en cache 7 jours. */
   let PROV_LOGOS = LS.get("provlogos", null);
   async function provLogos() {
-    if (PROV_LOGOS && Date.now() - PROV_LOGOS.t < 7 * 864e5) return PROV_LOGOS.m;
+    if (PROV_LOGOS && PROV_LOGOS.n && Date.now() - PROV_LOGOS.t < 7 * 864e5) return PROV_LOGOS.m;
     if (!tmdbOn()) return {};
     try {
-      const m = {};
-      for (const k of ["movie", "tv"]) (await tget(`/watch/providers/${k}`, { watch_region: "FR" })).results.forEach((r) => { m[r.provider_id] = timg(r.logo_path, "w154"); });
-      PROV_LOGOS = { t: Date.now(), m }; LS.set("provlogos", PROV_LOGOS); return m;
+      const m = {}, n = {};
+      for (const k of ["movie", "tv"]) (await tget(`/watch/providers/${k}`, { watch_region: "FR" })).results.forEach((r) => { m[r.provider_id] = timg(r.logo_path, "w154"); n[r.provider_id] = r.provider_name; });
+      PROV_LOGOS = { t: Date.now(), m, n }; LS.set("provlogos", PROV_LOGOS); return m;
     } catch { return {}; }
+  }
+  /** Nom officiel d'une plateforme : liste codée en dur, sinon nom donné par TMDB (en cache). */
+  const provName = (id) => { const p = PROVIDERS.find((x) => x[0] === String(id)); return p ? p[1] : (PROV_LOGOS && PROV_LOGOS.n && PROV_LOGOS.n[id]) || "Plateforme"; };
+  /** Plateformes ajoutées sur l'accueil en plus des principales (seules celles que TMDB propose en France s'affichent). */
+  const PROV_EXTRA = ["283", "56", "234", "415", "513", "1754", "1968", "2", "10", "1870", "35"];
+  function addExtraProvTiles(box) {
+    if (!box) return;
+    provLogos().then((m) => {
+      if (!box.isConnected) return;
+      PROV_EXTRA.filter((id) => m[id] && !box.querySelector(`a[href$="/${id}"]`) && provName(id) !== "Plateforme")
+        .forEach((id) => box.insertAdjacentHTML("beforeend", provTile(id, provName(id), "#2f5bff")));
+    });
   }
   /** Image de fond de chaque plateforme (une série populaire chez elle), visible même sans clé. */
   const PROV_BG = {"8": "/9P4IIMYY3HifqeruZq0ZZ9g7YUi.jpg", "337": "/9zcbqSxdsRMZWHYtyCd1nXPr2xq.jpg", "119": "/bq28ajZaoMyzEIm6REelqyqtEDZ.jpg", "381": "/3ZIWMs9vRjuss8RJWn2ijGRuwtE.jpg", "350": "/ixgFmf1X59PUZam2qbAfskx2gQr.jpg", "531": "/zW0v2YT74C6tRafzqqBkfSqLAN0.jpg", "1899": "/577eXC8wFQT0eUrJcgznSiFPRmk.jpg"};
@@ -5007,9 +5019,7 @@ var qrcode = function() {
     const ids = [...new Set([...PROVIDERS.map((p) => p[0]), ...Object.keys(logos)])];
     const names = Object.fromEntries(PROVIDERS.map((p) => [p[0], p[1]]));
     const cols = Object.fromEntries(PROVIDERS.map((p) => [p[0], p[2]]));
-    const name = (id) => names[id] || (tmdbNames[id]) || "Plateforme";
-    const tmdbNames = {};
-    ids.forEach((id) => { if (!names[id]) tmdbNames[id] = "Plateforme " + id; });
+    const name = (id) => names[id] || provName(id);
     const logoOf = (id) => logos[id] || (PROV_DEF[id] ? "https://image.tmdb.org/t/p/w154" + PROV_DEF[id] : "");
     // Plateformes triées par nom (ordre alphabétique)
     const ordered = [...PROVIDERS.map((p) => p[0]), ...ids.filter((id) => !names[id])].sort((x, y) => name(x).localeCompare(name(y), "fr"));
@@ -5023,7 +5033,7 @@ var qrcode = function() {
   }
   async function screenProvider(pid) {
     setTabs("home");
-    const pr = PROVIDERS.find((x) => x[0] === pid) || [pid, "Plateforme", "#2f5bff"];
+    const pr = PROVIDERS.find((x) => x[0] === pid) || [pid, provName(pid), "#2f5bff"];
     const back = `<button class="icon-btn" onclick="history.back()" aria-label="Retour">${ICON.back}</button>`;
     const logo0 = (PROV_LOGOS && PROV_LOGOS.m[pid]) || (PROV_DEF[pid] ? "https://image.tmdb.org/t/p/w300" + PROV_DEF[pid] : "");
     const cached = (PROV_POOL[pid] && PROV_POOL[pid].l) || [];
@@ -5033,7 +5043,8 @@ var qrcode = function() {
       <div class="pv-brand" id="pvb">${logo0 ? `<img class="pv-logo" src="${esc(logo0)}" alt="">` : ""}<div><h1>${esc(pr[1])}</h1><p>Films et séries disponibles sur ${esc(pr[1])} en France</p></div></div>${pick0 ? `<a class="pv-une" href="#/title/${enc(pick0.type)}/${enc(pick0.id)}">À la une · ${esc(pick0.n)} ›</a>` : `<a class="pv-une" hidden></a>`}</div>
       <div class="seg pv-seg" id="pvk" role="tablist"><button class="on" data-k="movie" role="tab">Films</button><button data-k="series" role="tab">Séries</button></div><div id="rows"></div>`;
     if (!tmdbOn()) { $("#rows").innerHTML = `<div class="empty"><h2>Catalogue indisponible</h2>Le service de titres (TMDB) n'est pas joignable pour le moment.</div>`; return; }
-    provLogos().then((m) => { const l = $("#pvb .pv-logo"); if (m[pid] && l) l.src = m[pid]; });
+    provLogos().then((m) => { const l = $("#pvb .pv-logo"); if (m[pid] && l) l.src = m[pid];
+      const nm = provName(pid), h1 = $("#pvb h1"), pp = $("#pvb p"); if (h1 && nm !== "Plateforme" && h1.textContent === "Plateforme") { h1.textContent = nm; if (pp) pp.textContent = `Films et séries disponibles sur ${nm} en France`; } });
     if (!pick0) provPool(pid).then((l) => {
       const x = provPick(pid, l), h = $("#pvh"); if (!x || !h) return;
       let img = h.querySelector(".pv-bg"); const src = "https://image.tmdb.org/t/p/w1280" + x.b;
@@ -5248,7 +5259,7 @@ var qrcode = function() {
         <div id="catTiles">${genreTilesHTML("movie")}</div></section>
       <section class="section"${S.profile && S.profile.kids ? " hidden" : ""}><h2 class="section-title"><span class="st plain">Plateformes</span></h2><div class="ptiles">${PROVIDERS.map(([id, n, c]) =>
       provTile(id, n, c)).join("")}</div></section>`;
-    fillGenreImages(rowsEl); refreshProvTiles();
+    fillGenreImages(rowsEl); refreshProvTiles(); addExtraProvTiles([...rowsEl.querySelectorAll(".ptiles")].pop());
     $("#catSeg").addEventListener("click", (e) => { const b = e.target.closest("[data-t]"); if (!b) return;
       $("#catSeg").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
       $("#catTiles").innerHTML = genreTilesHTML(b.dataset.t); fillGenreImages($("#catTiles")); });
