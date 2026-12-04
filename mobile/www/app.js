@@ -7449,7 +7449,7 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
   async function latestRelease() {
     // Version la plus haute parmi les dernières publications (« latest » peut être en retard si deux compilations finissent dans le désordre)
     const list = await getJson(`https://api.github.com/repos/${VERSION.repo}/releases?per_page=15`, 10000);
-    const best = list.filter((r) => !r.draft).map((r) => ({ code: parseInt(String(r.tag_name || "").split(".").pop(), 10) || 0, tag: r.tag_name, name: String(r.tag_name || "").replace(/^v/, ""), notes: cleanNotes(r.body) }))
+    const best = list.filter((r) => !r.draft).map((r) => ({ code: parseInt(String(r.tag_name || "").split(".").pop(), 10) || 0, tag: r.tag_name, name: String(r.tag_name || "").replace(/^v/, ""), notes: cleanNotes(r.body), assets: r.assets || [] }))
       .sort((x, y) => y.code - x.code)[0];
     if (!best) throw new Error("no release");
     return best;
@@ -7497,30 +7497,42 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
       return true;
     } catch { return false; }
   }
-  /** Téléphone Android : quand une version complète (nouveau moteur, lecteur…) est sortie, l'appli la télécharge et lance
-   *  l'installation, comme sur la télé. Proposée à chaque ouverture tant qu'elle n'est pas installée. mobile/native.json indique
-   *  la dernière version qui demande une installation complète. */
-  async function androidFullUpdate() {
-    if (!ANDROID_APP() || !VERSION.repo) return;
+  /** Mise à jour complète mobile : APK installable sur Android, IPA à ouvrir dans KSign/ESign sur iOS.
+   *  Les restrictions iOS interdisent à une application de s'auto-installer comme un APK Android. */
+  async function mobileFullUpdate() {
+    if ((!ANDROID_APP() && !isIOS) || !VERSION.repo) return;
     let rel, need;
-    try { rel = await latestRelease(); need = await getJson(`https://raw.githubusercontent.com/${VERSION.repo}/${rel.tag}/mobile/native.json`, 8000); } catch { return; }
-    if (!need || !(need.android > SHELL)) return;
-    const url = `https://github.com/${VERSION.repo}/releases/download/${rel.tag}/Android-Mobile-${rel.name}.apk`;
-    const P = window.Capacitor && Capacitor.isPluginAvailable && Capacitor.isPluginAvailable("TvoUpdate") ? Capacitor.Plugins.TvoUpdate : null;
+    try {
+      rel = await latestRelease();
+      need = await getJson(`https://raw.githubusercontent.com/${VERSION.repo}/${rel.tag}/mobile/native.json`, 8000);
+    } catch { return; }
+    const platform = ANDROID_APP() ? "android" : "ios";
+    if (!need || !(need[platform] > SHELL)) return;
+    const assetName = ANDROID_APP() ? `Android-Mobile-${rel.name}.apk` : `TVO-iOS-${rel.name}.ipa`;
+    const asset = (rel.assets || []).find((a) => a.name === assetName)
+      || (rel.assets || []).find((a) => a.name === (ANDROID_APP() ? "Android-Mobile.apk" : "TVO-iOS.ipa"));
+    const url = asset && asset.browser_download_url
+      ? asset.browser_download_url
+      : `https://github.com/${VERSION.repo}/releases/download/${rel.tag}/${assetName}`;
+    const P = ANDROID_APP() && window.Capacitor && Capacitor.isPluginAvailable && Capacitor.isPluginAvailable("TvoUpdate") ? Capacitor.Plugins.TvoUpdate : null;
     notice({ id: "fullUpd", tone: "update", title: "Nouvelle version de l'appli", sub: `TVO ${rel.name} · installation complète, tes réglages sont conservés`,
-      lines: ["Nouveautés qui demandent d'installer l'appli (lecteur, moteur…)."],
+      lines: [ANDROID_APP()
+        ? "La mise à jour complète va télécharger l'APK puis ouvrir l'installateur Android."
+        : "Télécharge l'IPA puis ouvre-la dans KSign ou ESign pour installer la mise à jour par-dessus TVO. iOS ne permet pas l'installation automatique depuis l'application."],
       actions: [
-        { label: "Installer", primary: true, run: async (b, btn) => {
+        { label: ANDROID_APP() ? "Installer" : "Télécharger l'IPA", primary: true, run: async (b, btn) => {
+          if (!ANDROID_APP()) { window.open(url, "_system"); return; }
           if (!P) { window.open(url, "_system"); return; }
           btn.disabled = true; btn.textContent = "Téléchargement…";
           const pr = b.querySelector(".ntc-prog"); if (pr) { pr.hidden = false; pr.classList.add("busy"); }
-          const h = await P.addListener("progress", (e) => { if (e.pct >= 0) btn.textContent = `Téléchargement ${e.pct} %`; });
+          let h = null;
           try {
+            h = await P.addListener("progress", (e) => { if (e.pct >= 0) btn.textContent = `Téléchargement ${e.pct} %`; });
             const r = await P.install({ url });
             if (r && r.needsPermission) { toast("Autorise TVO à installer des applis, puis reviens et appuie à nouveau sur Installer", 6000); btn.textContent = "Installer"; }
             else btn.textContent = "Installation…";
           } catch (e) { toast(String((e && e.message) || "Échec du téléchargement"), 5000); btn.textContent = "Réessayer"; }
-          finally { btn.disabled = false; if (pr) { pr.hidden = true; } try { h.remove(); } catch { /* */ } }
+          finally { btn.disabled = false; if (pr) pr.hidden = true; try { if (h) h.remove(); } catch { /* */ } }
         } },
         { label: "Plus tard", run: (b, btn, close) => close() },
       ] });
@@ -7754,7 +7766,7 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
         return;
       }
       if (rel) setTimeout(() => showUpdateBanner(rel), 900);
-      else setTimeout(androidFullUpdate, 1500);
+      else setTimeout(mobileFullUpdate, 1500);
     })().catch(() => {
       // L'échec de GitHub ou du réseau ne change jamais l'état de l'accueil.
     });
