@@ -181,6 +181,25 @@ class MpvPlayerActivity : ComponentActivity() {
     private var loaded = false
     private var subsAdded = false
 
+    /** Sélectionne la piste française réelle, même si l'add-on n'a nommé la source que MULTI. */
+    private fun selectFrenchAudio() {
+        runCatching {
+            val count = MPVLib.getPropertyInt("track-list/count") ?: 0
+            val candidates = (0 until count).mapNotNull { i ->
+                if (MPVLib.getPropertyString("track-list/$i/type") != "audio") return@mapNotNull null
+                val id = MPVLib.getPropertyInt("track-list/$i/id")?.toString() ?: return@mapNotNull null
+                val lang = MPVLib.getPropertyString("track-list/$i/lang").orEmpty().trim().lowercase()
+                val title = MPVLib.getPropertyString("track-list/$i/title").orEmpty()
+                val normalized = java.text.Normalizer.normalize(title, java.text.Normalizer.Form.NFD)
+                    .replace(Regex("\\p{Mn}+"), "").lowercase()
+                val isFrench = Regex("^(fr|fre|fra)([-_]|$)", RegexOption.IGNORE_CASE).containsMatchIn(lang) ||
+                    Regex("\\b(french|francais|vff|vfq|vfi|vf2|true[ ._-]?french)\\b", RegexOption.IGNORE_CASE).containsMatchIn(normalized)
+                if (isFrench) id else null
+            }
+            candidates.firstOrNull()?.let { MPVLib.setPropertyString("aid", it) }
+        }
+    }
+
     private val observer = object : MPVLib.EventObserver {
         override fun eventProperty(property: String) {}
         override fun eventProperty(property: String, value: Long) {}
@@ -202,6 +221,7 @@ class MpvPlayerActivity : ComponentActivity() {
         override fun event(eventId: Int) {
             when (eventId) {
                 MPVLib.MPV_EVENT_FILE_LOADED -> runOnUiThread {
+                    selectFrenchAudio()
                     playing = true
                     if (!subsAdded) { subsAdded = true
                         req.subtitles.take(20).forEach { s -> runCatching { MPVLib.command(arrayOf("sub-add", s.url, "auto", s.lang ?: "Sous-titres")) } }
