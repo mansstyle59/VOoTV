@@ -5789,11 +5789,11 @@ var qrcode = function() {
    *  VOSTFR (VO sous-titrée en français) ou "" (autre langue / inconnue). VOSTFR est testé avant VF (il contient « fr »). */
   function srcLang(s) {
     const raw = `${s.name || ""} ${s.title || ""} ${s.description || ""} ${s.language || ""}`;
-    const t = raw.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase();
+    const t = raw.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
     // Les sous-titres français ne signifient pas une piste audio française : traiter ce cas avant VF.
-    if (/vostfr|vost-fr|sub\\s?french|subfrench|\\bstfr\\b|french subtitles?|subtitles? in french|sous[- ]titres? francais/.test(t)) return "VOSTFR";
-    const fr = /\\b(vff|vfq|vfi|vf2|vf|true[ ._-]?french|french|fre|fra|francais)\\b|\\bfr[-_](fr|ca|be|ch)\\b|🇫🇷|[\\[(|]\\s*fr\\s*[\\])|]/.test(t);
-    if (/\\bmulti\\b|multi-?audio|dual[ .-]?audio/.test(t) || (fr && /🇬🇧|🇺🇸|\\b(eng|english)\\b/.test(t))) return "MULTI";
+    if (/vostfr|vost-fr|sub\s?french|subfrench|\bstfr\b|french subtitles?|subtitles? in french|sous[- ]titres? francais/.test(t)) return "VOSTFR";
+    const fr = /\b(vff|vfq|vfi|vf2|vf|true[ ._-]?french|french|fre|fra|francais)\b|\bfr[-_](fr|ca|be|ch)\b|🇫🇷|[\[(|]\s*fr\s*[\])|]/.test(t);
+    if (/\bmulti\b|multi-?audio|dual[ .-]?audio/.test(t) || (fr && /🇬🇧|🇺🇸|\b(eng|english)\b/.test(t))) return "MULTI";
     return fr ? "VF" : "";
   }
   /** Le lecteur du téléphone Android ne sait pas choisir la langue d'un fichier MULTI (il prend souvent l'anglais) :
@@ -7057,18 +7057,18 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
     };
     const langName = (code, label) => {
       const l = String(label || ""), c = String(code || "").trim().toLowerCase();
-      const normalizedLabel = l.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase();
+      const normalizedLabel = l.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
       // Les flux utilisent plusieurs codes ISO et parfois un libellé anglais (« French »).
       // Ils doivent tous être affichés comme « Français » et classés en premier.
       const isFrench = /^(fr|fre|fra)([-_]|$)/i.test(c) ||
-        /\\b(french|francais|vf(?:f|q|i|2)?|true[ ._-]?french)\\b/i.test(normalizedLabel);
-      const isEnglish = /^(en|eng)([-_]|$)/i.test(c) || /\\b(english|anglais)\\b/i.test(normalizedLabel);
+        /\b(french|francais|vf(?:f|q|i|2)?|true[ ._-]?french)\b/i.test(normalizedLabel);
+      const isEnglish = /^(en|eng)([-_]|$)/i.test(c) || /\b(english|anglais)\b/i.test(normalizedLabel);
       const base = isFrench ? "Français" : LANG[c] || LANG[c.slice(0, 2)] || (l && l.length < 30 ? l : "") || "Inconnue";
       const tags = [];
       if (/forc/i.test(l)) tags.push("Forcés");
-      if (/sdh|malentend|cc\\b/i.test(l)) tags.push("Sourds et malentendants");
-      if (/5\\.1|6ch/i.test(l)) tags.push("5.1");
-      if (/ad\\b|audiodesc/i.test(l)) tags.push("Audiodescription");
+      if (/sdh|malentend|cc\b/i.test(l)) tags.push("Sourds et malentendants");
+      if (/5\.1|6ch/i.test(l)) tags.push("5.1");
+      if (/ad\b|audiodesc/i.test(l)) tags.push("Audiodescription");
       return { name: base, tags, rank: isFrench ? 0 : isEnglish ? 1 : 2 };
     };
     // Audio et sous-titres : même panneau latéral que Épisodes et Sources
