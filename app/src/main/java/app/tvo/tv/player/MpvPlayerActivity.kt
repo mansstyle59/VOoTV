@@ -196,6 +196,8 @@ class MpvPlayerActivity : ComponentActivity() {
                     Regex("\\b(french|francais|vff|vfq|vfi|vf2|true[ ._-]?french)\\b", RegexOption.IGNORE_CASE).containsMatchIn(normalized)
                 if (isFrench) id else null
             }
+            val hasAudio = (0 until count).any { MPVLib.getPropertyString("track-list/$it/type") == "audio" }
+            if (hasAudio) Tvo.store.recordAudio(req.url, candidates.isNotEmpty())
             candidates.firstOrNull()?.let { MPVLib.setPropertyString("aid", it) }
         }
     }

@@ -119,7 +119,10 @@ fun StreamsScreen(type: String, metaId: String, videoId: String) {
             }
         }
     }
-    fun langOf(s: StreamItem): String = srcLang(s)
+    fun langOf(s: StreamItem): String {
+        val detected = Tvo.store.audioHasFrench(s.url)
+        return when { detected == true -> "MULTI"; detected == false && srcLang(s) != "VOSTFR" -> "VO"; else -> srcLang(s) }
+    }
     /** Raison du blocage (cadenas) ou null si la source est utilisable. */
     fun lockOf(s: StreamItem): String? {
         val t = (s.name + " " + s.title).lowercase()
@@ -135,6 +138,7 @@ fun StreamsScreen(type: String, metaId: String, videoId: String) {
     var showOther by remember(videoId) { mutableStateOf(false) } // MULTI reste visible ; le lecteur vérifie ensuite les pistes audio
     var reportFor by remember { mutableStateOf<StreamItem?>(null) }
     val badMap by Tvo.store.badSources.collectAsState()
+    val verifiedAudio by Tvo.store.verifiedAudio.collectAsState()
     val qprefV by Tvo.store.qpref.collectAsState()
     val usableAll = streams.filter { it.playable && !Tvo.store.isBad(it.url) }.sortedByDescending { score(it) }
     val qOk = usableAll.filter { Tvo.store.qpass(it.quality) }
@@ -208,7 +212,7 @@ fun StreamsScreen(type: String, metaId: String, videoId: String) {
                     StreamRow(b, badgeOf(b), langOf(b), qFilter == null, Modifier, onLongClick = { if (b.url != null) reportFor = b }) { start(b) } } }
                 val sections = listOf(Triple("fr", "Version française", "VF et MULTI · français vérifié à la lecture"), Triple("vost", "VOSTFR", "VO sous-titrée en français"), Triple("vo", "Autres langues", "Version originale ou langue non précisée"))
                 sections.forEach { (key, title, sub) ->
-                    val l = playable.drop(1).filter { x -> val lg = langOf(x); when (key) { "fr" -> lg == "VF" || lg == "MULTI"; "vost" -> lg == "VOSTFR"; else -> lg.isEmpty() } }
+                    val l = playable.drop(1).filter { x -> val lg = langOf(x); when (key) { "fr" -> lg == "VF" || lg == "MULTI"; "vost" -> lg == "VOSTFR"; else -> lg.isEmpty() || lg == "VO" } }
                     if (l.isEmpty()) return@forEach
                     item(key = "sec|$key") {
                         Row(Modifier.padding(top = 14.dp, bottom = 2.dp), verticalAlignment = Alignment.Bottom) {

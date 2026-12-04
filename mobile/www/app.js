@@ -5821,11 +5821,29 @@ var qrcode = function() {
     const rest = l.slice(i + 1).filter((x) => x.url && (!x.needsHeaders || MPV()));
     return rest.find((x) => !iosBad(x)) || rest[0] || null;
   }
+  // Langue réellement observée dans les pistes audio du lecteur (prioritaire sur le nom fourni par l'add-on).
+  const audioVerifiedKey = (url) => String(url || "").split("?")[0];
+  function saveAudioVerification(url, tracks) {
+    if (!url || !Array.isArray(tracks)) return;
+    const audio = tracks.filter((t) => t && t.type === "audio");
+    if (!audio.length) return;
+    const hasFrench = audio.some((t) => /^(fr|fre|fra)([-_]|$)/i.test(String(t.lang || "").trim()) || /french|fran[cç]ais|\bvff?\b|\bvfq\b|true[ ._-]?french/i.test(String(t.title || "")));
+    const all = LS.get("audio_verified", {}); all[audioVerifiedKey(url)] = { fr: hasFrench, at: Date.now() };
+    const cutoff = Date.now() - 90 * 864e5;
+    Object.keys(all).forEach((k) => { if (!all[k] || all[k].at < cutoff) delete all[k]; });
+    LS.set("audio_verified", all);
+  }
   /** Langue d'une source d'après son nom et sa description : VF (français seul), MULTI (plusieurs langues dont le français),
    *  VOSTFR (VO sous-titrée en français) ou "" (autre langue / inconnue). VOSTFR est testé avant VF (il contient « fr »). */
   function srcLang(s) {
     const raw = `${s.name || ""} ${s.title || ""} ${s.description || ""} ${s.language || ""}`;
     const t = raw.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    const verified = s.url && LS.get("audio_verified", {})[audioVerifiedKey(s.url)];
+    if (verified && Date.now() - verified.at < 90 * 864e5) {
+      if (verified.fr) return "MULTI";
+      if (/vostfr|vost-fr|sub\s?french|subfrench|\bstfr\b|french subtitles?|subtitles? in french|sous[- ]titres? francais/.test(t)) return "VOSTFR";
+      return "VO";
+    }
     // Les sous-titres français ne signifient pas une piste audio française : traiter ce cas avant VF.
     if (/vostfr|vost-fr|sub\s?french|subfrench|\bstfr\b|french subtitles?|subtitles? in french|sous[- ]titres? francais/.test(t)) return "VOSTFR";
     const fr = /\b(vff|vfq|vfi|vf2|vf|true[ ._-]?french|french|fre|fra|francais)\b|\bfr[-_](fr|ca|be|ch)\b|🇫🇷|[\[(|]\s*fr\s*[\])|]/.test(t);
@@ -6851,9 +6869,10 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
         return o; });
     }
     async start(url, start, headers, subs) {
+      this._sourceUrl = url;
       this._h = await this.P.addListener("mpvEvent", (e) => {
         if (!this.alive) return;
-        if (e.tracks) this._tracks = e.tracks;
+        if (e.tracks) { this._tracks = e.tracks; saveAudioVerification(this._sourceUrl, e.tracks); }
         if (e.type === "loaded") { this.readyState = 1; this._emit("loadedmetadata_pending"); }
         else if (e.type === "error") { this._emit("error"); }
         else if (e.type === "ended") { this._emit("ended"); }
@@ -7209,8 +7228,12 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
       hls = new window.Hls({ enableWorker: true, lowLatencyMode: m.type === "tv", backBufferLength: 60, maxBufferLength: 60 });
       hls.loadSource(s.url); hls.attachMedia(video);
       let hlsTries = 0;
-      hls.on(window.Hls.Events.MANIFEST_PARSED, () => { try { const i = hls.audioTracks.findIndex((t) => /^(fr|fre|fra)\b/i.test(t.lang || "") || /fran|\bvf|french/i.test(t.name || ""));
-        if (hls.audioTracks.length > 1 && i >= 0) hls.audioTrack = i; } catch { /* */ } });
+      hls.on(window.Hls.Events.MANIFEST_PARSED, () => { try {
+        const tracks = hls.audioTracks || [];
+        if (tracks.length) saveAudioVerification(s.url, tracks.map((t) => ({ type: "audio", lang: t.lang, title: t.name })));
+        const ix = tracks.findIndex((t) => /^(fr|fre|fra)\\b/i.test(t.lang || "") || /fran|\\bvf|french/i.test(t.name || ""));
+        if (tracks.length > 1 && ix >= 0) hls.audioTrack = ix;
+      } catch { /* */ } });
       hls.on(window.Hls.Events.ERROR, (_, d) => { if (!d.fatal) return; if (++hlsTries > 3) return fail("La source ne répond plus");
         if (d.type === "networkError") hls.startLoad(); else if (d.type === "mediaError") hls.recoverMediaError(); else fail("Lecture impossible"); });
     } else {
@@ -7220,7 +7243,9 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
     // Fichier à plusieurs langues : le français est choisi tout seul (sinon le lecteur prend souvent l'anglais)
     const isFr = (c, l) => /^(fr|fre|fra)\b/i.test(c || "") || /fran|\bvf|french/i.test(l || "");
     if (!useMpv) video.addEventListener("loadedmetadata", () => { try {
-      const at = video.audioTracks ? [...video.audioTracks] : []; const i = at.findIndex((t) => isFr(t.language, t.label));
+      const at = video.audioTracks ? [...video.audioTracks] : [];
+      if (at.length) saveAudioVerification(s.url, at.map((t) => ({ type: "audio", lang: t.language, title: t.label })));
+      const i = at.findIndex((t) => isFr(t.language, t.label));
       if (at.length > 1 && i >= 0 && !at[i].enabled) at.forEach((t, k) => (t.enabled = k === i));
     } catch { /* */ } }, { once: true });
 
