@@ -7714,6 +7714,8 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
     const finishSplash = (status) => {
       if (bootFinished) return;
       bootFinished = true;
+      window.TVO_BOOT_READY = true;
+      if (window.TVO_BOOT_FAILSAFE) clearTimeout(window.TVO_BOOT_FAILSAFE);
       if (msg) msg.textContent = status || "TVO est prêt ✓";
       if (sp) sp.classList.add("done");
       const seen = LS.get("seen_code", null);
