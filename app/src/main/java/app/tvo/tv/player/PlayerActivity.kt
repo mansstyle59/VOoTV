@@ -187,6 +187,14 @@ class PlayerActivity : ComponentActivity() {
             override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
                 tracksVersion++
                 val audio = tracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
+                if (audio.isNotEmpty()) {
+                    val hasFrench = audio.any { g -> (0 until g.length).any { i ->
+                        val f = g.getTrackFormat(i)
+                        Regex("^(fr|fre|fra)([-_]|$)", RegexOption.IGNORE_CASE).containsMatchIn(f.language.orEmpty()) ||
+                            Regex("french|fran[cç]ais|\\\\bvff?\\\\b|\\\\bvfq\\\\b|true[ ._-]?french", RegexOption.IGNORE_CASE).containsMatchIn(f.label.orEmpty())
+                    } }
+                    Tvo.store.recordAudio(req.url, hasFrench)
+                }
                 // Piste française sans étiquette de langue (seulement « VFF », « French »… dans son nom) : on la choisit quand même
                 if (!frPicked && audio.size > 1) {
                     fun isFr(f: androidx.media3.common.Format): Boolean {
