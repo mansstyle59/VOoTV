@@ -7742,7 +7742,18 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
       if (bootFinished) return;
       await sleep(Math.max(0, 1800 - (Date.now() - t0)));
       if (bootFinished) return;
-      if (rel) {
+      // Version native "dev" (code 0) : récupérer directement le dernier bundle.
+      // Le chargeur boot.js appliquera le bundle au prochain redémarrage sans réinstaller l'IPA.
+      if (!VERSION.code) {
+        if (msg) msg.textContent = "Récupération de la mise à jour…";
+        const installed = await Promise.race([autoUpdate(true).catch(() => false), sleep(5000).then(() => false)]);
+        if (bootFinished) return;
+        if (installed) {
+          clearTimeout(watchdog);
+          applyUpdate();
+          return;
+        }
+      } else if (rel) {
         if (msg) msg.textContent = `Mise à jour ${rel.name}…`;
         const installed = await Promise.race([autoUpdate(true).catch(() => false), sleep(5000).then(() => false)]);
         if (bootFinished) return;
