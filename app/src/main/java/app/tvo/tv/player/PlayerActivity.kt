@@ -191,7 +191,7 @@ class PlayerActivity : ComponentActivity() {
                     val hasFrench = audio.any { g -> (0 until g.length).any { i ->
                         val f = g.getTrackFormat(i)
                         Regex("^(fr|fre|fra)([-_]|$)", RegexOption.IGNORE_CASE).containsMatchIn(f.language.orEmpty()) ||
-                            Regex("french|fran[cç]ais|\\\\bvff?\\\\b|\\\\bvfq\\\\b|true[ ._-]?french", RegexOption.IGNORE_CASE).containsMatchIn(f.label.orEmpty())
+                            Regex("french|fran[cç]ais|\\bvff?\\b|\\bvfq\\b|true[ ._-]?french", RegexOption.IGNORE_CASE).containsMatchIn(f.label.orEmpty())
                     } }
                     Tvo.store.recordAudio(req.url, hasFrench)
                 }
