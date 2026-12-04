@@ -7228,8 +7228,12 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
       hls = new window.Hls({ enableWorker: true, lowLatencyMode: m.type === "tv", backBufferLength: 60, maxBufferLength: 60 });
       hls.loadSource(s.url); hls.attachMedia(video);
       let hlsTries = 0;
-      hls.on(window.Hls.Events.MANIFEST_PARSED, () => { try { const i = hls.audioTracks.findIndex((t) => /^(fr|fre|fra)\b/i.test(t.lang || "") || /fran|\bvf|french/i.test(t.name || ""));
-        if (hls.audioTracks.length > 1 && i >= 0) hls.audioTrack = i; } catch { /* */ } });
+      hls.on(window.Hls.Events.MANIFEST_PARSED, () => { try {
+        const tracks = hls.audioTracks || [];
+        if (tracks.length) saveAudioVerification(s.url, tracks.map((t) => ({ type: "audio", lang: t.lang, title: t.name })));
+        const ix = tracks.findIndex((t) => /^(fr|fre|fra)\\b/i.test(t.lang || "") || /fran|\\bvf|french/i.test(t.name || ""));
+        if (tracks.length > 1 && ix >= 0) hls.audioTrack = ix;
+      } catch { /* */ } });
       hls.on(window.Hls.Events.ERROR, (_, d) => { if (!d.fatal) return; if (++hlsTries > 3) return fail("La source ne répond plus");
         if (d.type === "networkError") hls.startLoad(); else if (d.type === "mediaError") hls.recoverMediaError(); else fail("Lecture impossible"); });
     } else {
