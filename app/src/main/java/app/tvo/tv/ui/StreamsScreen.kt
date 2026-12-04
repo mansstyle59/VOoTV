@@ -138,6 +138,7 @@ fun StreamsScreen(type: String, metaId: String, videoId: String) {
     var showOther by remember(videoId) { mutableStateOf(false) } // MULTI reste visible ; le lecteur vérifie ensuite les pistes audio
     var reportFor by remember { mutableStateOf<StreamItem?>(null) }
     val badMap by Tvo.store.badSources.collectAsState()
+    val verifiedAudio by Tvo.store.verifiedAudio.collectAsState()
     val qprefV by Tvo.store.qpref.collectAsState()
     val usableAll = streams.filter { it.playable && !Tvo.store.isBad(it.url) }.sortedByDescending { score(it) }
     val qOk = usableAll.filter { Tvo.store.qpass(it.quality) }
