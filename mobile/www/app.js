@@ -5025,11 +5025,25 @@ var qrcode = function() {
     const ordered = [...PROVIDERS.map((p) => p[0]), ...ids.filter((id) => !names[id])].sort((x, y) => name(x).localeCompare(name(y), "fr"));
     $("#plGrid").innerHTML = ordered.map((id) => {
       const lg = logoOf(id);
-      return `<a class="plcard" href="#/provider/${id}" aria-label="${esc(name(id))}" title="${esc(name(id))}" style="--c:${cols[id] || "#2f5bff"}">
+      return `<a class="plcard" data-provider="${id}" href="#/provider/${id}" aria-label="${esc(name(id))}" title="${esc(name(id))}" style="--c:${cols[id] || "#20242c"}">
+        <span class="plbackdrop" aria-hidden="true"></span><span class="plveil"></span>
         <span class="pllogo">${lg ? `<img src="${esc(lg)}" alt="" loading="lazy" onerror="this.remove()">` : `<b>${esc(name(id).slice(0, 1))}</b>`}</span>
+        <span class="plcaption">${esc(name(id))}</span>
       </a>`;
     }).join("");
     $("#plStatus").textContent = tmdbOn() ? `${ordered.length} plateformes disponibles en France` : "Ajoute ta clé TMDB pour voir toutes les plateformes";
+    // Chaque tuile reçoit un vrai backdrop de film/série disponible sur la plateforme (France).
+    if (tmdbOn()) ordered.forEach((id) => {
+      const card = document.querySelector(`.plcard[data-provider="${id}"]`);
+      const apply = (items) => {
+        if (!card || !items || !items.length) return;
+        const chosen = items[Math.floor(Math.random() * items.length)];
+        const layer = card.querySelector(".plbackdrop");
+        if (layer && chosen.b) layer.style.backgroundImage = `url("https://image.tmdb.org/t/p/w500${chosen.b}")`;
+      };
+      apply((PROV_POOL[id] && PROV_POOL[id].l) || []);
+      provPool(id).then(apply).catch(() => {});
+    });
   }
   async function screenProvider(pid) {
     setTabs("home");
