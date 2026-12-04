@@ -78,7 +78,7 @@ class Store(ctx: Context) {
         badSources.value = cleanBad(badSources.value) + (srcKey(url) to System.currentTimeMillis()); save("badsrc", badSources.value); onChange()
     }
     /** Résultat observé par le lecteur : true = piste française, false = pistes audio présentes sans français. */
-    private val verifiedAudio = MutableStateFlow(load<Map<String, Boolean>>("verified_audio") ?: emptyMap())
+    val verifiedAudio = MutableStateFlow(load<Map<String, Boolean>>("verified_audio") ?: emptyMap())
     fun audioHasFrench(url: String?): Boolean? = url?.let { verifiedAudio.value[srcKey(it)] }
     fun recordAudio(url: String, hasFrench: Boolean) {
         verifiedAudio.value = verifiedAudio.value + (srcKey(url) to hasFrench)
