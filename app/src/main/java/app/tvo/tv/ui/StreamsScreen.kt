@@ -132,7 +132,7 @@ fun StreamsScreen(type: String, metaId: String, videoId: String) {
         return alive * 100_000_000L + langRank(langOf(s)) * 1_000_000L + s.quality * 100_000L - (if (r != null && r.ok) r.ms.coerceAtMost(99_999) else 50_000) }
     var qFilter by remember(videoId) { mutableStateOf<Int?>(null) }
     var showLocked by remember(videoId) { mutableStateOf(false) }
-    var showOther by remember(videoId) { mutableStateOf(false) } // par défaut : uniquement les sources en français (VF / VFQ)
+    var showOther by remember(videoId) { mutableStateOf(false) } // MULTI reste visible ; le lecteur vérifie ensuite les pistes audio
     var reportFor by remember { mutableStateOf<StreamItem?>(null) }
     val badMap by Tvo.store.badSources.collectAsState()
     val qprefV by Tvo.store.qpref.collectAsState()
@@ -206,7 +206,7 @@ fun StreamsScreen(type: String, metaId: String, videoId: String) {
                 // Meilleure source en tête, puis : Version française (VF, MULTI) › VOSTFR › Autres langues, rangées par add-on (logo + nom)
                 playable.firstOrNull()?.let { b -> item(key = "best|${b.url}") {
                     StreamRow(b, badgeOf(b), langOf(b), qFilter == null, Modifier, onLongClick = { if (b.url != null) reportFor = b }) { start(b) } } }
-                val sections = listOf(Triple("fr", "Version française", "VF et MULTI"), Triple("vost", "VOSTFR", "VO sous-titrée en français"), Triple("vo", "Autres langues", "Version originale ou langue non précisée"))
+                val sections = listOf(Triple("fr", "Version française", "VF et MULTI · français vérifié à la lecture"), Triple("vost", "VOSTFR", "VO sous-titrée en français"), Triple("vo", "Autres langues", "Version originale ou langue non précisée"))
                 sections.forEach { (key, title, sub) ->
                     val l = playable.drop(1).filter { x -> val lg = langOf(x); when (key) { "fr" -> lg == "VF" || lg == "MULTI"; "vost" -> lg == "VOSTFR"; else -> lg.isEmpty() } }
                     if (l.isEmpty()) return@forEach
@@ -369,10 +369,16 @@ private fun Pill(text: String, bg: Color, fg: Color) {
 /** Langue d'une source : VF (français seul), MULTI (plusieurs langues dont le français), VOSTFR ou "" (autre / inconnue).
  *  Même règle que sur le téléphone ; VOSTFR est testé en premier (il contient « fr »). */
 fun srcLang(s: StreamItem): String {
-    val t = (s.name + " " + s.title).lowercase()
-    if (Regex("vostfr|vost-fr|sub\\s?french|subfrench|\\bstfr\\b").containsMatchIn(t)) return "VOSTFR"
-    val fr = Regex("\\b(vff|vfq|vfi|vf2|vf|truefrench|french|français|francais)\\b|🇫🇷|[\\[(|]\\s*fr\\s*[\\])|]").containsMatchIn(t)
-    if (Regex("\\bmulti\\b|multi-?audio|dual[ .-]?audio").containsMatchIn(t) || (fr && Regex("🇬🇧|🇺🇸|\\b(eng|english)\\b").containsMatchIn(t))) return "MULTI"
+    // Les add-ons peuvent placer la langue dans des champs différents, pas uniquement dans le nom.
+    val raw = listOf(s.name, s.title, s.description, s.language).filterNotNull().joinToString(" ")
+    val t = java.text.Normalizer.normalize(raw, java.text.Normalizer.Form.NFD)
+        .replace(Regex("\\p{Mn}+"), "").lowercase()
+    // Une mention de sous-titres ne prouve jamais la présence d'une piste audio française.
+    if (Regex("vostfr|vost-fr|sub\\s?french|subfrench|\\bstfr\\b|french subtitles?|subtitles? in french|sous[- ]titres? francais").containsMatchIn(t)) return "VOSTFR"
+    val fr = Regex("\\b(vff|vfq|vfi|vf2|vf|true[ ._-]?french|french|fre|fra|francais)\\b|\\bfr[-_](fr|ca|be|ch)\\b|🇫🇷|[\\[(|]\\s*fr\\s*[\\])|]").containsMatchIn(t)
+    val multi = Regex("\\bmulti\\b|multi-?audio|dual[ .-]?audio").containsMatchIn(t)
+    // MULTI reste candidat même si l'add-on ne décrit pas ses pistes : le lecteur vérifiera le flux réel.
+    if (multi || (fr && Regex("🇬🇧|🇺🇸|\\b(eng|english)\\b").containsMatchIn(t))) return "MULTI"
     return if (fr) "VF" else ""
 }
 /** Sur la télé, le lecteur choisit seul la piste française d'un fichier MULTI : VF et MULTI se valent. */
