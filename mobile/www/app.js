@@ -7706,14 +7706,12 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
     const pl = $("#player"); if (pl && !pl.hidden) return;
     if (["home", "movies", "series", "kids", "discover", "films", "series"].includes(h)) route();
   });
-  // À l'ouverture : la vérification distante ne doit jamais empêcher l'accès à TVO.
+  // L'accueil s'ouvre immédiatement : aucune requête réseau ne doit retenir le splash.
   (() => {
     const sp = $("#splash"), msg = $("#splashMsg"), t0 = Date.now();
     const sv = $("#splashVer"); if (sv) sv.textContent = "Version " + VERSION.name;
-    let bootFinished = false;
     const finishSplash = (status) => {
-      if (bootFinished) return;
-      bootFinished = true;
+      if (window.TVO_BOOT_READY) return;
       window.TVO_BOOT_READY = true;
       if (window.TVO_BOOT_FAILSAFE) clearTimeout(window.TVO_BOOT_FAILSAFE);
       if (msg) msg.textContent = status || "TVO est prêt ✓";
@@ -7733,42 +7731,33 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
       }, 450);
       setTimeout(adExpiryAlert, 3500);
     };
-    // Filet de sécurité indépendant : même si GitHub ou le réseau ne répond jamais, l'accueil s'ouvre.
     const watchdog = setTimeout(() => finishSplash("Connexion lente — ouverture de TVO"), 8000);
-    refreshRemote().catch(() => {}); // les catalogues distants sont facultatifs
+    // Les données distantes sont facultatives et ne bloquent jamais l'écran d'accueil.
+    refreshRemote().catch(() => {});
+    finishSplash("TVO est prêt ✓");
+
+    // Recherche et téléchargement des mises à jour en arrière-plan, après affichage de l'accueil.
     (async () => {
       let rel = null;
       try { rel = await Promise.race([checkUpdate(), sleep(4500).then(() => null)]); } catch { rel = null; }
-      if (bootFinished) return;
       await sleep(Math.max(0, 1800 - (Date.now() - t0)));
-      if (bootFinished) return;
-      // Version native "dev" (code 0) : récupérer directement le dernier bundle.
-      // Le chargeur boot.js appliquera le bundle au prochain redémarrage sans réinstaller l'IPA.
+      let installed = false;
       if (!VERSION.code) {
-        if (msg) msg.textContent = "Récupération de la mise à jour…";
-        const installed = await Promise.race([autoUpdate(true).catch(() => false), sleep(5000).then(() => false)]);
-        if (bootFinished) return;
-        if (installed) {
-          clearTimeout(watchdog);
-          applyUpdate();
-          return;
-        }
+        installed = await Promise.race([autoUpdate(true).catch(() => false), sleep(5000).then(() => false)]);
       } else if (rel) {
-        if (msg) msg.textContent = `Mise à jour ${rel.name}…`;
-        const installed = await Promise.race([autoUpdate(true).catch(() => false), sleep(5000).then(() => false)]);
-        if (bootFinished) return;
-        if (installed) {
-          clearTimeout(watchdog);
-          updateInfo = rel;
-          applyUpdate();
-          return;
-        }
+        installed = await Promise.race([autoUpdate(true).catch(() => false), sleep(5000).then(() => false)]);
       }
-      clearTimeout(watchdog);
+      if (installed) {
+        clearTimeout(watchdog);
+        if (rel) updateInfo = rel;
+        applyUpdate();
+        return;
+      }
       if (rel) setTimeout(() => showUpdateBanner(rel), 900);
       else setTimeout(androidFullUpdate, 1500);
-      finishSplash(rel ? `Mise à jour ${rel.name} disponible` : "TVO est prêt ✓");
-    })().catch(() => { clearTimeout(watchdog); finishSplash("TVO est prêt ✓"); });
+    })().catch(() => {
+      // L'échec de GitHub ou du réseau ne change jamais l'état de l'accueil.
+    });
   })();
   // Icône déjà choisie avant cette version : on retrouve son nom pour adapter les couleurs
   setTimeout(async () => { try { if (!APPICON()) return; const cur = (await APPICON().getName()).value || "";

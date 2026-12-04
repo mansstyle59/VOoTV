@@ -46,6 +46,8 @@ jobs:
           npm ci
           printf 'window.TVO_VERSION = { code: %s, name: "1.0.%s", repo: "%s" };\n' "$BUILD_NUMBER" "$BUILD_NUMBER" "$UPDATE_REPO" > www/version.js
           cp node_modules/hls.js/dist/hls.min.js www/vendor/hls.min.js
+          node --check www/boot.js
+          node --check www/app.js
           npx cap sync android
       - name: Compiler l'APK mobile
         working-directory: mobile/android
@@ -72,6 +74,8 @@ jobs:
           npm ci
           printf 'window.TVO_VERSION = { code: %s, name: "1.0.%s", repo: "%s" };\n' "$BUILD_NUMBER" "$BUILD_NUMBER" "$UPDATE_REPO" > www/version.js
           cp node_modules/hls.js/dist/hls.min.js www/vendor/hls.min.js
+          node --check www/boot.js
+          node --check www/app.js
           npx cap sync ios
       - name: Compiler l'IPA
         working-directory: mobile/ios/App
