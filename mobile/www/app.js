@@ -4940,13 +4940,25 @@ var qrcode = function() {
   /** Nom officiel d'une plateforme : liste codée en dur, sinon nom donné par TMDB (en cache). */
   const provName = (id) => { const p = PROVIDERS.find((x) => x[0] === String(id)); return p ? p[1] : (PROV_LOGOS && PROV_LOGOS.n && PROV_LOGOS.n[id]) || "Plateforme"; };
   /** Plateformes ajoutées sur l'accueil en plus des principales (seules celles que TMDB propose en France s'affichent). */
-  const PROV_EXTRA = ["283", "56", "234", "415", "513", "1754", "1968", "2", "10", "1870", "35"];
+  const PROV_EXTRA = ["283", "513", "56", "234", "415", "1754", "1968", "2", "10", "1870", "35", "11", "300", "190", "475", "464", "430", "344", "99", "143", "510", "7", "3", "192", "188", "235"];
   function addExtraProvTiles(box) {
     if (!box) return;
     provLogos().then((m) => {
       if (!box.isConnected) return;
-      PROV_EXTRA.filter((id) => m[id] && !box.querySelector(`a[href$="/${id}"]`) && provName(id) !== "Plateforme")
-        .forEach((id) => box.insertAdjacentHTML("beforeend", provTile(id, provName(id), "#2f5bff")));
+      const ids = PROV_EXTRA.filter((id) => m[id] && !box.querySelector(`a[href$="/${id}"]`) && provName(id) !== "Plateforme");
+      ids.forEach((id) => {
+        box.insertAdjacentHTML("beforeend", provTile(id, provName(id), "#2f5bff"));
+        const tile = box.querySelector(`a[href$="/${id}"]`);
+        const paint = (items) => {
+          if (!tile || !items || !items.length) return;
+          const item = items[Math.floor(Math.random() * items.length)];
+          let bg = tile.querySelector(".pbg");
+          if (!bg) { bg = document.createElement("img"); bg.className = "pbg"; bg.alt = ""; bg.loading = "lazy"; tile.prepend(bg); }
+          bg.src = "https://image.tmdb.org/t/p/w500" + item.b;
+        };
+        paint((PROV_POOL[id] && PROV_POOL[id].l) || []);
+        provPool(id).then(paint).catch(() => {});
+      });
     });
   }
   /** Image de fond de chaque plateforme (une série populaire chez elle), visible même sans clé. */
