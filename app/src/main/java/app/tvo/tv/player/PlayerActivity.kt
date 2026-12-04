@@ -189,8 +189,14 @@ class PlayerActivity : ComponentActivity() {
                 val audio = tracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
                 // Piste française sans étiquette de langue (seulement « VFF », « French »… dans son nom) : on la choisit quand même
                 if (!frPicked && audio.size > 1) {
-                    fun isFr(f: androidx.media3.common.Format) = (f.language ?: "").lowercase().let { it.startsWith("fr") } ||
-                        Regex("fran|french|\\bvf", RegexOption.IGNORE_CASE).containsMatchIn(f.label ?: "")
+                    fun isFr(f: androidx.media3.common.Format): Boolean {
+                        val language = (f.language ?: "").trim().lowercase()
+                        val label = (f.label ?: "").trim()
+                        // ExoPlayer peut exposer le français sous les codes ISO 639-2 (fre/fra),
+                        // les tags régionaux (fr-FR/fr-CA) ou uniquement dans le nom de piste.
+                        return Regex("^(fr|fre|fra)([-_]|$)", RegexOption.IGNORE_CASE).containsMatchIn(language) ||
+                            Regex("fran|french|\\bvf(?:f|q|i|2)?\\b|true[ ._-]?french", RegexOption.IGNORE_CASE).containsMatchIn(label)
+                    }
                     val selectedFr = audio.any { g -> (0 until g.length).any { g.isTrackSelected(it) && isFr(g.getTrackFormat(it)) } }
                     val target = audio.firstOrNull { g -> (0 until g.length).any { isFr(g.getTrackFormat(it)) && g.isTrackSupported(it) } }
                     if (!selectedFr && target != null) {

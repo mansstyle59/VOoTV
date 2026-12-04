@@ -5110,6 +5110,7 @@ var qrcode = function() {
 
   /** Carrousel « Tendances pour toi » : grande affiche au centre. */
   let carTimer = null;
+  let discoverHeroTimer = null;
   const HERO_CACHE = {}; // dernier en-tête affiché (accueil, Kids) : réaffiché tout de suite en revenant
   const CAR_POS = {}; // affiche centrale du carrousel, par page (retrouvée en revenant)
   function renderCarousel(el, list) {
@@ -5181,6 +5182,7 @@ var qrcode = function() {
 
   /** Découvrir : recherche + Films / Séries + catégories + plateformes. */
   function screenDiscover(focusSearch) {
+    clearInterval(discoverHeroTimer); discoverHeroTimer = null;
     setTabs("discover");
     const di = LS.get("discimg", { t: 0, m: {} });
     const dtile = (k, href, icon, label, sub, cls = "") => `<a class="dx ${cls}" href="${href}" data-dx="${k}">${di.m[k] ? `<img src="${esc(di.m[k])}" alt="" loading="lazy">` : ""}
@@ -5224,15 +5226,23 @@ var qrcode = function() {
           Object.entries(m).forEach(([k, u]) => { const t = app.querySelector(`[data-dx="${k}"]`); if (t && u) { const old = t.querySelector("img"); if (old) old.src = u; else t.insertAdjacentHTML("afterbegin", `<img src="${esc(u)}" alt="">`); } });
         }
         // À l'affiche : un film tendance du jour, en grand
-        const hp = (mv.results || []).filter((o) => o.backdrop_path && o.overview);
-        const h = hp.length ? hp[day % Math.min(hp.length, 8)] : null, hel = $("#dHero");
-        if (h && hel) {
+        const hp = (mv.results || []).filter((o) => o.backdrop_path && o.overview).slice(0, 8);
+        const hel = $("#dHero");
+        let heroIndex = hp.length ? day % hp.length : 0;
+        const showDiscoverHero = () => {
+          if (!hel || !document.body.contains(hel)) { clearInterval(discoverHeroTimer); discoverHeroTimer = null; return; }
+          const h = hp[heroIndex]; if (!h) return;
           const m = tpreview(h, "movie");
           hel.classList.remove("skeleton"); hel.hidden = false;
           hel.innerHTML = `<img src="${esc(timg(h.backdrop_path, "w780"))}" alt=""><span class="dhero-shade"></span>
             <span class="dhero-txt"><small>À l'affiche cette semaine</small><b>${esc(m.name)}</b>
             <span class="dhero-meta">${[m.releaseInfo, m.imdbRating ? "★ " + m.imdbRating : ""].filter(Boolean).map(esc).join(" · ")}</span>
             <button class="dhero-btn" data-open="movie|${esc(m.id)}">${ICON.play || ""}<span>Voir la fiche</span></button></span>`;
+          heroIndex = (heroIndex + 1) % hp.length;
+        };
+        if (hp.length && hel) {
+          showDiscoverHero();
+          if (hp.length > 1) discoverHeroTimer = setInterval(showDiscoverHero, 10000);
         }
         // Rangées : séries du moment, au cinéma bientôt
         const dr = $("#dRows");
@@ -5788,9 +5798,11 @@ var qrcode = function() {
   /** Langue d'une source d'après son nom et sa description : VF (français seul), MULTI (plusieurs langues dont le français),
    *  VOSTFR (VO sous-titrée en français) ou "" (autre langue / inconnue). VOSTFR est testé avant VF (il contient « fr »). */
   function srcLang(s) {
-    const t = `${s.name || ""} ${s.title || ""}`.toLowerCase();
-    if (/vostfr|vost-fr|sub\s?french|subfrench|\bstfr\b/.test(t)) return "VOSTFR";
-    const fr = /\b(vff|vfq|vfi|vf2|vf|truefrench|french|français|francais)\b|🇫🇷|[\[(|]\s*fr\s*[\])|]/.test(t);
+    const raw = `${s.name || ""} ${s.title || ""} ${s.description || ""} ${s.language || ""}`;
+    const t = raw.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    // Les sous-titres français ne signifient pas une piste audio française : traiter ce cas avant VF.
+    if (/vostfr|vost-fr|sub\s?french|subfrench|\bstfr\b|french subtitles?|subtitles? in french|sous[- ]titres? francais/.test(t)) return "VOSTFR";
+    const fr = /\b(vff|vfq|vfi|vf2|vf|true[ ._-]?french|french|fre|fra|francais)\b|\bfr[-_](fr|ca|be|ch)\b|🇫🇷|[\[(|]\s*fr\s*[\])|]/.test(t);
     if (/\bmulti\b|multi-?audio|dual[ .-]?audio/.test(t) || (fr && /🇬🇧|🇺🇸|\b(eng|english)\b/.test(t))) return "MULTI";
     return fr ? "VF" : "";
   }
@@ -6755,7 +6767,8 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
     openPlayer({ m, s, v, videoId, start: p && !finished(p) && fraction(p) > 0.02 ? p.position / 1000 : 0, subs });
   }
 
-  const LANG = { fr: "Français", fre: "Français", fra: "Français", en: "Anglais", eng: "Anglais", es: "Espagnol", spa: "Espagnol",
+  const LANG = { fr: "Français", fre: "Français", fra: "Français", "fr-fr": "Français", "fr-ca": "Français", "fr-be": "Français",
+    en: "Anglais", eng: "Anglais", es: "Espagnol", spa: "Espagnol",
     de: "Allemand", ger: "Allemand", it: "Italien", ita: "Italien", pt: "Portugais", por: "Portugais", ar: "Arabe", ara: "Arabe" };
   const srtToVtt = (t) => "WEBVTT\n\n" + t.replace(/\r/g, "").replace(/(\d\d:\d\d:\d\d),(\d\d\d)/g, "$1.$2");
 
@@ -7053,14 +7066,20 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
         for (let i = 0; i < c.length; i++) { c[i].startTime = Math.max(0, c[i].startTime + d); c[i].endTime = Math.max(0, c[i].endTime + d); } });
     };
     const langName = (code, label) => {
-      const l = String(label || ""), c = String(code || "").toLowerCase();
-      const base = LANG[c] || LANG[c.slice(0, 2)] || (l && l.length < 30 ? l : "") || "Inconnue";
+      const l = String(label || ""), c = String(code || "").trim().toLowerCase();
+      const normalizedLabel = l.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+      // Les flux utilisent plusieurs codes ISO et parfois un libellé anglais (« French »).
+      // Ils doivent tous être affichés comme « Français » et classés en premier.
+      const isFrench = /^(fr|fre|fra)([-_]|$)/i.test(c) ||
+        /\b(french|francais|vf(?:f|q|i|2)?|true[ ._-]?french)\b/i.test(normalizedLabel);
+      const isEnglish = /^(en|eng)([-_]|$)/i.test(c) || /\b(english|anglais)\b/i.test(normalizedLabel);
+      const base = isFrench ? "Français" : LANG[c] || LANG[c.slice(0, 2)] || (l && l.length < 30 ? l : "") || "Inconnue";
       const tags = [];
       if (/forc/i.test(l)) tags.push("Forcés");
       if (/sdh|malentend|cc\b/i.test(l)) tags.push("Sourds et malentendants");
       if (/5\.1|6ch/i.test(l)) tags.push("5.1");
       if (/ad\b|audiodesc/i.test(l)) tags.push("Audiodescription");
-      return { name: base, tags, rank: /^fr/.test(c) || /fran|vf/i.test(l) ? 0 : /^en/.test(c) || /angl|english/i.test(l) ? 1 : 2 };
+      return { name: base, tags, rank: isFrench ? 0 : isEnglish ? 1 : 2 };
     };
     // Audio et sous-titres : même panneau latéral que Épisodes et Sources
     const drawTracks = (mode) => {
