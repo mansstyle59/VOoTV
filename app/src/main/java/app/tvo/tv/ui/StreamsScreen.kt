@@ -369,8 +369,8 @@ private fun Pill(text: String, bg: Color, fg: Color) {
 /** Langue d'une source : VF (français seul), MULTI (plusieurs langues dont le français), VOSTFR ou "" (autre / inconnue).
  *  Même règle que sur le téléphone ; VOSTFR est testé en premier (il contient « fr »). */
 fun srcLang(s: StreamItem): String {
-    // Les add-ons peuvent placer la langue dans des champs différents, pas uniquement dans le nom.
-    val raw = listOf(s.name, s.title, s.description, s.language).filterNotNull().joinToString(" ")
+    // Le modèle StreamItem expose actuellement le nom et le titre de la source.
+    val raw = "${s.name} ${s.title}"
     val t = java.text.Normalizer.normalize(raw, java.text.Normalizer.Form.NFD)
         .replace(Regex("\\p{Mn}+"), "").lowercase()
     // Une mention de sous-titres ne prouve jamais la présence d'une piste audio française.
