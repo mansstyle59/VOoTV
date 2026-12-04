@@ -5110,6 +5110,7 @@ var qrcode = function() {
 
   /** Carrousel « Tendances pour toi » : grande affiche au centre. */
   let carTimer = null;
+  let discoverHeroTimer = null;
   const HERO_CACHE = {}; // dernier en-tête affiché (accueil, Kids) : réaffiché tout de suite en revenant
   const CAR_POS = {}; // affiche centrale du carrousel, par page (retrouvée en revenant)
   function renderCarousel(el, list) {
@@ -5181,6 +5182,7 @@ var qrcode = function() {
 
   /** Découvrir : recherche + Films / Séries + catégories + plateformes. */
   function screenDiscover(focusSearch) {
+    clearInterval(discoverHeroTimer); discoverHeroTimer = null;
     setTabs("discover");
     const di = LS.get("discimg", { t: 0, m: {} });
     const dtile = (k, href, icon, label, sub, cls = "") => `<a class="dx ${cls}" href="${href}" data-dx="${k}">${di.m[k] ? `<img src="${esc(di.m[k])}" alt="" loading="lazy">` : ""}
@@ -5224,15 +5226,23 @@ var qrcode = function() {
           Object.entries(m).forEach(([k, u]) => { const t = app.querySelector(`[data-dx="${k}"]`); if (t && u) { const old = t.querySelector("img"); if (old) old.src = u; else t.insertAdjacentHTML("afterbegin", `<img src="${esc(u)}" alt="">`); } });
         }
         // À l'affiche : un film tendance du jour, en grand
-        const hp = (mv.results || []).filter((o) => o.backdrop_path && o.overview);
-        const h = hp.length ? hp[day % Math.min(hp.length, 8)] : null, hel = $("#dHero");
-        if (h && hel) {
+        const hp = (mv.results || []).filter((o) => o.backdrop_path && o.overview).slice(0, 8);
+        const hel = $("#dHero");
+        let heroIndex = hp.length ? day % hp.length : 0;
+        const showDiscoverHero = () => {
+          if (!hel || !document.body.contains(hel)) { clearInterval(discoverHeroTimer); discoverHeroTimer = null; return; }
+          const h = hp[heroIndex]; if (!h) return;
           const m = tpreview(h, "movie");
           hel.classList.remove("skeleton"); hel.hidden = false;
           hel.innerHTML = `<img src="${esc(timg(h.backdrop_path, "w780"))}" alt=""><span class="dhero-shade"></span>
             <span class="dhero-txt"><small>À l'affiche cette semaine</small><b>${esc(m.name)}</b>
             <span class="dhero-meta">${[m.releaseInfo, m.imdbRating ? "★ " + m.imdbRating : ""].filter(Boolean).map(esc).join(" · ")}</span>
             <button class="dhero-btn" data-open="movie|${esc(m.id)}">${ICON.play || ""}<span>Voir la fiche</span></button></span>`;
+          heroIndex = (heroIndex + 1) % hp.length;
+        };
+        if (hp.length && hel) {
+          showDiscoverHero();
+          if (hp.length > 1) discoverHeroTimer = setInterval(showDiscoverHero, 10000);
         }
         // Rangées : séries du moment, au cinéma bientôt
         const dr = $("#dRows");
