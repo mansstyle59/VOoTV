@@ -5822,7 +5822,7 @@ var qrcode = function() {
     return rest.find((x) => !iosBad(x)) || rest[0] || null;
   }
   // Langue réellement observée dans les pistes audio du lecteur (prioritaire sur le nom fourni par l'add-on).
-  const audioVerifiedKey = (url) => String(url || "").split("?")[0].replace(/\\/+$/, "");
+  const audioVerifiedKey = (url) => String(url || "").split("?")[0].replace(/\/+$/, "");
   const audioMediaKey = (videoId, addon) => videoId && addon ? String(videoId) + "|" + String(addon).trim().toLowerCase() : "";
   function saveAudioVerification(url, tracks, context = window.TVO_AUDIO_CONTEXT || {}) {
     if (!url || !Array.isArray(tracks)) return;
