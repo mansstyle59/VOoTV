@@ -77,6 +77,13 @@ class Store(ctx: Context) {
     fun reportSource(url: String) {
         badSources.value = cleanBad(badSources.value) + (srcKey(url) to System.currentTimeMillis()); save("badsrc", badSources.value); onChange()
     }
+    /** Résultat observé par le lecteur : true = piste française, false = pistes audio présentes sans français. */
+    private val verifiedAudio = MutableStateFlow(load<Map<String, Boolean>>("verified_audio") ?: emptyMap())
+    fun audioHasFrench(url: String?): Boolean? = url?.let { verifiedAudio.value[srcKey(it)] }
+    fun recordAudio(url: String, hasFrench: Boolean) {
+        verifiedAudio.value = verifiedAudio.value + (srcKey(url) to hasFrench)
+        save("verified_audio", verifiedAudio.value)
+    }
     fun setQpref(v: String) { qpref.value = SyncQPref(v, System.currentTimeMillis()); save("qpref", qpref.value); onChange() }
     /** Qualité 0 = inconnue (toujours acceptée), 1 SD, 2 720p, 3 1080p, 4 4K. */
     fun qpass(q: Int): Boolean = when (qpref.value.v) { "4k" -> q == 0 || q == 4; "1080" -> q == 0 || q == 3; "720" -> q <= 2; else -> true }
