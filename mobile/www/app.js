@@ -5827,7 +5827,7 @@ var qrcode = function() {
     if (!url || !Array.isArray(tracks)) return;
     const audio = tracks.filter((t) => t && t.type === "audio");
     if (!audio.length) return;
-    const hasFrench = audio.some((t) => /^(fr|fre|fra)([-_]|$)/i.test(String(t.lang || "").trim()) || /french|fran[cç]ais|\\bvff?\\b|\\bvfq\\b|true[ ._-]?french/i.test(String(t.title || "")));
+    const hasFrench = audio.some((t) => /^(fr|fre|fra)([-_]|$)/i.test(String(t.lang || "").trim()) || /french|fran[cç]ais|\bvff?\b|\bvfq\b|true[ ._-]?french/i.test(String(t.title || "")));
     const all = LS.get("audio_verified", {}); all[audioVerifiedKey(url)] = { fr: hasFrench, at: Date.now() };
     const cutoff = Date.now() - 90 * 864e5;
     Object.keys(all).forEach((k) => { if (!all[k] || all[k].at < cutoff) delete all[k]; });
@@ -5841,7 +5841,7 @@ var qrcode = function() {
     const verified = s.url && LS.get("audio_verified", {})[audioVerifiedKey(s.url)];
     if (verified && Date.now() - verified.at < 90 * 864e5) {
       if (verified.fr) return "MULTI";
-      if (/vostfr|vost-fr|sub\\s?french|subfrench|\\bstfr\\b|french subtitles?|subtitles? in french|sous[- ]titres? francais/.test(t)) return "VOSTFR";
+      if (/vostfr|vost-fr|sub\s?french|subfrench|\bstfr\b|french subtitles?|subtitles? in french|sous[- ]titres? francais/.test(t)) return "VOSTFR";
       return "VO";
     }
     // Les sous-titres français ne signifient pas une piste audio française : traiter ce cas avant VF.
