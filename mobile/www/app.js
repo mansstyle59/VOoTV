@@ -7706,37 +7706,56 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
     const pl = $("#player"); if (pl && !pl.hidden) return;
     if (["home", "movies", "series", "kids", "discover", "films", "series"].includes(h)) route();
   });
-  // À l'ouverture : télécharge la nouvelle version et l'applique tout de suite (hors lecture vidéo).
-  (async () => {
+  // À l'ouverture : la vérification distante ne doit jamais empêcher l'accès à TVO.
+  (() => {
     const sp = $("#splash"), msg = $("#splashMsg"), t0 = Date.now();
     const sv = $("#splashVer"); if (sv) sv.textContent = "Version " + VERSION.name;
-    refreshRemote(); // nouveaux catalogues : silencieux, visibles à la prochaine ouverture d'une page
-    const rel = await Promise.race([checkUpdate(), sleep(5000).then(() => null)]);
-    await sleep(Math.max(0, 2400 - (Date.now() - t0)));
-    // Mise à jour interne et automatique : téléchargée puis appliquée sans rien faire (bannière seulement en cas d'échec)
-    let applied = false;
-    if (rel) {
-      if (msg) msg.textContent = `Mise à jour ${rel.name}…`;
-      if (await autoUpdate(true)) { applied = true; applyUpdate(); }
-    }
-    if (applied) return;
-    if (msg) msg.textContent = rel ? `Mise à jour ${rel.name} disponible` : "TVO est à jour ✓";
-    if (rel) setTimeout(() => showUpdateBanner(rel), 900);
-    else setTimeout(androidFullUpdate, 1500);
-    if (sp) sp.classList.add("done");
-    // Nouveautés : affichées une fois, à la première ouverture après une mise à jour (code ou appli réinstallée)
-    const seen = LS.get("seen_code", null);
-    if (VERSION.code) { if (seen !== null && VERSION.code > seen) releaseNotes(seen, VERSION.code).then((l) => showWhatsNew(l, VERSION.name)); LS.set("seen_code", VERSION.code); }
-    // Sortie cinéma : on plonge dans le rond du logo (le triangle « lecture ») qui ouvre l'appli
-    setTimeout(() => {
-      if (!sp) return;
-      const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-      if (calm) { sp.classList.add("hide"); setTimeout(() => sp.remove(), 500); return; }
-      introBoom();
-      spDive(sp);
-      setTimeout(() => sp.remove(), 1300); setTimeout(() => document.body.classList.remove("app-reveal"), 1700);
-    }, 450);
-    setTimeout(adExpiryAlert, 3500);
+    let bootFinished = false;
+    const finishSplash = (status) => {
+      if (bootFinished) return;
+      bootFinished = true;
+      if (msg) msg.textContent = status || "TVO est prêt ✓";
+      if (sp) sp.classList.add("done");
+      const seen = LS.get("seen_code", null);
+      if (VERSION.code) {
+        if (seen !== null && VERSION.code > seen) releaseNotes(seen, VERSION.code).then((l) => showWhatsNew(l, VERSION.name)).catch(() => {});
+        LS.set("seen_code", VERSION.code);
+      }
+      setTimeout(() => {
+        if (!sp || !sp.isConnected) return;
+        const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+        if (calm) { sp.classList.add("hide"); setTimeout(() => sp.remove(), 500); return; }
+        introBoom(); spDive(sp);
+        setTimeout(() => sp.remove(), 1300);
+        setTimeout(() => document.body.classList.remove("app-reveal"), 1700);
+      }, 450);
+      setTimeout(adExpiryAlert, 3500);
+    };
+    // Filet de sécurité indépendant : même si GitHub ou le réseau ne répond jamais, l'accueil s'ouvre.
+    const watchdog = setTimeout(() => finishSplash("Connexion lente — ouverture de TVO"), 8000);
+    refreshRemote().catch(() => {}); // les catalogues distants sont facultatifs
+    (async () => {
+      let rel = null;
+      try { rel = await Promise.race([checkUpdate(), sleep(4500).then(() => null)]); } catch { rel = null; }
+      if (bootFinished) return;
+      await sleep(Math.max(0, 1800 - (Date.now() - t0)));
+      if (bootFinished) return;
+      if (rel) {
+        if (msg) msg.textContent = `Mise à jour ${rel.name}…`;
+        const installed = await Promise.race([autoUpdate(true).catch(() => false), sleep(5000).then(() => false)]);
+        if (bootFinished) return;
+        if (installed) {
+          clearTimeout(watchdog);
+          updateInfo = rel;
+          applyUpdate();
+          return;
+        }
+      }
+      clearTimeout(watchdog);
+      if (rel) setTimeout(() => showUpdateBanner(rel), 900);
+      else setTimeout(androidFullUpdate, 1500);
+      finishSplash(rel ? `Mise à jour ${rel.name} disponible` : "TVO est prêt ✓");
+    })().catch(() => { clearTimeout(watchdog); finishSplash("TVO est prêt ✓"); });
   })();
   // Icône déjà choisie avant cette version : on retrouve son nom pour adapter les couleurs
   setTimeout(async () => { try { if (!APPICON()) return; const cur = (await APPICON().getName()).value || "";
