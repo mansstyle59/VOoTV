@@ -64,7 +64,7 @@ final class TvoMpvPlayer {
             ("vulkan-swap-mode", "fifo"), ("vulkan-queue-count", "1"), ("vulkan-async-compute", "no"),
             ("vulkan-async-transfer", "no"), ("vulkan-disable-interop", "yes"), ("video-rotate", "no"),
             ("keep-open", "yes"), ("idle", "yes"), ("input-default-bindings", "no"), ("input-vo-keyboard", "no"),
-            ("alang", "fr,fre,fra,fr-FR,vff,vf,en,eng"), ("slang", "fr,fre,fra"),
+            ("alang", "fr,fre,fra,fr-FR,vff,vf,en,en-GB,en-US,eng"), ("slang", "fr,fre,fra"),
             ("subs-match-os-language", "yes"), ("subs-fallback", "yes"), ("sub-ass-override", "no"),
             ("cache", "yes"), ("demuxer-max-bytes", "150MiB"), ("demuxer-max-back-bytes", "50MiB"),
             ("demuxer-readahead-secs", "30"), ("network-timeout", "30"), ("tls-verify", "no"),

@@ -126,7 +126,7 @@ class MpvPlayerActivity : ComponentActivity() {
         MPVLib.setOptionString("demuxer-readahead-secs", "20")
         MPVLib.setOptionString("network-timeout", "30")
         MPVLib.setOptionString("slang", "fr,fre,fra,en")
-        MPVLib.setOptionString("alang", "fr,fre,fra,en")
+        MPVLib.setOptionString("alang", "fr,fre,fra,fr-FR,en,en-GB,en-US,eng")
         MPVLib.setOptionString("sub-font-size", "46")
         MPVLib.setOptionString("keep-open", "no")
         MPVLib.setOptionString("force-window", "no")
