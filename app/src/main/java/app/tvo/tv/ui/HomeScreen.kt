@@ -778,8 +778,8 @@ private fun SagaTiles(nav: Nav, kids: Boolean = false) {
 @Composable
 private fun PlatformTiles(nav: Nav, type: String? = null) {
     val select = LocalSelect.current
-    val fresh by produceState<Map<String, String>>(emptyMap()) { value = if (app.tvo.tv.data.Tmdb.enabled) app.tvo.tv.data.Tmdb.providerBackdrops(PLATFORMS.map { it.first.first }) else emptyMap() }
     val platforms = rememberAllPlatforms(true)
+    val fresh by produceState<Map<String, String>>(emptyMap(), platforms) { value = if (app.tvo.tv.data.Tmdb.enabled) app.tvo.tv.data.Tmdb.providerBackdrops(platforms.map { it.first.first }) else emptyMap() }
     PanelSection("Plateformes") {
         val rf = rememberRowFocus()
         LazyRow(Modifier.rowEnter(rf), contentPadding = PaddingValues(horizontal = 48.dp, vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {

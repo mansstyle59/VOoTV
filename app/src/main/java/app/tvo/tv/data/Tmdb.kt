@@ -476,13 +476,32 @@ object Tmdb {
         return out.values.toList().also { if (it.isNotEmpty()) provCache = it }
     }
 
-    /** Image de fond fraîche de chaque plateforme : un titre très populaire chez elle, au hasard parmi les premiers. */
+    /**
+     * Visuel de chaque plateforme en France.
+     * Cherche dans les films ET les séries, et accepte abonnement, gratuit, publicité,
+     * location ou achat. Privilégie un backdrop panoramique ; à défaut utilise une affiche.
+     * Le premier résultat populaire est conservé pour éviter les changements aléatoires.
+     */
     suspend fun providerBackdrops(ids: List<String>): Map<String, String> = coroutineScope {
-        ids.map { pid -> async { runCatching {
-            val r = get("/discover/tv", mapOf("watch_region" to "FR", "with_watch_providers" to pid, "with_watch_monetization_types" to "flatrate", "sort_by" to "popularity.desc"))
-                .arr("results")?.mapNotNull { it as? JsonObject }?.filter { !it.s("backdrop_path").isNullOrBlank() }?.take(8).orEmpty()
-            r.randomOrNull()?.s("backdrop_path")?.let { pid to it }
-        }.getOrNull() } }.awaitAll().filterNotNull().toMap()
+        ids.distinct().map { pid -> async {
+            runCatching {
+                val params = mapOf(
+                    "watch_region" to "FR",
+                    "with_watch_providers" to pid,
+                    "with_watch_monetization_types" to "flatrate|free|ads|rent|buy",
+                    "sort_by" to "popularity.desc",
+                    "page" to "1",
+                )
+                val movieResults = get("/discover/movie", params).arr("results")
+                    ?.mapNotNull { it as? JsonObject }.orEmpty()
+                val tvResults = get("/discover/tv", params).arr("results")
+                    ?.mapNotNull { it as? JsonObject }.orEmpty()
+                val candidates = movieResults + tvResults
+                val backdrop = candidates.firstNotNullOfOrNull { it.s("backdrop_path")?.takeIf { it.isNotBlank() } }
+                val poster = candidates.firstNotNullOfOrNull { it.s("poster_path")?.takeIf { it.isNotBlank() } }
+                (backdrop ?: poster)?.let { pid to it }
+            }.getOrNull()
+        } }.awaitAll().filterNotNull().toMap()
     }
 
     suspend fun trending(type: String): List<MetaPreview> = runCatching {
