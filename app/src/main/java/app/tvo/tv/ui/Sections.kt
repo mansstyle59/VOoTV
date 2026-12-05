@@ -998,6 +998,11 @@ private fun IconChoice(key: String, label: String, on: Boolean, onClick: () -> U
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun PlatformsGrid(type: String, nav: Nav) {
+    val fresh by produceState<Map<String, String>>(emptyMap()) {
+        value = if (app.tvo.tv.data.Tmdb.enabled) {
+            app.tvo.tv.data.Tmdb.providerBackdrops(PLATFORMS.map { it.first.first })
+        } else emptyMap()
+    }
     Column(Modifier.fillMaxSize().padding(start = 48.dp, top = 40.dp, end = 48.dp)) {
         Text("Plateformes", fontSize = 26.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = TvoColors.Text)
         Spacer(Modifier.height(6.dp))
@@ -1012,18 +1017,43 @@ fun PlatformsGrid(type: String, nav: Nav) {
         ) {
             itemsIndexed(platforms) { _, (pl, logo) ->
                 val (id, name, color) = pl
+                val backdrop = fresh[id] ?: PROV_BG[id]
                 val shape = SquircleShape(14.dp)
                 Surface(
                     onClick = { nav.openGenre(type, "prov:$id") },
-                    modifier = Modifier.height(110.dp),
+                    modifier = Modifier.height(150.dp),
                     shape = ClickableSurfaceDefaults.shape(shape),
                     scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
                     border = ClickableSurfaceDefaults.border(focusedBorder = androidx.tv.material3.Border(androidx.compose.foundation.BorderStroke(3.dp, Color.White), shape = shape)),
                     colors = ClickableSurfaceDefaults.colors(containerColor = Color(color), focusedContainerColor = Color(color)),
                 ) {
-                    Box(Modifier.fillMaxSize().padding(22.dp), contentAlignment = Alignment.Center) {
-                        coil.compose.AsyncImage(app.tvo.tv.ui.TMDB_IMG + "w154" + logo, name,
-                            Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+                    Box(Modifier.fillMaxSize()) {
+                        if (backdrop != null) {
+                            coil.compose.AsyncImage(
+                                app.tvo.tv.ui.TMDB_IMG + "w1280" + backdrop,
+                                name,
+                                Modifier.fillMaxSize(),
+                                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                            )
+                        }
+                        Box(Modifier.fillMaxSize().background(
+                            Brush.verticalGradient(0f to Color(0x33000000), 0.42f to Color(0x55000000), 1f to Color(0xDD000000))
+                        ))
+                        coil.compose.AsyncImage(
+                            app.tvo.tv.ui.TMDB_IMG + "w300" + logo,
+                            name,
+                            Modifier.align(Alignment.Center).fillMaxWidth(0.78f).height(82.dp).padding(8.dp),
+                            contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                        )
+                        Text(
+                            name,
+                            Modifier.align(Alignment.BottomCenter).padding(horizontal = 10.dp, vertical = 9.dp),
+                            color = Color.White,
+                            fontSize = 14.sp,
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        )
                     }
                 }
             }
