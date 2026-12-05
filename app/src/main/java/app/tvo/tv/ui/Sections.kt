@@ -235,6 +235,9 @@ private fun UniversePage(
 
 @Composable
 private fun ProviderGrid(id: String, nav: Nav, initial: String = "movie") {
+    val providerArtwork by produceState<String?>(null, id) {
+        value = if (app.tvo.tv.data.Tmdb.enabled) app.tvo.tv.data.Tmdb.providerBackdrops(listOf(id))[id] else null
+    }
     val known = PLATFORMS.firstOrNull { it.first.first == id }
     val online by produceState<Triple<String, String, String>?>(null, id) {
         value = if (known == null && app.tvo.tv.data.Tmdb.enabled) app.tvo.tv.data.Tmdb.allProviders().firstOrNull { it.first == id } else null
@@ -260,7 +263,7 @@ private fun ProviderGrid(id: String, nav: Nav, initial: String = "movie") {
     }
     LaunchedEffect(type) { items.clear(); end = false; loading = false; more() }
     UniversePage(name, "Films et séries disponibles sur $name en France", p?.second?.let { TMDB_IMG + "w300" + it },
-        PROV_BG[id]?.let { TMDB_IMG + "w1280" + it }, Color(p?.first?.third ?: 0xFF2F5BFF), type, { type = it }, items, loading, nav) { more() }
+        (providerArtwork ?: PROV_BG[id])?.let { TMDB_IMG + "w1280" + it }, Color(p?.first?.third ?: 0xFF2F5BFF), type, { type = it }, items, loading, nav) { more() }
 }
 
 @Composable
@@ -999,9 +1002,10 @@ private fun IconChoice(key: String, label: String, on: Boolean, onClick: () -> U
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun PlatformsGrid(type: String, nav: Nav) {
-    val fresh by produceState<Map<String, String>>(emptyMap()) {
+    val platforms = rememberAllPlatforms(false).sortedBy { it.first.second.lowercase() }
+    val fresh by produceState<Map<String, String>>(emptyMap(), platforms) {
         value = if (app.tvo.tv.data.Tmdb.enabled) {
-            app.tvo.tv.data.Tmdb.providerBackdrops(PLATFORMS.map { it.first.first })
+            app.tvo.tv.data.Tmdb.providerBackdrops(platforms.map { it.first.first })
         } else emptyMap()
     }
     Column(Modifier.fillMaxSize().padding(start = 48.dp, top = 40.dp, end = 48.dp)) {
@@ -1009,7 +1013,6 @@ fun PlatformsGrid(type: String, nav: Nav) {
         Spacer(Modifier.height(6.dp))
         Text("Choisis une plateforme pour voir son catalogue", fontSize = 14.sp, color = TvoColors.Muted)
         Spacer(Modifier.height(20.dp))
-        val platforms = rememberAllPlatforms(false).sortedBy { it.first.second.lowercase() }
         androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
             columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(4),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 48.dp),
