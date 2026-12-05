@@ -594,7 +594,7 @@ fun PortraitPanel(title: String, items: List<MetaPreview>, nav: Nav) {
     PanelSection(title) {
         val rf = rememberRowFocus()
         LazyRow(Modifier.rowEnter(rf), contentPadding = PaddingValues(horizontal = 48.dp, vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            itemsIndexed(items, key = { _, it -> it.id }) { i, m -> RowItem(rf, i) { ExpandCard(m, { nav.openMeta(m) }, onFocus = { select(m) }) } }
+            itemsIndexed(items, key = { _, it -> it.id }) { i, m -> RowItem(rf, i) { PortraitCard(m, { nav.openMeta(m) }, onFocus = { select(m) }, width = 128.dp) } }
         }
     }
 }
@@ -800,10 +800,10 @@ private fun PlatformTiles(nav: Nav, type: String? = null) {
                     // Carte de marque : dégradé de la couleur de la plateforme, grand logo officiel, nom
                     val bc = Color(color)
                     Box(Modifier.fillMaxSize().background(Brush.linearGradient(0f to bc, 1f to bc.copy(alpha = 0.55f).compositeOver(Color(0xFF141414))))) {
-                        (fresh[id] ?: PROV_BG[id])?.let { AsyncImage(TMDB_IMG + "w500" + it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alpha = 0.45f) }
+                        (fresh[id] ?: PROV_BG[id])?.let { AsyncImage(TMDB_IMG + "w1280" + it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alpha = 0.78f) }
                         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.4f to Color.Transparent, 1f to Color(0x99000000))))
                         Row(Modifier.align(Alignment.CenterStart).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                            AsyncImage(TMDB_IMG + "w154" + logo, name, Modifier.size(72.dp).clip(SquircleShape(18.dp)).border(2.dp, Color(0x55FFFFFF), SquircleShape(18.dp)), contentScale = ContentScale.Crop)
+                            AsyncImage(TMDB_IMG + "w300" + logo, name, Modifier.size(76.dp).clip(SquircleShape(18.dp)).background(Color(0x33000000)).border(2.dp, Color(0x55FFFFFF), SquircleShape(18.dp)).padding(8.dp), contentScale = ContentScale.Fit)
                             Spacer(Modifier.width(14.dp))
                             Column {
                                 Text(name, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
