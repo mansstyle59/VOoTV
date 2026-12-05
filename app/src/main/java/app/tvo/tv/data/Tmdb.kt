@@ -225,7 +225,7 @@ object Tmdb {
         return MetaPreview(
             id = "tmdb:$type:$id", type = type,
             name = o.s("title") ?: o.s("name") ?: "",
-            poster = img(o.s("poster_path"), "w342"),
+            poster = img(o.s("poster_path"), "w500"),
             background = img(o.s("backdrop_path"), "w780"),
             description = o.s("overview"),
             releaseInfo = date?.take(4),
