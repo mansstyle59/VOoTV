@@ -497,8 +497,8 @@ object Tmdb {
                 val tvResults = get("/discover/tv", params).arr("results")
                     ?.mapNotNull { it as? JsonObject }.orEmpty()
                 val candidates = movieResults + tvResults
-                val backdrop = candidates.firstNotNullOfOrNull { it.s("backdrop_path")?.takeIf(String::isNotBlank) }
-                val poster = candidates.firstNotNullOfOrNull { it.s("poster_path")?.takeIf(String::isNotBlank) }
+                val backdrop = candidates.firstNotNullOfOrNull { it.s("backdrop_path")?.takeIf { it.isNotBlank() } }
+                val poster = candidates.firstNotNullOfOrNull { it.s("poster_path")?.takeIf { it.isNotBlank() } }
                 (backdrop ?: poster)?.let { pid to it }
             }.getOrNull()
         } }.awaitAll().filterNotNull().toMap()
