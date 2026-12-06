@@ -3499,3 +3499,21 @@ html[data-mode="light"]:root #app:has(.pv2) .pv-brand p { color: rgba(255,255,25
   .btn:focus-visible, .chip:focus-visible, .tab:focus-visible { outline: 2px solid var(--blue-2); outline-offset: 2px; }
   #app { padding-bottom: calc(var(--tabs-h) + var(--safe-bottom) + 56px); }
 }
+
+/* Accueil téléphone façon maquette : grande affiche au centre, bouton « Regarder » posé sur l'affiche */
+@media (max-width: 1023px) {
+  .cslide { flex-basis: 76vw; max-width: 340px; border-radius: 28px; }
+  .cslide::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 38%; pointer-events: none;
+    background: linear-gradient(180deg, transparent, rgba(6,8,18,.88)); opacity: 0; transition: opacity .3s; }
+  .cslide.center::after { opacity: 1; }
+  .cslide .cmeta { display: none; }
+  .car-wrap .carousel { padding-bottom: 18px; }
+  .car-info { display: flex; flex-direction: column; align-items: center; min-height: 0; pointer-events: none; }
+  .car-info > * { pointer-events: auto; }
+  .car-info .car-act { order: -1; margin: -82px 0 0; position: relative; z-index: 3; gap: 10px; }
+  .car-info .car-act .btn.primary { min-width: 168px; min-height: 50px; font-size: 16px; }
+  .car-info .car-act .car-list { background: rgba(14,18,32,.78) !important; border: 1px solid rgba(255,255,255,.2); color: #fff; }
+  .car-info > b { margin-top: 18px; font-size: 19px; }
+  .car-info > .car-meta { margin-top: 2px; }
+  .car-dots { margin-top: 10px; }
+}
