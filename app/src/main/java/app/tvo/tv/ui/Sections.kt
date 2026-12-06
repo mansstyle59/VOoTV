@@ -31,6 +31,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Person
@@ -62,6 +68,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
+import androidx.tv.material3.Icon
 import app.tvo.tv.BuildConfig
 import app.tvo.tv.Tvo
 import app.tvo.tv.data.Addon
@@ -400,9 +407,12 @@ fun SearchSection(nav: Nav) {
 
 // ---------------------------------------------------------------- Réglages
 
-private data class SetPage(val key: String, val title: String)
+private data class SetPage(val key: String, val title: String, val icon: androidx.compose.ui.graphics.vector.ImageVector, val sub: String)
 
-/** Réglages façon télé : menu à gauche (comme les blocs du téléphone), contenu à droite. */
+/**
+ * Réglages TV (refonte) : rubriques à gauche (icône, nom, résumé), réglages à droite sous forme de lignes
+ * « nom + explication + valeur ». OK passe à la valeur suivante. Même logique sur chaque rubrique.
+ */
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 fun SettingsSection(nav: Nav) {
@@ -415,129 +425,132 @@ fun SettingsSection(nav: Nav) {
     var updateMsg by remember { mutableStateOf<String?>(null) }
     var release by remember { mutableStateOf<Updater.Release?>(null) }
     val pages = listOf(
-        SetPage("profil", "Profil et compte"),
-        SetPage("lecteur", "Lecteur"),
-        SetPage("addons", "Add-ons"),
-        SetPage("accueil", "Page d'accueil"),
-        SetPage("app", "Application"),
+        SetPage("profil", "Profil", Icons.Default.Person, profile?.name ?: "Profil en cours"),
+        SetPage("compte", "Compte", Icons.Default.AccountCircle, "Synchronisation"),
+        SetPage("lecture", "Lecture", Icons.Default.PlayArrow, "Lecteur, qualité"),
+        SetPage("apparence", "Apparence", Icons.Default.Star, "Fond, son"),
+        SetPage("addons", "Add-ons", Icons.Default.Build, "${addons.size} installé${if (addons.size > 1) "s" else ""}"),
+        SetPage("accueil", "Page d'accueil", Icons.Default.Home, "Rangées"),
+        SetPage("app", "Application", Icons.Default.Info, "Version ${BuildConfig.VERSION_NAME}"),
     )
     var page by rememberSaveable { mutableStateOf("profil") }
+    if (pages.none { it.key == page }) page = "profil"
 
-    Row(Modifier.fillMaxSize().background(Color(0xFF0A0F1E)).padding(start = 48.dp, end = 48.dp, top = 20.dp)) {
-        // Menu : liste simple
-        // En revenant du contenu avec ◀, on retombe toujours sur la page ouverte (et pas sur l'entrée la plus proche, qui changerait de page)
+    Row(Modifier.fillMaxSize().padding(start = 36.dp, end = 40.dp, top = 28.dp, bottom = 20.dp)) {
+        // Rubriques : on revient toujours sur la rubrique ouverte en revenant du contenu avec ◀
         val menuFr = remember { FocusRequester() }
-        Column(Modifier.width(280.dp).fillMaxHeight().focusProperties { enter = { menuFr } }) {
-            Text("Réglages", fontSize = 30.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text, modifier = Modifier.padding(bottom = 14.dp))
+        Column(Modifier.width(250.dp).fillMaxHeight().focusProperties { enter = { menuFr } }) {
+            Text("Réglages", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text, modifier = Modifier.padding(start = 8.dp, bottom = 16.dp))
             pages.forEach { pg ->
                 val on = pg.key == page
                 Surface(
                     onClick = { page = pg.key },
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp).let { if (on) it.focusRequester(menuFr) else it }.onFocused { page = pg.key },
-                    shape = ClickableSurfaceDefaults.shape(SquircleShape(12.dp)),
-                    scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp).let { if (on) it.focusRequester(menuFr) else it }.onFocused { page = pg.key },
+                    shape = ClickableSurfaceDefaults.shape(SquircleShape(14.dp)),
+                    scale = ClickableSurfaceDefaults.scale(focusedScale = 1.02f),
                     colors = ClickableSurfaceDefaults.colors(
-                        containerColor = if (on) Color(0xFF1E2A4F) else Color.Transparent, contentColor = TvoColors.Text,
+                        containerColor = if (on) Color.White.copy(alpha = 0.08f) else Color.Transparent, contentColor = TvoColors.Text,
                         focusedContainerColor = Color.White, focusedContentColor = Color.Black),
                 ) {
-                    Text(pg.title, Modifier.padding(horizontal = 18.dp, vertical = 14.dp), fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    Row(Modifier.padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(34.dp).clip(SquircleShape(10.dp)).background(if (on) TvoColors.Blue else Color.White.copy(alpha = 0.08f)), contentAlignment = Alignment.Center) {
+                            Icon(pg.icon, null, Modifier.size(19.dp), tint = Color.White)
+                        }
+                        Column(Modifier.padding(start = 12.dp)) {
+                            Text(pg.title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                            Text(pg.sub, fontSize = 12.sp, maxLines = 1, color = androidx.tv.material3.LocalContentColor.current.copy(alpha = 0.6f))
+                        }
+                    }
                 }
             }
         }
-        Spacer(Modifier.width(32.dp))
-        // Contenu : panneau translucide pour que le fond coloré transparaisse
-        LazyColumn(Modifier.weight(1f).fillMaxHeight().clip(SquircleShape(24.dp)).background(TvoColors.Panel.copy(alpha = 0.92f)).padding(horizontal = 28.dp), contentPadding = PaddingValues(top = 24.dp, bottom = 60.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Spacer(Modifier.width(28.dp))
+        // Contenu de la rubrique : panneau sombre, titres sobres, une ligne par réglage
+        LazyColumn(Modifier.weight(1f).fillMaxHeight().clip(SquircleShape(24.dp)).background(Color(0xE60C1222))
+            .border(1.dp, Color.White.copy(alpha = 0.07f), SquircleShape(24.dp)).padding(horizontal = 26.dp),
+            contentPadding = PaddingValues(top = 22.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            val cur = pages.first { it.key == page }
+            item(key = "title-$page") {
+                Column(Modifier.padding(bottom = 6.dp)) {
+                    Text(cur.title, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
+                    Text(when (page) {
+                        "profil" -> "Le profil utilisé sur cette télé."
+                        "compte" -> "Retrouve ta liste et ta progression sur tous tes appareils."
+                        "lecture" -> "Comment les films et les séries sont lus."
+                        "apparence" -> "L'ambiance de TVO sur ta télé."
+                        "addons" -> "Les sources de tes films et séries. Le premier de la liste est prioritaire."
+                        "accueil" -> "Les rangées affichées sur l'accueil, dans l'ordre que tu veux."
+                        else -> "Version, mises à jour et titres en français."
+                    }, fontSize = 14.sp, color = TvoColors.Muted)
+                }
+            }
             when (page) {
                 "profil" -> {
-                    item { Heading("Profil") }
                     item {
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            profile?.let { Avatar(it.name, it.color, 56.dp, icon = it.icon); Text(it.name, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text, modifier = Modifier.padding(end = 12.dp)) }
-                        }
-                    }
-                    item {
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            TvoButton("Changer de profil", nav.switchProfile, icon = Icons.Default.Person)
-                            profile?.let { p -> TvoButton("Modifier", { nav.editProfile(p.id) }) }
-                        }
-                    }
-                    item { Heading("Apparence") }
-                    item {
-                        val ctx = androidx.compose.ui.platform.LocalContext.current
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            listOf("oled" to "Noir OLED", "nuit" to "Bleu nuit", "aurore" to "Aurore", "profil" to "Couleur du profil").forEach { (k, l) ->
-                                Chip(l, TvoColors.amb == k, { TvoColors.amb = k; ctx.getSharedPreferences("tvo_ui", android.content.Context.MODE_PRIVATE).edit().putString("amb", k).apply() })
+                        Row(Modifier.fillMaxWidth().clip(SquircleShape(18.dp)).background(Color.White.copy(alpha = 0.05f)).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            profile?.let { Avatar(it.name, it.color, 56.dp, icon = it.icon) }
+                            Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                                Text(profile?.name ?: "Aucun profil", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
+                                Text(if (profile?.kids == true) "Profil enfant" else "Profil", fontSize = 13.sp, color = TvoColors.Muted)
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                profile?.let { p -> TvoButton("Modifier", { nav.editProfile(p.id) }) }
+                                TvoButton("Changer", nav.switchProfile, icon = Icons.Default.Person, primary = true)
                             }
                         }
                     }
-                    item { Text("Le fond suit la couleur du profil, comme sur le téléphone.", fontSize = 14.sp, color = TvoColors.Muted) }
-                    item { Heading("Compte et synchronisation") }
-                    item { SyncBlock() }
                 }
-                "lecteur" -> {
-                    item { Heading("Lecteur vidéo") }
+                "compte" -> { item { SyncBlock() } }
+                "lecture" -> {
                     item {
                         val engine by store.engine.collectAsState()
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Chip("Automatique", !external && engine == "auto", { store.setExternalPlayer(false); store.setEngine("auto") })
-                            Chip("VLC", !external && engine == "vlc", { store.setExternalPlayer(false); store.setEngine("vlc") })
-                            if (android.os.Build.VERSION.SDK_INT >= 26) Chip("MPV", !external && engine == "mpv", { store.setExternalPlayer(false); store.setEngine("mpv") })
-                            Chip("Appli externe", external, { store.setExternalPlayer(true) })
+                        val opts = listOfNotNull("auto" to "Automatique", "vlc" to "VLC", if (android.os.Build.VERSION.SDK_INT >= 26) "mpv" to "MPV" else null, "ext" to "Appli externe")
+                        val curK = if (external) "ext" else engine
+                        SettingRow("Lecteur vidéo", "Automatique convient à presque tout. VLC ou MPV si un film pose problème.", opts, curK) { k ->
+                            if (k == "ext") store.setExternalPlayer(true) else { store.setExternalPlayer(false); store.setEngine(k) }
                         }
                     }
-                    item { Text("Automatique convient à presque tout. VLC ou MPV si un film pose problème.", fontSize = 14.sp, color = TvoColors.Muted) }
-                    item { Heading("Qualité des films") }
                     item {
                         val qp by store.qpref.collectAsState()
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            listOf("all" to "Toutes", "4k" to "4K", "1080" to "1080p", "720" to "720p et moins").forEach { (k, l) -> Chip(l, qp.v == k, { store.setQpref(k) }) }
-                        }
+                        SettingRow("Qualité des films", "Les sources proposées en premier.", listOf("all" to "Toutes", "4k" to "4K", "1080" to "1080p", "720" to "720p et moins"), qp.v) { store.setQpref(it) }
                     }
-                    item { Heading("Fréquence d'image auto") }
                     item {
                         val afr by store.afr.collectAsState()
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Chip("Oui", afr, { store.setAfr(true) })
-                            Chip("Non", !afr, { store.setAfr(false) })
+                        SettingRow("Fréquence d'image auto", "Adapte la télé à la cadence du film (l'écran peut noircir une seconde).", listOf("1" to "Activée", "0" to "Désactivée"), if (afr) "1" else "0") { store.setAfr(it == "1") }
+                    }
+                }
+                "apparence" -> {
+                    item {
+                        SettingRow("Fond de l'appli", "Couleur du profil : le fond suit la couleur de chaque profil, comme sur le téléphone.",
+                            listOf("profil" to "Couleur du profil", "nuit" to "Bleu nuit", "aurore" to "Aurore", "oled" to "Noir OLED"), TvoColors.amb) { k ->
+                            TvoColors.amb = k; ctx.getSharedPreferences("tvo_ui", android.content.Context.MODE_PRIVATE).edit().putString("amb", k).apply()
                         }
                     }
-                    item { Text("Adapte la télé à la cadence du film (l'écran peut noircir une seconde).", fontSize = 14.sp, color = TvoColors.Muted) }
-                    item { Heading("Son à l'ouverture de TVO") }
                     item {
                         val snd by store.introSound.collectAsState()
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Chip("Oui", snd, { store.setIntroSound(true) })
-                            Chip("Non", !snd, { store.setIntroSound(false) })
-                        }
+                        SettingRow("Son à l'ouverture", "Le petit son quand TVO démarre.", listOf("1" to "Activé", "0" to "Désactivé"), if (snd) "1" else "0") { store.setIntroSound(it == "1") }
                     }
                 }
                 "addons" -> {
-                    item { Heading("Add-ons") }
-                    item { Text("Compatible Stremio / Nuvio. Le premier de la liste est prioritaire.", fontSize = 14.sp, color = TvoColors.Muted) }
-                    item { Text("Service de débridage", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = TvoColors.Text) }
-                    item { AllDebridBlock() }
                     item { TvoButton("Ajouter un add-on", nav.addAddon, icon = Icons.Default.Add, primary = true) }
+                    item { SubHeading("Service de débridage") }
+                    item { AllDebridBlock() }
                     app.tvo.tv.data.ADDON_CATEGORIES.forEach { cat ->
                         val group = addons.filter { it.category() == cat }
                         if (group.isNotEmpty()) {
-                            item(key = "cat-$cat") { Text(cat, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = TvoColors.Text, modifier = Modifier.padding(top = 6.dp)) }
+                            item(key = "cat-$cat") { SubHeading(cat) }
                             items(group, key = { it.url }) { a -> AddonRow(a, addons.indexOf(a)) }
                         }
                     }
                 }
-                "accueil" -> { item { Heading("Page d'accueil") }; item { HomeEditor() } }
+                "accueil" -> { item { HomeEditor() } }
                 else -> {
-                    item { Heading("Application") }
                     item {
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text("Version ${BuildConfig.VERSION_NAME}", fontSize = 16.sp, color = TvoColors.Text)
-                            TvoButton("Rechercher une mise à jour", {
-                                updateMsg = "Recherche…"
-                                scope.launch {
-                                    release = Updater.check()
-                                    updateMsg = if (release == null) "TVO est à jour." else "Version ${release!!.versionName} disponible."
-                                }
-                            }, icon = Icons.Default.Refresh)
+                        Row(Modifier.fillMaxWidth().clip(SquircleShape(18.dp)).background(Color.White.copy(alpha = 0.05f)).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("TVO ${BuildConfig.VERSION_NAME}", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
+                                Text(updateMsg ?: "Vérifie s'il existe une nouvelle version.", fontSize = 13.sp, color = if (updateMsg != null) TvoColors.Cyan else TvoColors.Muted)
+                            }
                             release?.let { r -> TvoButton("Installer ${r.versionName}", {
                                 scope.launch {
                                     updateMsg = "Téléchargement…"
@@ -546,15 +559,47 @@ fun SettingsSection(nav: Nav) {
                                         Updater.install(ctx, f) ?: "Installation lancée."
                                     }.getOrElse { "Échec du téléchargement : ${it.message}" }
                                 }
-                            }, primary = true) }
+                            }, primary = true) } ?: TvoButton("Rechercher", {
+                                updateMsg = "Recherche…"
+                                scope.launch {
+                                    release = Updater.check()
+                                    updateMsg = if (release == null) "TVO est à jour." else "Version ${release!!.versionName} disponible."
+                                }
+                            }, icon = Icons.Default.Refresh)
                         }
                     }
-                    updateMsg?.let { m -> item { Text(m, fontSize = 15.sp, color = TvoColors.Cyan) } }
-                    item { Heading("Titres et résumés en français (TMDB)") }
+                    item { SubHeading("Titres et résumés en français (TMDB)") }
                     item { TmdbBlock(nav) }
-                    item { Text("TVO réunit tes catalogues et tes add-ons dans une seule appli. Elle n'héberge aucun contenu.", fontSize = 13.sp, color = TvoColors.Muted) }
+                    item { Text("TVO réunit tes catalogues et tes add-ons dans une seule appli. Elle n'héberge aucun contenu.", Modifier.padding(top = 8.dp), fontSize = 13.sp, color = TvoColors.Muted) }
                 }
             }
+        }
+    }
+}
+
+/** Petit titre de groupe dans un panneau de réglages (sobre, en capitales). */
+@Composable
+private fun SubHeading(t: String) = Text(t.uppercase(), Modifier.padding(top = 12.dp, bottom = 2.dp), fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp, color = Color.White.copy(alpha = 0.5f))
+
+/** Ligne de réglage : nom + explication à gauche, valeur à droite (‹ valeur ›). OK passe à la valeur suivante. */
+@Composable
+private fun SettingRow(title: String, desc: String, options: List<Pair<String, String>>, current: String, onPick: (String) -> Unit) {
+    val i = options.indexOfFirst { it.first == current }.coerceAtLeast(0)
+    Surface(
+        onClick = { onPick(options[(i + 1) % options.size].first) },
+        modifier = Modifier.fillMaxWidth(),
+        shape = ClickableSurfaceDefaults.shape(SquircleShape(16.dp)),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.01f),
+        colors = ClickableSurfaceDefaults.colors(containerColor = Color.White.copy(alpha = 0.05f), contentColor = TvoColors.Text,
+            focusedContainerColor = Color.White, focusedContentColor = Color.Black),
+    ) {
+        Row(Modifier.padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(title, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                Text(desc, fontSize = 13.sp, maxLines = 2, color = androidx.tv.material3.LocalContentColor.current.copy(alpha = 0.62f))
+            }
+            Spacer(Modifier.width(16.dp))
+            Text("‹  " + options[i].second + "  ›", fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         }
     }
 }

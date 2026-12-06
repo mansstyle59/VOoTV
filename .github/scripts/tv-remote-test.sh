@@ -72,6 +72,16 @@ fiche() { # $1 = nom, $2 = type, $3 = id
   key $UP;    shot "$1" "haut-5"
   rec_stop "$1"
 }
+# Réglages : ouverts depuis le menu de gauche, rubriques parcourues, un réglage changé avec OK
+open home x; n=0
+key $LEFT; shot reglages "menu"
+for i in 1 2 3 4 5 6; do key $DOWN 1.0; done; shot reglages "menu-reglages"
+key $OK 3; shot reglages "ouverture"
+key $DOWN; key $DOWN; shot reglages "lecture"
+key $RIGHT; shot reglages "lecture-ligne"
+key $OK; shot reglages "lecture-change"
+key $LEFT; key $DOWN; shot reglages "apparence"
+key $DOWN; key $DOWN; key $DOWN; shot reglages "application"
 fiche 2-film movie "${MOVIE:-tt0099785}"
 fiche 3-serie series "${SERIES:-tt0903747}"
 adb logcat -d -t 400 '*:E' > shots/erreurs.txt || true
