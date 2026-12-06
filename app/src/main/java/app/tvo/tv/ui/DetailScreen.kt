@@ -71,6 +71,9 @@ import app.tvo.tv.data.Progress
 import app.tvo.tv.data.Video
 import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
 
 private sealed interface Load<out T> { data object Loading : Load<Nothing>; data object Failed : Load<Nothing>; data class Ok<T>(val v: T) : Load<T> }
 
@@ -281,10 +284,17 @@ private fun DetailContent(meta: MetaDetail, nav: Nav) {
                         // Saisons à droite : la saison choisie est blanche et soulignée d'un trait, les autres estompées
                         // En arrivant dans la liste, on tombe sur la saison affichée (pas sur la plus proche à l'écran)
                         val seasonReqs = remember(seasons) { seasons.associateWith { FocusRequester() } }
-                        LazyColumn(Modifier.align(Alignment.TopEnd).padding(top = 70.dp, end = 56.dp).heightIn(max = 250.dp).width(200.dp)
-                            .focusProperties { enter = { seasonReqs[season] ?: FocusRequester.Default } }.focusGroup(),
-                            horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            items(seasons) { s -> Box(Modifier.focusRequester(seasonReqs.getValue(s))) { SeasonLabel(if (s == 0) "Bonus" else "Saison %02d".format(s), s == season) { season = s } } }
+                        val epCount = remember(meta) { meta.episodes.groupBy { it.season }.mapValues { e -> e.value.distinctBy { it.id }.size } }
+                        Column(Modifier.align(Alignment.TopEnd).padding(top = 56.dp, end = 52.dp).width(230.dp), horizontalAlignment = Alignment.End) {
+                            Text(if (seasons.size > 1) "${seasons.count { it != 0 }} SAISONS" else "SAISON", Modifier.padding(end = 12.dp, bottom = 6.dp),
+                                fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp, color = Color.White.copy(alpha = 0.55f))
+                            LazyColumn(Modifier.heightIn(max = 260.dp).fillMaxWidth()
+                                .focusProperties { enter = { seasonReqs[season] ?: FocusRequester.Default } }.focusGroup(),
+                                horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                items(seasons) { s -> Box(Modifier.focusRequester(seasonReqs.getValue(s))) {
+                                    SeasonLabel(if (s == 0) "Bonus" else "Saison %02d".format(s), s == season, epCount[s] ?: 0) { season = s }
+                                } }
+                            }
                         }
                         // Épisodes de la saison en bas de l'écran
                         Column(Modifier.align(Alignment.BottomStart).fillMaxWidth()) {
@@ -292,8 +302,29 @@ private fun DetailContent(meta: MetaDetail, nav: Nav) {
                             val startIndex = eps.indexOfFirst { it.id == target }.coerceAtLeast(0)
                             val listState = rememberLazyListState(startIndex)
                             val fr = remember { FocusRequester() }
-                            LazyRow(Modifier.focusRestorer { fr }, state = listState, contentPadding = PaddingValues(horizontal = 48.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                                itemsIndexed(eps, key = { _, it -> it.id }) { i, v -> Box(if (i == startIndex) Modifier.focusRequester(fr).focusGroup() else Modifier) {
+                            val epReqs = remember(season, eps.size) { List(eps.size) { FocusRequester() } }
+                            var epAt by remember(season) { mutableStateOf(-1) }
+                            // Passage d'une saison à l'autre depuis la rangée : « first » = 1er épisode, « last » = dernier
+                            var jump by remember { mutableStateOf<String?>(null) }
+                            LaunchedEffect(season, jump) {
+                                val j = jump ?: return@LaunchedEffect
+                                val idx = if (j == "last") eps.lastIndex else 0
+                                if (idx >= 0) { listState.scrollToItem(idx); delay(60); runCatching { epReqs[idx].requestFocus() } }
+                                jump = null
+                            }
+                            val si = seasons.indexOf(season)
+                            Text(listOfNotNull(if (season == 0) "Bonus" else "Saison $season", "${eps.size} épisode${if (eps.size > 1) "s" else ""}").joinToString("  ·  "),
+                                Modifier.padding(start = 50.dp), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color.White.copy(alpha = 0.8f))
+                            LazyRow(Modifier.focusRestorer { fr }.onPreviewKeyEvent { e ->
+                                if (e.type != androidx.compose.ui.input.key.KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                                when {
+                                    e.key == androidx.compose.ui.input.key.Key.DirectionRight && epAt == eps.lastIndex && si in 0 until seasons.lastIndex -> { season = seasons[si + 1]; jump = "first"; true }
+                                    e.key == androidx.compose.ui.input.key.Key.DirectionLeft && epAt == 0 && si > 0 -> { season = seasons[si - 1]; jump = "last"; true }
+                                    else -> false
+                                }
+                            }, state = listState, contentPadding = PaddingValues(horizontal = 48.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                                itemsIndexed(eps, key = { _, it -> it.id }) { i, v -> Box((if (i == startIndex) Modifier.focusRequester(fr) else Modifier).focusRequester(epReqs[i])
+                                    .onFocusChanged { if (it.hasFocus) epAt = i }.focusGroup()) {
                                     EpisodeTile(v, p.background ?: p.poster, progress.firstOrNull { it.videoId == v.id }) { nav.openStreams(p.type, p.id, v.id) }
                                 } }
                             }
@@ -419,7 +450,7 @@ private fun DetailContent(meta: MetaDetail, nav: Nav) {
 
 /** Saison dans la liste de droite (fiche série) : choisir une saison au focus, sans clic. */
 @Composable
-private fun SeasonLabel(text: String, on: Boolean, onPick: () -> Unit) {
+private fun SeasonLabel(text: String, on: Boolean, count: Int = 0, onPick: () -> Unit) {
     androidx.tv.material3.Surface(
         onClick = onPick,
         modifier = Modifier.onFocusChanged { if (it.isFocused) onPick() },
@@ -429,8 +460,11 @@ private fun SeasonLabel(text: String, on: Boolean, onPick: () -> Unit) {
             focusedContainerColor = Color.White.copy(alpha = 0.14f), focusedContentColor = Color.White),
     ) {
         Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(text, fontSize = if (on) 22.sp else 19.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.SemiBold, letterSpacing = 0.5.sp)
-            if (on) Box(Modifier.padding(start = 12.dp).width(28.dp).height(2.dp).background(Color.White))
+            Column(horizontalAlignment = Alignment.End) {
+                Text(text, fontSize = if (on) 22.sp else 19.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.SemiBold, letterSpacing = 0.5.sp)
+                if (count > 0) Text("$count épisode${if (count > 1) "s" else ""}", fontSize = 12.sp, color = androidx.tv.material3.LocalContentColor.current.copy(alpha = 0.7f))
+            }
+            Box(Modifier.padding(start = 12.dp).width(28.dp).height(2.dp).background(if (on) TvoColors.Blue else Color.Transparent))
         }
     }
 }

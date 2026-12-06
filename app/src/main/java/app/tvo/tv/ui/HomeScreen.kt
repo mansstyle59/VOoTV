@@ -122,6 +122,8 @@ class Nav(
 val LocalSelect = androidx.compose.runtime.staticCompositionLocalOf<(MetaPreview) -> Unit> { {} }
 
 /** Barre du haut masquée quand on parcourt les rangées (elle revient en remontant). */
+/** Menu de gauche ouvert : les écrans ne prennent pas la sélection pendant qu'on parcourt le menu. */
+val LocalRailOpen = androidx.compose.runtime.staticCompositionLocalOf { androidx.compose.runtime.mutableStateOf(false) }
 val LocalNavHidden = androidx.compose.runtime.staticCompositionLocalOf { androidx.compose.runtime.mutableStateOf(false) }
 
 /** Défilement vertical : la rangée choisie se place toujours en haut de la liste (titre compris), jamais coupée. */
@@ -180,6 +182,8 @@ fun RowItem(rf: RowFocus, i: Int, content: @Composable () -> Unit) {
 val NavBarHeight = 28.dp
 /** Largeur de la colonne de menu repliée (icônes seules). */
 val RailWidth = 84.dp
+/** Largeur du menu ouvert (icônes + noms) : la page est poussée d'autant. */
+val RailOpenWidth = 200.dp
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
@@ -204,10 +208,13 @@ fun HomeScreen(nav: Nav) {
     val navHidden = remember { mutableStateOf(false) }
     LaunchedEffect(section) { navHidden.value = false }
     val contentFr = remember { FocusRequester() }
+    val railOpen = remember { mutableStateOf(false) }
+    // Menu ouvert : la page se décale vers la droite (elle n'est pas recouverte)
+    val railW by androidx.compose.animation.core.animateDpAsState(if (railOpen.value) RailOpenWidth else RailWidth, androidx.compose.animation.core.tween(220), label = "railPush")
     Box(Modifier.fillMaxSize()) {
-      androidx.compose.runtime.CompositionLocalProvider(LocalNavHidden provides navHidden) {
+      androidx.compose.runtime.CompositionLocalProvider(LocalNavHidden provides navHidden, LocalRailOpen provides railOpen) {
         // En revenant du menu (flèche droite), on retrouve l'élément où l'on était, pas le plus proche à l'écran
-        Box(Modifier.fillMaxSize().padding(start = RailWidth, top = if (immersive) 0.dp else NavBarHeight).focusRequester(contentFr).focusRestorer { FocusRequester.Default }) {
+        Box(Modifier.fillMaxSize().padding(start = railW, top = if (immersive) 0.dp else NavBarHeight).focusRequester(contentFr).focusRestorer { FocusRequester.Default }) {
             when (section) {
                 Section.HOME -> BrowseSection(null, nav)
                 Section.MOVIES -> BrowseSection("movie", nav)
@@ -219,7 +226,7 @@ fun HomeScreen(nav: Nav) {
                 Section.SETTINGS -> SettingsSection(nav)
             }
         }
-        SideRail(section, profile, onSelect = { section = it }, onProfile = nav.switchProfile, showLive = hasTv, contentFr = contentFr)
+        SideRail(section, profile, onSelect = { section = it }, onProfile = nav.switchProfile, showLive = hasTv, contentFr = contentFr, railOpen = railOpen)
         if (exitAsk > 0) Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 36.dp).clip(SquircleShape(28.dp))
             .background(Color(0xF0101626)).border(1.dp, Color.White.copy(alpha = 0.14f), SquircleShape(28.dp)).padding(horizontal = 22.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically) {
@@ -237,19 +244,34 @@ fun HomeScreen(nav: Nav) {
  */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-private fun SideRail(current: Section, profile: Profile?, onSelect: (Section) -> Unit, onProfile: () -> Unit, showLive: Boolean = true, contentFr: FocusRequester? = null) {
-    var open by remember { mutableStateOf(false) }
+private fun SideRail(current: Section, profile: Profile?, onSelect: (Section) -> Unit, onProfile: () -> Unit, showLive: Boolean = true, contentFr: FocusRequester? = null,
+                     railOpen: androidx.compose.runtime.MutableState<Boolean>) {
+    val open = railOpen.value
     val currentFr = remember { FocusRequester() }
-    val w by androidx.compose.animation.core.animateDpAsState(if (open) 212.dp else RailWidth, androidx.compose.animation.core.tween(200), label = "rail")
+    val scope = rememberCoroutineScope()
+    val w by androidx.compose.animation.core.animateDpAsState(if (open) RailOpenWidth else RailWidth, androidx.compose.animation.core.tween(220), label = "rail")
     val items = listOf(Section.SEARCH) + Section.entries.filter { it.inRail && (it != Section.LIVE || showLive) }
+    // On ne quitte le menu que volontairement : flèche droite, OK ou Retour. Si un écran « vole » la sélection
+    // (en se chargeant), on la remet tout de suite sur l'élément du menu.
+    var leaving by remember { mutableStateOf(false) }
+    fun leave() { leaving = true; runCatching { contentFr?.requestFocus() } }
+    // Passer sur Films, Séries, Kids, Ma liste… affiche la page directement (petit délai pour ne pas tout charger en descendant vite)
+    var hover by remember { mutableStateOf<Section?>(null) }
+    LaunchedEffect(hover) { val h = hover ?: return@LaunchedEffect; delay(260); if (h != current && h != Section.SEARCH && h != Section.SETTINGS) onSelect(h) }
     // Retour dans le menu ouvert : on le replie et on revient sur l'écran, là où l'on était
-    BackHandler(enabled = open) { runCatching { contentFr?.requestFocus() } }
-    Box(Modifier.fillMaxHeight().width(if (open) 620.dp else RailWidth)) {
-                // Fond translucide : on devine le fond d'ambiance derrière les icônes ; un peu plus sombre quand le menu est ouvert, pour lire les noms
-        Box(Modifier.fillMaxSize().background(if (open) Brush.horizontalGradient(0f to Color(0xF503050C), 0.34f to Color(0xEB03050C), 0.62f to Color(0xA603050C), 1f to Color.Transparent)
+    BackHandler(enabled = open) { leave() }
+    Box(Modifier.fillMaxHeight().width(w)) {
+        // Fond translucide replié ; plus dense ouvert (la page est poussée à droite, rien n'est recouvert)
+        Box(Modifier.fillMaxSize().background(if (open) Brush.horizontalGradient(0f to Color(0xF203050C), 1f to Color(0xD903050C))
             else Brush.horizontalGradient(0f to Color(0x7303050C), 1f to Color.Transparent)))
         Column(
-            Modifier.fillMaxHeight().width(w).padding(vertical = 26.dp).onFocusChanged { open = it.hasFocus }
+            Modifier.fillMaxHeight().fillMaxWidth().padding(vertical = 26.dp)
+                .onFocusChanged { f ->
+                    if (f.hasFocus) { railOpen.value = true; leaving = false }
+                    else if (railOpen.value && !leaving) scope.launch { delay(40); runCatching { currentFr.requestFocus() } }
+                    else railOpen.value = false
+                }
+                .onPreviewKeyEvent { e -> if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown && e.key == androidx.compose.ui.input.key.Key.DirectionRight) leaving = true; false }
                 .focusProperties {
                     enter = { currentFr }
                     // Flèche droite : retour sur l'élément quitté dans l'écran (pas le plus proche du menu)
@@ -265,13 +287,14 @@ private fun SideRail(current: Section, profile: Profile?, onSelect: (Section) ->
                 border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(2.dp, Color.White), shape = SquircleShape(12.dp))),
             ) { Avatar(profile.name, profile.color, 44.dp, icon = profile.icon) }
             Spacer(Modifier.weight(1f))
-            items.forEach { s -> RailItem(s, s == current, open, if (s == current) Modifier.focusRequester(currentFr) else Modifier) { onSelect(s) } }
+            items.forEach { s -> RailItem(s, s == current, open, (if (s == current) Modifier.focusRequester(currentFr) else Modifier).onFocusChanged { if (it.hasFocus) hover = s }) {
+                onSelect(s); scope.launch { delay(80); leave() } } }
             Spacer(Modifier.weight(1f))
             // Mise à jour pas encore installée : toujours accessible ici, même après « Plus tard »
             app.tvo.tv.PendingUpdate.release.value?.let { r ->
                 if (r.versionCode > app.tvo.tv.BuildConfig.VERSION_CODE) RailItem(null, false, open, Modifier, label = "Mise à jour", icon = Icons.Default.KeyboardArrowUp, accent = true) { app.tvo.tv.PendingUpdate.reopen.intValue++ }
             }
-            RailItem(Section.SETTINGS, current == Section.SETTINGS, open, if (current == Section.SETTINGS) Modifier.focusRequester(currentFr) else Modifier) { onSelect(Section.SETTINGS) }
+            RailItem(Section.SETTINGS, current == Section.SETTINGS, open, if (current == Section.SETTINGS) Modifier.focusRequester(currentFr) else Modifier) { onSelect(Section.SETTINGS); scope.launch { delay(80); leave() } }
         }
     }
 }
@@ -534,8 +557,10 @@ fun Immersive(hero: List<MetaPreview>, nav: Nav, key: Any?, rows: androidx.compo
     }
     // Arrivée sur l'écran (ou retour d'une autre page) : la sélection va sur « Regarder ». On réessaie quelques fois,
     // le bouton n'étant pas toujours dessiné au premier essai (sinon plus rien n'était sélectionné au retour).
+    val railOpenState = LocalRailOpen.current
     LaunchedEffect(key, m != null) {
         if (m != null) repeat(8) {
+            if (railOpenState.value) return@LaunchedEffect
             delay(if (it == 0) 150 else 120)
             if (inRows || heroOn) return@LaunchedEffect
             runCatching { watchFr.requestFocus() }
