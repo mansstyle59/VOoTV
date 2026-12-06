@@ -3783,3 +3783,17 @@ html:root body #app .card.addon .ptog .chip.pa.on { background: rgba(34,197,94,.
   .addon .actions { display: flex; justify-content: flex-end; }
   .addon .actions .btn { flex: 0 0 auto; padding: 0 20px; }
 }
+
+/* Correctif add-ons : rien ne déborde de la carte, rien ne passe sous/sur l'en-tête */
+.card.addon { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; max-width: 100%; isolation: isolate; box-sizing: border-box; }
+.card.addon > * { min-width: 0; max-width: 100%; }
+.card.addon .top { min-width: 0; }
+.card.addon .top .small.muted { overflow-wrap: anywhere; }
+.card.addon .ptog { flex-wrap: wrap; justify-content: flex-start; }
+.card.addon .ptog > .small { flex: 0 0 100%; }
+.card.addon .ptog .chip { flex: 0 1 auto; max-width: 100%; white-space: normal; text-align: center; }
+html:root body #app .card.addon .ptog .chip:not(.pa).on { background: rgba(34,197,94,.18) !important; color: #6ee79a; border: 0 !important; }
+html:root body #app .card.addon .ptog .chip:not(.pa) { background: rgba(255,255,255,.08); color: var(--muted); border: 0; }
+.card.addon .actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 1024px) { .card.addon .actions { display: flex; } }
+#app .list { min-width: 0; }
