@@ -4181,6 +4181,9 @@ var qrcode = function() {
     : /saga|collection/i.test(title) ? ICON.layers : /cat[eé]gor/i.test(title) ? ICON.grid : /mini/i.test(title) ? ICON.list
     : /s[eé]ries?/i.test(title) ? ICON.series : /tendance|populaire|nouveaut/i.test(title) ? ICON.trend : /^(Nouv|Dernier|Actuellement|Bient)/.test(title) ? ICON.star
     : /chaîne|sport|jeunesse/i.test(title) ? ICON.live : ICON.movie;
+  /** Affiche en haute définition pour les grands en-têtes : TMDB w780 (et l'original pour les écrans très denses), Metahub « large ». */
+  const hiPoster = (u) => String(u || "").replace(/(image\.tmdb\.org\/t\/p\/)w\d+\//, "$1w780/").replace(/\/poster\/(small|medium)\//, "/poster/large/");
+  const hiSrcset = (u) => { const h = hiPoster(u); return /image\.tmdb\.org\/t\/p\/w780\//.test(h) ? `${h} 780w, ${h.replace("/w780/", "/original/")} 2000w` : ""; };
   const header = (title, extra = "", ico = "") => `<header class="header">${title ? `<h1>${ico ? `<span class="hico">${ico}</span>` : ""}${esc(title)}</h1>` : LOGO + '<span class="spacer"></span>'}${extra}</header>`;
   const metaLine = (m) => `<div class="meta-line"><span class="badge">${typeLabel(m.type, false)}</span>
       ${m.releaseInfo ? `<span>${esc(m.releaseInfo)}</span>` : ""}
@@ -5147,7 +5150,7 @@ var qrcode = function() {
     clearInterval(carTimer);
     el.innerHTML = `<div class="car-wrap"><div class="car-bg" id="carBg"></div>
       <div class="carousel" id="car">${items.map((m, i) => `<button class="cslide" data-i="${i}" data-open="${esc(m.type)}|${esc(m.id)}" aria-label="${esc(m.name)}">
-        <img src="${esc(m.poster)}" alt="" ${i > 2 ? 'loading="lazy"' : ""}><span class="shine"></span></button>`).join("")}</div>
+        <img src="${esc(hiPoster(m.poster))}" srcset="${esc(hiSrcset(m.poster))}" sizes="100vw" alt="" decoding="async" ${i > 2 ? 'loading="lazy"' : 'fetchpriority="high"'}><span class="shine"></span></button>`).join("")}</div>
       <div class="car-info" id="carInfo"></div>
       <div class="car-dots" id="carDots">${items.map((_, i) => `<i data-d="${i}"></i>`).join("")}</div></div>`;
     const car = $("#car"), bg = $("#carBg"), info = $("#carInfo"), dots = $("#carDots");
