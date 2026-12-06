@@ -490,7 +490,7 @@ fun SettingsSection(nav: Nav) {
                         Row(Modifier.fillMaxWidth().clip(SquircleShape(18.dp)).background(Color.White.copy(alpha = 0.05f)).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                             profile?.let { Avatar(it.name, it.color, 56.dp, icon = it.icon) }
                             Column(Modifier.weight(1f).padding(start = 14.dp)) {
-                                Text(profile?.name ?: "Aucun profil", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
+                                Text(profile?.name ?: "Aucun profil", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                                 Text(if (profile?.kids == true) "Profil enfant" else "Profil", fontSize = 13.sp, color = TvoColors.Muted)
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -539,7 +539,7 @@ fun SettingsSection(nav: Nav) {
                         val group = addons.filter { it.category() == cat }
                         if (group.isNotEmpty()) {
                             item(key = "cat-$cat") { SubHeading(cat) }
-                            items(group, key = { it.url }) { a -> AddonRow(a, addons.indexOf(a)) }
+                            group.forEach { a -> item { AddonRow(a, addons.indexOf(a)) } }
                         }
                     }
                 }

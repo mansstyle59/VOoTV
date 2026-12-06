@@ -214,7 +214,7 @@ fun HomeScreen(nav: Nav) {
     val contentFr = remember { FocusRequester() }
     val railOpen = remember { mutableStateOf(false) }
     // Menu ouvert : la page se décale vers la droite (elle n'est pas recouverte)
-    val railW by androidx.compose.animation.core.animateDpAsState(if (railOpen.value) RailOpenWidth else RailWidth, androidx.compose.animation.core.tween(220), label = "railPush")
+    val railW by androidx.compose.animation.core.animateDpAsState(if (railOpen.value) RailOpenWidth else RailWidth, androidx.compose.animation.core.tween(260, easing = androidx.compose.animation.core.FastOutSlowInEasing), label = "railPush")
     Box(Modifier.fillMaxSize()) {
       androidx.compose.runtime.CompositionLocalProvider(LocalNavHidden provides navHidden, LocalRailOpen provides railOpen) {
         // En revenant du menu (flèche droite), on retrouve l'élément où l'on était, pas le plus proche à l'écran
@@ -229,6 +229,8 @@ fun HomeScreen(nav: Nav) {
                 Section.SEARCH -> SearchSection(nav)
                 Section.SETTINGS -> SettingsSection(nav)
             }
+            // Fondu au bord gauche de la page : pas de coupure nette entre le menu et le contenu
+            Box(Modifier.align(Alignment.CenterStart).fillMaxHeight().width(56.dp).background(Brush.horizontalGradient(0f to Color(0x9903050C), 1f to Color.Transparent)))
         }
         SideRail(section, profile, onSelect = { section = it }, onProfile = nav.switchProfile, showLive = hasTv, contentFr = contentFr, railOpen = railOpen, kidsOnly = kidsOnly)
         if (exitAsk > 0) Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 36.dp).clip(SquircleShape(28.dp))
@@ -253,7 +255,7 @@ private fun SideRail(current: Section, profile: Profile?, onSelect: (Section) ->
     val open = railOpen.value
     val currentFr = remember { FocusRequester() }
     val scope = rememberCoroutineScope()
-    val w by androidx.compose.animation.core.animateDpAsState(if (open) RailOpenWidth else RailWidth, androidx.compose.animation.core.tween(220), label = "rail")
+    val w by androidx.compose.animation.core.animateDpAsState(if (open) RailOpenWidth else RailWidth, androidx.compose.animation.core.tween(260, easing = androidx.compose.animation.core.FastOutSlowInEasing), label = "rail")
     val items = if (kidsOnly) listOf(Section.KIDS, Section.LIST)
         else listOf(Section.SEARCH) + Section.entries.filter { it.inRail && (it != Section.LIVE || showLive) }
     // On ne quitte le menu que volontairement : flèche droite, OK ou Retour. Si un écran « vole » la sélection
@@ -267,8 +269,8 @@ private fun SideRail(current: Section, profile: Profile?, onSelect: (Section) ->
     BackHandler(enabled = open) { leave() }
     Box(Modifier.fillMaxHeight().width(w)) {
         // Fond translucide replié ; plus dense ouvert (la page est poussée à droite, rien n'est recouvert)
-        Box(Modifier.fillMaxSize().background(if (open) Brush.horizontalGradient(0f to Color(0xF203050C), 1f to Color(0xD903050C))
-            else Brush.horizontalGradient(0f to Color(0x7303050C), 1f to Color.Transparent)))
+        Box(Modifier.fillMaxSize().background(if (open) Brush.horizontalGradient(0f to Color(0xB303050C), 0.62f to Color(0x8003050C), 1f to Color.Transparent)
+            else Brush.horizontalGradient(0f to Color(0x6603050C), 0.7f to Color(0x2603050C), 1f to Color.Transparent)))
         Column(
             Modifier.fillMaxHeight().fillMaxWidth().padding(vertical = 26.dp)
                 .onFocusChanged { f ->
@@ -307,16 +309,14 @@ private fun SideRail(current: Section, profile: Profile?, onSelect: (Section) ->
 @Composable
 private fun RailItem(s: Section?, on: Boolean, open: Boolean, modifier: Modifier, label: String = s?.label ?: "", icon: ImageVector? = s?.icon, accent: Boolean = false, onClick: () -> Unit) {
     Box(modifier.fillMaxWidth().height(50.dp)) {
-        // Trait de la section active, collé au bord gauche
-        if (on) Box(Modifier.align(Alignment.CenterStart).width(4.dp).height(26.dp).clip(SquircleShape(2.dp)).background(TvoColors.Blue))
         Surface(
             onClick = onClick,
             modifier = Modifier.align(Alignment.CenterStart).padding(start = 16.dp, end = 10.dp).let { if (open) it else it.size(52.dp, 46.dp) },
             shape = ClickableSurfaceDefaults.shape(SquircleShape(12.dp)),
             scale = ClickableSurfaceDefaults.scale(focusedScale = 1.03f),
             colors = ClickableSurfaceDefaults.colors(
-                containerColor = Color.Transparent,
-                contentColor = if (on || accent) Color.White else Color(0xFF9AA3BD),
+                containerColor = if (on) Color.White.copy(alpha = 0.14f) else Color.Transparent,
+                contentColor = if (on || accent) Color.White else Color(0xFFB4BCD2),
                 focusedContainerColor = Color.White, focusedContentColor = Color.Black,
             ),
         ) {
