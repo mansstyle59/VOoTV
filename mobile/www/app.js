@@ -4805,8 +4805,9 @@ var qrcode = function() {
     setTabs("discover");
     const st = { cat: sessionStorage.getItem("tvo.colcat") || "Tout" };
     app.innerHTML = header(kidsOnly ? "Sagas pour enfants" : "Sagas et collections", `<button class="icon-btn" onclick="history.back()" aria-label="Retour">${ICON.back}</button>`)
-      + `<div class="colamb" id="colamb" aria-hidden="true"></div><div class="pad"><input class="field" id="cq" type="search" placeholder="Chercher une saga (Toy Story, Fast & Furious…)" autocomplete="off"></div>
+      + `<div class="colamb" id="colamb" aria-hidden="true"></div><div class="pad"><input class="field" id="cq" type="search" placeholder="Chercher une saga" autocomplete="off" enterkeyhint="search"></div>
       <div class="chips colcats" id="cc"></div><div id="cg"><div class="empty small">Chargement des sagas…</div></div>`;
+    { const h = $(".header"); if (h) app.style.setProperty("--hh", h.offsetHeight + "px"); }
     let all = [];
     const tidy = (n) => n.replace(/\s*[-–]\s*(Saga|Collection)$/i, "").replace(/^(Saga|Collection)\s+/i, "");
     const draw = () => {
@@ -4853,6 +4854,7 @@ var qrcode = function() {
       ${d.overview ? `<p class="pad desc" style="margin-top:6px">${esc(d.overview)}</p>` : ""}
       <div class="chips pad" id="cs" style="margin-top:6px"><button class="chip on" data-s="asc">Ordre de sortie</button><button class="chip" data-s="desc">Plus récents</button></div>
       <div class="grid" id="cgr"></div>`;
+    { const h = $(".header"); if (h) app.style.setProperty("--hh", h.offsetHeight + "px"); }
     const drawC = (o) => { $("#cgr").innerHTML = (o === "desc" ? [...list].reverse() : list).map(portraitHTML).join(""); };
     $("#cs").addEventListener("click", (e) => { const b = e.target.closest("[data-s]"); if (!b) return; document.querySelectorAll("#cs .chip").forEach((c) => c.classList.toggle("on", c === b)); drawC(b.dataset.s); });
     drawC("asc");

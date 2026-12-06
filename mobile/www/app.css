@@ -3696,3 +3696,30 @@ html[data-mode="light"] .car-info .car-syn { color: var(--text-2); text-shadow: 
 .colamb img { width: 100%; height: 100%; object-fit: cover; opacity: .42; -webkit-mask-image: linear-gradient(180deg, #000 20%, transparent 100%); mask-image: linear-gradient(180deg, #000 20%, transparent 100%); }
 .colamb ~ * { position: relative; z-index: 1; }
 @media (min-width: 900px) { .pv-hero.sg { height: 56vh; } .pv-hero.sg .pv-brand h1 { font-size: 44px; } .colamb { height: 300px; margin-bottom: -300px; } }
+
+/* ---------- Sagas : en-tête calme, recherche et filtres lisibles, cartes plus riches ---------- */
+.colamb { height: 560px; margin-bottom: -560px; }
+.colamb img { height: 100%; opacity: .62; transform: scale(1.18); filter: blur(26px) saturate(1.25); -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 35%, transparent 100%); mask-image: linear-gradient(180deg, #000 0%, #000 35%, transparent 100%); }
+.colamb ~ .pad .field { background: rgba(255,255,255,.09); border: 1px solid rgba(255,255,255,.2); border-radius: 16px; min-height: 48px; padding-left: 44px; font-size: 16px; color: #fff; box-shadow: 0 6px 18px rgba(0,0,0,.25);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%239aa6c4' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: 14px 50%; }
+.colamb ~ .pad .field::placeholder { color: #c3cce4; opacity: 1; }
+.colcats { padding-top: 4px; padding-bottom: 6px; }
+.colcats .chip { background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.2); color: #fff; }
+.colcats .chip.on { background: var(--blue, #3b82f6); border-color: transparent; color: #fff; }
+.colcats .chip small { opacity: .75; margin-left: 4px; }
+.colrow .colcard, .colgrid .colcard { aspect-ratio: 3/2; border: 1px solid rgba(255,255,255,.16); border-radius: 18px; padding: 14px; transition: transform .16s cubic-bezier(.23,1,.32,1); }
+.colrow .colcard { width: 260px; }
+.colcard:active { transform: scale(.97); }
+.colcard .cshade { background: linear-gradient(0deg, rgba(6,8,20,.95) 0%, rgba(6,8,20,.55) 38%, rgba(6,8,20,0) 70%); }
+.colcard b { font-size: 17px; letter-spacing: -.01em; }
+@media (prefers-reduced-motion: reduce) { .colcard { transition: none; } }
+@media (min-width: 900px) { .colrow .colcard { width: 340px; } .colamb { height: 640px; margin-bottom: -640px; } }
+
+/* Sagas : en-tête transparent en haut de page (le fond passe derrière), opaque dès qu'on fait défiler pour rester lisible */
+#app:has(.colamb) .header:not(.scrolled), #app:has(.pv-hero.sg) .header:not(.scrolled) { background: transparent; border-bottom-color: transparent; }
+#app:has(.colamb) .header:not(.scrolled) .icon-btn, #app:has(.pv-hero.sg) .header:not(.scrolled) .icon-btn { background: rgba(255,255,255,.12) !important; border: 1px solid rgba(255,255,255,.2); }
+
+/* Le fond passe aussi derrière l'en-tête (hauteur mesurée dans --hh) */
+#app:has(.colamb) { position: relative; }
+.colamb { position: absolute; top: 0; left: 0; right: 0; margin-bottom: 0; z-index: 0; }
+#app:has(.pv-hero.sg) .pv-hero.sg { margin-top: calc(-1 * var(--hh, 0px)); }
