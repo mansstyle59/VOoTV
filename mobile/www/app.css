@@ -3767,33 +3767,39 @@ html:root body #app .card.addon .ptog .chip.pa.on { background: rgba(34,197,94,.
   .ktile .ke { font-size: 46px; } .ktile b { font-size: 18px; }
 }
 
-/* =====================  Add-ons : cartes et boutons plus nets (téléphone + ordinateur)  ===================== */
-.addon { position: relative; overflow: hidden; padding-left: 18px; }
-.addon::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: var(--cyan); opacity: .85; }
-.addon.shared-ad::before { background: #8b5cf6; }
-.addon .ad-ic { width: 48px; height: 48px; border-radius: 14px; }
-.addon .ptog { gap: 8px; flex-wrap: wrap; }
-.addon .ptog .chip { min-height: 40px; padding: 0 16px; font-weight: 700; }
-.addon .ptog .chip.on { color: #0b3d1f; background: #4ade80; border-color: transparent; }
-.addon .actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
-.addon .actions .btn { min-height: 46px; border-radius: 14px; font-size: 14px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
-.addon .actions .btn.danger { color: #ff8a94; background: rgba(255, 77, 94, .14); border-color: rgba(255, 77, 94, .35); }
-.addon .actions .btn:active { transform: scale(.97); }
+/* =====================  Add-ons : refonte (téléphone + ordinateur)  =====================
+   Une carte = un add-on : en-tête (logo, nom, types, description), puis réglages, puis actions. */
+#app .list:has(> .card.addon) { gap: 14px; padding-bottom: 8px; }
+.card.addon { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; min-width: 0; max-width: 100%; box-sizing: border-box; isolation: isolate;
+  padding: 0; overflow: hidden; border-radius: 20px; background: #12172a; border: 1px solid rgba(255,255,255,.10); }
+.card.addon::before { content: none; }
+.card.addon > * { min-width: 0; }
+.card.addon .top { padding: 16px 16px 14px; gap: 14px; align-items: flex-start; }
+.card.addon .ad-ic { width: 52px; height: 52px; border-radius: 15px; }
+.card.addon .ad-name { gap: 8px; }
+.card.addon .ad-name b { font-size: 17px; }
+.card.addon .ad-kinds { margin: 8px 0 6px; gap: 6px; }
+.card.addon .top .small.muted { font-size: 13.5px; line-height: 1.4; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+/* Réglages : titre de section petit, puces compactes */
+.card.addon .ptog { margin: 0; padding: 12px 16px; border-top: 1px solid rgba(255,255,255,.08); display: flex; flex-wrap: wrap; align-items: center; gap: 8px; justify-content: flex-start; }
+.card.addon .ptog > .small { flex: 0 0 100%; font-size: 11.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 2px; }
+.card.addon .ptog .chip { flex: 0 0 auto; min-height: 36px; padding: 0 14px 0 32px; position: relative; font-size: 14px; font-weight: 700; border: 0 !important; box-shadow: none !important;
+  background: rgba(255,255,255,.07) !important; color: var(--muted); }
+.card.addon .ptog .chip::before { content: ""; position: absolute; left: 13px; top: 50%; width: 10px; height: 10px; margin-top: -5px; border-radius: 50%; background: #5b6480; }
+.card.addon .ptog .chip.on { background: rgba(34,197,94,.16) !important; color: #7ff0a8; }
+.card.addon .ptog .chip.on::before { background: #22c55e; }
+/* Actions : une seule rangée, « Retirer » est un bouton icône rouge à droite */
+.card.addon .actions { display: flex; flex-wrap: nowrap; gap: 8px; padding: 12px 16px 16px; border-top: 1px solid rgba(255,255,255,.08); }
+.card.addon .actions .btn { flex: 1 1 0; min-width: 0; min-height: 44px; padding: 0 8px; border-radius: 14px; font-size: 14px; font-weight: 700; white-space: nowrap;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; background: rgba(255,255,255,.09) !important; border: 0 !important; box-shadow: none !important; color: var(--text, #fff); }
+.card.addon .actions .btn svg { width: 18px; height: 18px; flex: none; }
+.card.addon .actions .btn.danger { flex: 0 0 48px; padding: 0; background: rgba(255,77,94,.16) !important; color: #ff8a94; }
+.card.addon .actions .btn:active { transform: scale(.97); }
+.card.addon.shared-ad .top { padding-bottom: 16px; }
+.ad-note { margin: 4px 0 0; padding: 14px 16px; border-left: 0; border-radius: 16px; font-size: 13px; }
+#addA { margin-bottom: 96px; }
 @media (min-width: 1024px) {
-  .addon .actions { display: flex; justify-content: flex-end; }
-  .addon .actions .btn { flex: 0 0 auto; padding: 0 20px; }
+  .card.addon .actions { justify-content: flex-end; }
+  .card.addon .actions .btn { flex: 0 0 auto; padding: 0 22px; }
+  .card.addon .actions .btn.danger { flex: 0 0 48px; padding: 0; }
 }
-
-/* Correctif add-ons : rien ne déborde de la carte, rien ne passe sous/sur l'en-tête */
-.card.addon { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; max-width: 100%; isolation: isolate; box-sizing: border-box; }
-.card.addon > * { min-width: 0; max-width: 100%; }
-.card.addon .top { min-width: 0; }
-.card.addon .top .small.muted { overflow-wrap: anywhere; }
-.card.addon .ptog { flex-wrap: wrap; justify-content: flex-start; }
-.card.addon .ptog > .small { flex: 0 0 100%; }
-.card.addon .ptog .chip { flex: 0 1 auto; max-width: 100%; white-space: normal; text-align: center; }
-html:root body #app .card.addon .ptog .chip:not(.pa).on { background: rgba(34,197,94,.18) !important; color: #6ee79a; border: 0 !important; }
-html:root body #app .card.addon .ptog .chip:not(.pa) { background: rgba(255,255,255,.08); color: var(--muted); border: 0; }
-.card.addon .actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-@media (min-width: 1024px) { .card.addon .actions { display: flex; } }
-#app .list { min-width: 0; }
