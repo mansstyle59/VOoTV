@@ -57,6 +57,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import coil.compose.SubcomposeAsyncImageContent
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -771,36 +772,42 @@ private fun AddonRow(a: Addon, index: Int) {
     val kinds = m.resources.map { it.name }.mapNotNull {
         when (it) { "catalog" -> "catalogues"; "meta" -> "fiches"; "stream" -> "vidéos"; "subtitles" -> "sous-titres"; else -> null }
     }.distinct()
-    Column(Modifier.fillMaxWidth().clip(SquircleShape(20.dp)).background(Color.White.copy(alpha = 0.07f)).border(1.dp, Color.White.copy(alpha = 0.12f), SquircleShape(20.dp)).padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            AddonIcon(a)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(m.name, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                    if (m.version.isNotBlank()) Text("v${m.version.removePrefix("v")}", fontSize = 12.sp, color = TvoColors.Muted,
-                        modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(Color(0x22FFFFFF)).padding(horizontal = 8.dp, vertical = 2.dp))
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    kinds.ifEmpty { listOf("—") }.forEach { k ->
-                        Text(k, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFB9C6FF),
-                            modifier = Modifier.clip(RoundedCornerShape(50)).background(Color(0x264C6BFF)).padding(horizontal = 10.dp, vertical = 3.dp))
+    val prof by store.currentProfile.collectAsState()
+    val enabled = prof?.off?.contains(m.id) != true
+    val shape = SquircleShape(20.dp)
+    Row(Modifier.fillMaxWidth().clip(shape).background(Color(0xFF12172A)).border(1.dp, Color.White.copy(alpha = 0.12f), shape)) {
+        // Liseré d'état : vert = activé pour ce profil, gris = désactivé
+        Box(Modifier.width(6.dp).fillMaxHeight().background(if (enabled) Color(0xFF22C55E) else Color(0xFF4A536B)))
+        Column(Modifier.weight(1f).padding(horizontal = 20.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.alpha(if (enabled) 1f else 0.55f), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                AddonIcon(a)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(m.name, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                        if (m.version.isNotBlank()) Text("v${m.version.removePrefix("v")}", fontSize = 13.sp, color = TvoColors.Muted,
+                            modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(Color(0x22FFFFFF)).padding(horizontal = 8.dp, vertical = 2.dp))
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        kinds.ifEmpty { listOf("—") }.forEach { k ->
+                            Text(k, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFB9C6FF),
+                                modifier = Modifier.clip(RoundedCornerShape(50)).background(Color(0x264C6BFF)).padding(horizontal = 11.dp, vertical = 3.dp))
+                        }
                     }
                 }
             }
-        }
-        if (m.description.isNotBlank()) Text(m.description, fontSize = 14.sp, color = TvoColors.Muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        if (m.configurable && a.url.startsWith("http")) Text("Configurer depuis le téléphone : ${a.url}/configure", fontSize = 12.sp, color = Color(0xFF8FA2FF), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        val prof by store.currentProfile.collectAsState()
-        val enabled = prof?.off?.contains(m.id) != true
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            prof?.let { pr -> AddonSwitch(enabled) { store.setAddonForProfile(pr.id, m.id, !enabled); Tvo.client.clearCaches() } }
-            if (index > 0) AddonAction("Monter", Icons.Default.KeyboardArrowUp, { store.moveAddon(a.url, -1) })
-            if (a.url.startsWith("http")) {
-                val scope = rememberCoroutineScope()
-                AddonAction("Actualiser", Icons.Default.Refresh, { scope.launch { runCatching { Tvo.client.install(a.url) }.onSuccess { store.addAddon(it); Tvo.client.clearCaches() } } })
+            if (m.description.isNotBlank()) Text(m.description, fontSize = 15.sp, color = TvoColors.Muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (m.configurable && a.url.startsWith("http")) Text("Configurer depuis le téléphone : ${a.url}/configure", fontSize = 13.sp, color = Color(0xFF8FA2FF), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.08f)))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                prof?.let { pr -> AddonSwitch(enabled) { store.setAddonForProfile(pr.id, m.id, !enabled); Tvo.client.clearCaches() } }
+                Spacer(Modifier.weight(1f))
+                if (index > 0) AddonAction("Monter", Icons.Default.KeyboardArrowUp, { store.moveAddon(a.url, -1) })
+                if (a.url.startsWith("http")) {
+                    val scope = rememberCoroutineScope()
+                    AddonAction("Actualiser", Icons.Default.Refresh, { scope.launch { runCatching { Tvo.client.install(a.url) }.onSuccess { store.addAddon(it); Tvo.client.clearCaches() } } })
+                }
+                AddonAction("Retirer", Icons.Default.Delete, { store.removeAddon(a.url) }, danger = true, iconOnly = true)
             }
-            AddonAction("Retirer", Icons.Default.Delete, { store.removeAddon(a.url) }, danger = true, iconOnly = true)
         }
     }
 }
