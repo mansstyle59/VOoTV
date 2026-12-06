@@ -97,7 +97,7 @@ class MainActivity : ComponentActivity() {
         // Pas de fenêtre en cours d'utilisation : seul le bouton « Mise à jour » de l'accueil apparaît.
         if (System.currentTimeMillis() - lastCheck > 20 * 60_000 && PendingUpdate.release.value == null) {
             lastCheck = System.currentTimeMillis()
-            lifecycleScope.launch { Updater.check()?.let { PendingUpdate.release.value = it } }
+            lifecycleScope.launch { Updater.check()?.let { PendingUpdate.found(this@MainActivity, it) } }
         }
     }
 
@@ -273,7 +273,7 @@ private fun UpdatePrompt() {
     fun start() {
         val r = release ?: return
         if (file != null) { install(); return }
-        if (prog != null) return // téléchargement déjà en cours
+        if (prog != null || PendingUpdate.progress.value != null) return // téléchargement déjà en cours
         scope.launch {
             msg = null; failed = false; prog = 0f
             file = runCatching { Updater.download(ctx, r.apkUrl) { p -> prog = p } }
@@ -281,19 +281,40 @@ private fun UpdatePrompt() {
             install()
         }
     }
+    // Petit message sur le côté (sans prendre la télécommande), 8 s, une seule fois
+    val showToast by PendingUpdate.toast
+    LaunchedEffect(showToast) { if (showToast) { delay(8000); PendingUpdate.toast.value = false } }
+    val tr = pending
+    androidx.compose.animation.AnimatedVisibility(showToast && release == null && tr != null && tr.versionCode > BuildConfig.VERSION_CODE,
+        enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.slideInHorizontally { it / 2 }, exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.slideOutHorizontally { it / 2 }) {
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().padding(end = 28.dp, bottom = 40.dp), contentAlignment = Alignment.BottomEnd) {
+            Row(Modifier.clip(RoundedCornerShape(24.dp)).background(Color(0xE60C1222)).border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(24.dp)).padding(horizontal = 18.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Text("⬆", fontSize = 18.sp, color = NoticeBlue)
+                Column(Modifier.padding(start = 12.dp)) {
+                    Text("TVO ${tr?.versionName ?: ""} arrive", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    Text("Menu › Mise à jour quand tu veux", fontSize = 12.sp, color = Color(0xB3FFFFFF))
+                }
+            }
+        }
+    }
     val r = release ?: return
     val fr = remember { FocusRequester() }
     androidx.activity.compose.BackHandler { later(r) }
+    // Le fichier est déjà téléchargé en arrière-plan : il ne reste qu'à valider « Installer »
+    val bgFile by PendingUpdate.file
+    val bgProg by PendingUpdate.progress
+    LaunchedEffect(bgFile, r) { if (file == null && bgFile != null && pending?.versionCode == r.versionCode) file = bgFile }
     val tvLines = remember(r) {
         r.notes.lines().map { it.trim().removePrefix("- ") }
             .filter { it.isNotBlank() && !Regex("^(Mobile|Lecteur mobile|iPhone|Téléphone|Mac)\\b", RegexOption.IGNORE_CASE).containsMatchIn(it) }
             .map { it.replace(Regex("^(TV|Android TV)\\s*:?\\s*", RegexOption.IGNORE_CASE), "") }.take(2)
     }
     // Un seul bouton principal, dont le texte suit l'étape : Télécharger → Téléchargement x % → Installer (ou Réessayer si ça a échoué)
-    val downloading = prog != null && file == null
+    val downloading = (prog != null || bgProg != null) && file == null
     val label = when {
         file != null -> "Installer"
-        downloading -> "Téléchargement… ${((prog ?: 0f) * 100).toInt()} %"
+        downloading -> "Téléchargement… ${(((prog ?: bgProg) ?: 0f) * 100).toInt()} %"
         failed -> "Réessayer"
         else -> "Télécharger"
     }
@@ -303,7 +324,7 @@ private fun UpdatePrompt() {
         file != null -> "Prêt : valide « Installer » sur l'écran suivant"
         else -> "TVO ${r.versionName} · tu as la ${BuildConfig.VERSION_NAME} · tes réglages sont conservés"
     }
-    NoticeCard(NoticeBlue, "⬆", "Nouvelle version disponible", sub, if (msg == null && !downloading) tvLines else emptyList(), if (downloading) prog else null) {
+    NoticeCard(NoticeBlue, "⬆", "Nouvelle version disponible", sub, if (msg == null && !downloading) tvLines else emptyList(), if (downloading) (prog ?: bgProg) else null) {
         TvoButton(label, { start() }, Modifier.focusRequester(fr), primary = true)
         if (!downloading) TvoButton("Plus tard", { later(r) })
     }
@@ -450,6 +471,28 @@ private fun WhatsNew() {
 
 object PendingUpdate {
     val release = mutableStateOf<Updater.Release?>(null)
+    /** Téléchargement discret en arrière-plan dès qu'une version est trouvée : il ne reste qu'à valider « Installer ». */
+    val file = mutableStateOf<java.io.File?>(null)
+    val progress = mutableStateOf<Float?>(null)
+    /** Petit message sur le côté, une seule fois par version et par ouverture */
+    val toast = mutableStateOf(false)
+    private var fileVersion = -1
+    private var busy = false
+    private val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
+    fun found(ctx: android.content.Context, r: Updater.Release) {
+        if (r.versionCode <= BuildConfig.VERSION_CODE) return
+        release.value = r
+        if (fileVersion == r.versionCode || busy) return
+        toast.value = true
+        busy = true; progress.value = 0f
+        val app = ctx.applicationContext
+        scope.launch {
+            val f = runCatching { Updater.download(app, r.apkUrl) { p -> progress.value = p } }.getOrNull()
+            if (f != null) { file.value = f; fileVersion = r.versionCode }
+            progress.value = null; busy = false
+        }
+    }
+
     /** Monte d'un cran pour ouvrir la fenêtre de mise à jour (ouverture de TVO, bouton « Mise à jour » de l'accueil). */
     val reopen = androidx.compose.runtime.mutableIntStateOf(0)
 }
@@ -457,6 +500,7 @@ object PendingUpdate {
 /** Écran d'accueil : logo + recherche de mise à jour (4 s maximum). */
 @Composable
 private fun SplashScreen(onDone: () -> Unit) {
+    val splashCtx = LocalContext.current
     var status by remember { mutableStateOf("Recherche de mise à jour…") }
     val dive = remember { androidx.compose.animation.core.Animatable(0f) } // avancée de la plongée, de 0 à 1
     var logoBox by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
@@ -473,7 +517,7 @@ private fun SplashScreen(onDone: () -> Unit) {
     LaunchedEffect(Unit) {
         val t0 = System.currentTimeMillis()
         val r = kotlinx.coroutines.withTimeoutOrNull(5000) { Updater.check() }
-        if (r != null) { status = "Mise à jour ${r.versionName} trouvée"; PendingUpdate.release.value = r; PendingUpdate.reopen.intValue++ }
+        if (r != null) { status = "Mise à jour ${r.versionName} trouvée"; PendingUpdate.found(splashCtx, r) }
         else status = "TVO est à jour ✓"
         delay((2400 - (System.currentTimeMillis() - t0)).coerceAtLeast(500))
         // Sortie cinéma : on plonge dans le rond « lecture » du logo, qui ouvre l'appli (avec son, si activé)
