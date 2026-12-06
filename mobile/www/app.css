@@ -3723,3 +3723,46 @@ html[data-mode="light"] .car-info .car-syn { color: var(--text-2); text-shadow: 
 #app:has(.colamb) { position: relative; }
 .colamb { position: absolute; top: 0; left: 0; right: 0; margin-bottom: 0; z-index: 0; }
 #app:has(.pv-hero.sg) .pv-hero.sg { margin-top: calc(-1 * var(--hh, 0px)); }
+
+/* ===== Add-ons : icônes nettes (logo sur fond clair ou initiale), interrupteur et boutons compacts ===== */
+.addon { gap: 12px; padding: 16px; border-radius: 20px; }
+.addon .ad-ic { width: 52px; height: 52px; border-radius: 15px; flex: none; display: grid; place-items: center; overflow: hidden;
+  border: 1px solid rgba(255,255,255,.16); font-size: 22px; font-weight: 800; color: #fff; }
+.addon .ad-ic.logo { background: #fff; }
+.addon .ad-ic.logo img { width: 100%; height: 100%; padding: 6px; object-fit: contain; border-radius: 0; background: none; }
+.addon .ad-ic.mono { background: linear-gradient(135deg, hsl(var(--h, 220) 45% 46%), hsl(calc(var(--h, 220) + 35) 55% 28%)); }
+.ad-name b { font-size: 17px; }
+.ad-kinds i { color: #c3cdff; background: rgba(76,107,255,.18); }
+.addon .ptog { border-top: 0; padding-top: 0; }
+.addon .chip.pa { min-height: 40px; padding: 0 16px 0 34px; position: relative; border: 0; background: rgba(255,255,255,.08); color: var(--muted); font-weight: 700; }
+.addon .chip.pa::before { content: ""; position: absolute; left: 15px; top: 50%; width: 10px; height: 10px; margin-top: -5px; border-radius: 50%; background: #8a93ab; }
+.addon .chip.pa.on { background: rgba(34,197,94,.18); color: #6ee79a; }
+.addon .chip.pa.on::before { background: #22c55e; }
+html:root body #app .card.addon .actions { padding-top: 12px; gap: 8px; }
+html:root body #app .card.addon .actions .btn { flex: 1 1 0; min-height: 42px; border-radius: 999px !important; font-size: 14px; font-weight: 700; background: rgba(255,255,255,.09) !important; border: 0 !important; color: var(--text, #fff); box-shadow: none !important; }
+html:root body #app .card.addon .actions .btn:active { transform: scale(.97); }
+html:root body #app .card.addon .actions .btn.danger { background: rgba(255,77,94,.16) !important; color: #ff8a94; }
+html:root body #app .card.addon .ptog .chip.pa { background: rgba(255,255,255,.08) !important; color: var(--muted); box-shadow: none !important; border: 0 !important; }
+html:root body #app .card.addon .ptog .chip.pa.on { background: rgba(34,197,94,.18) !important; color: #6ee79a; }
+
+/* ===== Page Kids : accueil chaleureux, grosses bulles colorées, rangées plus aérées ===== */
+.kidshello { display: grid; gap: 2px; padding: 14px var(--pad) 6px; }
+.kidshello b { font-size: 24px; font-weight: 900; letter-spacing: -.01em; line-height: 1.15; }
+.kidshello span { font-size: 17px; font-weight: 800; color: var(--text, #fff); }
+.ktiles { gap: 12px; padding: 8px var(--pad) 18px; scroll-snap-type: x proximity; scroll-padding-left: var(--pad); }
+.ktile { width: 142px; height: 104px; border-radius: 24px; padding: 12px 14px; border: 0; scroll-snap-align: start;
+  background: linear-gradient(145deg, color-mix(in srgb, var(--kc) 88%, #000) 0%, color-mix(in srgb, var(--kc) 40%, #0e1220) 100%);
+  box-shadow: 0 8px 18px -10px color-mix(in srgb, var(--kc) 70%, #000); }
+.ktile::before { content: ""; position: absolute; right: -18px; top: -18px; width: 78px; height: 78px; border-radius: 50%; background: rgba(255,255,255,.2); }
+.ktile .ke { position: relative; font-size: 30px; }
+.ktile b { position: relative; font-size: 15px; font-weight: 900; line-height: 1.15; text-shadow: 0 1px 2px rgba(0,0,0,.35); }
+.ktile .kck { position: absolute; right: 10px; bottom: 10px; width: 24px; height: 24px; border-radius: 50%; display: none; place-items: center;
+  font-style: normal; font-size: 13px; font-weight: 900; background: #fff; color: #111; }
+.ktile.on { box-shadow: 0 0 0 3px #fff, 0 10px 22px -8px color-mix(in srgb, var(--kc) 80%, #000); }
+.ktile.on .kck { display: grid; }
+@media (min-width: 1024px) {
+  .kidshello { padding: 20px var(--pad) 4px; } .kidshello b { font-size: 32px; } .kidshello span { font-size: 17px; }
+  .ktile { width: 212px; height: 128px; padding: 16px 18px; border-radius: 28px; }
+  .ktile::before { width: 100px; height: 100px; right: -24px; top: -24px; }
+  .ktile .ke { font-size: 46px; } .ktile b { font-size: 18px; }
+}

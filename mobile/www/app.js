@@ -4559,7 +4559,8 @@ var qrcode = function() {
     const st = { f: "all" };
     const allRows = buildRows(null, true).filter((r) => String(r.c.id).startsWith("kids"));
     app.innerHTML = topBar("Kids") + `<div class="kidspage"><div id="hero"></div>
-      <div class="ktiles">${GROUPS.map(([k, t, , e, c]) => `<button class="ktile ${k === "all" ? "on" : ""}" data-k="${k}" style="--kc:${c}"><span class="ke">${e}</span><b>${t}</b></button>`).join("")}</div>
+      <div class="kidshello">${S.profile && S.profile.kids ? `<b>Salut ${esc(S.profile.name)} !</b>` : ""}<span>Que veux-tu regarder ?</span></div>
+      <div class="ktiles">${GROUPS.map(([k, t, , e, c]) => `<button class="ktile ${k === "all" ? "on" : ""}" data-k="${k}" style="--kc:${c}"><span class="ke">${e}</span><b>${t}</b><em class="kck">✓</em></button>`).join("")}</div>
       <div id="rows"></div></div>`;
     const rowsEl = $("#rows");
     let heroDone = false;
@@ -6321,7 +6322,7 @@ var qrcode = function() {
     if (!stop && document.body.contains(box)) { toast("Code expiré, recommence", 4000); drawAD(); }
   }
   const SECT_INFO = { "Compte": "Ton compte TVO et la synchronisation", "Gestion des profils": "Activer, désactiver et modifier les profils", "Inviter ma famille": "QR code ou code à 6 chiffres pour rejoindre ton compte", "Clés API": "TMDB et clé de synchronisation (masquées)", "Icône de l'appli": "Classique, turquoise, nuit, clair, Noël, or", "Installer sur la télé": "Code Downloader 7971420 et étapes", "Connecter une TV": "QR code ou code à 6 chiffres", "Lecteur": "Lecteur intégré ou appli externe",
-    "Titres et résumés (TMDB)": "Catalogues et fiches en français", "Sous-titres": "Taille, couleur, fond, contour", "Add-ons": "AllDebrid, catalogues, sources, chaînes, sous-titres, accès par profil", "Page d'accueil": "Rangées affichées et ordre", "Apparence": "Clair ou sombre, style et ambiance", "Application": "Version et mises à jour" };
+    "Titres et résumés (TMDB)": "Catalogues et fiches en français", "Sous-titres": "Taille, couleur, fond, contour", "Add-ons": "Sources, catalogues, chaînes, sous-titres, accès par profil", "Page d'accueil": "Rangées affichées et ordre", "Apparence": "Clair ou sombre, style et ambiance", "Application": "Version et mises à jour" };
   const SECT_GROUPS = [
     ["Mon compte", ["Compte", "Inviter ma famille"]],
     ["Télévision", ["Installer sur la télé", "Connecter une TV"]],
@@ -6459,16 +6460,19 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
       </div>
 `}
       <h2 class="section-title section"><span>Add-ons</span></h2>
-      <div class="list" style="margin-bottom:12px"><div class="card ad-card" id="adCard"></div></div>
       <p class="pad small muted ad-intro" style="margin-top:-4px">Compatible avec les add-ons Stremio / Nuvio existants : colle l'adresse de leur manifest.json. Le premier est prioritaire. Les sources torrent seules ne sont pas lisibles.</p>
-      <div class="list">${CATEGORIES.map((cat) => [cat, S.addons.map((a, i) => [a, i]).filter(([a]) => addonCategory(a) === cat)]).filter(([, g]) => g.length).map(([cat, g]) => `<div class="ad-cat">${cat}<span>${g.length}</span></div>` + g.map(([a, i]) => {
+      <div class="list">${["Streaming", "Sous-titres", "Chaînes TV", "Catalogues", "Autres"].map((cat) => [cat, S.addons.map((a, i) => [a, i]).filter(([a]) => addonCategory(a) === cat)]).filter(([, g]) => g.length).map(([cat, g]) => g.map(([a, i]) => {
         const kinds = a.manifest.resources.map((r) => ({ catalog: "catalogues", meta: "fiches", stream: "vidéos", subtitles: "sous-titres" }[r.name])).filter(Boolean);
         const ini = esc((a.manifest.name || "?").trim().charAt(0).toUpperCase() || "?");
-        return `<div class="card addon"><div class="top">${a.manifest.logo ? `<img src="${esc(a.manifest.logo)}" alt="" onerror="this.outerHTML='<span class=&quot;ad-ic&quot;>${ini}</span>'">` : `<span class="ad-ic">${ini}</span>`}
+        const hue = [...(a.manifest.name || "?")].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) % 360, 7);
+        let host = ""; try { host = new URL(a.url).host; } catch {}
+        const icUrl = a.manifest.logo || (host ? "https://www.google.com/s2/favicons?domain=" + encodeURIComponent(host) + "&sz=128" : "");
+        const mono = `<span class=&quot;ad-ic mono&quot; style=&quot;--h:${hue}&quot;>${ini}</span>`;
+        return `<div class="card addon"><div class="top">${icUrl ? `<span class="ad-ic logo"><img src="${esc(icUrl)}" alt="" loading="lazy" onerror="this.parentNode.outerHTML='${mono}'"></span>` : `<span class="ad-ic mono" style="--h:${hue}">${ini}</span>`}
           <div style="min-width:0"><div class="ad-name"><b>${esc(a.manifest.name)}</b>${a.manifest.version ? `<span class="ad-ver">v${esc(String(a.manifest.version).replace(/^v/i, ""))}</span>` : ""}</div>
           <div class="ad-kinds">${kinds.length ? kinds.map((k) => `<i>${k}</i>`).join("") : "<i>—</i>"}</div>
           ${a.manifest.description ? `<div class="small muted">${esc(a.manifest.description)}</div>` : ""}</div></div>
-          ${isAdmin(p) && S.profiles.length === 1 ? `<div class="ptog"><span class="small muted">Add-on</span><button class="chip ${((p.off || []).includes(a.manifest.id)) ? "" : "on"}" data-pa="${i}|${esc(p.id)}">${(p.off || []).includes(a.manifest.id) ? "Désactivé" : "Activé"}</button></div>` : ""}
+          ${isAdmin(p) && S.profiles.length === 1 ? `<div class="ptog"><span class="small muted">Add-on</span><button class="chip pa ${((p.off || []).includes(a.manifest.id)) ? "" : "on"}" data-pa="${i}|${esc(p.id)}">${(p.off || []).includes(a.manifest.id) ? "Désactivé" : "Activé"}</button></div>` : ""}
           ${isAdmin(p) && S.profiles.length > 1 ? `<div class="ptog"><span class="small muted">Activé pour</span>${S.profiles.map((pp) => `<button class="chip ${((pp.off || []).includes(a.manifest.id)) ? "" : "on"}" data-pa="${i}|${esc(pp.id)}">${esc(pp.name)}</button>`).join("")}</div>` : ""}
           ${isAdmin(p) && isAccountAdmin() && /^https?:/.test(a.url) ? `<div class="ptog"><span class="small muted">Famille</span><button class="chip ${shareUrls().includes(a.url) ? "on" : ""}" data-share="${i}">${shareUrls().includes(a.url) ? "✓ Partagé avec les comptes autorisés" : "Non partagé"}</button></div>` : ""}
           ${!isAdmin(p) ? "" : `<div class="actions">${i > 0 ? `<button class="btn" data-up="${i}">${ICON.up} Monter</button>` : ""}${a.manifest.configurable && /^https?:/.test(a.url) ? `<a class="btn" href="${esc(a.url)}/configure" target="_blank" rel="noopener">Configurer</a>` : ""}${/^https?:/.test(a.url) ? `<button class="btn" data-rf="${i}">Actualiser</button>` : ""}<button class="btn danger" data-rm="${i}">${ICON.trash} Retirer</button></div>`}</div>`;
@@ -6523,7 +6527,6 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
           w.lastElementChild.appendChild(ga); const appB = [...app.querySelectorAll(".sect-block")].pop(); if (appB) appB.before(w); } }
       // Déconnexion et liens légaux toujours visibles tout en bas (hors des rubriques repliables)
       ["set-out", "legal-links"].forEach((c) => { const n = app.querySelector("." + c); if (n) app.appendChild(n); });
-      drawAD();
       $("#editP").addEventListener("click", () => go("#/profile/" + enc(p.id)));
       $("#modePick").addEventListener("click", (e) => { const b = e.target.closest("[data-mode]"); if (!b) return; setMode(b.dataset.mode);
         $("#modePick").querySelectorAll("[data-mode]").forEach((x) => { const on = x === b; x.classList.toggle("on", on); x.setAttribute("aria-checked", on); }); });

@@ -872,30 +872,35 @@ private val KIDS_TILES = listOf(
     KidsTile("sagas", "Sagas", "⭐", 0xFFEC4899, listOf("none")),
 )
 
-/** Tuiles thématiques de la page Kids : un appui filtre les rangées par thème. */
+/** Tuiles thématiques de la page Kids : grosses bulles colorées, un appui filtre les rangées par thème. */
 @Composable
 private fun KidsTiles(selected: String, onPick: (String) -> Unit) {
-    PanelSection("Choisis un thème") {
+    PanelSection("Que veux-tu regarder ?") {
         val rf = rememberRowFocus()
-        LazyRow(Modifier.rowEnter(rf), contentPadding = PaddingValues(horizontal = 48.dp, vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        LazyRow(Modifier.rowEnter(rf), contentPadding = PaddingValues(horizontal = 48.dp, vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
             itemsIndexed(KIDS_TILES) { i, t -> RowItem(rf, i) {
-                val shape = SquircleShape(16.dp)
+                val shape = SquircleShape(26.dp)
                 val c = if (t.color == 0L) TvoColors.Blue else Color(t.color)
                 val on = t.key == selected
                 Surface(
                     onClick = { onPick(t.key) },
-                    modifier = Modifier.width(170.dp).height(110.dp),
+                    modifier = Modifier.width(196.dp).height(128.dp),
                     shape = ClickableSurfaceDefaults.shape(shape),
-                    scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
+                    scale = ClickableSurfaceDefaults.scale(focusedScale = 1.06f),
                     border = ClickableSurfaceDefaults.border(
-                        border = if (on) Border(BorderStroke(3.dp, c), shape = shape) else Border.None,
-                        focusedBorder = Border(BorderStroke(3.dp, Color.White), shape = shape)),
+                        border = if (on) Border(BorderStroke(3.dp, Color.White), shape = shape) else Border.None,
+                        focusedBorder = Border(BorderStroke(4.dp, Color.White), shape = shape)),
                     colors = ClickableSurfaceDefaults.colors(containerColor = TvoColors.Surface, focusedContainerColor = TvoColors.Surface),
                 ) {
-                    Box(Modifier.fillMaxSize().background(Brush.linearGradient(0f to c.copy(alpha = if (on) 0.85f else 0.55f), 1f to c.copy(alpha = 0.18f)))) {
-                        Text(t.emoji, Modifier.align(Alignment.TopStart).padding(start = 14.dp, top = 8.dp), fontSize = 38.sp)
-                        Text(t.label, Modifier.align(Alignment.BottomStart).padding(start = 14.dp, bottom = 12.dp, end = 8.dp), fontSize = 16.sp,
-                            fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Box(Modifier.fillMaxSize().background(Brush.linearGradient(
+                        0f to c.copy(alpha = if (on) 1f else 0.78f), 1f to c.copy(alpha = if (on) 0.55f else 0.30f)))) {
+                        // Grosse bulle claire en décor, en haut à droite
+                        Box(Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 10.dp).size(64.dp).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.20f)),
+                            contentAlignment = Alignment.Center) { Text(t.emoji, fontSize = 36.sp) }
+                        Text(t.label, Modifier.align(Alignment.BottomStart).padding(start = 16.dp, bottom = 14.dp, end = 12.dp), fontSize = 19.sp,
+                            fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 22.sp)
+                        if (on) Text("✓", Modifier.align(Alignment.TopStart).padding(start = 14.dp, top = 10.dp).clip(RoundedCornerShape(50)).background(Color.White)
+                            .padding(horizontal = 9.dp, vertical = 2.dp), fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = c)
                     }
                 }
             } }
