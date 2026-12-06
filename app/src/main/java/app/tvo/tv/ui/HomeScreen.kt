@@ -67,7 +67,6 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
@@ -218,7 +217,7 @@ fun HomeScreen(nav: Nav) {
     Box(Modifier.fillMaxSize()) {
       androidx.compose.runtime.CompositionLocalProvider(LocalNavHidden provides navHidden, LocalRailOpen provides railOpen) {
         // En revenant du menu (flèche droite), on retrouve l'élément où l'on était, pas le plus proche à l'écran
-        Box(Modifier.fillMaxSize().padding(start = railW, top = if (immersive) 0.dp else NavBarHeight).focusRequester(contentFr).focusRestorer { FocusRequester.Default }) {
+        Box(Modifier.fillMaxSize().padding(start = railW, top = if (immersive) 0.dp else NavBarHeight).focusRequester(contentFr)) {
             when (section) {
                 Section.HOME -> BrowseSection(null, nav)
                 Section.MOVIES -> BrowseSection("movie", nav)

@@ -53,7 +53,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.focus.focusProperties
@@ -315,7 +314,7 @@ private fun DetailContent(meta: MetaDetail, nav: Nav) {
                             val si = seasons.indexOf(season)
                             Text(listOfNotNull(if (season == 0) "Bonus" else "Saison $season", "${eps.size} épisode${if (eps.size > 1) "s" else ""}").joinToString("  ·  "),
                                 Modifier.padding(start = 50.dp), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color.White.copy(alpha = 0.8f))
-                            LazyRow(Modifier.focusRestorer { fr }.onPreviewKeyEvent { e ->
+                            LazyRow(Modifier.onPreviewKeyEvent { e ->
                                 if (e.type != androidx.compose.ui.input.key.KeyEventType.KeyDown) return@onPreviewKeyEvent false
                                 when {
                                     e.key == androidx.compose.ui.input.key.Key.DirectionRight && epAt == eps.lastIndex && si in 0 until seasons.lastIndex -> { season = seasons[si + 1]; jump = "first"; true }
@@ -336,7 +335,7 @@ private fun DetailContent(meta: MetaDetail, nav: Nav) {
                 item(key = "epsTitle") { Text("Épisodes", Modifier.padding(start = 48.dp), fontSize = 19.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text) }
                 item {
                     val fr = remember { FocusRequester() }
-                    LazyRow(Modifier.focusRestorer { fr }, contentPadding = PaddingValues(horizontal = 48.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    LazyRow(Modifier, contentPadding = PaddingValues(horizontal = 48.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         itemsIndexed(seasons) { i, s -> Box(if (i == 0) Modifier.focusRequester(fr).focusGroup() else Modifier) { Chip(if (s == 0) "Bonus" else "Saison $s", s == season, { season = s }) } }
                     }
                 }
@@ -345,7 +344,7 @@ private fun DetailContent(meta: MetaDetail, nav: Nav) {
                     val startIndex = eps.indexOfFirst { it.id == target }.coerceAtLeast(0)
                     val listState = rememberLazyListState(startIndex)
                     val fr = remember { FocusRequester() }
-                    LazyRow(Modifier.focusRestorer { fr }, state = listState, contentPadding = PaddingValues(horizontal = 48.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    LazyRow(Modifier, state = listState, contentPadding = PaddingValues(horizontal = 48.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         itemsIndexed(eps, key = { ki, it -> "${it.id}#$ki" }) { i, v -> Box(if (i == startIndex) Modifier.focusRequester(fr).focusGroup() else Modifier) { EpisodeCard(v, p.background ?: p.poster, progress.firstOrNull { it.videoId == v.id }) { nav.openStreams(p.type, p.id, v.id) } } }
                     }
                     val current = eps.getOrNull(startIndex)
@@ -377,7 +376,7 @@ private fun DetailContent(meta: MetaDetail, nav: Nav) {
                 if (tab == 0 && meta.people.isNotEmpty()) run {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     val fr = remember { FocusRequester() }
-                    LazyRow(Modifier.focusRestorer { fr }, contentPadding = PaddingValues(horizontal = 48.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                    LazyRow(Modifier, contentPadding = PaddingValues(horizontal = 48.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                         itemsIndexed(meta.people.distinctBy { it.id }, key = { ki, it -> "${it.id}#$ki" }) { i, person -> Box(if (i == 0) Modifier.focusRequester(fr).focusGroup() else Modifier) { PersonBubble(person) { nav.openPerson(person.id) } } }
                     }
                 }
@@ -385,7 +384,7 @@ private fun DetailContent(meta: MetaDetail, nav: Nav) {
                 if (tab == 1 && similar.isNotEmpty()) run {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     val fr = remember { FocusRequester() }
-                    LazyRow(Modifier.focusRestorer { fr }, contentPadding = PaddingValues(horizontal = 48.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    LazyRow(Modifier, contentPadding = PaddingValues(horizontal = 48.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         itemsIndexed(similar.distinctBy { it.id }, key = { ki, it -> "${it.id}#$ki" }) { i, m -> Box(if (i == 0) Modifier.focusRequester(fr).focusGroup() else Modifier) { PosterCard(m, { nav.openMeta(m) }, width = 136.dp) } }
                     }
                 }
@@ -401,7 +400,7 @@ private fun DetailContent(meta: MetaDetail, nav: Nav) {
                     val list = videos.filter { it.type == cur }
                     androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides RowSideSpec) {
                         val fr = remember { FocusRequester() }
-                        LazyRow(Modifier.focusRestorer { fr }, contentPadding = PaddingValues(horizontal = 48.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        LazyRow(Modifier, contentPadding = PaddingValues(horizontal = 48.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                             itemsIndexed(list, key = { ki, v -> "${v.key}#$ki" }) { i, v ->
                                 Column(Modifier.width(260.dp).let { if (i == 0) it.focusRequester(fr).focusGroup() else it }) {
                                     WideCard(image = "https://i.ytimg.com/vi/${v.key}/hqdefault.jpg", title = v.name, subtitle = v.year ?: "", progress = null,
@@ -420,7 +419,7 @@ private fun DetailContent(meta: MetaDetail, nav: Nav) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("$nm - Saga", Modifier.padding(start = 48.dp), fontSize = 19.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
                     val fr = remember { FocusRequester() }
-                    LazyRow(Modifier.focusRestorer { fr }, contentPadding = PaddingValues(horizontal = 48.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    LazyRow(Modifier, contentPadding = PaddingValues(horizontal = 48.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         itemsIndexed(sg.second.distinctBy { it.id }, key = { ki, m -> "${m.id}#$ki" }) { i, m ->
                             Column(Modifier.width(280.dp).let { if (i == 0) it.focusRequester(fr).focusGroup() else it }) {
                                 WideCard(image = m.background ?: m.poster, title = m.name,
@@ -590,7 +589,7 @@ fun PersonScreen(id: String, nav: Nav) {
                 Text("Connu pour", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
                 val kfFr = remember { FocusRequester() }
                 androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides RowSideSpec) {
-                androidx.compose.foundation.lazy.LazyRow(Modifier.focusRestorer { kfFr }, horizontalArrangement = Arrangement.spacedBy(18.dp), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)) {
+                androidx.compose.foundation.lazy.LazyRow(Modifier, horizontalArrangement = Arrangement.spacedBy(18.dp), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)) {
                     items(p.knownFor.distinctBy { it.id }.size, key = { p.knownFor.distinctBy { it.id }[it].id }) { i -> val m = p.knownFor.distinctBy { it.id }[i]; PortraitCard(m, { nav.openMeta(m) }, if (i == 0) Modifier.focusRequester(kfFr) else Modifier) }
                 }
                 }

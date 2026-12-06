@@ -42,7 +42,6 @@ import androidx.compose.foundation.focusable
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -195,7 +194,7 @@ fun PosterRow(
     val fr = remember { FocusRequester() }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionTitle(title)
-        LazyRow(Modifier.focusRestorer { fr }, contentPadding = RowPadding, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        LazyRow(Modifier, contentPadding = RowPadding, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             itemsIndexed(items, key = { ki, it -> "${it.id}#$ki" }) { i, item ->
                 PosterCard(item, { onOpen(item) },
                     modifier = if (i == 0) Modifier.focusRequester(fr) else Modifier,
@@ -446,7 +445,7 @@ fun LandscapeRow(
     val fr = remember { FocusRequester() }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         SectionTitle(title)
-        LazyRow(Modifier.focusRestorer { fr }, contentPadding = RowPadding, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        LazyRow(Modifier, contentPadding = RowPadding, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             itemsIndexed(items, key = { ki, it -> "${it.id}#$ki" }) { i, item ->
                 LandscapeCard(item, { onOpen(item) }, if (i == 0) Modifier.focusRequester(fr) else Modifier, onFocus = { onFocusItem(item) })
             }
