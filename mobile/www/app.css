@@ -3517,3 +3517,37 @@ html[data-mode="light"]:root #app:has(.pv2) .pv-brand p { color: rgba(255,255,25
   .car-info > .car-meta { margin-top: 2px; }
   .car-dots { margin-top: 10px; }
 }
+
+/* ===== Refonte téléphone (maquette) : couche finale, plus forte que les anciennes règles ===== */
+@media (max-width: 1023px) {
+  html:root body #tabs.tabs, html.glass:root body #tabs.tabs {
+    left: 0 !important; right: 0 !important; margin: 0 auto !important; transform: none !important;
+    bottom: calc(var(--safe-bottom) + 12px) !important; width: fit-content !important;
+    max-width: calc(100% - 28px - var(--safe-left) - var(--safe-right)) !important;
+    display: flex !important; align-items: center; gap: 4px; padding: 6px !important;
+    border-radius: 999px !important; border: 1px solid rgba(255,255,255,.12) !important;
+    background: #161a26 !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+    box-shadow: 0 14px 34px rgba(0,0,0,.55) !important;
+  }
+  html:root body #tabs.tabs::before, html:root body #tabs.tabs::after, html:root body #tabs .tab::before, html:root body #tabs .tab::after { display: none !important; }
+  html:root body #tabs .tab {
+    flex: 0 0 auto; min-height: 46px !important; min-width: 46px; padding: 0 12px !important; border-radius: 999px !important;
+    flex-direction: row !important; gap: 6px !important; color: #8f98b3 !important; background: none !important;
+  }
+  html:root body #tabs .tab .ico { height: 24px !important; }
+  html:root body #tabs .tab span:last-child { display: none !important; }
+  html:root body #tabs .tab.active { background: var(--blue-grad) !important; color: #fff !important; padding: 0 18px !important; }
+  html:root body #tabs .tab.active span:last-child { display: inline !important; font-size: 14px !important; font-weight: 700 !important; }
+  html:root body #tabs .tab.desk-only, html:root body #tabs .tlogo, html:root body #tabs .tright { display: none !important; }
+
+  /* Pilules sous « Bonjour » : nettes et lisibles */
+  html:root .home-pills .nchip { opacity: 1 !important; background: #1a1f2e !important; color: #e8ecf8 !important;
+    border: 1px solid rgba(255,255,255,.12) !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  html:root .home-pills .nchip.on { background: var(--blue-grad) !important; color: #fff !important; border-color: transparent !important; }
+
+  /* Affiche et boutons posés dessus : tout tient dans l'affiche */
+  html:root .cslide { flex-basis: 70vw !important; max-width: 300px !important; }
+  html:root #app .car-info .car-act { gap: 8px !important; margin-top: -76px !important; }
+  html:root #app .car-act .btn { min-height: 46px !important; padding: 0 18px !important; font-size: 15px !important; white-space: nowrap; }
+  html:root #app .car-act .btn.primary { padding: 0 22px !important; }
+}
