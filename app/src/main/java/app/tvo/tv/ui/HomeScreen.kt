@@ -174,8 +174,10 @@ fun RowItem(rf: RowFocus, i: Int, content: @Composable () -> Unit) {
     Box(Modifier.focusRequester(r).onFocusChanged { if (it.hasFocus) rf.last = i }) { content() }
 }
 
-/** Hauteur de la barre de navigation du haut (façon Netflix). */
-val NavBarHeight = 76.dp
+/** Marge du haut des écrans (le menu est maintenant une colonne à gauche, façon Netflix). */
+val NavBarHeight = 28.dp
+/** Largeur de la colonne de menu repliée (icônes seules). */
+val RailWidth = 84.dp
 
 @Composable
 fun HomeScreen(nav: Nav) {
@@ -193,7 +195,7 @@ fun HomeScreen(nav: Nav) {
     LaunchedEffect(section) { navHidden.value = false }
     Box(Modifier.fillMaxSize()) {
       androidx.compose.runtime.CompositionLocalProvider(LocalNavHidden provides navHidden) {
-        Box(Modifier.fillMaxSize().padding(top = if (immersive) 0.dp else NavBarHeight)) {
+        Box(Modifier.fillMaxSize().padding(start = RailWidth, top = if (immersive) 0.dp else NavBarHeight)) {
             when (section) {
                 Section.HOME -> BrowseSection(null, nav)
                 Section.MOVIES -> BrowseSection("movie", nav)
@@ -205,8 +207,75 @@ fun HomeScreen(nav: Nav) {
                 Section.SETTINGS -> SettingsSection(nav)
             }
         }
-        TopNav(section, profile, onSelect = { section = it }, onProfile = nav.switchProfile, hidden = navHidden.value && immersive, showLive = hasTv)
+        SideRail(section, profile, onSelect = { section = it }, onProfile = nav.switchProfile, showLive = hasTv)
       }
+    }
+}
+
+/**
+ * Menu en colonne à gauche (façon Netflix TV) : icônes seules, la section active est marquée d'un trait bleu.
+ * Quand on va dans le menu à la télécommande, il s'élargit et affiche les noms ; il se replie en revenant au contenu.
+ * Ordre logique : profil, Recherche, puis les sections, et Réglages en bas.
+ */
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+private fun SideRail(current: Section, profile: Profile?, onSelect: (Section) -> Unit, onProfile: () -> Unit, showLive: Boolean = true) {
+    var open by remember { mutableStateOf(false) }
+    val currentFr = remember { FocusRequester() }
+    val w by androidx.compose.animation.core.animateDpAsState(if (open) 270.dp else RailWidth, androidx.compose.animation.core.tween(220), label = "rail")
+    val items = listOf(Section.SEARCH) + Section.entries.filter { it.inRail && (it != Section.LIVE || showLive) }
+    Box(Modifier.fillMaxHeight().width(if (open) 520.dp else RailWidth)) {
+        // Fond : noir plein sous les icônes ; dégradé large quand le menu est ouvert, pour lire les noms par-dessus l'image
+        Box(Modifier.fillMaxSize().background(if (open) Brush.horizontalGradient(0f to Color(0xFA03050C), 0.45f to Color(0xE603050C), 1f to Color.Transparent)
+            else Brush.horizontalGradient(0f to Color(0xFF03050C), 1f to Color(0xF203050C))))
+        Column(
+            Modifier.fillMaxHeight().width(w).padding(vertical = 26.dp).onFocusChanged { open = it.hasFocus }
+                .focusProperties { enter = { currentFr } }.focusGroup(),
+            horizontalAlignment = Alignment.Start,
+        ) {
+            if (profile != null) Surface(
+                onClick = onProfile, modifier = Modifier.padding(start = 20.dp).size(44.dp),
+                shape = ClickableSurfaceDefaults.shape(SquircleShape(12.dp)),
+                scale = ClickableSurfaceDefaults.scale(focusedScale = 1.1f),
+                colors = ClickableSurfaceDefaults.colors(containerColor = Color.Transparent, focusedContainerColor = Color.Transparent),
+                border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(2.dp, Color.White), shape = SquircleShape(12.dp))),
+            ) { Avatar(profile.name, profile.color, 44.dp, icon = profile.icon) }
+            Spacer(Modifier.weight(1f))
+            items.forEach { s -> RailItem(s, s == current, open, if (s == current) Modifier.focusRequester(currentFr) else Modifier) { onSelect(s) } }
+            Spacer(Modifier.weight(1f))
+            // Mise à jour pas encore installée : toujours accessible ici, même après « Plus tard »
+            app.tvo.tv.PendingUpdate.release.value?.let { r ->
+                if (r.versionCode > app.tvo.tv.BuildConfig.VERSION_CODE) RailItem(null, false, open, Modifier, label = "Mise à jour", icon = Icons.Default.KeyboardArrowUp, accent = true) { app.tvo.tv.PendingUpdate.reopen.intValue++ }
+            }
+            RailItem(Section.SETTINGS, current == Section.SETTINGS, open, if (current == Section.SETTINGS) Modifier.focusRequester(currentFr) else Modifier) { onSelect(Section.SETTINGS) }
+        }
+    }
+}
+
+@Composable
+private fun RailItem(s: Section?, on: Boolean, open: Boolean, modifier: Modifier, label: String = s?.label ?: "", icon: ImageVector? = s?.icon, accent: Boolean = false, onClick: () -> Unit) {
+    Box(modifier.fillMaxWidth().height(54.dp)) {
+        // Trait de la section active, collé au bord gauche
+        if (on) Box(Modifier.align(Alignment.CenterStart).width(4.dp).height(26.dp).clip(SquircleShape(2.dp)).background(TvoColors.Blue))
+        Surface(
+            onClick = onClick,
+            modifier = Modifier.align(Alignment.CenterStart).padding(start = 16.dp, end = 14.dp).let { if (open) it.fillMaxWidth() else it.size(52.dp, 46.dp) },
+            shape = ClickableSurfaceDefaults.shape(SquircleShape(12.dp)),
+            scale = ClickableSurfaceDefaults.scale(focusedScale = 1.03f),
+            colors = ClickableSurfaceDefaults.colors(
+                containerColor = Color.Transparent,
+                contentColor = if (on || accent) Color.White else Color(0xFF9AA3BD),
+                focusedContainerColor = Color.White, focusedContentColor = Color.Black,
+            ),
+        ) {
+            Row(Modifier.height(46.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                when {
+                    icon != null -> if (accent) Icon(icon, label, Modifier.size(24.dp), tint = TvoColors.Blue) else Icon(icon, label, Modifier.size(24.dp))
+                    s != null && s.res != 0 -> Icon(painterResource(s.res), label, Modifier.size(24.dp))
+                }
+                if (open) Text(label, Modifier.padding(start = 16.dp), fontSize = 17.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
+            }
+        }
     }
 }
 

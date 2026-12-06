@@ -201,7 +201,9 @@ private fun DetailContent(meta: MetaDetail, nav: Nav) {
     }
     val screenH = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp
     // Hauteur du bloc d'infos : toujours assez courte pour que la 1re rangée reste visible (sinon elle n'est pas atteignable)
-    val heroFull = (screenH - 96).coerceAtLeast(340).dp
+    // Série : saisons à droite et épisodes en bas, sur le même écran que le titre (maquette)
+    val seriesLayout = p.type == "series" && seasons.isNotEmpty()
+    val heroFull = if (seriesLayout) (screenH - 12).coerceAtLeast(380).dp else (screenH - 96).coerceAtLeast(340).dp
     Box(Modifier.fillMaxSize()) {
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         // Visuel plein écran (image fixe), voilé à gauche et en bas pour garder le texte lisible
@@ -250,20 +252,20 @@ private fun DetailContent(meta: MetaDetail, nav: Nav) {
                             // Bande-annonce : plein écran avec le son (Retour pour fermer)
                             if (trailer != null) RoundButton(TvIcon) { videoKey = null; trailerMode = 2 }
                         }
-                        if (meta.director.isNotEmpty()) Text((if (p.type == "series") "Création : " else "Réalisateur : ") + meta.director.joinToString(", "), Modifier.padding(top = 14.dp), fontSize = 16.sp, color = TvoColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (meta.director.isNotEmpty() && !seriesLayout) Text((if (p.type == "series") "Création : " else "Réalisateur : ") + meta.director.joinToString(", "), Modifier.padding(top = 14.dp), fontSize = 16.sp, color = TvoColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         val tm = meta.extra["tmdb"]
-                        if (tm != null || !p.imdbRating.isNullOrBlank()) Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(22.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if ((tm != null || !p.imdbRating.isNullOrBlank()) && !seriesLayout) Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(22.dp), verticalAlignment = Alignment.CenterVertically) {
                             if (tm != null) RatingTag("TMDB", Color(0xFF0D253F), Color(0xFF90CEA1), tm.substringBefore(","))
                             if (!p.imdbRating.isNullOrBlank()) RatingTag("IMDb", Color(0xFFF5C518), Color.Black, p.imdbRating)
                         }
                         if (!p.description.isNullOrBlank()) Text(p.description, Modifier.padding(top = 12.dp), fontSize = 16.sp,
-                            color = Color.White.copy(alpha = 0.95f), maxLines = 4, overflow = TextOverflow.Ellipsis, lineHeight = 23.sp,
+                            color = Color.White.copy(alpha = 0.95f), maxLines = if (seriesLayout) 3 else 4, overflow = TextOverflow.Ellipsis, lineHeight = 23.sp,
                             style = androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(Color(0x99000000), androidx.compose.ui.geometry.Offset(0f, 2f), 6f)))
                         if (p.description.isNullOrBlank() && !app.tvo.tv.data.Tmdb.enabled) Text("Ajoute ta clé TMDB (Réglages) pour les résumés en français.", Modifier.padding(top = 10.dp), fontSize = 13.sp, color = TvoColors.Cyan)
                         val gl = p.genres.take(3).joinToString(" • ") { genreLabel(it) }
                         val dl = meta.extra["date"] ?: p.releaseInfo
                         if (gl.isNotBlank() || dl != null) Text(listOfNotNull(gl.ifBlank { null }, dl).joinToString("  •  "), Modifier.padding(top = 12.dp), fontSize = 15.sp, color = Color.White.copy(alpha = 0.85f), maxLines = 1)
-                        Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (!seriesLayout) Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                             val tag = listOfNotNull(meta.extra["cert"], meta.extra["statusFr"]?.uppercase()).joinToString("  |  ")
                             if (tag.isNotBlank()) Text(tag, Modifier.border(1.5.dp, Color.White.copy(alpha = 0.7f), SquircleShape(8.dp)).padding(horizontal = 10.dp, vertical = 3.dp),
                                 fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
@@ -275,9 +277,28 @@ private fun DetailContent(meta: MetaDetail, nav: Nav) {
                             Text("Il reste $left min", Modifier.padding(top = 4.dp), fontSize = 12.sp, color = TvoColors.Muted)
                         }
                     }
+                    if (seriesLayout) {
+                        // Saisons à droite : la saison choisie est blanche et soulignée d'un trait, les autres estompées
+                        LazyColumn(Modifier.align(Alignment.TopEnd).padding(top = 70.dp, end = 56.dp).heightIn(max = 250.dp).width(200.dp),
+                            horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            items(seasons) { s -> SeasonLabel(if (s == 0) "Bonus" else "Saison %02d".format(s), s == season) { season = s } }
+                        }
+                        // Épisodes de la saison en bas de l'écran
+                        Column(Modifier.align(Alignment.BottomStart).fillMaxWidth()) {
+                            val eps = meta.episodes.filter { it.season == season }.distinctBy { it.id }
+                            val startIndex = eps.indexOfFirst { it.id == target }.coerceAtLeast(0)
+                            val listState = rememberLazyListState(startIndex)
+                            val fr = remember { FocusRequester() }
+                            LazyRow(Modifier.focusRestorer { fr }, state = listState, contentPadding = PaddingValues(horizontal = 48.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                                itemsIndexed(eps, key = { _, it -> it.id }) { i, v -> Box(if (i == startIndex) Modifier.focusRequester(fr).focusGroup() else Modifier) {
+                                    EpisodeTile(v, p.background ?: p.poster, progress.firstOrNull { it.videoId == v.id }) { nav.openStreams(p.type, p.id, v.id) }
+                                } }
+                            }
+                        }
+                    }
         }
         }
-            if (seasons.isNotEmpty()) {
+            if (seasons.isNotEmpty() && !seriesLayout) {
                 item(key = "epsTitle") { Text("Épisodes", Modifier.padding(start = 48.dp), fontSize = 19.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text) }
                 item {
                     val fr = remember { FocusRequester() }
@@ -391,6 +412,60 @@ private fun DetailContent(meta: MetaDetail, nav: Nav) {
     }
     }
     LaunchedEffect(Unit) { delay(100); runCatching { playFr.requestFocus() } }
+}
+
+/** Saison dans la liste de droite (fiche série) : choisir une saison au focus, sans clic. */
+@Composable
+private fun SeasonLabel(text: String, on: Boolean, onPick: () -> Unit) {
+    androidx.tv.material3.Surface(
+        onClick = onPick,
+        modifier = Modifier.onFocusChanged { if (it.isFocused) onPick() },
+        shape = androidx.tv.material3.ClickableSurfaceDefaults.shape(SquircleShape(10.dp)),
+        scale = androidx.tv.material3.ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
+        colors = androidx.tv.material3.ClickableSurfaceDefaults.colors(containerColor = Color.Transparent, contentColor = if (on) Color.White else Color.White.copy(alpha = 0.38f),
+            focusedContainerColor = Color.White.copy(alpha = 0.14f), focusedContentColor = Color.White),
+    ) {
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(text, fontSize = if (on) 22.sp else 19.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.SemiBold, letterSpacing = 0.5.sp)
+            if (on) Box(Modifier.padding(start = 12.dp).width(28.dp).height(2.dp).background(Color.White))
+        }
+    }
+}
+
+/** Épisode en bas de la fiche série : vignette paysage, « ÉP 1 » en bas à droite, lecture au centre quand on le choisit. */
+@Composable
+private fun EpisodeTile(v: Video, fallback: String?, pr: Progress?, onClick: () -> Unit) {
+    val shape = SquircleShape(12.dp)
+    var focused by remember { mutableStateOf(false) }
+    Column(Modifier.width(220.dp)) {
+        androidx.tv.material3.Surface(
+            onClick = onClick,
+            modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).onFocusChanged { focused = it.isFocused },
+            shape = androidx.tv.material3.ClickableSurfaceDefaults.shape(shape),
+            scale = androidx.tv.material3.ClickableSurfaceDefaults.scale(focusedScale = 1.06f),
+            border = androidx.tv.material3.ClickableSurfaceDefaults.border(focusedBorder = androidx.tv.material3.Border(androidx.compose.foundation.BorderStroke(3.dp, Color.White), shape = shape)),
+            colors = androidx.tv.material3.ClickableSurfaceDefaults.colors(containerColor = TvoColors.Surface, focusedContainerColor = TvoColors.Surface),
+        ) {
+            Box(Modifier.fillMaxSize()) {
+                FbImage(v.thumbnail ?: fallback, v.id, false, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color(0xD9000000))))
+                if (focused) Box(Modifier.align(Alignment.Center).size(42.dp).clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = 0.55f))
+                    .border(1.5.dp, Color.White.copy(alpha = 0.8f), RoundedCornerShape(50)), contentAlignment = Alignment.Center) {
+                    androidx.tv.material3.Icon(Icons.Default.PlayArrow, null, Modifier.size(24.dp), tint = Color.White)
+                }
+                if (pr?.finished == true) Text("VU", Modifier.align(Alignment.TopStart).padding(8.dp).clip(SquircleShape(6.dp)).background(TvoColors.Blue).padding(horizontal = 6.dp, vertical = 1.dp),
+                    fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                Text("ÉP ${v.episode ?: "?"}", Modifier.align(Alignment.BottomEnd).padding(end = 10.dp, bottom = 6.dp), fontSize = 20.sp, fontWeight = FontWeight.Black, color = Color.White,
+                    style = androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(Color(0xAA000000), androidx.compose.ui.geometry.Offset(0f, 2f), 8f)))
+                val f = pr?.fraction ?: 0f
+                if (f > 0.02f && pr?.finished != true) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(3.dp).background(Color.White.copy(alpha = 0.25f))) {
+                    Box(Modifier.fillMaxWidth(f.coerceIn(0f, 1f)).fillMaxHeight().background(TvoColors.Blue))
+                }
+            }
+        }
+        Text(v.title.ifBlank { "Épisode ${v.episode ?: ""}" }, Modifier.padding(top = 6.dp, start = 2.dp), fontSize = 13.sp, color = if (focused) Color.White else TvoColors.Muted,
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
 }
 
 @Composable
