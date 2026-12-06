@@ -5169,8 +5169,8 @@ var qrcode = function() {
       info.classList.remove("swap"); if (!instant) { void info.offsetWidth; info.classList.add("swap"); }
       info.innerHTML = `<b>${esc(m.name)}</b><span class="car-meta">${[m.releaseInfo, typeLabel(m.type, false), (m.genres || []).slice(0, 2).map(genreLabel).join(", ")].filter(Boolean).map((x) => `<i>${esc(x)}</i>`).join("")}${m.imdbRating ? `<em class="car-rate">★ ${esc(m.imdbRating)}</em>` : ""}</span>
         <div class="car-act"><button class="btn primary sm" data-open="${esc(m.type)}|${esc(m.id)}">${ICON.play || "▶"} Regarder</button>
-        <button class="btn sm car-list" id="carList">${inLib(m.id) ? "✓ Ma liste" : "+ Ma liste"}</button></div>`;
-      const cl = info.querySelector("#carList"); if (cl) cl.addEventListener("click", (e) => { e.stopPropagation(); toggleLib(m); e.currentTarget.textContent = inLib(m.id) ? "✓ Ma liste" : "+ Ma liste"; });
+        <button class="btn sm car-list" id="carList" aria-label="Ma liste">${inLib(m.id) ? "✓" : "+"}<span> Ma liste</span></button></div>`;
+      const cl = info.querySelector("#carList"); if (cl) cl.addEventListener("click", (e) => { e.stopPropagation(); toggleLib(m); e.currentTarget.innerHTML = (inLib(m.id) ? "✓" : "+") + "<span> Ma liste</span>"; });
       [...dots.children].forEach((d, k) => d.classList.toggle("on", k === i));
     };
     const layout = () => {

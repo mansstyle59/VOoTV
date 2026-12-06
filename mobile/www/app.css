@@ -3551,3 +3551,15 @@ html[data-mode="light"]:root #app:has(.pv2) .pv-brand p { color: rgba(255,255,25
   html:root #app .car-act .btn { min-height: 46px !important; padding: 0 18px !important; font-size: 15px !important; white-space: nowrap; }
   html:root #app .car-act .btn.primary { padding: 0 22px !important; }
 }
+
+@media (max-width: 1023px) {
+  html:root .home-pills { position: relative; z-index: 4; }
+  html:root #app .header.homebar { background: transparent !important; border-bottom: 0 !important; box-shadow: none !important; position: relative; z-index: 5; }
+  html:root #app .car-act .btn.car-list { width: 46px; min-width: 46px; padding: 0 !important; font-size: 22px !important; justify-content: center; }
+  html:root #app .car-act .btn.car-list span { display: none; }
+}
+@media (max-width: 1023px) {
+  html:root #app #carList.btn.car-list { width: 46px; height: 46px; min-height: 46px !important; border-radius: 50% !important; }
+  html:root #app .car-wrap { overflow-x: clip; overflow-y: visible; }
+  html:root #app .car-wrap .car-bg { top: calc(-200px - var(--safe-top, 0px)) !important; }
+}
