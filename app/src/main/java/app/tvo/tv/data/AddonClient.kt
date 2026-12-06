@@ -164,7 +164,7 @@ class AddonClient(private val http: OkHttpClient) {
     suspend fun subtitles(addons: List<Addon>, type: String, videoId: String): List<SubtitleItem> = coroutineScope {
         addons.filter { supports(it, "subtitles", type, videoId) }.map { a ->
             async {
-                withTimeoutOrNull(6_000) {
+                withTimeoutOrNull(10_000) {
                     runCatching {
                         getJson("${a.url}/subtitles/$type/${enc(videoId)}.json").arr("subtitles")?.mapNotNull { e ->
                             (e as? JsonObject)?.let { o -> o.s("url")?.let { SubtitleItem(it, o.s("lang") ?: "und") } }
@@ -172,7 +172,12 @@ class AddonClient(private val http: OkHttpClient) {
                     }.getOrNull()
                 } ?: emptyList()
             }
-        }.awaitAll().flatten()
+        }.awaitAll().flatten().distinctBy { it.url }.sortedBy { subRank(it.lang) }  // français d'abord, puis anglais (le lecteur n'en garde que 20)
+    }
+
+    private fun subRank(l: String?): Int {
+        val x = (l ?: "").lowercase()
+        return if (Regex("^(fr|fre|fra|french|fran)").containsMatchIn(x)) 0 else if (Regex("^(en|eng|english)").containsMatchIn(x)) 1 else 2
     }
 
     // ---------- parsers ----------

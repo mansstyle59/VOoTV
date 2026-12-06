@@ -3441,6 +3441,7 @@ var qrcode = function() {
       bingeGroup: hints.bingeGroup || null, quality: quality(name + " " + title) };
   }
   function streams(type, videoId, onAddon) {
+    subtitles(type, videoId).catch(() => {});
     const list = myAddons().filter((a) => supports(a, "stream", type, videoId));
     return { total: list.length, done: Promise.all(list.map(async (a) => {
       let items = [];
@@ -3451,13 +3452,24 @@ var qrcode = function() {
       return items;
     })).then((x) => x.flat()) };
   }
-  async function subtitles(type, videoId) {
+  // Français d'abord, puis anglais, puis le reste : le lecteur ne garde que les 20 premiers
+  const subRank = (l) => { l = String(l || "").toLowerCase(); return /^(fr|fre|fra|french|fran)/.test(l) ? 0 : /^(en|eng|english)/.test(l) ? 1 : 2; };
+  const subCache = new Map();
+  function subtitles(type, videoId) {
+    const key = type + "|" + videoId;
+    if (subCache.has(key)) return subCache.get(key);
     const list = myAddons().filter((a) => supports(a, "subtitles", type, videoId));
-    const res = await Promise.all(list.map(async (a) => {
-      try { return ((await getJson(`${a.url}/subtitles/${type}/${enc(videoId)}.json`, 6000)).subtitles || []).filter((s) => s.url).map((s) => ({ url: s.url, lang: s.lang || "und" })); }
+    const p = Promise.all(list.map(async (a) => {
+      try { return ((await getJson(`${a.url}/subtitles/${type}/${enc(videoId)}.json`, 10000)).subtitles || []).filter((s) => s.url).map((s) => ({ url: s.url, lang: s.lang || "und" })); }
       catch { return []; }
-    }));
-    return res.flat();
+    })).then((res) => {
+      const seen = new Set();
+      const all = res.flat().filter((s) => !seen.has(s.url) && seen.add(s.url));
+      return all.map((s, i) => [s, i]).sort((x, y) => subRank(x[0].lang) - subRank(y[0].lang) || x[1] - y[1]).map((x) => x[0]);
+    });
+    p.then((r) => { if (!r.length) subCache.delete(key); }, () => subCache.delete(key));
+    subCache.set(key, p);
+    return p;
   }
 
   async function refreshAddons() {
@@ -6834,8 +6846,8 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
     }
     const v = m.videos.find((x) => x.id === videoId);
     const p = S.prog.find((x) => x.videoId === videoId);
-    // Les sous-titres ne retardent jamais le lancement : 1,5 s maximum, sinon on démarre sans
-    const extra = await Promise.race([subtitles(m.type, videoId).catch(() => []), sleep(1500).then(() => [])]);
+    // Les sous-titres ne retardent jamais le lancement : 5 s maximum (préchargés dès la liste des sources), sinon on démarre sans
+    const extra = await Promise.race([subtitles(m.type, videoId).catch(() => []), sleep(5000).then(() => [])]);
     const subs = [...s.subtitles, ...extra];
     window.TVO_AUDIO_CONTEXT = { videoId, addonName: s.addonName || "" };
     openPlayer({ m, s, v, videoId, start: p && !finished(p) && fraction(p) > 0.02 ? p.position / 1000 : 0, subs });
