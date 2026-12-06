@@ -168,6 +168,8 @@ private fun AppNav(testTarget: Pair<String, String>? = null) {
                 }
                 // « genre » : page de genre/saga (ex. type genre, id « movie@sagas » ou « movie@col:119 ») pour les tests de captures
                 else if (t == "genre") { (Tvo.store.profiles.value.firstOrNull() ?: Tvo.store.upsertProfile(null, "Test", 0xFF3B82F6)).let { Tvo.store.selectProfile(it) }; nc.navigate("genre/${e(id.substringBefore("@"))}/${e(id.substringAfter("@"))}") { popUpTo("test") { inclusive = true } } }
+                // « person » : page acteur fictive (id « demo ») pour les captures sans clé TMDB
+                else if (t == "person") { (Tvo.store.profiles.value.firstOrNull() ?: Tvo.store.upsertProfile(null, "Test", 0xFF3B82F6)).let { Tvo.store.selectProfile(it) }; nc.navigate("person/${e(id)}") { popUpTo("test") { inclusive = true } } }
                 else nc.navigate("detail/${e(t)}/${e(id)}") { popUpTo("test") { inclusive = true } }
             } }
         }

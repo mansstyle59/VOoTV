@@ -82,6 +82,17 @@ key $RIGHT; shot reglages "lecture-ligne"
 key $OK; shot reglages "lecture-change"
 key $LEFT; key $DOWN; shot reglages "apparence"
 key $DOWN; key $DOWN; key $DOWN; shot reglages "application"
+# Page acteur fictive (sans clé TMDB) : ouverture, déplacement dans « Connu pour », descente vers les filtres puis la filmographie
+open person demo; n=0
+shot acteur "ouverture"
+key $RIGHT; shot acteur "connu-droite"
+key $RIGHT; shot acteur "connu-droite-2"
+key $DOWN; shot acteur "filtres"
+key $RIGHT; shot acteur "filtres-droite"
+key $DOWN; shot acteur "filmo-1"
+key $DOWN; shot acteur "filmo-2"
+key $UP; key $UP; shot acteur "retour-filtres"
+key $UP; shot acteur "retour-connu"
 # Sagas et collections : liste des sagas, puis page d'une saga (Harry Potter = 1241)
 open genre "movie@sagas"; n=0
 shot sagas "liste"

@@ -631,7 +631,17 @@ object Tmdb {
     }
 
     /** Filmographie d'un acteur (films et séries), en français. */
-    suspend fun person(id: String): PersonPage? = runCatching {
+    /** Page acteur fictive : uniquement dans la version de test (debug), pour les captures automatiques sans clé TMDB. */
+    private fun demoPerson(): PersonPage {
+        fun mp(i: Int, n: String, t: String, y: String, r: String) = MetaPreview(id = "demo$i", type = t, name = n, poster = "https://placehold.co/300x450/1f2a5c/ffffff/png?text=${n.replace(' ', '+')}", releaseInfo = y, imdbRating = r)
+        val names = listOf("Film A" to "movie", "Série B" to "series", "Film C" to "movie", "Film D" to "movie", "Série E" to "series", "Film F" to "movie", "Film G" to "movie", "Film H" to "movie",
+            "Film I" to "movie", "Série J" to "series", "Film K" to "movie", "Film L" to "movie", "Film M" to "movie", "Film N" to "movie", "Série O" to "series", "Film P" to "movie")
+        val works = names.mapIndexed { i, (n, t) -> mp(i, n, t, (2026 - i).toString(), "${8 - i % 4}.${i % 9}") }
+        return PersonPage("Alan Démo", "https://placehold.co/342x513/444/fff/png?text=Alan", "Acteur, producteur et scénariste américain, connu pour ses rôles dans de nombreux films d'action et séries à succès. Texte fictif pour les captures de test.",
+            "Acting", works, "Né(e) le 28 novembre 1982 · 44 ans · Grand Forks", works.take(6), setOf("demo2", "demo5"))
+    }
+
+    suspend fun person(id: String): PersonPage? = if (id == "demo" && app.tvo.tv.BuildConfig.DEBUG) demoPerson() else runCatching {
         val d = get("/person/$id", mapOf("append_to_response" to "combined_credits"))
         val cc = d.obj("combined_credits")
         val cast = (cc?.arr("cast") ?: emptyList()).mapNotNull { it as? JsonObject }
