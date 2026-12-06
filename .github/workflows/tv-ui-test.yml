@@ -4,7 +4,7 @@ name: Test TV (télé virtuelle, télécommande)
 # et garde une capture d'écran après chaque appui (artefact « captures-tv »).
 on:
   push:
-    branches: [main, maquette-tv]
+    branches: [main]
     paths:
       - "app/src/main/java/app/tvo/tv/ui/**"
       - "app/src/main/java/app/tvo/tv/MainActivity.kt"
