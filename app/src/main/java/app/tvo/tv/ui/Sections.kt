@@ -647,10 +647,10 @@ private fun Heading(t: String) = Text(t, Modifier.padding(top = 14.dp), fontSize
 
 /** Petit bouton d'action des add-ons : pilule compacte, toutes de la même hauteur, rouge pour « Retirer ». */
 @Composable
-private fun AddonAction(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit, danger: Boolean = false) {
+private fun AddonAction(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit, danger: Boolean = false, iconOnly: Boolean = false) {
     Surface(
         onClick = onClick,
-        modifier = Modifier.height(42.dp),
+        modifier = if (iconOnly) Modifier.size(46.dp) else Modifier.height(46.dp),
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(50)),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
         colors = ClickableSurfaceDefaults.colors(
@@ -658,9 +658,9 @@ private fun AddonAction(text: String, icon: androidx.compose.ui.graphics.vector.
             contentColor = if (danger) Color(0xFFFF8A94) else TvoColors.Text,
             focusedContainerColor = Color.White, focusedContentColor = if (danger) Color(0xFFC62839) else Color.Black),
     ) {
-        Row(Modifier.padding(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, null, Modifier.size(20.dp))
-            Text(text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+        Row(Modifier.fillMaxSize().padding(horizontal = if (iconOnly) 0.dp else 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null, Modifier.size(if (iconOnly) 26.dp else 22.dp))
+            if (!iconOnly) Text(text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
         }
     }
 }
@@ -670,7 +670,7 @@ private fun AddonAction(text: String, icon: androidx.compose.ui.graphics.vector.
 private fun AddonSwitch(on: Boolean, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
-        modifier = Modifier.height(42.dp),
+        modifier = Modifier.height(46.dp),
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(50)),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
         colors = ClickableSurfaceDefaults.colors(
@@ -678,9 +678,9 @@ private fun AddonSwitch(on: Boolean, onClick: () -> Unit) {
             contentColor = if (on) Color(0xFF6EE79A) else TvoColors.Muted,
             focusedContainerColor = Color.White, focusedContentColor = Color.Black),
     ) {
-        Row(Modifier.padding(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(10.dp).clip(RoundedCornerShape(50)).background(if (on) Color(0xFF22C55E) else Color(0xFF8A93AB)))
-            Text(if (on) "Activé" else "Désactivé", fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+        Row(Modifier.fillMaxSize().padding(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(9.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(11.dp).clip(RoundedCornerShape(50)).background(if (on) Color(0xFF22C55E) else Color(0xFF8A93AB)))
+            Text(if (on) "Activé" else "Désactivé", fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
         }
     }
 }
@@ -743,7 +743,7 @@ private fun AddonRow(a: Addon, index: Int) {
                 val scope = rememberCoroutineScope()
                 AddonAction("Actualiser", Icons.Default.Refresh, { scope.launch { runCatching { Tvo.client.install(a.url) }.onSuccess { store.addAddon(it); Tvo.client.clearCaches() } } })
             }
-            AddonAction("Retirer", Icons.Default.Delete, { store.removeAddon(a.url) }, danger = true)
+            AddonAction("Retirer", Icons.Default.Delete, { store.removeAddon(a.url) }, danger = true, iconOnly = true)
         }
     }
 }
