@@ -3566,8 +3566,10 @@ html[data-mode="light"]:root #app:has(.pv2) .pv-brand p { color: rgba(255,255,25
 
 /* Accueil téléphone : affiche plein écran en haut, sans en-tête ni boutons (3e maquette) */
 @media (max-width: 1023px) {
-  html:root #app .header.homebar { display: none !important; }
-  html:root .home-pills { position: absolute; left: 0; right: 0; top: calc(var(--safe-top) + 10px); z-index: 6; }
+  html:root #app .header.homebar { display: flex !important; position: absolute !important; top: 0; left: 0; right: 0; z-index: 7;
+    padding: calc(var(--safe-top) + 8px) var(--pad) 8px !important; background: transparent !important; }
+  html:root #app .homebar .hb-hi small, html:root #app .homebar .hb-hi b { text-shadow: 0 1px 10px rgba(0,0,0,.6); }
+  html:root .home-pills { position: absolute; left: 0; right: 0; top: calc(var(--safe-top) + 70px); z-index: 6; }
   html:root #app .car-wrap { overflow: hidden; padding-top: 0; }
   html:root #app .car-wrap .car-bg { display: none; }
   html:root #app .car-wrap .carousel { padding: 0 !important; gap: 0 !important; scroll-padding: 0 !important; }
@@ -3581,3 +3583,4 @@ html[data-mode="light"]:root #app:has(.pv2) .pv-brand p { color: rgba(255,255,25
   html:root body #tabs.tabs.many .tab.active span:last-child { display: none !important; }
   html:root body #tabs.tabs.many .tab { padding: 0 10px !important; min-width: 42px; }
 }
+@media (max-width: 1023px) { html:root #app .car-info > b { max-width: calc(100% - 2 * var(--pad)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
