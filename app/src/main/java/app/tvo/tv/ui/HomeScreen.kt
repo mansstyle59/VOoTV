@@ -188,13 +188,17 @@ val RailOpenWidth = 200.dp
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun HomeScreen(nav: Nav) {
-    var section by rememberSaveable { mutableStateOf(Section.HOME) }
+    // Profil enfant : seulement la page Kids (son accueil) et Ma liste ; ni Films, ni Séries, ni Recherche, ni Réglages
+    val kidsOnly = Tvo.store.currentProfile.value?.kids == true
+    val start = if (kidsOnly) Section.KIDS else Section.HOME
+    var section by rememberSaveable { mutableStateOf(start) }
+    LaunchedEffect(kidsOnly) { if (kidsOnly && section != Section.KIDS && section != Section.LIST) section = Section.KIDS }
     val profile by Tvo.store.currentProfile.collectAsState()
-    BackHandler(enabled = section != Section.HOME) { section = Section.HOME }
+    BackHandler(enabled = section != start) { section = start }
     // Accueil : Retour une fois = message, Retour une 2e fois (dans les 3 s) = quitter TVO. Jamais de sortie par erreur.
     val act = androidx.compose.ui.platform.LocalContext.current as? android.app.Activity
     var exitAsk by remember { mutableStateOf(0L) }
-    BackHandler(enabled = section == Section.HOME) {
+    BackHandler(enabled = section == start) {
         if (System.currentTimeMillis() - exitAsk < 3000) act?.finish() else exitAsk = System.currentTimeMillis()
     }
     LaunchedEffect(exitAsk) { if (exitAsk > 0) { delay(3000); exitAsk = 0L } }
@@ -226,7 +230,7 @@ fun HomeScreen(nav: Nav) {
                 Section.SETTINGS -> SettingsSection(nav)
             }
         }
-        SideRail(section, profile, onSelect = { section = it }, onProfile = nav.switchProfile, showLive = hasTv, contentFr = contentFr, railOpen = railOpen)
+        SideRail(section, profile, onSelect = { section = it }, onProfile = nav.switchProfile, showLive = hasTv, contentFr = contentFr, railOpen = railOpen, kidsOnly = kidsOnly)
         if (exitAsk > 0) Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 36.dp).clip(SquircleShape(28.dp))
             .background(Color(0xF0101626)).border(1.dp, Color.White.copy(alpha = 0.14f), SquircleShape(28.dp)).padding(horizontal = 22.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically) {
@@ -245,12 +249,13 @@ fun HomeScreen(nav: Nav) {
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun SideRail(current: Section, profile: Profile?, onSelect: (Section) -> Unit, onProfile: () -> Unit, showLive: Boolean = true, contentFr: FocusRequester? = null,
-                     railOpen: androidx.compose.runtime.MutableState<Boolean>) {
+                     railOpen: androidx.compose.runtime.MutableState<Boolean>, kidsOnly: Boolean = false) {
     val open = railOpen.value
     val currentFr = remember { FocusRequester() }
     val scope = rememberCoroutineScope()
     val w by androidx.compose.animation.core.animateDpAsState(if (open) RailOpenWidth else RailWidth, androidx.compose.animation.core.tween(220), label = "rail")
-    val items = listOf(Section.SEARCH) + Section.entries.filter { it.inRail && (it != Section.LIVE || showLive) }
+    val items = if (kidsOnly) listOf(Section.KIDS, Section.LIST)
+        else listOf(Section.SEARCH) + Section.entries.filter { it.inRail && (it != Section.LIVE || showLive) }
     // On ne quitte le menu que volontairement : flèche droite, OK ou Retour. Si un écran « vole » la sélection
     // (en se chargeant), on la remet tout de suite sur l'élément du menu.
     var leaving by remember { mutableStateOf(false) }
@@ -294,7 +299,7 @@ private fun SideRail(current: Section, profile: Profile?, onSelect: (Section) ->
             app.tvo.tv.PendingUpdate.release.value?.let { r ->
                 if (r.versionCode > app.tvo.tv.BuildConfig.VERSION_CODE) RailItem(null, false, open, Modifier, label = "Mise à jour", icon = Icons.Default.KeyboardArrowUp, accent = true) { app.tvo.tv.PendingUpdate.reopen.intValue++ }
             }
-            RailItem(Section.SETTINGS, current == Section.SETTINGS, open, if (current == Section.SETTINGS) Modifier.focusRequester(currentFr) else Modifier) { onSelect(Section.SETTINGS); scope.launch { delay(80); leave() } }
+            if (!kidsOnly) RailItem(Section.SETTINGS, current == Section.SETTINGS, open, if (current == Section.SETTINGS) Modifier.focusRequester(currentFr) else Modifier) { onSelect(Section.SETTINGS); scope.launch { delay(80); leave() } }
         }
     }
 }

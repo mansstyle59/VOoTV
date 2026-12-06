@@ -3650,3 +3650,23 @@ html:root .top10 .t10.h:active .t10img { transform: scale(.97); }
   html:root #app:has(.car-wrap) > .page-title { top: calc(var(--safe-top) + 8px); left: calc(var(--pad) + 88px); right: auto;
     height: 44px; line-height: 44px; font-size: 26px; display: flex !important; align-items: center; }
 }
+
+/* Profil enfant (téléphone) : avatar visible pour changer de profil, pas de réglages */
+@media (max-width: 1023px) {
+  html:root body.kidsprof #app:has(.car-wrap) > .header.topbar .hb-av { display: inline-flex !important; margin-right: 6px; }
+  html:root body.kidsprof #app:has(.car-wrap) > .page-title { left: calc(var(--pad) + 140px) !important; }
+}
+body.kidsprof [data-go="#/settings"] { display: none !important; }
+
+/* Cœur (Ma liste) et Réglages : même taille, même icône, alignés à droite avec l'avatar */
+@media (max-width: 1023px) {
+  html:root #app .homebar, html:root #app > .header.topbar.hb-like { align-items: center; gap: 10px; }
+  html:root #app .homebar .icon-btn.round, html:root #app > .header.topbar.hb-like .icon-btn.round {
+    flex: none; width: 44px; height: 44px; min-width: 44px; min-height: 44px; padding: 0; margin: 0;
+    display: inline-flex; align-items: center; justify-content: center; border-radius: 50% !important;
+    background: rgba(14,20,40,.72) !important; border: 1px solid rgba(255,255,255,.18) !important; box-shadow: none; }
+  html:root #app .homebar .icon-btn.round svg, html:root #app > .header.topbar.hb-like .icon-btn.round svg { width: 22px; height: 22px; display: block; }
+  html:root #app .homebar .icon-btn.round + .icon-btn.round, html:root #app > .header.topbar.hb-like .icon-btn.round + .icon-btn.round { margin-left: 0; }
+  html:root #app .homebar > button:first-child, html:root #app > .header.topbar.hb-like .hb-av { flex: none; width: 44px; height: 44px; padding: 0; }
+}
+html[data-mode="light"]:root #app .homebar .icon-btn.round, html[data-mode="light"]:root #app > .header.topbar.hb-like .icon-btn.round { background: #fff !important; border: 1px solid #e3e6ec !important; box-shadow: 0 2px 8px rgba(15,23,42,.08); }

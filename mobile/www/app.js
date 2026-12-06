@@ -4203,7 +4203,7 @@ var qrcode = function() {
     if (!active) { tabs.hidden = true; document.body.classList.add("no-tabs"); return; }
     document.body.classList.remove("no-tabs");
     tabs.hidden = false;
-    const items = [["home", "Accueil", ICON.home], ["movies", "Films", ICON.movie], ["series", "Séries", ICON.series], ["kids", "Kids", ICON.smile], ["discover", "Découvrir", ICON.search, 1], ["live", "Live TV", ICON.live, 1], ["search", "Recherche", ICON.search, 2], ["list", "Ma liste", ICON.heart, 1], ["settings", "Profil", ICON.settings, 1]].filter(([k]) => k !== "live" || hasLive());
+    const items = (S.profile && S.profile.kids) ? [["kids", "Kids", ICON.smile], ["list", "Ma liste", ICON.heart]] : [["home", "Accueil", ICON.home], ["movies", "Films", ICON.movie], ["series", "Séries", ICON.series], ["kids", "Kids", ICON.smile], ["discover", "Découvrir", ICON.search, 1], ["live", "Live TV", ICON.live, 1], ["search", "Recherche", ICON.search, 2], ["list", "Ma liste", ICON.heart, 1], ["settings", "Profil", ICON.settings, 1]].filter(([k]) => k !== "live" || hasLive());
     tabs.classList.toggle("many", items.filter((x) => x[3] !== 1).length > 6);
     tabs.innerHTML = `<span class="tlogo" data-tab="home">${LOGO_SVG}</span>` + items.map(([k, l, i, desk]) => `<button class="tab ${desk === 2 ? "mob-only" : desk ? "desk-only" : ""} ${k === active || (k === "search" && active === "discover") ? "active" : ""}" data-tab="${k}"><span class="ico">${i}</span><span>${l}</span></button>`).join("")
       + (S.profile ? `<span class="tright"><button class="icon-btn" data-tab="search" aria-label="Rechercher">${ICON.search}</button><button class="tav" data-tab="profiles" aria-label="Changer de profil">${avatar(S.profile, "sm")}</button></span>` : "");
@@ -7664,6 +7664,9 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
     if (page === "accounts") return screenAccounts();
     if (page === "profile") return screenProfileEdit(a);
     if (page === "profiles" || !S.profile) return screenProfiles();
+    // Profil enfant : seulement Kids (son accueil), Ma liste, les fiches et la lecture ; tout le reste renvoie vers Kids
+    document.body.classList.toggle("kidsprof", !!S.profile.kids);
+    if (S.profile.kids && !["kids", "list", "title", "sources", "collection", "person", "legal"].includes(page)) { setHash("#/kids"); return; }
     switch (page) {
       case "home": case "": case undefined: return screenBrowse(null);
       case "movies": return screenBrowse("movie");
