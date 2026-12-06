@@ -5552,7 +5552,7 @@ var qrcode = function() {
     return run;
   }
   /** « Recherche » et « Découvrir » ne font plus qu'une seule page. */
-  function screenSearch() { return screenDiscover(true); }
+  function screenSearch() { return screenDiscover(false); }
 
   async function screenGenre(type, genre) {
     setTabs(type === "series" ? "series" : "movies");
