@@ -600,6 +600,9 @@ data class RowSource(val key: String, val title: String, val addon: Addon, val c
 
 private val homeGenres = listOf("Action", "Comedy", "Animation", "Sci-Fi", "Horror", "Thriller", "Drama", "Documentary")
 /** Profil enfant : seulement les catégories qui ont des titres adaptés (croisés avec « Famille »). */
+/** Pages Films / Séries : toutes les catégories qui existent vraiment pour ce type, dans un ordre logique. */
+private val movieGenres = listOf("Action", "Adventure", "Comedy", "Drama", "Thriller", "Horror", "Sci-Fi", "Fantasy", "Animation", "Family", "Crime", "Mystery", "Romance", "War", "History", "Western", "Documentary")
+private val seriesGenres = listOf("Action", "Comedy", "Drama", "Crime", "Mystery", "Sci-Fi", "Animation", "Family", "Documentary", "War", "Western")
 private val kidsGenres = listOf("Animation", "Comedy", "Family", "Adventure", "Fantasy")
 
 fun buildRows(addons: List<Addon>, type: String?, kidsAllowed: Boolean = addons.isNotEmpty() && addons.all { a -> a.manifest.catalogs.all { it.id.startsWith("kids") } }): List<RowSource> {
@@ -694,7 +697,7 @@ fun BrowseSection(type: String?, nav: Nav) {
         // Profil enfant : pas de Top 10 ni de plateformes (titres pour adultes) ; sagas pour enfants seulement
         val kidsProf = prof?.kids == true
         if (!kidsPage && !kidsProf && "top10" !in hidden) item(key = "top10") { Top10Row(type, nav) }
-        if (!kidsPage && (type != null || "genres" !in hidden)) item(key = "genres") { GenreTiles(nav, type ?: "movie") { } }
+        if (!kidsPage && (type != null || "genres" !in hidden)) item(key = "genres") { GenreTiles(nav, type ?: "movie", all = type == "movie" || type == "series") { } }
         if (!kidsPage && !kidsProf && (type != null || "platforms" !in hidden)) item(key = "platforms") { PlatformTiles(nav, type) }
         if (!kidsPage && ((type == null && "collections" !in hidden) || type == "movie")) item(key = "sagas") { SagaTiles(nav, kids = kidsProf) }
         items(rows.distinctBy { it.key }, key = { it.key }) { row -> CatalogRow(row, nav, seen) }
@@ -822,14 +825,14 @@ private fun GenreTilesSelect(g: String, img: String?) = MetaPreview("genre:$g", 
     img?.let { TMDB_IMG + "w1280" + it }, null, GENRE_TXT[g] ?: "Les meilleurs titres de la catégorie ${genreLabel(g)}.")
 
 @Composable
-private fun GenreTiles(nav: Nav, type: String = "movie", onFocus: () -> Unit) {
+private fun GenreTiles(nav: Nav, type: String = "movie", all: Boolean = false, onFocus: () -> Unit) {
     val select = LocalSelect.current
-    val fresh by produceState<Map<String, String>>(emptyMap()) { value = if (app.tvo.tv.data.Tmdb.enabled) app.tvo.tv.data.Tmdb.genreBackdrops(homeGenres + kidsGenres) else emptyMap() }
+    val fresh by produceState<Map<String, String>>(emptyMap()) { value = if (app.tvo.tv.data.Tmdb.enabled) app.tvo.tv.data.Tmdb.genreBackdrops((homeGenres + kidsGenres + movieGenres + seriesGenres).distinct()) else emptyMap() }
     PanelSection("Catégories") {
         val rf = rememberRowFocus()
         val kidsProfile = Tvo.store.currentProfile.collectAsState().value?.kids == true
         // Profil enfant : catégories pour enfants seulement ; séries : pas d'« Aventure » ni « Fantastique » (n'existent pas en séries)
-        val genres = if (kidsProfile) kidsGenres.filter { type != "series" || it in app.tvo.tv.data.Tmdb.TV_GENRES } else homeGenres
+        val genres = if (kidsProfile) kidsGenres.filter { type != "series" || it in app.tvo.tv.data.Tmdb.TV_GENRES } else if (all) (if (type == "series") seriesGenres else movieGenres) else homeGenres
         LazyRow(Modifier.rowEnter(rf), contentPadding = PaddingValues(horizontal = 48.dp, vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             itemsIndexed(genres) { gi, g -> RowItem(rf, gi) {
                 val shape = SquircleShape(12.dp)
