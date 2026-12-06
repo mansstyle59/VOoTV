@@ -303,30 +303,7 @@ class MpvPlayerActivity : ComponentActivity() {
     @Composable
     private fun Overlay() {
         Box(Modifier.fillMaxSize()) {
-            if (uiVisible && error == null) {
-                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0xB3000000), 0.25f to Color.Transparent, 0.7f to Color.Transparent, 1f to Color(0xD9000000))))
-                Column(Modifier.align(Alignment.TopStart).padding(start = 48.dp, top = 28.dp)) {
-                    Text(req.title, fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                    req.subtitle?.let { Text(it, fontSize = 15.sp, color = TvoColors.Muted) }
-                    Text("Lecteur MPV intégré", fontSize = 12.sp, color = TvoColors.Cyan)
-                }
-                // Heure actuelle et heure de fin, en haut à droite
-                Column(Modifier.align(Alignment.TopEnd).padding(top = 28.dp, end = 48.dp), horizontalAlignment = Alignment.End) {
-                    val now = System.currentTimeMillis() + 0 * position
-                    val fmt = java.text.SimpleDateFormat("HH:mm", java.util.Locale.FRANCE)
-                    Text(fmt.format(java.util.Date(now)), fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                    if (length > 0) Text("Fin à ${fmt.format(java.util.Date(now + ((length - position) / rate).toLong()))}", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = TvoColors.Cyan)
-                }
-                Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 48.dp, vertical = 30.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (length > 0) {
-                        Box(Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)).background(Color(0x55FFFFFF))) {
-                            Box(Modifier.fillMaxHeight().fillMaxWidth((position.toFloat() / length).coerceIn(0f, 1f)).background(TvoColors.Blue))
-                        }
-                        Row { Text(fmt(position), fontSize = 14.sp, color = Color.White); Spacer(Modifier.weight(1f)); Text("−" + fmt(length - position), fontSize = 14.sp, color = Color.White) }
-                    } else Text("● En direct", fontSize = 14.sp, color = Color(0xFFFF5A5A))
-                    Text((if (playing) "OK : pause" else "OK : lecture") + "   ◀ ▶ : ±10 s   ▲ : audio, sous-titres, format, vitesse", fontSize = 12.sp, color = Color(0xB3FFFFFF))
-                }
-            }
+            ExternalPlayerChrome(uiVisible && error == null, req.title, req.subtitle, position, length, rate, playing)
             flash?.let { f ->
                 LaunchedEffect(flashId) { delay(900); flash = null }
                 Box(Modifier.align(Alignment.Center).clip(RoundedCornerShape(16.dp)).background(Color(0xAA000000)).padding(horizontal = 26.dp, vertical = 14.dp)) {
