@@ -229,8 +229,6 @@ fun HomeScreen(nav: Nav) {
                 Section.SEARCH -> SearchSection(nav)
                 Section.SETTINGS -> SettingsSection(nav)
             }
-            // Fondu au bord gauche de la page : pas de coupure nette entre le menu et le contenu
-            Box(Modifier.align(Alignment.CenterStart).fillMaxHeight().width(56.dp).background(Brush.horizontalGradient(0f to Color(0x9903050C), 1f to Color.Transparent)))
         }
         SideRail(section, profile, onSelect = { section = it }, onProfile = nav.switchProfile, showLive = hasTv, contentFr = contentFr, railOpen = railOpen, kidsOnly = kidsOnly)
         if (exitAsk > 0) Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 36.dp).clip(SquircleShape(28.dp))
@@ -272,8 +270,8 @@ private fun SideRail(current: Section, profile: Profile?, onSelect: (Section) ->
     BackHandler(enabled = open) { leave() }
     Box(Modifier.fillMaxHeight().width(w)) {
         // Fond translucide replié ; plus dense ouvert (la page est poussée à droite, rien n'est recouvert)
-        Box(Modifier.fillMaxSize().background(if (open) Brush.horizontalGradient(0f to Color(0xB303050C), 0.62f to Color(0x8003050C), 1f to Color.Transparent)
-            else Brush.horizontalGradient(0f to Color(0x6603050C), 0.7f to Color(0x2603050C), 1f to Color.Transparent)))
+        Box(Modifier.fillMaxSize().background(if (open) Brush.horizontalGradient(0f to Color(0x3303050C), 1f to Color.Transparent)
+            else Brush.horizontalGradient(0f to Color(0x1A03050C), 1f to Color.Transparent)))
         Column(
             Modifier.fillMaxHeight().fillMaxWidth().padding(vertical = 26.dp)
                 .onFocusChanged { f ->
