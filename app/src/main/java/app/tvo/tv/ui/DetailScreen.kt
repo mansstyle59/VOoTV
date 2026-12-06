@@ -323,7 +323,7 @@ private fun DetailContent(meta: MetaDetail, nav: Nav) {
                                     else -> false
                                 }
                             }, state = listState, contentPadding = PaddingValues(horizontal = 48.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                                itemsIndexed(eps, key = { _, it -> it.id }) { i, v -> Box((if (i == startIndex) Modifier.focusRequester(fr) else Modifier).focusRequester(epReqs[i])
+                                itemsIndexed(eps, key = { ki, it -> "${it.id}#$ki" }) { i, v -> Box((if (i == startIndex) Modifier.focusRequester(fr) else Modifier).focusRequester(epReqs[i])
                                     .onFocusChanged { if (it.hasFocus) epAt = i }.focusGroup()) {
                                     EpisodeTile(v, p.background ?: p.poster, progress.firstOrNull { it.videoId == v.id }) { nav.openStreams(p.type, p.id, v.id) }
                                 } }
@@ -346,7 +346,7 @@ private fun DetailContent(meta: MetaDetail, nav: Nav) {
                     val listState = rememberLazyListState(startIndex)
                     val fr = remember { FocusRequester() }
                     LazyRow(Modifier.focusRestorer { fr }, state = listState, contentPadding = PaddingValues(horizontal = 48.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        itemsIndexed(eps, key = { _, it -> it.id }) { i, v -> Box(if (i == startIndex) Modifier.focusRequester(fr).focusGroup() else Modifier) { EpisodeCard(v, p.background ?: p.poster, progress.firstOrNull { it.videoId == v.id }) { nav.openStreams(p.type, p.id, v.id) } } }
+                        itemsIndexed(eps, key = { ki, it -> "${it.id}#$ki" }) { i, v -> Box(if (i == startIndex) Modifier.focusRequester(fr).focusGroup() else Modifier) { EpisodeCard(v, p.background ?: p.poster, progress.firstOrNull { it.videoId == v.id }) { nav.openStreams(p.type, p.id, v.id) } } }
                     }
                     val current = eps.getOrNull(startIndex)
                     if (current?.overview != null) Text(current.overview, Modifier.padding(start = 48.dp, top = 4.dp).width(700.dp),
@@ -378,7 +378,7 @@ private fun DetailContent(meta: MetaDetail, nav: Nav) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     val fr = remember { FocusRequester() }
                     LazyRow(Modifier.focusRestorer { fr }, contentPadding = PaddingValues(horizontal = 48.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                        itemsIndexed(meta.people.distinctBy { it.id }, key = { _, it -> it.id }) { i, person -> Box(if (i == 0) Modifier.focusRequester(fr).focusGroup() else Modifier) { PersonBubble(person) { nav.openPerson(person.id) } } }
+                        itemsIndexed(meta.people.distinctBy { it.id }, key = { ki, it -> "${it.id}#$ki" }) { i, person -> Box(if (i == 0) Modifier.focusRequester(fr).focusGroup() else Modifier) { PersonBubble(person) { nav.openPerson(person.id) } } }
                     }
                 }
             }
@@ -386,7 +386,7 @@ private fun DetailContent(meta: MetaDetail, nav: Nav) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     val fr = remember { FocusRequester() }
                     LazyRow(Modifier.focusRestorer { fr }, contentPadding = PaddingValues(horizontal = 48.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        itemsIndexed(similar.distinctBy { it.id }, key = { _, it -> it.id }) { i, m -> Box(if (i == 0) Modifier.focusRequester(fr).focusGroup() else Modifier) { PosterCard(m, { nav.openMeta(m) }, width = 136.dp) } }
+                        itemsIndexed(similar.distinctBy { it.id }, key = { ki, it -> "${it.id}#$ki" }) { i, m -> Box(if (i == 0) Modifier.focusRequester(fr).focusGroup() else Modifier) { PosterCard(m, { nav.openMeta(m) }, width = 136.dp) } }
                     }
                 }
             }
@@ -402,7 +402,7 @@ private fun DetailContent(meta: MetaDetail, nav: Nav) {
                     androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides RowSideSpec) {
                         val fr = remember { FocusRequester() }
                         LazyRow(Modifier.focusRestorer { fr }, contentPadding = PaddingValues(horizontal = 48.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                            itemsIndexed(list, key = { _, v -> v.key }) { i, v ->
+                            itemsIndexed(list, key = { ki, v -> "${v.key}#$ki" }) { i, v ->
                                 Column(Modifier.width(260.dp).let { if (i == 0) it.focusRequester(fr).focusGroup() else it }) {
                                     WideCard(image = "https://i.ytimg.com/vi/${v.key}/hqdefault.jpg", title = v.name, subtitle = v.year ?: "", progress = null,
                                         onClick = { videoKey = v.key; trailerMode = 2 }, width = 260.dp, showPlay = true)
@@ -421,7 +421,7 @@ private fun DetailContent(meta: MetaDetail, nav: Nav) {
                     Text("$nm - Saga", Modifier.padding(start = 48.dp), fontSize = 19.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
                     val fr = remember { FocusRequester() }
                     LazyRow(Modifier.focusRestorer { fr }, contentPadding = PaddingValues(horizontal = 48.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        itemsIndexed(sg.second.distinctBy { it.id }, key = { _, m -> m.id }) { i, m ->
+                        itemsIndexed(sg.second.distinctBy { it.id }, key = { ki, m -> "${m.id}#$ki" }) { i, m ->
                             Column(Modifier.width(280.dp).let { if (i == 0) it.focusRequester(fr).focusGroup() else it }) {
                                 WideCard(image = m.background ?: m.poster, title = m.name,
                                     subtitle = listOfNotNull("SAGA ${i + 1}/${sg.second.size}", m.genres.firstOrNull()?.let { genreLabel(it) }, m.imdbRating?.let { "★ $it" }, m.releaseInfo).joinToString(" • "),

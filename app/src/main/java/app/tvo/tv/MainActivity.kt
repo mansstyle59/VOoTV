@@ -115,7 +115,7 @@ class MainActivity : ComponentActivity() {
         } else null
         TvoColors.amb = getSharedPreferences("tvo_ui", MODE_PRIVATE).getString("amb", "oled") ?: "oled"
         setContent {
-            var crash by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) } // plus d'écran d'erreur : l'appli repart simplement
+            var crash by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(lastCrash) } // plus d'écran d'erreur : l'appli repart simplement
             if (crash != null) {
                 // Écran de diagnostic : la photo de cet écran suffit pour corriger le plantage
                 TvoTheme {

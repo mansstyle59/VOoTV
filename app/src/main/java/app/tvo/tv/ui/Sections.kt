@@ -137,7 +137,7 @@ fun PosterGrid(title: String, items: List<MetaPreview>, nav: Nav, onNearEnd: () 
             horizontalArrangement = Arrangement.spacedBy(GridGap),
             verticalArrangement = Arrangement.spacedBy(GridRowGap),
         ) {
-            itemsIndexed(items, key = { _, it -> it.id }) { i, item ->
+            itemsIndexed(items, key = { ki, it -> "${it.id}#$ki" }) { i, item ->
                 PosterCard(item, { nav.openMeta(item) }, if (i == 0) Modifier.focusRequester(first) else Modifier, width = GridCardWidth,
                     onFocus = { if (i >= items.size - 14) onNearEnd() }, progress = progressOf(item), badge = badgeOf(item))
             }
@@ -229,7 +229,7 @@ private fun UniversePage(
                         horizontalArrangement = Arrangement.spacedBy(GridGap),
                         verticalArrangement = Arrangement.spacedBy(GridRowGap),
                     ) {
-                        itemsIndexed(items, key = { _, it -> it.id }) { i, item ->
+                        itemsIndexed(items, key = { ki, it -> "${it.id}#$ki" }) { i, item ->
                             PosterCard(item, { nav.openMeta(item) }, if (i == 0) Modifier.focusRequester(gFirst) else Modifier, width = GridCardWidth, onFocus = { if (i >= items.size - 14) onNearEnd() })
                         }
                     }
@@ -372,7 +372,7 @@ fun SearchSection(nav: Nav) {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             SectionTitle("Acteurs et actrices du moment")
                             androidx.compose.foundation.lazy.LazyRow(contentPadding = RowPadding, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                                items(popPeople, key = { it.id }) { pp -> PersonBubble(pp) { nav.openPerson(pp.id) } }
+                                items(popPeople.distinctBy { it.id }, key = { it.id }) { pp -> PersonBubble(pp) { nav.openPerson(pp.id) } }
                             }
                         }
                     }
@@ -385,7 +385,7 @@ fun SearchSection(nav: Nav) {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             SectionTitle("Acteurs et actrices")
                             androidx.compose.foundation.lazy.LazyRow(contentPadding = RowPadding, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                                items(people, key = { it.id }) { pp -> PersonBubble(pp) { nav.openPerson(pp.id) } }
+                                items(people.distinctBy { it.id }, key = { it.id }) { pp -> PersonBubble(pp) { nav.openPerson(pp.id) } }
                             }
                         }
                     }
@@ -393,11 +393,11 @@ fun SearchSection(nav: Nav) {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             SectionTitle("Sagas et collections")
                             androidx.compose.foundation.lazy.LazyRow(contentPadding = RowPadding, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                                items(sagas, key = { it.id }) { sg -> SagaTile(sg) { nav.openGenre("movie", "col:${sg.id}") } }
+                                items(sagas.distinctBy { it.id }, key = { it.id }) { sg -> SagaTile(sg) { nav.openGenre("movie", "col:${sg.id}") } }
                             }
                         }
                     }
-                    items(r, key = { it.first }) { (title, list) -> PosterRow(title, list, nav.openMeta, {}) }
+                    items(r.distinctBy { it.first }, key = { it.first }) { (title, list) -> PosterRow(title, list, nav.openMeta, {}) }
                 }
             }
         }

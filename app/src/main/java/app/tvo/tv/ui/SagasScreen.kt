@@ -97,7 +97,7 @@ fun SagasScreen(nav: Nav) {
                             PanelSection(cat) {
                                 val rf = rememberRowFocus()
                                 LazyRow(Modifier.rowEnter(rf), contentPadding = PaddingValues(horizontal = 48.dp, vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                                    itemsIndexed(list.take(14), key = { _, sg -> sg.id }) { i, sg -> RowItem(rf, i) {
+                                    itemsIndexed(list.take(14), key = { ki, sg -> "${sg.id}#$ki" }) { i, sg -> RowItem(rf, i) {
                                         SagaTile(sg) { nav.openGenre("movie", "col:${sg.id}") }
                                     } }
                                     item(key = "more") { RowItem(rf, 99) { TvoButton("Voir tout (${list.size})", { sel = cat; scope.launch { delay(120); runCatching { chipReqs[cat]?.requestFocus() } } }, primary = false) } }

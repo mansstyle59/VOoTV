@@ -196,7 +196,7 @@ fun PosterRow(
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionTitle(title)
         LazyRow(Modifier.focusRestorer { fr }, contentPadding = RowPadding, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            itemsIndexed(items, key = { _, it -> it.id }) { i, item ->
+            itemsIndexed(items, key = { ki, it -> "${it.id}#$ki" }) { i, item ->
                 PosterCard(item, { onOpen(item) },
                     modifier = if (i == 0) Modifier.focusRequester(fr) else Modifier,
                     onFocus = { onFocusItem(item) })
@@ -447,7 +447,7 @@ fun LandscapeRow(
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         SectionTitle(title)
         LazyRow(Modifier.focusRestorer { fr }, contentPadding = RowPadding, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            itemsIndexed(items, key = { _, it -> it.id }) { i, item ->
+            itemsIndexed(items, key = { ki, it -> "${it.id}#$ki" }) { i, item ->
                 LandscapeCard(item, { onOpen(item) }, if (i == 0) Modifier.focusRequester(fr) else Modifier, onFocus = { onFocusItem(item) })
             }
         }

@@ -261,6 +261,9 @@ private fun SideRail(current: Section, profile: Profile?, onSelect: (Section) ->
     // On ne quitte le menu que volontairement : flèche droite, OK ou Retour. Si un écran « vole » la sélection
     // (en se chargeant), on la remet tout de suite sur l'élément du menu.
     var leaving by remember { mutableStateOf(false) }
+    // À l'ouverture, le menu reste réduit : le focus part sur la page, le menu ne s'ouvre qu'en y allant exprès
+    var settled by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { delay(500); if (!railOpen.value) runCatching { contentFr?.requestFocus() }; settled = true }
     fun leave() { leaving = true; runCatching { contentFr?.requestFocus() } }
     // Passer sur Films, Séries, Kids, Ma liste… affiche la page directement (petit délai pour ne pas tout charger en descendant vite)
     var hover by remember { mutableStateOf<Section?>(null) }
@@ -274,7 +277,7 @@ private fun SideRail(current: Section, profile: Profile?, onSelect: (Section) ->
         Column(
             Modifier.fillMaxHeight().fillMaxWidth().padding(vertical = 26.dp)
                 .onFocusChanged { f ->
-                    if (f.hasFocus) { railOpen.value = true; leaving = false }
+                    if (f.hasFocus) { if (settled) railOpen.value = true; leaving = false }
                     else if (railOpen.value && !leaving) scope.launch { delay(40); runCatching { currentFr.requestFocus() } }
                     else railOpen.value = false
                 }
@@ -670,7 +673,7 @@ fun BrowseSection(type: String?, nav: Nav) {
             PanelSection("Continuer à regarder") {
                 val rf = rememberRowFocus()
                 LazyRow(Modifier.rowEnter(rf), contentPadding = PaddingValues(horizontal = 48.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    itemsIndexed(cont, key = { _, it -> it.metaId }) { idx, p -> RowItem(rf, idx) {
+                    itemsIndexed(cont, key = { ki, it -> "${it.metaId}#$ki" }) { idx, p -> RowItem(rf, idx) {
                         var menu by remember { mutableStateOf(false) }
                         ContinueMenuHost(p, menu, nav, ctx, scope) { menu = false }
                         WideCard(
@@ -697,7 +700,7 @@ fun BrowseSection(type: String?, nav: Nav) {
         if (!kidsPage && (type != null || "genres" !in hidden)) item(key = "genres") { GenreTiles(nav, type ?: "movie") { } }
         if (!kidsPage && !kidsProf && (type != null || "platforms" !in hidden)) item(key = "platforms") { PlatformTiles(nav, type) }
         if (!kidsPage && ((type == null && "collections" !in hidden) || type == "movie")) item(key = "sagas") { SagaTiles(nav, kids = kidsProf) }
-        items(rows, key = { it.key }) { row -> CatalogRow(row, nav, seen) }
+        items(rows.distinctBy { it.key }, key = { it.key }) { row -> CatalogRow(row, nav, seen) }
         if (rows.isEmpty() && kidsFilter != "sagas") item { CenterMessage("Aucun catalogue", "Ajoute un add-on de catalogue dans Réglages.") }
     }
 }
@@ -735,7 +738,7 @@ fun PortraitPanel(title: String, items: List<MetaPreview>, nav: Nav) {
     PanelSection(title) {
         val rf = rememberRowFocus()
         LazyRow(Modifier.rowEnter(rf), contentPadding = PaddingValues(horizontal = 48.dp, vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            itemsIndexed(items, key = { _, it -> it.id }) { i, m -> RowItem(rf, i) { PortraitCard(m, { nav.openMeta(m) }, onFocus = { select(m) }, width = 128.dp) } }
+            itemsIndexed(items, key = { ki, it -> "${it.id}#$ki" }) { i, m -> RowItem(rf, i) { PortraitCard(m, { nav.openMeta(m) }, onFocus = { select(m) }, width = 128.dp) } }
         }
     }
 }
@@ -908,7 +911,7 @@ private fun SagaTiles(nav: Nav, kids: Boolean = false) {
     PanelSection(if (kids) "Sagas pour enfants" else "Sagas et collections") {
         val rf = rememberRowFocus()
         LazyRow(Modifier.rowEnter(rf), contentPadding = PaddingValues(horizontal = 48.dp, vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            itemsIndexed(sagas, key = { _, sg -> sg.id }) { i, sg -> RowItem(rf, i) {
+            itemsIndexed(sagas, key = { ki, sg -> "${sg.id}#$ki" }) { i, sg -> RowItem(rf, i) {
                 SagaTile(sg, onFocus = { select(MetaPreview("col:${sg.id}", "collection", sagaName(sg.name), null, sg.backdrop, null, "Tous les films de la saga, dans l'ordre de sortie.")) }) { nav.openGenre("movie", "col:${sg.id}") }
             } }
             item(key = "all-sagas") { RowItem(rf, sagas.size) { SagaMoreTile { nav.openGenre("movie", "sagas") } } }
@@ -1034,7 +1037,7 @@ fun LiveSection(nav: Nav) {
         value = r?.let { runCatching { Tvo.client.catalog(it.addon, it.cat, it.extra) }.getOrNull() }?.take(1) ?: emptyList()
     }
     Immersive(hero, nav, key = "live") {
-        items(rows, key = { it.key }) { row -> CatalogRow(row, nav) }
+        items(rows.distinctBy { it.key }, key = { it.key }) { row -> CatalogRow(row, nav) }
         item(key = "sugg") { PanelSection("Ajouter des chaînes") { LiveSuggestions() } }
     }
 }
@@ -1111,7 +1114,7 @@ private fun Top10Row(type: String?, nav: Nav) {
     PanelSection("Top 10 " + when (type) { "movie" -> "films de la semaine"; "series" -> "séries de la semaine"; else -> "de la semaine" }) {
         val rf = rememberRowFocus()
         LazyRow(Modifier.rowEnter(rf), contentPadding = PaddingValues(horizontal = 48.dp, vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            itemsIndexed(items, key = { _, it -> it.id }) { i, m -> RowItem(rf, i) {
+            itemsIndexed(items, key = { ki, it -> "${it.id}#$ki" }) { i, m -> RowItem(rf, i) {
                 Top10Card(m, i + 1, { nav.openMeta(m) }, onFocus = { select(m) })
             } }
         }
