@@ -351,13 +351,14 @@ fun SearchSection(nav: Nav) {
     val popPeople by produceState<List<app.tvo.tv.data.Person>>(emptyList()) { value = if (app.tvo.tv.data.Tmdb.enabled) app.tvo.tv.data.Tmdb.popularPeople().take(20) else emptyList() }
     val trendSeries by produceState<List<MetaPreview>>(emptyList()) { value = if (app.tvo.tv.data.Tmdb.enabled) app.tvo.tv.data.Tmdb.trending("series") else emptyList() }
     Row(Modifier.fillMaxSize().imageBackdrop(TvoColors.Blue)) {
-        Column(Modifier.width(500.dp).padding(start = 40.dp, top = 28.dp)) {
-            Text("Recherche", fontSize = 30.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
-            Row(Modifier.padding(vertical = 14.dp).width(444.dp).clip(SquircleShape(16.dp)).background(Color(0x66101A36))
-                .border(1.dp, Color(0x40FFFFFF), SquircleShape(16.dp)).padding(horizontal = 16.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("🔍", fontSize = 18.sp)
-                Spacer(Modifier.width(10.dp))
-                Text(query.ifEmpty { "Film, série, saga ou acteur" }, fontSize = 19.sp,
+        Column(Modifier.width(470.dp).padding(start = 40.dp, top = 28.dp, bottom = 24.dp).clip(SquircleShape(26.dp))
+            .background(Brush.verticalGradient(listOf(Color(0x99101014), Color(0xB30A0B0F)))).border(1.dp, Color.White.copy(alpha = 0.10f), SquircleShape(26.dp)).padding(22.dp)) {
+            Text("Recherche", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
+            Row(Modifier.padding(top = 14.dp, bottom = 16.dp).fillMaxWidth().clip(SquircleShape(16.dp)).background(Color.White.copy(alpha = 0.10f))
+                .border(1.dp, Color.White.copy(alpha = if (query.isEmpty()) 0.14f else 0.35f), SquircleShape(16.dp)).padding(horizontal = 16.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Search, null, Modifier.size(22.dp), tint = if (query.isEmpty()) TvoColors.Muted else Color.White)
+                Spacer(Modifier.width(12.dp))
+                Text(if (query.isEmpty()) "Film, série, saga ou acteur" else "$query▏", fontSize = 19.sp, fontWeight = if (query.isEmpty()) FontWeight.Normal else FontWeight.SemiBold,
                     color = if (query.isEmpty()) TvoColors.Muted else TvoColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             TvKeyboard(onKey = { query += it }, onBackspace = { query = query.dropLast(1) }, onClear = { query = "" }, firstKey = firstKey)

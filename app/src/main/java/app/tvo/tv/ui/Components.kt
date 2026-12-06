@@ -316,22 +316,22 @@ fun TvKeyboard(
     val keys = if (url) "abcdefghijklmnopqrstuvwxyz0123456789.:/-_?=&%~".map { it.toString() } + listOf(".com", "https://", "/manifest.json")
     else "abcdefghijklmnopqrstuvwxyz0123456789".map { it.toString() } + listOf("'", "-")
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        val perRow = if (url) 8 else 9
+        val perRow = if (url) 8 else 6
         val singles = keys.filter { it.length == 1 }.chunked(perRow)
         singles.forEachIndexed { r, row ->
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 row.forEachIndexed { c, k ->
                     // fill = les touches se partagent la largeur disponible (aucune ne peut être écrasée)
-                    val base = if (fill) Modifier.weight(1f) else Modifier.width(44.dp)
+                    val base = if (fill) Modifier.weight(1f) else Modifier.width(if (url) 44.dp else 56.dp)
                     Key(k, { onKey(k) }, base.let { if (r == 0 && c == 0 && firstKey != null) it.focusRequester(firstKey) else it })
                 }
                 if (fill) repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (!url) Key("Espace", { onKey(" ") }, Modifier.width(110.dp))
+            if (!url) Key("Espace", { onKey(" ") }, Modifier.width(118.dp))
             Key("⌫", onBackspace, Modifier.width(70.dp))
-            Key("Effacer", onClear, Modifier.width(100.dp))
+            Key("Effacer", onClear, Modifier.width(if (url) 100.dp else 96.dp))
         }
         keys.filter { it.length > 1 }.takeIf { it.isNotEmpty() }?.let { extra ->
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { extra.forEach { Key(it, { onKey(it) }) } }
@@ -353,16 +353,17 @@ fun DigitPad(onDigit: (String) -> Unit, onBackspace: () -> Unit, modifier: Modif
 private fun Key(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Surface(
         onClick = onClick,
-        modifier = modifier.height(40.dp),
-        shape = ClickableSurfaceDefaults.shape(SquircleShape(8.dp)),
+        modifier = modifier.height(46.dp),
+        shape = ClickableSurfaceDefaults.shape(SquircleShape(13.dp)),
+        border = ClickableSurfaceDefaults.border(border = androidx.tv.material3.Border(androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.10f)))),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = TvoColors.Surface2, contentColor = TvoColors.Text,
+            containerColor = Color.White.copy(alpha = 0.09f), contentColor = TvoColors.Text,
             focusedContainerColor = Color.White, focusedContentColor = Color.Black,
         ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.08f),
     ) {
         Box(Modifier.fillMaxSize().padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
-            Text(label, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(label, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
     }
 }
