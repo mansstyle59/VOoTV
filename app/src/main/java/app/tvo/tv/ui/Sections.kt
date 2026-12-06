@@ -429,6 +429,7 @@ fun SettingsSection(nav: Nav) {
         SetPage("compte", "Compte", Icons.Default.AccountCircle, "Synchronisation"),
         SetPage("lecture", "Lecture", Icons.Default.PlayArrow, "Lecteur, qualité"),
         SetPage("apparence", "Apparence", Icons.Default.Star, "Fond, son"),
+        SetPage("soustitres", "Sous-titres", Icons.Default.Info, "Taille, couleur, fond"),
         SetPage("addons", "Add-ons", Icons.Default.Build, "${addons.size} installé${if (addons.size > 1) "s" else ""}"),
         SetPage("accueil", "Page d'accueil", Icons.Default.Home, "Rangées"),
         SetPage("app", "Application", Icons.Default.Info, "Version ${BuildConfig.VERSION_NAME}"),
@@ -466,22 +467,27 @@ fun SettingsSection(nav: Nav) {
         }
         Spacer(Modifier.width(28.dp))
         // Contenu de la rubrique : panneau sombre, titres sobres, une ligne par réglage
-        LazyColumn(Modifier.weight(1f).fillMaxHeight().clip(SquircleShape(24.dp)).background(Color(0xE60C1222))
-            .border(1.dp, Color.White.copy(alpha = 0.07f), SquircleShape(24.dp)).padding(horizontal = 26.dp),
+        LazyColumn(Modifier.weight(1f).fillMaxHeight().clip(SquircleShape(24.dp)).background(Brush.verticalGradient(listOf(Color(0xEB121B36), Color(0xEB0A0F20))))
+            .border(1.dp, Color.White.copy(alpha = 0.10f), SquircleShape(24.dp)).padding(horizontal = 26.dp),
             contentPadding = PaddingValues(top = 22.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val cur = pages.first { it.key == page }
             item(key = "title-$page") {
-                Column(Modifier.padding(bottom = 6.dp)) {
+                Row(Modifier.padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                  Box(Modifier.size(48.dp).clip(SquircleShape(14.dp)).background(TvoColors.Blue), contentAlignment = Alignment.Center) { Icon(cur.icon, null, Modifier.size(26.dp), tint = Color.White) }
+                  Spacer(Modifier.width(14.dp))
+                  Column {
                     Text(cur.title, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
                     Text(when (page) {
                         "profil" -> "Le profil utilisé sur cette télé."
                         "compte" -> "Retrouve ta liste et ta progression sur tous tes appareils."
                         "lecture" -> "Comment les films et les séries sont lus."
                         "apparence" -> "L'ambiance de TVO sur ta télé."
+                        "soustitres" -> "Comment s'affichent les sous-titres pendant un film."
                         "addons" -> "Les sources de tes films et séries. Le premier de la liste est prioritaire."
                         "accueil" -> "Les rangées affichées sur l'accueil, dans l'ordre que tu veux."
                         else -> "Version, mises à jour et titres en français."
                     }, fontSize = 14.sp, color = TvoColors.Muted)
+                  }
                 }
             }
             when (page) {
@@ -529,6 +535,28 @@ fun SettingsSection(nav: Nav) {
                     item {
                         val snd by store.introSound.collectAsState()
                         SettingRow("Son à l'ouverture", "Le petit son quand TVO démarre.", listOf("1" to "Activé", "0" to "Désactivé"), if (snd) "1" else "0") { store.setIntroSound(it == "1") }
+                    }
+                }
+                "soustitres" -> {
+                    item {
+                        val sp = remember { ctx.getSharedPreferences("tvo_ui", android.content.Context.MODE_PRIVATE) }
+                        var size by remember { mutableStateOf(sp.getFloat("sub_size", 1f)) }
+                        var box by remember { mutableStateOf(sp.getBoolean("sub_box", false)) }
+                        var color by remember { mutableStateOf(sp.getInt("sub_color", android.graphics.Color.WHITE)) }
+                        val sizes = listOf("0.8" to "Petite", "1.0" to "Normale", "1.3" to "Grande", "1.6" to "Très grande")
+                        val colors = listOf(android.graphics.Color.WHITE to "Blanc", 0xFFFFE000.toInt() to "Jaune", 0xFF00E5FF.toInt() to "Cyan", 0xFF7CFF6B.toInt() to "Vert")
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Box(Modifier.fillMaxWidth().height(110.dp).clip(SquircleShape(18.dp))
+                                .background(Brush.verticalGradient(listOf(Color(0xFF2A3350), Color(0xFF0E1426)))), contentAlignment = Alignment.BottomCenter) {
+                                Text("Voici l'aspect de tes sous-titres", Modifier.padding(bottom = 14.dp).clip(RoundedCornerShape(6.dp))
+                                    .background(if (box) Color(0xB3000000) else Color.Transparent).padding(horizontal = 10.dp, vertical = 3.dp),
+                                    fontSize = (17 * size).sp, fontWeight = FontWeight.SemiBold, color = Color(color),
+                                    style = androidx.compose.ui.text.TextStyle(shadow = if (box) null else androidx.compose.ui.graphics.Shadow(Color.Black, androidx.compose.ui.geometry.Offset(2f, 2f), 4f)))
+                            }
+                            SettingRow("Taille", "Plus grand si tu es loin de l'écran.", sizes, "%.1f".format(java.util.Locale.US, size)) { k -> size = k.toFloat(); sp.edit().putFloat("sub_size", size).apply() }
+                            SettingRow("Couleur du texte", "Le jaune est souvent plus facile à lire.", colors.map { it.first.toString() to it.second }, color.toString()) { k -> color = k.toInt(); sp.edit().putInt("sub_color", color).apply() }
+                            SettingRow("Fond noir derrière le texte", "Aide à lire sur les scènes très claires.", listOf("0" to "Sans fond", "1" to "Avec fond"), if (box) "1" else "0") { k -> box = k == "1"; sp.edit().putBoolean("sub_box", box).apply() }
+                        }
                     }
                 }
                 "addons" -> {

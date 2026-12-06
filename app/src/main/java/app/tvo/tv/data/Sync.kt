@@ -57,6 +57,8 @@ object Sync {
             syncNow(); kotlinx.coroutines.delay(7_000)
         } }
         scope.launch { syncNow() }
+        // Add-ons, listes et profils ajoutés sur le téléphone arrivent tout seuls sur la télé (toutes les minutes, jamais pendant une vidéo)
+        scope.launch { while (true) { kotlinx.coroutines.delay(60_000); if (!playbackActive) syncNow() } }
     }
 
     fun requestSoon() { requests.tryEmit(Unit) }
