@@ -75,7 +75,9 @@ fun SagasScreen(nav: Nav) {
     if (sel != "Tout" && groups.none { it.first == sel } && groups.isNotEmpty()) sel = "Tout"
     val total = groups.sumOf { it.second.size }
 
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
+    var bg by remember { mutableStateOf<String?>(null) }
+    Box(Modifier.fillMaxSize()) {
+        SagaBackdrop(bg ?: found.firstNotNullOfOrNull { it.second.backdrop })
         Column(Modifier.fillMaxSize()) {
             Column(Modifier.padding(start = 56.dp, top = 30.dp, end = 56.dp)) {
                 Text(if (kids) "Sagas pour enfants" else "Sagas et collections", fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
@@ -98,7 +100,7 @@ fun SagasScreen(nav: Nav) {
                                 val rf = rememberRowFocus()
                                 LazyRow(Modifier.rowEnter(rf), contentPadding = PaddingValues(horizontal = 48.dp, vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                                     itemsIndexed(list.take(14), key = { ki, sg -> "${sg.id}#$ki" }) { i, sg -> RowItem(rf, i) {
-                                        SagaTile(sg) { nav.openGenre("movie", "col:${sg.id}") }
+                                        SagaTile(sg, onFocus = { sg.backdrop?.let { bg = it } }) { nav.openGenre("movie", "col:${sg.id}") }
                                     } }
                                     item(key = "more") { RowItem(rf, 99) { TvoButton("Voir tout (${list.size})", { sel = cat; scope.launch { delay(120); runCatching { chipReqs[cat]?.requestFocus() } } }, primary = false) } }
                                 }
@@ -113,7 +115,7 @@ fun SagasScreen(nav: Nav) {
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
-                        gridItems(list, key = { it.id }) { sg -> SagaTile(sg) { nav.openGenre("movie", "col:${sg.id}") } }
+                        gridItems(list, key = { it.id }) { sg -> SagaTile(sg, onFocus = { sg.backdrop?.let { bg = it } }) { nav.openGenre("movie", "col:${sg.id}") } }
                     }
                 }
             }

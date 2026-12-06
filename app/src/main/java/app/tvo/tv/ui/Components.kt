@@ -312,26 +312,27 @@ fun TvKeyboard(
     url: Boolean = false,
     firstKey: FocusRequester? = null,
     fill: Boolean = false,
+    wide: Boolean = false,
 ) {
     val keys = if (url) "abcdefghijklmnopqrstuvwxyz0123456789.:/-_?=&%~".map { it.toString() } + listOf(".com", "https://", "/manifest.json")
     else "abcdefghijklmnopqrstuvwxyz0123456789".map { it.toString() } + listOf("'", "-")
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        val perRow = if (url) 8 else 6
+        val perRow = if (url) 8 else if (wide) 13 else 6
         val singles = keys.filter { it.length == 1 }.chunked(perRow)
         singles.forEachIndexed { r, row ->
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 row.forEachIndexed { c, k ->
                     // fill = les touches se partagent la largeur disponible (aucune ne peut être écrasée)
-                    val base = if (fill) Modifier.weight(1f) else Modifier.width(if (url) 44.dp else 56.dp)
+                    val base = if (fill) Modifier.weight(1f) else Modifier.width(if (url) 44.dp else if (wide) 54.dp else 56.dp)
                     Key(k, { onKey(k) }, base.let { if (r == 0 && c == 0 && firstKey != null) it.focusRequester(firstKey) else it })
                 }
                 if (fill) repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (!url) Key("Espace", { onKey(" ") }, Modifier.width(118.dp))
-            Key("⌫", onBackspace, Modifier.width(70.dp))
-            Key("Effacer", onClear, Modifier.width(if (url) 100.dp else 96.dp))
+            if (!url) Key("Espace", { onKey(" ") }, Modifier.width(if (wide) 190.dp else 118.dp))
+            Key("⌫", onBackspace, Modifier.width(if (wide) 110.dp else 70.dp))
+            Key("Effacer", onClear, Modifier.width(if (url) 100.dp else if (wide) 130.dp else 96.dp))
         }
         keys.filter { it.length > 1 }.takeIf { it.isNotEmpty() }?.let { extra ->
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { extra.forEach { Key(it, { onKey(it) }) } }
@@ -595,6 +596,19 @@ fun SagaTile(sg: app.tvo.tv.data.Tmdb.Saga, onFocus: () -> Unit = {}, onClick: (
     }
 }
 
+
+/** Fond des pages sagas / collections : grande image plein écran qui change en fondu, voile sombre à gauche et en bas, lueur de couleur. */
+@Composable
+fun SagaBackdrop(url: String?, accent: Color = Color(0xFFF59E0B)) {
+    Box(Modifier.fillMaxSize().background(Color(0xFF05060A))) {
+        androidx.compose.animation.Crossfade(url, animationSpec = androidx.compose.animation.core.tween(700), label = "sagabg") { u ->
+            if (u != null) AsyncImage(u, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alpha = 0.66f)
+        }
+        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color(0xF2050609), 0.38f to Color(0xB3050609), 0.8f to Color(0x33050609), 1f to Color.Transparent)))
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0x66050609), 0.3f to Color.Transparent, 0.7f to Color(0xCC050609), 1f to Color(0xFA050609))))
+        Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(accent.copy(alpha = 0.22f), Color.Transparent), center = androidx.compose.ui.geometry.Offset(0f, 0f), radius = 1100f)))
+    }
+}
 
 /** Image de fond commune des pages (un film tendance), gardée pour toute la session. */
 object PageImg { var cached: String? = null }

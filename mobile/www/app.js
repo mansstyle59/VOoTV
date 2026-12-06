@@ -4805,7 +4805,7 @@ var qrcode = function() {
     setTabs("discover");
     const st = { cat: sessionStorage.getItem("tvo.colcat") || "Tout" };
     app.innerHTML = header(kidsOnly ? "Sagas pour enfants" : "Sagas et collections", `<button class="icon-btn" onclick="history.back()" aria-label="Retour">${ICON.back}</button>`)
-      + `<div class="pad"><input class="field" id="cq" type="search" placeholder="Chercher une saga (Toy Story, Fast & Furious…)" autocomplete="off"></div>
+      + `<div class="colamb" id="colamb" aria-hidden="true"></div><div class="pad"><input class="field" id="cq" type="search" placeholder="Chercher une saga (Toy Story, Fast & Furious…)" autocomplete="off"></div>
       <div class="chips colcats" id="cc"></div><div id="cg"><div class="empty small">Chargement des sagas…</div></div>`;
     let all = [];
     const tidy = (n) => n.replace(/\s*[-–]\s*(Saga|Collection)$/i, "").replace(/^(Saga|Collection)\s+/i, "");
@@ -4835,7 +4835,7 @@ var qrcode = function() {
           draw(); } catch {}
       }, 400);
     });
-    loadCollections((l) => { all = [...l]; draw(); }, kidsOnly);
+    loadCollections((l) => { all = [...l]; draw(); const am = $("#colamb"); if (am && !am.firstChild) { const withImg = all.filter((c) => c.b); if (withImg.length) am.innerHTML = `<img src="${esc(withImg[Math.floor(Math.random() * withImg.length)].b)}" alt="">`; } }, kidsOnly);
   }
   async function screenCollection(id) {
     setTabs("discover");
@@ -4846,7 +4846,8 @@ var qrcode = function() {
     const parts = d.parts.filter((p) => p.poster_path).sort((a, b) => (a.release_date || "9999").localeCompare(b.release_date || "9999"));
     const list = parts.map((o) => tpreview(o, "movie"));
     const years = parts.map((p) => (p.release_date || "").slice(0, 4)).filter(Boolean);
-    app.innerHTML = header("", back) + `<div class="pv-hero" style="--c:#2a1f7a">${d.backdrop_path ? `<img src="${esc(timg(d.backdrop_path, "w1280"))}" alt="">` : ""}<div class="shade"></div>
+    const bgPath = d.backdrop_path || (d.parts.find((p) => p.backdrop_path) || {}).backdrop_path;
+    app.innerHTML = header("", back) + `<div class="pv-hero sg" style="--c:#7a4a12">${bgPath ? `<img src="${esc(timg(bgPath, "w1280"))}" alt="">` : ""}<div class="shade"></div>
         <div class="pv-brand"><h1>${esc(d.name.replace(/\s*[-–]\s*(Saga|Collection)$/i, ""))}</h1></div></div>
       <div class="pad small" style="color:var(--cyan);margin-top:10px">${list.length} film${list.length > 1 ? "s" : ""}${years.length ? ` · ${years[0]} – ${years[years.length - 1]}` : ""}</div>
       ${d.overview ? `<p class="pad desc" style="margin-top:6px">${esc(d.overview)}</p>` : ""}

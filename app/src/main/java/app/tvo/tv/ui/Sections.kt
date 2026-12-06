@@ -189,14 +189,8 @@ private fun UniversePage(
 ) {
     val tabFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { delay(120); runCatching { tabFocus.requestFocus() } }
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
-        if (bg != null) coil.compose.AsyncImage(bg, null, Modifier.align(Alignment.TopEnd).fillMaxWidth(0.7f).fillMaxHeight(0.62f),
-            contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-        Box(Modifier.align(Alignment.TopEnd).fillMaxWidth(0.7f).fillMaxHeight(0.62f).background(
-            androidx.compose.ui.graphics.Brush.horizontalGradient(0f to Color.Black, 0.4f to Color.Black.copy(alpha = 0.5f), 1f to Color.Transparent)))
-        Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(0f to Color.Transparent, 0.3f to Color.Transparent, 0.6f to Color.Black)))
-        Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.radialGradient(listOf(brand.copy(alpha = 0.35f), Color.Transparent),
-            center = androidx.compose.ui.geometry.Offset(0f, 0f), radius = 1100f)))
+    Box(Modifier.fillMaxSize()) {
+        SagaBackdrop(bg, brand)
         Column(Modifier.fillMaxSize()) {
             // En-tête fixe : jamais coupé, toujours visible
             Row(Modifier.padding(start = 56.dp, top = 30.dp, end = 56.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -277,7 +271,7 @@ private fun ProviderGrid(id: String, nav: Nav, initial: String = "movie") {
 @Composable
 private fun CollectionScreen(id: String, nav: Nav) {
     val data by produceState<Pair<app.tvo.tv.data.Tmdb.Saga, List<MetaPreview>>?>(null, id) { value = app.tvo.tv.data.Tmdb.collection(id) }
-    UniversePage(data?.first?.name ?: "Saga", "Tous les films de la saga, dans l'ordre de sortie", null, data?.first?.backdrop,
+    UniversePage(data?.first?.name ?: "Saga", "Tous les films de la saga, dans l'ordre de sortie", null, data?.first?.backdrop ?: data?.second?.firstNotNullOfOrNull { it.background },
         Color(0xFFF59E0B), "movie", {}, data?.second ?: emptyList(), data == null, nav, tabs = false, onNearEnd = {})
     LaunchedEffect(data) { if (data != null) delay(150) }
 }
@@ -351,25 +345,28 @@ fun SearchSection(nav: Nav) {
     val trendMovies by produceState<List<MetaPreview>>(emptyList()) { value = if (app.tvo.tv.data.Tmdb.enabled) app.tvo.tv.data.Tmdb.trending("movie") else emptyList() }
     val popPeople by produceState<List<app.tvo.tv.data.Person>>(emptyList()) { value = if (app.tvo.tv.data.Tmdb.enabled) app.tvo.tv.data.Tmdb.popularPeople().take(20) else emptyList() }
     val trendSeries by produceState<List<MetaPreview>>(emptyList()) { value = if (app.tvo.tv.data.Tmdb.enabled) app.tvo.tv.data.Tmdb.trending("series") else emptyList() }
-    Row(Modifier.fillMaxSize().imageBackdrop(TvoColors.Blue)) {
-        Column(Modifier.width(470.dp).padding(start = 40.dp, top = 28.dp, bottom = 24.dp).clip(SquircleShape(26.dp))
-            .background(Brush.verticalGradient(listOf(Color(0x99101014), Color(0xB30A0B0F)))).border(1.dp, Color.White.copy(alpha = 0.10f), SquircleShape(26.dp)).padding(22.dp)) {
-            Text("Recherche", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
-            Row(Modifier.padding(top = 14.dp, bottom = 16.dp).fillMaxWidth().clip(SquircleShape(16.dp)).background(Color.White.copy(alpha = 0.10f))
-                .border(1.dp, Color.White.copy(alpha = if (query.isEmpty()) 0.14f else 0.35f), SquircleShape(16.dp)).padding(horizontal = 16.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Search, null, Modifier.size(22.dp), tint = if (query.isEmpty()) TvoColors.Muted else Color.White)
-                Spacer(Modifier.width(12.dp))
-                Text(if (query.isEmpty()) "Film, série, saga ou acteur" else "$query▏", fontSize = 19.sp, fontWeight = if (query.isEmpty()) FontWeight.Normal else FontWeight.SemiBold,
-                    color = if (query.isEmpty()) TvoColors.Muted else TvoColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Box(Modifier.fillMaxSize().imageBackdrop(TvoColors.Blue)) {
+        val r = results
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 24.dp, bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+            // Clavier en haut : on peut descendre dans les résultats, le fond reste visible
+            item(key = "kbd") {
+                Column(Modifier.padding(start = 40.dp).width(820.dp).clip(SquircleShape(26.dp))
+                    .background(Brush.verticalGradient(listOf(Color(0x80101014), Color(0x990A0B0F)))).border(1.dp, Color.White.copy(alpha = 0.10f), SquircleShape(26.dp)).padding(horizontal = 22.dp, vertical = 16.dp)) {
+                    Row(Modifier.fillMaxWidth().clip(SquircleShape(16.dp)).background(Color.White.copy(alpha = 0.10f))
+                        .border(1.dp, Color.White.copy(alpha = if (query.isEmpty()) 0.14f else 0.35f), SquircleShape(16.dp)).padding(horizontal = 16.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.Search, null, Modifier.size(22.dp), tint = if (query.isEmpty()) TvoColors.Muted else Color.White)
+                        Spacer(Modifier.width(12.dp))
+                        Text(if (query.isEmpty()) "Recherche : film, série, saga ou acteur" else "$query▏", fontSize = 19.sp, fontWeight = if (query.isEmpty()) FontWeight.Normal else FontWeight.SemiBold,
+                            color = if (query.isEmpty()) TvoColors.Muted else TvoColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    TvKeyboard(onKey = { query += it }, onBackspace = { query = query.dropLast(1) }, onClear = { query = "" }, firstKey = firstKey, wide = true)
+                }
             }
-            TvKeyboard(onKey = { query += it }, onBackspace = { query = query.dropLast(1) }, onClear = { query = "" }, firstKey = firstKey)
-        }
-        Box(Modifier.fillMaxSize()) {
-            val r = results
             when {
-                r == null -> CenterMessage("Recherche…")
-                query.trim().length < 2 -> LazyColumn(contentPadding = PaddingValues(top = 36.dp, bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                    item { Text("Que veux-tu regarder ?", Modifier.padding(start = 48.dp), fontSize = 24.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text) }
+                r == null -> item(key = "wait") { Text("Recherche…", Modifier.padding(start = 48.dp), fontSize = 20.sp, color = TvoColors.Muted) }
+                query.trim().length < 2 -> {
+                    item(key = "ask") { Text("Que veux-tu regarder ?", Modifier.padding(start = 48.dp), fontSize = 24.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text) }
                     if (popPeople.isNotEmpty()) item(key = "popPeople") {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             SectionTitle("Acteurs et actrices du moment")
@@ -378,11 +375,16 @@ fun SearchSection(nav: Nav) {
                             }
                         }
                     }
-                    if (trendMovies.isNotEmpty()) item { PosterRow("Films tendance", trendMovies, nav.openMeta, {}) }
-                    if (trendSeries.isNotEmpty()) item { PosterRow("Séries tendance", trendSeries, nav.openMeta, {}) }
+                    if (trendMovies.isNotEmpty()) item(key = "tm") { PosterRow("Films tendance", trendMovies, nav.openMeta, {}) }
+                    if (trendSeries.isNotEmpty()) item(key = "ts") { PosterRow("Séries tendance", trendSeries, nav.openMeta, {}) }
                 }
-                r.isEmpty() && people.isEmpty() && sagas.isEmpty() -> CenterMessage("Aucun résultat", "Essaie un autre titre, en anglais ou en français.")
-                else -> LazyColumn(contentPadding = PaddingValues(top = 36.dp, bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                r.isEmpty() && people.isEmpty() && sagas.isEmpty() -> item(key = "none") {
+                    Column(Modifier.padding(start = 48.dp)) {
+                        Text("Aucun résultat", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
+                        Text("Essaie un autre titre, en anglais ou en français.", fontSize = 16.sp, color = TvoColors.Muted)
+                    }
+                }
+                else -> {
                     if (people.isNotEmpty()) item(key = "people") {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             SectionTitle("Acteurs et actrices")
