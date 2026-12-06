@@ -36,11 +36,12 @@ key $UP; shot accueil "haut-1"
 key $UP; key $UP; key $UP; shot accueil "haut-affiche"
 key $LEFT; shot accueil "menu-ouvert"
 key $DOWN; shot accueil "menu-bas"
-key $RIGHT; shot accueil "menu-ferme"
+key $BACK; shot accueil "menu-ferme"
 key $DOWN; shot accueil "retour-rangee"
 key $OK 6; shot accueil "fiche-ouverte"
 key $DOWN; shot accueil "fiche-bas"
 key $BACK 3; shot accueil "retour"
+key $BACK 1; shot accueil "quitter-message"
 rec_stop 1-accueil
 
 # 1b) Descente puis remontée rangée par rangée (aucune rangée ne doit être sautée)

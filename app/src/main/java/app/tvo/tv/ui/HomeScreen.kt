@@ -30,6 +30,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Face
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Home
@@ -186,6 +187,13 @@ fun HomeScreen(nav: Nav) {
     var section by rememberSaveable { mutableStateOf(Section.HOME) }
     val profile by Tvo.store.currentProfile.collectAsState()
     BackHandler(enabled = section != Section.HOME) { section = Section.HOME }
+    // Accueil : Retour une fois = message, Retour une 2e fois (dans les 3 s) = quitter TVO. Jamais de sortie par erreur.
+    val act = androidx.compose.ui.platform.LocalContext.current as? android.app.Activity
+    var exitAsk by remember { mutableStateOf(0L) }
+    BackHandler(enabled = section == Section.HOME) {
+        if (System.currentTimeMillis() - exitAsk < 3000) act?.finish() else exitAsk = System.currentTimeMillis()
+    }
+    LaunchedEffect(exitAsk) { if (exitAsk > 0) { delay(3000); exitAsk = 0L } }
     val immersive = section == Section.HOME || section == Section.MOVIES || section == Section.SERIES || section == Section.KIDS || section == Section.LIVE
 
     // Live TV n'apparaît que si un add-on de chaînes TV est installé
@@ -195,10 +203,11 @@ fun HomeScreen(nav: Nav) {
     LaunchedEffect(hasTv, section) { if (!hasTv && section == Section.LIVE) section = Section.HOME }
     val navHidden = remember { mutableStateOf(false) }
     LaunchedEffect(section) { navHidden.value = false }
+    val contentFr = remember { FocusRequester() }
     Box(Modifier.fillMaxSize()) {
       androidx.compose.runtime.CompositionLocalProvider(LocalNavHidden provides navHidden) {
         // En revenant du menu (flèche droite), on retrouve l'élément où l'on était, pas le plus proche à l'écran
-        Box(Modifier.fillMaxSize().padding(start = RailWidth, top = if (immersive) 0.dp else NavBarHeight).focusRestorer { FocusRequester.Default }) {
+        Box(Modifier.fillMaxSize().padding(start = RailWidth, top = if (immersive) 0.dp else NavBarHeight).focusRequester(contentFr).focusRestorer { FocusRequester.Default }) {
             when (section) {
                 Section.HOME -> BrowseSection(null, nav)
                 Section.MOVIES -> BrowseSection("movie", nav)
@@ -210,7 +219,13 @@ fun HomeScreen(nav: Nav) {
                 Section.SETTINGS -> SettingsSection(nav)
             }
         }
-        SideRail(section, profile, onSelect = { section = it }, onProfile = nav.switchProfile, showLive = hasTv)
+        SideRail(section, profile, onSelect = { section = it }, onProfile = nav.switchProfile, showLive = hasTv, contentFr = contentFr)
+        if (exitAsk > 0) Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 36.dp).clip(SquircleShape(28.dp))
+            .background(Color(0xF0101626)).border(1.dp, Color.White.copy(alpha = 0.14f), SquircleShape(28.dp)).padding(horizontal = 22.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Default.Close, null, Modifier.size(20.dp), tint = TvoColors.Blue)
+            Text("Appuie encore sur Retour pour quitter TVO", Modifier.padding(start = 12.dp), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+        }
       }
     }
 }
@@ -222,18 +237,24 @@ fun HomeScreen(nav: Nav) {
  */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-private fun SideRail(current: Section, profile: Profile?, onSelect: (Section) -> Unit, onProfile: () -> Unit, showLive: Boolean = true) {
+private fun SideRail(current: Section, profile: Profile?, onSelect: (Section) -> Unit, onProfile: () -> Unit, showLive: Boolean = true, contentFr: FocusRequester? = null) {
     var open by remember { mutableStateOf(false) }
     val currentFr = remember { FocusRequester() }
-    val w by androidx.compose.animation.core.animateDpAsState(if (open) 270.dp else RailWidth, androidx.compose.animation.core.tween(220), label = "rail")
+    val w by androidx.compose.animation.core.animateDpAsState(if (open) 212.dp else RailWidth, androidx.compose.animation.core.tween(200), label = "rail")
     val items = listOf(Section.SEARCH) + Section.entries.filter { it.inRail && (it != Section.LIVE || showLive) }
-    Box(Modifier.fillMaxHeight().width(if (open) 520.dp else RailWidth)) {
+    // Retour dans le menu ouvert : on le replie et on revient sur l'écran, là où l'on était
+    BackHandler(enabled = open) { runCatching { contentFr?.requestFocus() } }
+    Box(Modifier.fillMaxHeight().width(if (open) 620.dp else RailWidth)) {
                 // Fond translucide : on devine le fond d'ambiance derrière les icônes ; un peu plus sombre quand le menu est ouvert, pour lire les noms
-        Box(Modifier.fillMaxSize().background(if (open) Brush.horizontalGradient(0f to Color(0xD903050C), 0.5f to Color(0x9903050C), 1f to Color.Transparent)
+        Box(Modifier.fillMaxSize().background(if (open) Brush.horizontalGradient(0f to Color(0xF503050C), 0.34f to Color(0xEB03050C), 0.62f to Color(0xA603050C), 1f to Color.Transparent)
             else Brush.horizontalGradient(0f to Color(0x7303050C), 1f to Color.Transparent)))
         Column(
             Modifier.fillMaxHeight().width(w).padding(vertical = 26.dp).onFocusChanged { open = it.hasFocus }
-                .focusProperties { enter = { currentFr } }.focusGroup(),
+                .focusProperties {
+                    enter = { currentFr }
+                    // Flèche droite : retour sur l'élément quitté dans l'écran (pas le plus proche du menu)
+                    exit = { dir -> if (dir == androidx.compose.ui.focus.FocusDirection.Right && contentFr != null) contentFr else FocusRequester.Default }
+                }.focusGroup(),
             horizontalAlignment = Alignment.Start,
         ) {
             if (profile != null) Surface(
@@ -257,12 +278,12 @@ private fun SideRail(current: Section, profile: Profile?, onSelect: (Section) ->
 
 @Composable
 private fun RailItem(s: Section?, on: Boolean, open: Boolean, modifier: Modifier, label: String = s?.label ?: "", icon: ImageVector? = s?.icon, accent: Boolean = false, onClick: () -> Unit) {
-    Box(modifier.fillMaxWidth().height(54.dp)) {
+    Box(modifier.fillMaxWidth().height(50.dp)) {
         // Trait de la section active, collé au bord gauche
         if (on) Box(Modifier.align(Alignment.CenterStart).width(4.dp).height(26.dp).clip(SquircleShape(2.dp)).background(TvoColors.Blue))
         Surface(
             onClick = onClick,
-            modifier = Modifier.align(Alignment.CenterStart).padding(start = 16.dp, end = 14.dp).let { if (open) it.fillMaxWidth() else it.size(52.dp, 46.dp) },
+            modifier = Modifier.align(Alignment.CenterStart).padding(start = 16.dp, end = 10.dp).let { if (open) it else it.size(52.dp, 46.dp) },
             shape = ClickableSurfaceDefaults.shape(SquircleShape(12.dp)),
             scale = ClickableSurfaceDefaults.scale(focusedScale = 1.03f),
             colors = ClickableSurfaceDefaults.colors(
@@ -271,12 +292,12 @@ private fun RailItem(s: Section?, on: Boolean, open: Boolean, modifier: Modifier
                 focusedContainerColor = Color.White, focusedContentColor = Color.Black,
             ),
         ) {
-            Row(Modifier.height(46.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.height(42.dp).padding(start = 14.dp, end = if (open) 16.dp else 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 when {
                     icon != null -> if (accent) Icon(icon, label, Modifier.size(24.dp), tint = TvoColors.Blue) else Icon(icon, label, Modifier.size(24.dp))
                     s != null && s.res != 0 -> Icon(painterResource(s.res), label, Modifier.size(24.dp))
                 }
-                if (open) Text(label, Modifier.padding(start = 16.dp), fontSize = 17.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
+                if (open) Text(label, Modifier.padding(start = 14.dp), fontSize = 16.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
             }
         }
     }
