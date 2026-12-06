@@ -215,6 +215,8 @@ private fun DetailContent(meta: MetaDetail, nav: Nav) {
                 0.0f to Color.Black.copy(alpha = 0.94f), 0.5f to Color.Black.copy(alpha = 0.7f), 0.85f to Color.Transparent)))
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.0f to Color.Black.copy(alpha = 0.35f), 0.18f to Color.Transparent,
                 0.55f to Color.Transparent, 0.8f to Color.Black.copy(alpha = 0.75f), 1f to Color.Black.copy(alpha = 0.92f))))
+            Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(TvoColors.Blue.copy(alpha = 0.20f), Color.Transparent),
+                center = androidx.compose.ui.geometry.Offset(0f, 1400f), radius = 1300f)))
         }
         // Pas de voile dynamique au changement de focus : il assombrissait toute la fiche
         // lorsque l'utilisateur descendait vers la distribution ou les rangées.
@@ -256,7 +258,7 @@ private fun DetailContent(meta: MetaDetail, nav: Nav) {
                         }
                         if (meta.director.isNotEmpty() && !seriesLayout) Text((if (p.type == "series") "Création : " else "Réalisateur : ") + meta.director.joinToString(", "), Modifier.padding(top = 14.dp), fontSize = 16.sp, color = TvoColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         val tm = meta.extra["tmdb"]
-                        if ((tm != null || !p.imdbRating.isNullOrBlank()) && !seriesLayout) Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(22.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if ((tm != null || !p.imdbRating.isNullOrBlank()) && !seriesLayout) Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                             if (tm != null) RatingTag("TMDB", Color(0xFF0D253F), Color(0xFF90CEA1), tm.substringBefore(","))
                             if (!p.imdbRating.isNullOrBlank()) RatingTag("IMDb", Color(0xFFF5C518), Color.Black, p.imdbRating)
                         }
@@ -264,15 +266,17 @@ private fun DetailContent(meta: MetaDetail, nav: Nav) {
                             color = Color.White.copy(alpha = 0.95f), maxLines = if (seriesLayout) 3 else 4, overflow = TextOverflow.Ellipsis, lineHeight = 23.sp,
                             style = androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(Color(0x99000000), androidx.compose.ui.geometry.Offset(0f, 2f), 6f)))
                         if (p.description.isNullOrBlank() && !app.tvo.tv.data.Tmdb.enabled) Text("Ajoute ta clé TMDB (Réglages) pour les résumés en français.", Modifier.padding(top = 10.dp), fontSize = 13.sp, color = TvoColors.Cyan)
-                        val gl = p.genres.take(3).joinToString(" • ") { genreLabel(it) }
                         val dl = meta.extra["date"] ?: p.releaseInfo
-                        if (gl.isNotBlank() || dl != null) Text(listOfNotNull(gl.ifBlank { null }, dl).joinToString("  •  "), Modifier.padding(top = 12.dp), fontSize = 15.sp, color = Color.White.copy(alpha = 0.85f), maxLines = 1)
-                        if (!seriesLayout) Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (p.genres.isNotEmpty() || dl != null) Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            p.genres.take(3).forEach { InfoPill(genreLabel(it)) }
+                            if (dl != null) InfoPill(dl, strong = true)
+                        }
+                        if (!seriesLayout) Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                             val tag = listOfNotNull(meta.extra["cert"], meta.extra["statusFr"]?.uppercase()).joinToString("  |  ")
                             if (tag.isNotBlank()) Text(tag, Modifier.border(1.5.dp, Color.White.copy(alpha = 0.7f), SquircleShape(8.dp)).padding(horizontal = 10.dp, vertical = 3.dp),
                                 fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
                             val info = listOfNotNull(meta.runtime, meta.extra["countryName"] ?: meta.extra["country"], meta.extra["lang"]?.uppercase()).joinToString("   •   ")
-                            if (info.isNotBlank()) Text(info, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Color.White.copy(alpha = 0.85f), maxLines = 1)
+                            if (info.isNotBlank()) InfoPill(info)
                         }
                         if (targetProgress != null && !targetProgress.finished && targetProgress.fraction > 0.02f) {
                             val left = ((targetProgress.duration - targetProgress.position) / 60000).coerceAtLeast(1)
@@ -332,7 +336,7 @@ private fun DetailContent(meta: MetaDetail, nav: Nav) {
         }
         }
             if (seasons.isNotEmpty() && !seriesLayout) {
-                item(key = "epsTitle") { Text("Épisodes", Modifier.padding(start = 48.dp), fontSize = 19.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text) }
+                item(key = "epsTitle") { DetailHeading("Épisodes") }
                 item {
                     val fr = remember { FocusRequester() }
                     LazyRow(Modifier, contentPadding = PaddingValues(horizontal = 48.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -417,7 +421,7 @@ private fun DetailContent(meta: MetaDetail, nav: Nav) {
             saga?.let { sg -> item(key = "saga") {
                 val nm = sg.first.name.replace(" - Saga", "").replace(" Collection", "").trim()
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("$nm - Saga", Modifier.padding(start = 48.dp), fontSize = 19.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
+                    DetailHeading("$nm - Saga")
                     val fr = remember { FocusRequester() }
                     LazyRow(Modifier, contentPadding = PaddingValues(horizontal = 48.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         itemsIndexed(sg.second.distinctBy { it.id }, key = { ki, m -> "${m.id}#$ki" }) { i, m ->
@@ -523,9 +527,9 @@ private fun EpisodeCard(v: Video, fallback: String?, pr: Progress?, onClick: () 
 
 @Composable
 fun PersonBubble(person: app.tvo.tv.data.Person, onFocus: () -> Unit = {}, onClick: () -> Unit) {
-    Column(Modifier.width(96.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.width(108.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         androidx.tv.material3.Surface(
-            onClick = onClick, modifier = Modifier.size(84.dp).onFocusChanged { if (it.isFocused) onFocus() },
+            onClick = onClick, modifier = Modifier.size(96.dp).onFocusChanged { if (it.isFocused) onFocus() },
             shape = androidx.tv.material3.ClickableSurfaceDefaults.shape(androidx.compose.foundation.shape.CircleShape),
             scale = androidx.tv.material3.ClickableSurfaceDefaults.scale(focusedScale = 1.06f),
             border = androidx.tv.material3.ClickableSurfaceDefaults.border(focusedBorder = androidx.tv.material3.Border(
@@ -574,19 +578,28 @@ fun PersonScreen(id: String, nav: Nav) {
         verticalArrangement = Arrangement.spacedBy(GridRowGap),
     ) {
         item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
-            Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
-                AsyncImage(p.photo, p.name, Modifier.size(120.dp).clip(androidx.compose.foundation.shape.CircleShape).background(TvoColors.Surface), contentScale = ContentScale.Crop)
+            Row(Modifier.fillMaxWidth().clip(SquircleShape(26.dp)).background(Brush.verticalGradient(listOf(Color(0x80101014), Color(0x99090A0D))))
+                .border(1.dp, Color.White.copy(alpha = 0.10f), SquircleShape(26.dp)).padding(22.dp),
+                horizontalArrangement = Arrangement.spacedBy(26.dp), verticalAlignment = Alignment.CenterVertically) {
+                AsyncImage(p.photo, p.name, Modifier.size(150.dp).border(3.dp, TvoColors.Blue, androidx.compose.foundation.shape.CircleShape).padding(5.dp)
+                    .clip(androidx.compose.foundation.shape.CircleShape).background(TvoColors.Surface), contentScale = ContentScale.Crop)
                 Column(Modifier.weight(1f)) {
-                    Text(p.name, fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, color = TvoColors.Text)
-                    Text("${p.works.size} films et séries", fontSize = 15.sp, color = TvoColors.Cyan)
-                    p.born?.let { Text(it, Modifier.padding(top = 2.dp), fontSize = 13.sp, color = TvoColors.Text, maxLines = 2, overflow = TextOverflow.Ellipsis) }
-                    if (!p.bio.isNullOrBlank()) Text(p.bio, Modifier.padding(top = 8.dp), fontSize = 14.sp, color = TvoColors.Muted, maxLines = 4, overflow = TextOverflow.Ellipsis)
+                    Text(p.name, fontSize = 38.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                    Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        InfoPill("${p.works.size} films et séries", strong = true)
+                        p.born?.let { InfoPill(it) }
+                    }
+                    if (!p.bio.isNullOrBlank()) Text(p.bio, Modifier.padding(top = 12.dp), fontSize = 15.sp, lineHeight = 22.sp, color = Color.White.copy(alpha = 0.82f), maxLines = 4, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
         if (p.knownFor.size >= 3) item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
             Column(backToTop, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Connu pour", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.width(4.dp).height(20.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(50)).background(TvoColors.Blue))
+                    Spacer(Modifier.width(10.dp))
+                    Text("Connu pour", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
+                }
                 val kfFr = remember { FocusRequester() }
                 androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides RowSideSpec) {
                 androidx.compose.foundation.lazy.LazyRow(Modifier, horizontalArrangement = Arrangement.spacedBy(18.dp), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)) {
@@ -660,6 +673,7 @@ private fun TabLabel(text: String, selected: Boolean, onClick: () -> Unit, modif
     ) {
         Column(Modifier.padding(horizontal = 6.dp, vertical = 4.dp)) {
             Text(text, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = if (selected) Color.White else Color.White.copy(alpha = 0.6f))
+            Box(Modifier.padding(top = 3.dp).width(30.dp).height(3.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(50)).background(if (selected) TvoColors.Blue else Color.Transparent))
         }
     }
 }
@@ -678,10 +692,30 @@ private val TvIcon: androidx.compose.ui.graphics.vector.ImageVector by lazy {
 private val VTYPES = linkedMapOf("Trailer" to "Bandes-annonces", "Teaser" to "Teasers", "Clip" to "Extraits", "Featurette" to "Making-of",
     "Behind the Scenes" to "Coulisses", "Bloopers" to "Bêtisier", "Opening Credits" to "Génériques")
 
+/** Petite pastille d'information (genre, année, durée…) en verre dépoli, lisible sur toutes les images. */
+@Composable
+private fun InfoPill(text: String, strong: Boolean = false) {
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(50)
+    Text(text, Modifier.clip(shape).background(Color.White.copy(alpha = if (strong) 0.20f else 0.11f)).border(1.dp, Color.White.copy(alpha = 0.16f), shape)
+        .padding(horizontal = 12.dp, vertical = 5.dp), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1)
+}
+
+/** Titre de section de la fiche : barre de couleur + texte. */
+@Composable
+private fun DetailHeading(text: String) {
+    Row(Modifier.padding(start = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.width(4.dp).height(20.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(50)).background(TvoColors.Blue))
+        Spacer(Modifier.width(10.dp))
+        Text(text, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
+    }
+}
+
 /** Note avec pastille de la source (TMDB, IMDb…), lisible sur l'image de fond. */
 @Composable
 private fun RatingTag(src: String, bg: Color, fg: Color, value: String) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.10f))
+        .border(1.dp, Color.White.copy(alpha = 0.14f), androidx.compose.foundation.shape.RoundedCornerShape(50)).padding(start = 6.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(src, Modifier.clip(SquircleShape(4.dp)).background(bg).padding(horizontal = 6.dp, vertical = 1.dp), fontSize = 12.sp, fontWeight = FontWeight.Black, color = fg)
         Text(value, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color.White)
     }
