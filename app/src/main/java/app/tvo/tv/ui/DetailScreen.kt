@@ -580,6 +580,7 @@ fun PersonScreen(id: String, nav: Nav) {
     val page by produceState<app.tvo.tv.data.Tmdb.PersonPage?>(null, id) { value = app.tvo.tv.data.Tmdb.person(id) }
     val p = page ?: return CenterMessage("Chargement…")
     val first = remember { FocusRequester() }
+    val kfFrTop = remember { FocusRequester() }
     var kind by remember { mutableStateOf("all") }
     var sort by remember { mutableStateOf("new") }
     val works = remember(p, kind, sort) {
@@ -597,6 +598,10 @@ fun PersonScreen(id: String, nav: Nav) {
     val backToTop = Modifier.onFocusChanged { topFocus = it.hasFocus }
     // On attend la fin du défilement automatique de la télé, puis on remonte tout en haut (sinon les deux se battent et l'en-tête reste coupé)
     LaunchedEffect(topFocus) { if (topFocus) { kotlinx.coroutines.delay(250); runCatching { gridState.animateScrollToItem(0) } } }
+    // Quand le focus arrive sur les filtres (en descendant de « Connu pour »), on cale les filtres en haut : « Connu pour » disparaît
+    var chipFocus by remember { mutableStateOf(false) }
+    val hasKnown = p.knownFor.size >= 3
+    LaunchedEffect(chipFocus) { if (chipFocus && hasKnown) { kotlinx.coroutines.delay(250); runCatching { gridState.animateScrollToItem(2) } } }
     androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides GridCenterSpec) {
     androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
         state = gridState,
@@ -629,16 +634,15 @@ fun PersonScreen(id: String, nav: Nav) {
                     Spacer(Modifier.width(10.dp))
                     Text("Connu pour", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
                 }
-                val kfFr = remember { FocusRequester() }
                 androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides RowSideSpec) {
                 androidx.compose.foundation.lazy.LazyRow(Modifier, horizontalArrangement = Arrangement.spacedBy(18.dp), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)) {
-                    items(p.knownFor.distinctBy { it.id }.size, key = { p.knownFor.distinctBy { it.id }[it].id }) { i -> val m = p.knownFor.distinctBy { it.id }[i]; PortraitCard(m, { nav.openMeta(m) }, if (i == 0) Modifier.focusRequester(kfFr) else Modifier) }
+                    items(p.knownFor.distinctBy { it.id }.size, key = { p.knownFor.distinctBy { it.id }[it].id }) { i -> val m = p.knownFor.distinctBy { it.id }[i]; PortraitCard(m, { nav.openMeta(m) }, if (i == 0) Modifier.focusRequester(kfFrTop) else Modifier) }
                 }
                 }
             }
         }
         item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
-            androidx.compose.foundation.layout.FlowRow((if (p.knownFor.size < 3) backToTop else Modifier).padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            androidx.compose.foundation.layout.FlowRow((if (p.knownFor.size < 3) backToTop else Modifier.onFocusChanged { chipFocus = it.hasFocus }).padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Chip("Tout (${p.works.size})", kind == "all", { kind = "all" }, Modifier.focusRequester(first))
                 Chip("Films (${p.works.count { it.type == "movie" }})", kind == "movie", { kind = "movie" })
                 Chip("Séries (${p.works.count { it.type == "series" }})", kind == "series", { kind = "series" })
@@ -654,7 +658,8 @@ fun PersonScreen(id: String, nav: Nav) {
         }
     }
     }
-    LaunchedEffect(p) { kotlinx.coroutines.delay(120); runCatching { first.requestFocus() } }
+    // À l'ouverture : le focus est sur le premier film de « Connu pour » (sinon sur les filtres)
+    LaunchedEffect(p) { kotlinx.coroutines.delay(120); runCatching { if (hasKnown) kfFrTop.requestFocus() else first.requestFocus() } }
 }
 
 
