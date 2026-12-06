@@ -467,7 +467,7 @@ fun SettingsSection(nav: Nav) {
         }
         Spacer(Modifier.width(28.dp))
         // Contenu de la rubrique : panneau sombre, titres sobres, une ligne par réglage
-        LazyColumn(Modifier.weight(1f).fillMaxHeight().clip(SquircleShape(24.dp)).background(Brush.verticalGradient(listOf(Color(0xEB121B36), Color(0xEB0A0F20))))
+        LazyColumn(Modifier.weight(1f).fillMaxHeight().clip(SquircleShape(24.dp)).background(Brush.verticalGradient(listOf(Color(0xB8141418), Color(0xD1090A0D))))
             .border(1.dp, Color.White.copy(alpha = 0.10f), SquircleShape(24.dp)).padding(horizontal = 26.dp),
             contentPadding = PaddingValues(top = 22.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val cur = pages.first { it.key == page }
@@ -642,11 +642,14 @@ private fun AddonRow(a: Addon, index: Int) {
     val kinds = m.resources.map { it.name }.mapNotNull {
         when (it) { "catalog" -> "catalogues"; "meta" -> "fiches"; "stream" -> "vidéos"; "subtitles" -> "sous-titres"; else -> null }
     }
-    Column(Modifier.fillMaxWidth().clip(SquircleShape(16.dp)).background(Color(0x66101A36)).border(1.dp, Color(0x33FFFFFF), SquircleShape(16.dp)).padding(16.dp),
+    Column(Modifier.fillMaxWidth().clip(SquircleShape(16.dp)).background(Color.White.copy(alpha = 0.06f)).border(1.dp, Color.White.copy(alpha = 0.10f), SquircleShape(16.dp)).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(52.dp).clip(SquircleShape(14.dp)).background(Color(0xFF3B5BDB)), contentAlignment = Alignment.Center) {
-                Text(m.name.trim().take(1).uppercase().ifEmpty { "?" }, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White)
+            val hue = (m.name.hashCode().toLong().and(0xFFFF) % 360).toFloat()
+            val tint = Color.hsv(hue, 0.55f, 0.85f); val tint2 = Color.hsv((hue + 40f) % 360f, 0.7f, 0.55f)
+            Box(Modifier.size(56.dp).clip(SquircleShape(16.dp)).background(Brush.linearGradient(listOf(tint, tint2))).border(1.dp, Color.White.copy(alpha = 0.18f), SquircleShape(16.dp)), contentAlignment = Alignment.Center) {
+                if (!m.logo.isNullOrBlank()) coil.compose.AsyncImage(m.logo, m.name, Modifier.fillMaxSize().padding(8.dp), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+                else Icon(when (a.category()) { "Sous-titres" -> Icons.Default.Info; "Catalogues" -> Icons.Default.Home; else -> Icons.Default.PlayArrow }, null, Modifier.size(28.dp), tint = Color.White)
             }
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -761,8 +764,14 @@ private fun SyncBlock() {
     val padFr = remember { FocusRequester() }
     var qrCode by remember { mutableStateOf<app.tvo.tv.data.Sync.LoginRequest?>(null) }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("Connecte la TV au compte de ton téléphone (Google ou Apple) : Continuer à regarder, Ma liste, épisodes vus, profils et add-ons sont partagés.",
-            fontSize = 14.sp, color = TvoColors.Muted, modifier = Modifier.width(760.dp))
+        Row(Modifier.fillMaxWidth().clip(SquircleShape(18.dp)).background(Color.White.copy(alpha = 0.06f)).padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(52.dp).clip(SquircleShape(16.dp)).background(TvoColors.Blue), contentAlignment = Alignment.Center) { Icon(Icons.Default.Refresh, null, Modifier.size(28.dp), tint = Color.White) }
+            Column(Modifier.weight(1f).padding(start = 16.dp)) {
+                Text(if (status.isBlank()) "Pas encore synchronisé" else status, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
+                Text("Ma liste, épisodes vus, profils et add-ons suivent ton compte sur tous tes appareils, automatiquement.", fontSize = 13.sp, color = TvoColors.Muted)
+            }
+        }
+        SubHeading("Relier cette télé")
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             TvoButton("Connexion rapide (QR code)", {
                 code = null; entering = false; msg = null
@@ -774,7 +783,6 @@ private fun SyncBlock() {
                 scope.launch { code = app.tvo.tv.data.Sync.createCode(); if (code == null) msg = "Pas de connexion." }
             })
             TvoButton("J'ai un code", { code = null; qrCode = null; entering = true; typed = ""; msg = null })
-            if (status.isNotBlank()) Text(status, fontSize = 13.sp, color = TvoColors.Cyan)
         }
         qrCode?.let { req ->
             val c = req.code
