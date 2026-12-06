@@ -3453,8 +3453,8 @@ html[data-mode="light"]:root #app:has(.pv2) .pv-brand p { color: rgba(255,255,25
    Couleurs, logo et contenu inchangés. Fonds opaques (pas de backdrop-filter sur la barre, règle iPhone). */
 @media (max-width: 1023px) {
   .tabs {
-    left: 50%; right: auto; transform: translateX(-50%);
-    width: min(calc(100% - 28px - var(--safe-left) - var(--safe-right)), 400px);
+    left: 0; right: 0; margin: 0 auto; transform: none;
+    width: fit-content; max-width: calc(100% - 28px - var(--safe-left) - var(--safe-right));
     bottom: calc(var(--safe-bottom) + 14px);
     padding: 6px; gap: 4px; border-radius: 999px; display: flex; justify-content: space-between; align-items: center;
     background: #1a1d28; border: 1px solid rgba(255,255,255,.10);
@@ -3471,7 +3471,18 @@ html[data-mode="light"]:root #app:has(.pv2) .pv-brand p { color: rgba(255,255,25
   .tabs .tab.active { background: var(--blue-grad); color: #fff; padding: 0 16px; box-shadow: 0 6px 18px rgba(var(--acc-rgb,61,124,255),.4); }
   .tabs .tab.active span:last-child { display: inline; }
   .tabs .tab.active svg { color: #fff; filter: none; }
-  .tabs .tlogo { display: none !important; }
+  .tabs .tlogo, .tabs .tright, .tabs .tab.desk-only { display: none !important; }
+  /* Accueil : bonjour + boutons ronds, puis pilules Films / Séries (style de la maquette) */
+  .header.homebar { display: flex; align-items: center; gap: 10px; }
+  .homebar .hb-hi { flex: 1; min-width: 0; display: grid; line-height: 1.2; }
+  .homebar .hb-hi small { font-size: 12px; color: var(--muted); }
+  .homebar .hb-hi b { font-size: 17px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .header .icon-btn.round, .homebar .icon-btn.round { width: 44px; height: 44px; border-radius: 50% !important; background: rgba(20,24,40,.82) !important; border: 1px solid rgba(255,255,255,.16); }
+  .home-pills .navchips { padding-top: 4px; }
+  .home-pills .nchip { min-height: 38px; border-radius: 999px; padding: 0 16px; font-size: 14px; }
+  .home-pills .nchip svg { display: none; }
+  .home-pills .nchip.on { box-shadow: 0 6px 18px rgba(var(--acc-rgb,61,124,255),.4); }
+  .car-act .btn, .car-act .btn.sm { border-radius: 999px; min-height: 48px; padding: 0 24px; font-size: 16px; }
 
   /* Puces de filtre : pilules, sans bord dur */
   .chip, .lchips .chip { min-height: 40px; padding: 0 18px; border-radius: 999px; font-size: 14px; font-weight: 600;
