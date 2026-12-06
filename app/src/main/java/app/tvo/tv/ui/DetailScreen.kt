@@ -1,5 +1,8 @@
 package app.tvo.tv.ui
 
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.foundation.focusable
 
 import kotlinx.coroutines.launch
@@ -106,7 +109,7 @@ fun resumeTarget(meta: MetaDetail, progress: List<Progress>): Pair<String, Progr
     return next.id to progress.firstOrNull { it.videoId == next.id }
 }
 
-@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 private fun DetailContent(meta: MetaDetail, nav: Nav) {
     val store = Tvo.store
@@ -225,7 +228,7 @@ private fun DetailContent(meta: MetaDetail, nav: Nav) {
         LazyColumn(Modifier.fillMaxSize(), state = mainState, contentPadding = PaddingValues(top = 0.dp, bottom = 56.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item(key = "hero") {
         Box(Modifier.fillMaxWidth().heightIn(min = heroFull).onSizeChanged { heroMeasured = it.height.toFloat() }.padding(top = 28.dp, bottom = 8.dp).onFocusChanged { heroFocus.set(it.hasFocus); onHero = it.hasFocus }) {
-                    Column(Modifier.padding(start = 48.dp).width(680.dp)) {
+                    Column(Modifier.padding(start = 48.dp).width(760.dp)) {
                         // Logo manquant ou cassé : le titre du film en texte stylé à la place
                         var logoFail by remember(p.logo) { mutableStateOf(false) }
                         if (p.logo != null && !logoFail) AsyncImage(p.logo, p.name, Modifier.height(96.dp).fillMaxWidth(0.9f), contentScale = ContentScale.Fit, alignment = Alignment.CenterStart,
@@ -256,27 +259,41 @@ private fun DetailContent(meta: MetaDetail, nav: Nav) {
                             // Bande-annonce : plein écran avec le son (Retour pour fermer)
                             if (trailer != null) RoundButton(TvIcon) { videoKey = null; trailerMode = 2 }
                         }
-                        if (meta.director.isNotEmpty() && !seriesLayout) Text((if (p.type == "series") "Création : " else "Réalisateur : ") + meta.director.joinToString(", "), Modifier.padding(top = 14.dp), fontSize = 16.sp, color = TvoColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         val tm = meta.extra["tmdb"]
-                        if ((tm != null || !p.imdbRating.isNullOrBlank()) && !seriesLayout) Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                            if (tm != null) RatingTag("TMDB", Color(0xFF0D253F), Color(0xFF90CEA1), tm.substringBefore(","))
-                            if (!p.imdbRating.isNullOrBlank()) RatingTag("IMDb", Color(0xFFF5C518), Color.Black, p.imdbRating)
-                        }
-                        if (!p.description.isNullOrBlank()) Text(p.description, Modifier.padding(top = 12.dp), fontSize = 16.sp,
-                            color = Color.White.copy(alpha = 0.95f), maxLines = if (seriesLayout) 3 else 4, overflow = TextOverflow.Ellipsis, lineHeight = 23.sp,
-                            style = androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(Color(0x99000000), androidx.compose.ui.geometry.Offset(0f, 2f), 6f)))
-                        if (p.description.isNullOrBlank() && !app.tvo.tv.data.Tmdb.enabled) Text("Ajoute ta clé TMDB (Réglages) pour les résumés en français.", Modifier.padding(top = 10.dp), fontSize = 13.sp, color = TvoColors.Cyan)
                         val dl = meta.extra["date"] ?: p.releaseInfo
-                        if (p.genres.isNotEmpty() || dl != null) Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            p.genres.take(3).forEach { InfoPill(genreLabel(it)) }
-                            if (dl != null) InfoPill(dl, strong = true)
+                        val shadow = androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(Color(0x99000000), androidx.compose.ui.geometry.Offset(0f, 2f), 6f))
+                        if (!seriesLayout) {
+                            // Ligne 1 : notes, année, durée, classification, tout au même endroit et sur la même ligne
+                            androidx.compose.foundation.layout.FlowRow(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                if (tm != null) RatingTag("TMDB", Color(0xFF0D253F), Color(0xFF90CEA1), tm.substringBefore(","))
+                                if (!p.imdbRating.isNullOrBlank()) RatingTag("IMDb", Color(0xFFF5C518), Color.Black, p.imdbRating)
+                                if (dl != null) InfoPill(dl, strong = true)
+                                meta.runtime?.takeIf { it.isNotBlank() }?.let { InfoPill(it) }
+                                val tag = listOfNotNull(meta.extra["cert"], meta.extra["statusFr"]?.uppercase()).joinToString("  |  ")
+                                if (tag.isNotBlank()) Text(tag, Modifier.border(1.5.dp, Color.White.copy(alpha = 0.7f), SquircleShape(8.dp)).padding(horizontal = 10.dp, vertical = 3.dp),
+                                    fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                            }
+                            // Ligne 2 : genres
+                            if (p.genres.isNotEmpty()) androidx.compose.foundation.layout.FlowRow(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                p.genres.take(4).forEach { InfoPill(genreLabel(it)) }
+                            }
                         }
-                        if (!seriesLayout) Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            val tag = listOfNotNull(meta.extra["cert"], meta.extra["statusFr"]?.uppercase()).joinToString("  |  ")
-                            if (tag.isNotBlank()) Text(tag, Modifier.border(1.5.dp, Color.White.copy(alpha = 0.7f), SquircleShape(8.dp)).padding(horizontal = 10.dp, vertical = 3.dp),
-                                fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
-                            val info = listOfNotNull(meta.runtime, meta.extra["countryName"] ?: meta.extra["country"], meta.extra["lang"]?.uppercase()).joinToString("   •   ")
-                            if (info.isNotBlank()) InfoPill(info)
+                        if (!p.description.isNullOrBlank()) Text(p.description, Modifier.padding(top = 16.dp), fontSize = 17.sp,
+                            color = Color.White.copy(alpha = 0.95f), maxLines = if (seriesLayout) 3 else 4, overflow = TextOverflow.Ellipsis, lineHeight = 25.sp, style = shadow)
+                        if (p.description.isNullOrBlank() && !app.tvo.tv.data.Tmdb.enabled) Text("Ajoute ta clé TMDB (Réglages) pour les résumés en français.", Modifier.padding(top = 10.dp), fontSize = 13.sp, color = TvoColors.Cyan)
+                        if (seriesLayout) {
+                            if (p.genres.isNotEmpty() || dl != null) Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                p.genres.take(3).forEach { InfoPill(genreLabel(it)) }
+                                if (dl != null) InfoPill(dl, strong = true)
+                            }
+                        } else {
+                            // Bas de fiche : réalisateur, pays et langue en texte discret
+                            if (meta.director.isNotEmpty()) Text(buildAnnotatedString {
+                                withStyle(SpanStyle(color = Color.White.copy(alpha = 0.6f))) { append(if (p.type == "series") "Création  " else "Réalisateur  ") }
+                                withStyle(SpanStyle(color = Color.White, fontWeight = FontWeight.SemiBold)) { append(meta.director.joinToString(", ")) }
+                            }, Modifier.padding(top = 14.dp), fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, style = shadow)
+                            val info = listOfNotNull(meta.extra["countryName"] ?: meta.extra["country"], meta.extra["lang"]?.uppercase()).joinToString("   •   ")
+                            if (info.isNotBlank()) Text(info, Modifier.padding(top = 4.dp), fontSize = 14.sp, color = Color.White.copy(alpha = 0.6f), style = shadow)
                         }
                         if (targetProgress != null && !targetProgress.finished && targetProgress.fraction > 0.02f) {
                             val left = ((targetProgress.duration - targetProgress.position) / 60000).coerceAtLeast(1)
