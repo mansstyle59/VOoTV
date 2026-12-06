@@ -3448,3 +3448,43 @@ html[data-mode="light"]:root #app:has(.pv2) .pv-brand p { color: rgba(255,255,25
    et les rangées horizontales (puces, onglets) ne déclenchent plus de geste de retour du système. */
 .nf-sheet, .nf-sheet .sh-list, .wn-list, .wn-bar .wn-drop, .mv-list, .ntc-lines.all, #player .nv2-side .sd-list { overscroll-behavior-y: contain; }
 .chips, .genres, .navchips, .cats, .snum, .dt-tabs, .ktiles, .castgrid, .nv-row, .lsugg, #player .nv2-side .sd-seasons { overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
+
+/* =====================  Refonte téléphone : barre flottante en capsule, boutons et puces en pilule  =====================
+   Couleurs, logo et contenu inchangés. Fonds opaques (pas de backdrop-filter sur la barre, règle iPhone). */
+@media (max-width: 1023px) {
+  .tabs {
+    left: 50%; right: auto; transform: translateX(-50%);
+    width: min(calc(100% - 28px - var(--safe-left) - var(--safe-right)), 400px);
+    bottom: calc(var(--safe-bottom) + 14px);
+    padding: 6px; gap: 4px; border-radius: 999px; display: flex; justify-content: space-between; align-items: center;
+    background: #1a1d28; border: 1px solid rgba(255,255,255,.10);
+    -webkit-backdrop-filter: none; backdrop-filter: none;
+    box-shadow: 0 14px 34px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.08);
+  }
+  .tabs .tab {
+    flex: 0 0 auto; min-height: 44px; min-width: 44px; padding: 0 12px; border-radius: 999px;
+    display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 6px;
+    color: #9aa3bd; background: none; box-shadow: none;
+  }
+  .tabs .tab .ico { height: auto; width: auto; background: none !important; box-shadow: none !important; display: inline-flex; }
+  .tabs .tab span:last-child { display: none; font-size: 13px; font-weight: 700; white-space: nowrap; }
+  .tabs .tab.active { background: var(--blue-grad); color: #fff; padding: 0 16px; box-shadow: 0 6px 18px rgba(var(--acc-rgb,61,124,255),.4); }
+  .tabs .tab.active span:last-child { display: inline; }
+  .tabs .tab.active svg { color: #fff; filter: none; }
+  .tabs .tlogo { display: none !important; }
+
+  /* Puces de filtre : pilules, sans bord dur */
+  .chip, .lchips .chip { min-height: 40px; padding: 0 18px; border-radius: 999px; font-size: 14px; font-weight: 600;
+    background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.10); color: var(--text); }
+  .chip.on { border-color: transparent; }
+
+  /* Boutons texte : pilules pleines ou contour */
+  .btn.primary, .btn.blue, .btn.accent, .btn.outline, .btn.block, .btn.signin, .btn.pill {
+    border-radius: 999px; min-height: 52px; font-weight: 700;
+  }
+  .btn.outline, .btn.signin:not(.apple) { background: transparent; border: 1.5px solid rgba(255,255,255,.22); color: var(--text); }
+  .btn.icon-only, .btn.sq { border-radius: 50%; }
+  .btn:active { transform: scale(.97); }
+  .btn:focus-visible, .chip:focus-visible, .tab:focus-visible { outline: 2px solid var(--blue-2); outline-offset: 2px; }
+  #app { padding-bottom: calc(var(--tabs-h) + var(--safe-bottom) + 56px); }
+}
