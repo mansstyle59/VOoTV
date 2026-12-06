@@ -376,6 +376,7 @@ fun Immersive(hero: List<MetaPreview>, nav: Nav, key: Any?, rows: androidx.compo
     val watchFr = remember(key) { FocusRequester() }
     val library by Tvo.store.library.collectAsState()
     var inRows by remember(key) { mutableStateOf(false) }
+    var heroOn by remember(key) { mutableStateOf(false) }
     val ctxH = androidx.compose.ui.platform.LocalContext.current
 
     // Bannière fluide : on prépare TOUT (résumé, logo, image) avant de changer d'affiche, puis on change d'un seul coup.
@@ -451,7 +452,7 @@ fun Immersive(hero: List<MetaPreview>, nav: Nav, key: Any?, rows: androidx.compo
                     if (!m.description.isNullOrBlank()) Text(m.description, Modifier.padding(top = 8.dp), fontSize = 13.sp,
                         color = TvoColors.Text.copy(alpha = 0.85f), maxLines = if (inRows) 4 else 2, overflow = TextOverflow.Ellipsis, lineHeight = 18.sp)
                     val inList = library.any { it.id == m.id }
-                    if (!inRows) Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (!inRows) Row(Modifier.padding(top = 14.dp).onFocusChanged { heroOn = it.hasFocus }, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         BlueButton("▶  Regarder", { nav.openMeta(m) }, filled = true, modifier = Modifier.focusRequester(watchFr))
                         BlueButton(if (inList) "✓  Dans ma liste" else "+  Ma liste", {
                             Tvo.store.toggleLibrary(app.tvo.tv.data.LibraryItem(m.id, m.type, m.name, m.poster, m.background))
@@ -483,7 +484,16 @@ fun Immersive(hero: List<MetaPreview>, nav: Nav, key: Any?, rows: androidx.compo
                                         fm.moveFocus(androidx.compose.ui.focus.FocusDirection.Up)
                                     }
                                     true
-                                } else false // tout en haut : on laisse remonter vers l'en-tête
+                                } else {
+                                    // Tout en haut : rien au-dessus (le menu est à gauche), on remonte donc sur « Regarder » de l'affiche
+                                    upScope.launch {
+                                        inRows = false
+                                        androidx.compose.runtime.withFrameNanos { }
+                                        androidx.compose.runtime.withFrameNanos { }
+                                        runCatching { watchFr.requestFocus() }
+                                    }
+                                    true
+                                }
                             } else false
                         },
                         state = listState,
@@ -498,7 +508,15 @@ fun Immersive(hero: List<MetaPreview>, nav: Nav, key: Any?, rows: androidx.compo
             }
         }
     }
-    LaunchedEffect(key, m != null) { if (m != null) { delay(150); runCatching { watchFr.requestFocus() } } }
+    // Arrivée sur l'écran (ou retour d'une autre page) : la sélection va sur « Regarder ». On réessaie quelques fois,
+    // le bouton n'étant pas toujours dessiné au premier essai (sinon plus rien n'était sélectionné au retour).
+    LaunchedEffect(key, m != null) {
+        if (m != null) repeat(8) {
+            delay(if (it == 0) 150 else 120)
+            if (inRows || heroOn) return@LaunchedEffect
+            runCatching { watchFr.requestFocus() }
+        }
+    }
 }
 
 @Composable
