@@ -279,9 +279,12 @@ private fun DetailContent(meta: MetaDetail, nav: Nav) {
                     }
                     if (seriesLayout) {
                         // Saisons à droite : la saison choisie est blanche et soulignée d'un trait, les autres estompées
-                        LazyColumn(Modifier.align(Alignment.TopEnd).padding(top = 70.dp, end = 56.dp).heightIn(max = 250.dp).width(200.dp),
+                        // En arrivant dans la liste, on tombe sur la saison affichée (pas sur la plus proche à l'écran)
+                        val seasonReqs = remember(seasons) { seasons.associateWith { FocusRequester() } }
+                        LazyColumn(Modifier.align(Alignment.TopEnd).padding(top = 70.dp, end = 56.dp).heightIn(max = 250.dp).width(200.dp)
+                            .focusProperties { enter = { seasonReqs[season] ?: FocusRequester.Default } }.focusGroup(),
                             horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            items(seasons) { s -> SeasonLabel(if (s == 0) "Bonus" else "Saison %02d".format(s), s == season) { season = s } }
+                            items(seasons) { s -> Box(Modifier.focusRequester(seasonReqs.getValue(s))) { SeasonLabel(if (s == 0) "Bonus" else "Saison %02d".format(s), s == season) { season = s } } }
                         }
                         // Épisodes de la saison en bas de l'écran
                         Column(Modifier.align(Alignment.BottomStart).fillMaxWidth()) {
