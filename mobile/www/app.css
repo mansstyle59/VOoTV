@@ -3645,8 +3645,8 @@ html:root .top10 .t10.h:active .t10img { transform: scale(.97); }
   html:root #app:has(.car-wrap) > .page-title { display: block !important; position: absolute; z-index: 7; left: var(--pad); right: var(--pad);
     top: calc(var(--safe-top) + 66px); margin: 0; padding: 0; font-size: 32px; font-weight: 800; letter-spacing: -.02em; text-shadow: 0 2px 14px rgba(0,0,0,.65); background: none; }
 }
-/* Page Kids uniquement : « Kids » à droite du logo, sur la même ligne */
+/* Kids, Films, Séries : titre de la page à droite du logo, sur la même ligne */
 @media (max-width: 1023px) {
-  html:root #app:has(.car-wrap):has(.kidspage) > .page-title { top: calc(var(--safe-top) + 8px); left: calc(var(--pad) + 88px); right: auto;
+  html:root #app:has(.car-wrap) > .page-title { top: calc(var(--safe-top) + 8px); left: calc(var(--pad) + 88px); right: auto;
     height: 44px; line-height: 44px; font-size: 26px; display: flex !important; align-items: center; }
 }
