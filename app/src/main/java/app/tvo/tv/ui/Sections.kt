@@ -316,6 +316,9 @@ fun GenreScreen(type: String, genre: String, nav: Nav) {
 
 // ---------------------------------------------------------------- Recherche
 
+private fun androidx.compose.foundation.lazy.grid.LazyGridScope.gridItems(list: List<MetaPreview>, key: (MetaPreview) -> Any, content: @Composable (MetaPreview) -> Unit) =
+    items(list.size, key = { key(list[it]) }) { content(list[it]) }
+
 /** Minuscules sans accents : « Amélie » et « amelie » se valent. */
 private fun norm(t: String) = java.text.Normalizer.normalize(t, java.text.Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "").lowercase().trim()
 
@@ -336,6 +339,7 @@ private fun relevance(title: String, q: String): Int {
  * à droite les résultats, classés par pertinence, filtrables (Tout / Films / Séries / Acteurs / Sagas).
  * Les résultats arrivent au fil de l'eau, sans attendre le catalogue le plus lent.
  */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun SearchSection(nav: Nav) {
     var query by rememberSaveable { mutableStateOf("") }
@@ -453,7 +457,7 @@ fun SearchSection(nav: Nav) {
                         }
                     }
                     if (shown.isNotEmpty()) item(span = full, key = "titres") { SectionTitle(when (f) { "movie" -> "Films"; "series" -> "Séries"; else -> "Films et séries" }) }
-                    items(shown, key = { it.type + it.id }) { m -> PortraitCard(m, { nav.openMeta(m) }, width = 128.dp) }
+                    gridItems(shown, key = { it.type + it.id }) { m -> PortraitCard(m, { nav.openMeta(m) }, width = 128.dp) }
                 }
             }
             }
