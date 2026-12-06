@@ -4181,7 +4181,7 @@ var qrcode = function() {
     : /saga|collection/i.test(title) ? ICON.layers : /cat[eé]gor/i.test(title) ? ICON.grid : /mini/i.test(title) ? ICON.list
     : /s[eé]ries?/i.test(title) ? ICON.series : /tendance|populaire|nouveaut/i.test(title) ? ICON.trend : /^(Nouv|Dernier|Actuellement|Bient)/.test(title) ? ICON.star
     : /chaîne|sport|jeunesse/i.test(title) ? ICON.live : ICON.movie;
-  const header = (title, extra = "") => `<header class="header">${title ? `<h1>${esc(title)}</h1>` : LOGO + '<span class="spacer"></span>'}${extra}</header>`;
+  const header = (title, extra = "", ico = "") => `<header class="header">${title ? `<h1>${ico ? `<span class="hico">${ico}</span>` : ""}${esc(title)}</h1>` : LOGO + '<span class="spacer"></span>'}${extra}</header>`;
   const metaLine = (m) => `<div class="meta-line"><span class="badge">${typeLabel(m.type, false)}</span>
       ${m.releaseInfo ? `<span>${esc(m.releaseInfo)}</span>` : ""}
       ${m.imdbRating ? `<span><span class="star">★</span> ${esc(m.imdbRating)}</span>` : ""}
@@ -4256,7 +4256,7 @@ var qrcode = function() {
     const p = S.profile;
     // Même en-tête que l'accueil : profil à gauche, recherche et réglages ronds à droite
     return `<header class="header topbar hb-like">
-      <button class="hb-av" data-go="#/profiles" aria-label="Changer de profil">${avatar(p, "sm")}</button>${LOGO}<span class="spacer"></span>
+      <button class="hb-av" data-go="#/profiles" aria-label="Changer de profil">${avatar(p, "sm")}</button><span class="hb-hi mob-only"><small>Bonjour</small><b>${esc(p.name || "")}</b></span>${LOGO}<span class="spacer"></span>
       <button class="icon-btn round mob-only" data-go="#/list" aria-label="Ma liste">${ICON.heart}</button>
       <button class="icon-btn round dsk-only" data-go="#/search" aria-label="Rechercher">${ICON.search}</button>
       <button class="icon-btn round" data-go="#/settings" aria-label="Réglages">${ICON.settings}</button></header>
@@ -4433,7 +4433,7 @@ var qrcode = function() {
     }
     return out;
   }
-  const t10HTML = (list) => list.map((m, i) => `<button class="t10" data-open="${esc(m.type)}|${esc(m.id)}" aria-label="${i + 1}. ${esc(m.name)}"><span class="t10n">${i + 1}</span><img src="${esc(m.poster)}" alt="" loading="lazy"></button>`).join("");
+  const t10HTML = (list) => list.map((m, i) => `<button class="t10 h" data-open="${esc(m.type)}|${esc(m.id)}" aria-label="${i + 1}. ${esc(m.name)}"><span class="t10img"><img src="${esc(m.background || m.poster)}" alt="" loading="lazy" onerror="if(this.src!=='${esc(m.poster)}')this.src='${esc(m.poster)}'"><span class="t10shade"></span><span class="t10n">${i + 1}</span><span class="t10t">${esc(m.name)}</span></span></button>`).join("");
   function top10Section(type) {
     const sec = document.createElement("section"); sec.className = "section"; sec.hidden = true;
     sec.innerHTML = `<h2 class="section-title"><span class="st">${ICON.trophy}Top 10 ${type === "movie" ? "films de la semaine" : type === "series" ? "séries de la semaine" : "de la semaine"}</span></h2><div class="row top10"></div>`;
@@ -5357,7 +5357,7 @@ var qrcode = function() {
   async function screenCatalog(key) {
     setTabs("home");
     const row = String(key).startsWith("prov|") ? provRowFromKey(key) : [...buildRows(null, true), ...buildRows("movie"), ...buildRows("series")].find((r) => r.key === key);
-    app.innerHTML = header(row ? row.title : "Catalogue", `<button class="icon-btn" onclick="history.back()" aria-label="Retour">${ICON.back}</button>`)
+    app.innerHTML = header(row ? row.title : "Catalogue", `<button class="icon-btn" onclick="history.back()" aria-label="Retour">${ICON.back}</button>`, row ? rowIcon(row.title) : "")
       + `<div class="grid" id="g" style="margin-top:8px"></div><div id="more" class="empty small">Chargement…</div>`;
     if (!row) { $("#more").textContent = "Catalogue introuvable."; return; }
     const ids = new Set(); let busy = false, end = false;

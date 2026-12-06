@@ -3587,7 +3587,7 @@ html[data-mode="light"]:root #app:has(.pv2) .pv-brand p { color: rgba(255,255,25
 
 /* Pages catalogues (téléphone) : affiches sur 4 colonnes, nettes et compactes */
 @media (max-width: 1023px) {
-  html:root #app .grid { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; gap: 12px 8px !important; }
+  html:root #app .grid { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 16px 10px !important; align-items: start !important; }
   html:root #app .grid .pcard .pimg { aspect-ratio: 2/3; border-radius: 12px; }
   html:root #app .grid .pcard .pplay { display: none; }
   html:root #app .grid .pcard .pimg::after { background: linear-gradient(180deg, transparent 62%, rgba(0,0,0,.85)); }
@@ -3598,4 +3598,41 @@ html[data-mode="light"]:root #app:has(.pv2) .pv-brand p { color: rgba(255,255,25
   html:root #app .grid .pcard .rate { font-size: 10px !important; padding: 2px 6px !important; bottom: 6px !important; left: 6px !important; right: auto !important; transform: none !important; border-radius: 999px !important; }
   html:root #app .grid .pcard .pname { font-size: 11.5px !important; font-weight: 600; margin-top: 5px; padding: 0 1px; line-height: 1.25;
     white-space: normal !important; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+}
+
+/* Kids, Films, Séries (téléphone) : même haut que l'accueil, affiche plein écran sous l'avatar et les boutons */
+@media (max-width: 1023px) {
+  .header.topbar .hb-hi { display: none; }
+  html:root #app:has(.car-wrap) > .header.topbar { display: flex !important; align-items: center; gap: 10px; position: absolute !important; top: 0; left: 0; right: 0; z-index: 7;
+    padding: calc(var(--safe-top) + 8px) var(--pad) 8px !important; background: transparent !important; border: 0 !important; box-shadow: none !important; }
+  html:root #app:has(.car-wrap) > .header.topbar .hb-hi { display: grid; flex: 1; min-width: 0; line-height: 1.2; }
+  html:root #app:has(.car-wrap) > .header.topbar .hb-hi small { font-size: 12px; color: var(--muted); text-shadow: 0 1px 10px rgba(0,0,0,.6); }
+  html:root #app:has(.car-wrap) > .header.topbar .hb-hi b { font-size: 17px; font-weight: 700; text-shadow: 0 1px 10px rgba(0,0,0,.6); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  html:root #app:has(.car-wrap) > .header.topbar .logo, html:root #app:has(.car-wrap) > .header.topbar .tvo-logo,
+  html:root #app:has(.car-wrap) > .header.topbar .spacer, html:root #app:has(.car-wrap) > .page-title { display: none !important; }
+  html:root #app:has(.car-wrap) > .header.topbar .hb-av .avatar.sm { width: 44px; height: 44px; border-radius: 50%; }
+}
+
+/* Top 10 : affiches horizontales, grands numéros lisibles posés sur l'image */
+html:root .top10 { gap: 12px; align-items: stretch; }
+html:root .top10 .t10.h { width: min(72vw, 300px); height: auto; flex: none; position: relative; display: block; text-align: left; scroll-snap-align: start; }
+html:root .top10 .t10.h .t10img { position: relative; display: block; aspect-ratio: 16/9; border-radius: 16px; overflow: hidden; background: var(--surface); }
+html:root .top10 .t10.h img { position: absolute; inset: 0; width: 100%; height: 100%; aspect-ratio: auto; object-fit: cover; border-radius: 0; box-shadow: none; }
+html:root .top10 .t10.h .t10shade { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(5,8,18,.85) 0%, rgba(5,8,18,.25) 45%, transparent 70%), linear-gradient(0deg, rgba(5,8,18,.8) 0%, transparent 45%); }
+html:root .top10 .t10.h .t10n { position: absolute; left: 10px; bottom: 2px; top: auto; z-index: 1; font-size: 84px; font-weight: 900; line-height: .9; letter-spacing: -.05em;
+  color: #fff; -webkit-text-stroke: 0; background: linear-gradient(180deg, #fff 30%, var(--blue-2, #8fc2ff)); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 4px 12px rgba(0,0,0,.6)); }
+html:root .top10 .t10.h .t10t { position: absolute; z-index: 1; left: 76px; right: 12px; bottom: 12px; font-size: 14px; font-weight: 700; line-height: 1.2; color: #fff;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; text-shadow: 0 1px 8px rgba(0,0,0,.7); }
+html:root .top10 .t10.h:nth-child(n+10) .t10t { left: 110px; }
+html:root .top10 .t10.h:active .t10img { transform: scale(.97); }
+@media (min-width: 1024px) { html:root .top10 .t10.h { width: 340px; } }
+
+.header h1 .hico { display: inline-flex; vertical-align: -0.12em; margin-right: 10px; color: var(--blue-2, #8fc2ff); }
+.header h1 .hico svg { width: .85em; height: .85em; }
+@media (max-width: 1023px) {
+  html:root #app .grid .pcard { align-self: start; display: block; width: 100%; }
+  html:root #app .grid .pcard .pimg { width: 100%; aspect-ratio: 2/3 !important; height: auto !important; }
+  html:root #app .grid .pcard .rate { font-size: 11px !important; padding: 2px 7px !important; }
+  html:root #app .grid .pcard .pname { font-size: 12.5px !important; }
 }
