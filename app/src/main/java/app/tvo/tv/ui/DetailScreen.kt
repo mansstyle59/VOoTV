@@ -645,14 +645,23 @@ fun PersonScreen(id: String, nav: Nav) {
             }
         }
         item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
-            androidx.compose.foundation.layout.FlowRow((if (p.knownFor.size < 3) backToTop else Modifier.onFocusChanged { chipFocus = it.hasFocus }).padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Chip("Tout (${p.works.size})", kind == "all", { kind = "all" }, Modifier.focusRequester(first))
-                Chip("Films (${p.works.count { it.type == "movie" }})", kind == "movie", { kind = "movie" })
-                Chip("Séries (${p.works.count { it.type == "series" }})", kind == "series", { kind = "series" })
-                if (p.directed.isNotEmpty()) Chip("Réalisation (${p.works.count { it.id in p.directed }})", kind == "dir", { kind = "dir" })
-                Chip("Plus récents", sort == "new", { sort = "new" })
-                Chip("Plus anciens", sort == "old", { sort = "old" })
-                Chip("Populaires", sort == "pop", { sort = "pop" })
+            Column((if (p.knownFor.size < 3) backToTop else Modifier.onFocusChanged { chipFocus = it.hasFocus }).padding(top = 6.dp, bottom = 2.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.width(4.dp).height(20.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(50)).background(TvoColors.Blue))
+                    Spacer(Modifier.width(10.dp))
+                    Text("Filmographie", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
+                    Text("  ${works.size} titre${if (works.size > 1) "s" else ""}", fontSize = 15.sp, color = TvoColors.Muted)
+                }
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Chip("Tout (${p.works.size})", kind == "all", { kind = "all" }, Modifier.focusRequester(first), big = true)
+                    Chip("Films (${p.works.count { it.type == "movie" }})", kind == "movie", { kind = "movie" }, big = true)
+                    Chip("Séries (${p.works.count { it.type == "series" }})", kind == "series", { kind = "series" }, big = true)
+                    if (p.directed.isNotEmpty()) Chip("Réalisation (${p.works.count { it.id in p.directed }})", kind == "dir", { kind = "dir" }, big = true)
+                    Spacer(Modifier.width(18.dp))
+                    Chip("Plus récents", sort == "new", { sort = "new" }, big = true)
+                    Chip("Plus anciens", sort == "old", { sort = "old" }, big = true)
+                    Chip("Populaires", sort == "pop", { sort = "pop" }, big = true)
+                }
             }
         }
         items(works.size, key = { works[it].id }) { i ->
