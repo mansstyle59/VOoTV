@@ -462,7 +462,7 @@ fun SettingsSection(nav: Nav) {
                         }
                         Column(Modifier.padding(start = 12.dp)) {
                             Text(pg.title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                            Text(pg.sub, fontSize = 12.sp, maxLines = 1, color = androidx.tv.material3.LocalContentColor.current.copy(alpha = 0.6f))
+                            Text(pg.sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = androidx.tv.material3.LocalContentColor.current.copy(alpha = 0.6f))
                         }
                     }
                 }
@@ -495,15 +495,17 @@ fun SettingsSection(nav: Nav) {
             when (page) {
                 "profil" -> {
                     item {
-                        Row(Modifier.fillMaxWidth().clip(SquircleShape(18.dp)).background(Color.White.copy(alpha = 0.05f)).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                            profile?.let { Avatar(it.name, it.color, 56.dp, icon = it.icon) }
-                            Column(Modifier.weight(1f).padding(start = 14.dp)) {
-                                Text(profile?.name ?: "Aucun profil", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-                                Text(if (profile?.kids == true) "Profil enfant" else "Profil", fontSize = 13.sp, color = TvoColors.Muted)
+                        Column(Modifier.fillMaxWidth().clip(SquircleShape(18.dp)).background(Color.White.copy(alpha = 0.05f)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                profile?.let { Avatar(it.name, it.color, 72.dp, icon = it.icon) }
+                                Column(Modifier.weight(1f).padding(start = 18.dp)) {
+                                    Text(profile?.name ?: "Aucun profil", fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = TvoColors.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    Text(if (profile?.kids == true) "Profil enfant" else "Profil", fontSize = 14.sp, color = TvoColors.Muted)
+                                }
                             }
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                TvoButton("Changer de profil", nav.switchProfile, icon = Icons.Default.Person, primary = true)
                                 profile?.let { p -> TvoButton("Modifier", { nav.editProfile(p.id) }) }
-                                TvoButton("Changer", nav.switchProfile, icon = Icons.Default.Person, primary = true)
                             }
                         }
                     }
@@ -774,41 +776,44 @@ fun AddonAddScreen(onDone: () -> Unit) {
         }
     }
 
-    Row(Modifier.fillMaxSize().imageBackdrop(TvoColors.Blue).padding(48.dp), horizontalArrangement = Arrangement.spacedBy(48.dp)) {
-        Column(Modifier.weight(1f)) {
-            Text("Ajouter un add-on", fontSize = 30.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
-            Box(Modifier.padding(vertical = 16.dp).fillMaxWidth().clip(SquircleShape(12.dp)).background(TvoColors.Surface).padding(14.dp)) {
-                Text(text.ifEmpty { "https://…/manifest.json" }, fontSize = 17.sp, color = if (text.isEmpty()) TvoColors.Muted else TvoColors.Text, maxLines = 2)
+    Column(Modifier.fillMaxSize().imageBackdrop(TvoColors.Blue).padding(horizontal = 48.dp, vertical = 28.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        // En haut : titre, adresse saisie et boutons
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Text("Ajouter un add-on", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
+            Box(Modifier.weight(1f).clip(SquircleShape(14.dp)).background(TvoColors.Surface).border(1.dp, Color.White.copy(alpha = 0.12f), SquircleShape(14.dp)).padding(horizontal = 16.dp, vertical = 12.dp)) {
+                Text(text.ifEmpty { "https://…/manifest.json" }, fontSize = 18.sp, color = if (text.isEmpty()) TvoColors.Muted else TvoColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            TvKeyboard(onKey = { text += it }, onBackspace = { text = text.dropLast(1) }, onClear = { text = "" }, url = true, firstKey = firstKey)
-            Spacer(Modifier.height(16.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                TvoButton("Installer", { install(text) }, primary = true, icon = Icons.Default.Add)
-                TvoButton("Annuler", onDone)
-            }
-            msg?.let { Text(it, Modifier.padding(top = 12.dp), fontSize = 15.sp, color = TvoColors.Cyan) }
+            TvoButton("Installer", { install(text) }, primary = true, icon = Icons.Default.Add)
+            TvoButton("Annuler", onDone)
         }
-        Column(Modifier.width(340.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("Plus simple : depuis ton téléphone", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = TvoColors.Text)
-            if (qr != null && phoneUrl != null) {
-                Image(qr, "QR code", Modifier.padding(vertical = 14.dp).size(220.dp).clip(SquircleShape(12.dp)))
-                Text("Scanne ce code (même Wi-Fi) ou ouvre :", fontSize = 14.sp, color = TvoColors.Muted)
-                Text(phoneUrl, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = TvoColors.Cyan)
-                Text("Colle l'adresse, elle s'affiche ici.", fontSize = 14.sp, color = TvoColors.Muted, modifier = Modifier.padding(top = 4.dp))
-            } else {
-                Text("Connecte la TV au Wi-Fi pour utiliser le téléphone.", fontSize = 14.sp, color = TvoColors.Muted, modifier = Modifier.padding(top = 12.dp))
-            }
-            Spacer(Modifier.height(24.dp))
-            Text("Suggestions compatibles", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = TvoColors.Text)
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp)) {
-                app.tvo.tv.data.Suggestions.groups.forEach { (cat, why) ->
-                    val list = app.tvo.tv.data.Suggestions.all.filter { it.category == cat }
-                    if (list.isEmpty()) return@forEach
-                    item { Column(Modifier.padding(top = 8.dp)) { Text(cat, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = TvoColors.Cyan); Text(why, fontSize = 12.sp, color = TvoColors.Muted) } }
-                    items(list, key = { it.url }) { sug ->
-                        val installed = Tvo.store.addons.value.any { a -> a.url == sug.url.substringBefore("/manifest.json") || a.url == sug.url }
-                        TvoButton(if (installed) "✓ ${sug.name}" else sug.name, { if (!installed) install(sug.url) }, Modifier.fillMaxWidth(), wide = true)
-                        Text(sug.desc, fontSize = 12.sp, color = TvoColors.Muted)
+        msg?.let { Text(it, fontSize = 15.sp, color = TvoColors.Cyan) }
+        Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(36.dp)) {
+            // À gauche : le clavier, large
+            TvKeyboard(onKey = { text += it }, onBackspace = { text = text.dropLast(1) }, onClear = { text = "" }, url = true, firstKey = firstKey, fill = true, modifier = Modifier.weight(1f))
+            // À droite, en bas : téléphone (QR code) et suggestions compatibles
+            Column(Modifier.width(360.dp).fillMaxHeight()) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    if (qr != null && phoneUrl != null) {
+                        Image(qr, "QR code", Modifier.size(120.dp).clip(SquircleShape(10.dp)))
+                        Column {
+                            Text("Plus simple : depuis ton téléphone", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = TvoColors.Text)
+                            Text("Scanne le code (même Wi-Fi), colle l'adresse.", fontSize = 12.sp, color = TvoColors.Muted, modifier = Modifier.padding(top = 2.dp))
+                            Text(phoneUrl, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = TvoColors.Cyan, modifier = Modifier.padding(top = 4.dp))
+                        }
+                    } else {
+                        Text("Connecte la TV au Wi-Fi pour utiliser le téléphone.", fontSize = 14.sp, color = TvoColors.Muted)
+                    }
+                }
+                Text("Suggestions compatibles", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = TvoColors.Text, modifier = Modifier.padding(top = 14.dp))
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(top = 8.dp, bottom = 12.dp)) {
+                    app.tvo.tv.data.Suggestions.groups.forEach { (cat, why) ->
+                        val list = app.tvo.tv.data.Suggestions.all.filter { it.category == cat }
+                        if (list.isEmpty()) return@forEach
+                        item { Column(Modifier.padding(top = 6.dp)) { Text(cat, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = TvoColors.Cyan); Text(why, fontSize = 11.sp, color = TvoColors.Muted) } }
+                        items(list, key = { it.url }) { sug ->
+                            val installed = Tvo.store.addons.value.any { a -> a.url == sug.url.substringBefore("/manifest.json") || a.url == sug.url }
+                            TvoButton(if (installed) "✓ ${sug.name}" else sug.name, { if (!installed) install(sug.url) }, Modifier.fillMaxWidth(), wide = true)
+                        }
                     }
                 }
             }

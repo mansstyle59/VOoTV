@@ -463,8 +463,11 @@ private fun DetailContent(meta: MetaDetail, nav: Nav) {
             val dy by t.animateFloat(0f, 5f, androidx.compose.animation.core.infiniteRepeatable(
                 androidx.compose.animation.core.tween(900, easing = androidx.compose.animation.core.FastOutSlowInEasing),
                 androidx.compose.animation.core.RepeatMode.Reverse), label = "dy")
-            androidx.tv.material3.Icon(androidx.compose.material.icons.Icons.Default.KeyboardArrowDown, "Descendre pour voir la suite",
-                Modifier.align(Alignment.BottomCenter).padding(bottom = 2.dp).offset(y = dy.dp).size(30.dp), tint = Color.White.copy(alpha = 0.6f))
+            androidx.compose.foundation.Canvas(Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp).offset(y = dy.dp).size(width = 30.dp, height = 16.dp)) {
+                val w = 3.dp.toPx()
+                drawLine(Color.White.copy(alpha = 0.6f), androidx.compose.ui.geometry.Offset(w, w), androidx.compose.ui.geometry.Offset(size.width / 2f, size.height - w), w, androidx.compose.ui.graphics.StrokeCap.Round)
+                drawLine(Color.White.copy(alpha = 0.6f), androidx.compose.ui.geometry.Offset(size.width - w, w), androidx.compose.ui.geometry.Offset(size.width / 2f, size.height - w), w, androidx.compose.ui.graphics.StrokeCap.Round)
+            }
         }
     }
     // Bande-annonce plein écran avec le son. Retour pour fermer ; à la fin, retour automatique à la fiche.
