@@ -259,7 +259,7 @@ fun TvoButton(
     ) {
         // Contenu toujours centré (même quand le bouton est plus large que son texte)
         // « wide » seulement pour un bouton qui occupe toute la largeur : sinon le bouton s'étirerait (et écraserait ses voisins)
-        Row(if (wide) Modifier.fillMaxWidth() else Modifier, horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+        Row(if (wide) Modifier.fillMaxWidth() else Modifier.widthIn(min = 102.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
             if (icon != null) { Icon(icon, null, Modifier.size(24.dp)); Spacer(Modifier.width(10.dp)) }
             Text(text, fontSize = 19.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
