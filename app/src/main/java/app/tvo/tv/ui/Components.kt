@@ -313,11 +313,12 @@ fun TvKeyboard(
     firstKey: FocusRequester? = null,
     fill: Boolean = false,
     wide: Boolean = false,
+    cols: Int? = null,
 ) {
     val keys = if (url) "abcdefghijklmnopqrstuvwxyz0123456789.:/-_?=&%~".map { it.toString() } + listOf(".com", "https://", "/manifest.json")
     else "abcdefghijklmnopqrstuvwxyz0123456789".map { it.toString() } + listOf("'", "-")
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        val perRow = if (url) (if (fill) 12 else 8) else if (wide) 13 else 6
+        val perRow = cols ?: if (url) (if (fill) 12 else 8) else if (wide) 13 else 6
         val singles = keys.filter { it.length == 1 }.chunked(perRow)
         singles.forEachIndexed { r, row ->
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

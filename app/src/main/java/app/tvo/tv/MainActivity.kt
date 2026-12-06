@@ -73,7 +73,15 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+/** Dernière touche de télécommande pressée (pour savoir si la personne a déjà bougé dans la page). */
+object TvoKeys { @Volatile var last = 0L; @Volatile var pageStart = 0L }
+
 class MainActivity : ComponentActivity() {
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        if (event.action == android.view.KeyEvent.ACTION_DOWN) TvoKeys.last = android.os.SystemClock.uptimeMillis()
+        return super.dispatchKeyEvent(event)
+    }
+
     private var lastCheck = System.currentTimeMillis()
     private var leftAt = 0L
     override fun onStop() { super.onStop(); leftAt = System.currentTimeMillis() }

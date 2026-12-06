@@ -626,6 +626,7 @@ fun buildRows(addons: List<Addon>, type: String?, kidsAllowed: Boolean = addons.
 @Composable
 fun BrowseSection(type: String?, nav: Nav) {
     val store = Tvo.store
+    LaunchedEffect(Unit) { if (type == null) app.tvo.tv.TvoKeys.pageStart = android.os.SystemClock.uptimeMillis() }
     LaunchedEffect(Unit) { app.tvo.tv.data.Sync.syncInBackground() } // récupère la position exacte venant des autres appareils
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
@@ -1118,9 +1119,16 @@ private fun Top10Row(type: String?, nav: Nav) {
     val select = LocalSelect.current
     val items by produceState<List<MetaPreview>>(emptyList(), type, Tvo.refreshEpoch.intValue) { value = if (app.tvo.tv.data.Tmdb.enabled) app.tvo.tv.data.Tmdb.top10(type) else emptyList() }
     if (items.size < 3) return
+    // Au démarrage, le Top 10 arrive après les autres rangées : le focus tombait donc sur les catégories.
+    // Tant que la personne n'a touché aucune touche, on le ramène sur la 1re affiche du Top 10 dès qu'il est là.
+    val topFr = remember { androidx.compose.ui.focus.FocusRequester() }
+    LaunchedEffect(Unit) {
+        delay(150)
+        if (type == null && app.tvo.tv.TvoKeys.last < app.tvo.tv.TvoKeys.pageStart) runCatching { topFr.requestFocus() }
+    }
     PanelSection("Top 10 " + when (type) { "movie" -> "films de la semaine"; "series" -> "séries de la semaine"; else -> "de la semaine" }) {
         val rf = rememberRowFocus()
-        LazyRow(Modifier.rowEnter(rf), contentPadding = PaddingValues(horizontal = 48.dp, vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        LazyRow(Modifier.rowEnter(rf).focusRequester(topFr), contentPadding = PaddingValues(horizontal = 48.dp, vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             itemsIndexed(items, key = { ki, it -> "${it.id}#$ki" }) { i, m -> RowItem(rf, i) {
                 Top10Card(m, i + 1, { nav.openMeta(m) }, onFocus = { select(m) })
             } }

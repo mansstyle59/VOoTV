@@ -316,93 +316,146 @@ fun GenreScreen(type: String, genre: String, nav: Nav) {
 
 // ---------------------------------------------------------------- Recherche
 
+/** Minuscules sans accents : « Amélie » et « amelie » se valent. */
+private fun norm(t: String) = java.text.Normalizer.normalize(t, java.text.Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "").lowercase().trim()
+
+/** Pertinence d'un titre pour la recherche : exact, début du titre, début d'un mot, contenu, puis le reste (0 = meilleur). */
+private fun relevance(title: String, q: String): Int {
+    val t = norm(title)
+    return when {
+        t == q -> 0
+        t.startsWith(q) -> 1
+        t.split(' ', ':', '-', '\'').any { it.startsWith(q) } -> 2
+        t.contains(q) -> 3
+        else -> 4
+    }
+}
+
+/**
+ * Recherche (refonte) : à gauche le champ et le clavier, FIXES (ils ne bougent jamais quand on tape) ;
+ * à droite les résultats, classés par pertinence, filtrables (Tout / Films / Séries / Acteurs / Sagas).
+ * Les résultats arrivent au fil de l'eau, sans attendre le catalogue le plus lent.
+ */
 @Composable
 fun SearchSection(nav: Nav) {
     var query by rememberSaveable { mutableStateOf("") }
+    var filter by rememberSaveable { mutableStateOf("all") }
     val rawAddons by Tvo.store.addons.collectAsState()
     val tmdbKey by Tvo.store.tmdbKey.collectAsState()
     val addons = remember(rawAddons, tmdbKey) { app.tvo.tv.data.Tmdb.withTmdb(Tvo.store.allowed(rawAddons), tmdbKey, Tvo.store.currentProfile.value?.kids == true) }
     val firstKey = remember { FocusRequester() }
-    val results by produceState<List<Pair<String, List<MetaPreview>>>?>(emptyList(), query, addons) {
-        if (query.trim().length < 2) { value = emptyList(); return@produceState }
-        delay(450)
-        value = null
-        val out = mutableListOf<Pair<String, List<MetaPreview>>>()
-        addons.forEach { a ->
-            a.manifest.catalogs.filter { it.supports("search") && it.onlyRequires("search") }.forEach { c ->
-                val list = runCatching { Tvo.client.catalog(a, c, mapOf("search" to query.trim())) }.getOrDefault(emptyList())
-                if (list.isNotEmpty()) out += (if (a.manifest.id == "com.linvo.cinemeta" || a.manifest.id == "tmdb") typeLabel(c.type) else if (a.manifest.id == "tvo.freetv.fr") c.name else "${c.name} · ${a.manifest.name}") to list
+    val q = norm(query)
+    val active = q.length >= 2
+    var searching by remember { mutableStateOf(false) }
+    // Films et séries : tous les catalogues interrogés en parallèle, classés par pertinence, sans doublons
+    val titles by produceState<List<MetaPreview>>(emptyList(), q, addons) {
+        if (!active) { value = emptyList(); searching = false; return@produceState }
+        delay(300)
+        searching = true
+        val acc = mutableListOf<MetaPreview>()
+        kotlinx.coroutines.coroutineScope {
+            addons.forEach { a ->
+                a.manifest.catalogs.filter { it.supports("search") && it.onlyRequires("search") }.forEach { c ->
+                    launch {
+                        val list = runCatching { Tvo.client.catalog(a, c, mapOf("search" to query.trim())) }.getOrDefault(emptyList())
+                        acc += list
+                        value = acc.distinctBy { it.type + it.id }.withIndex().sortedWith(compareBy({ relevance(it.value.name, q) }, { it.index })).map { it.value }
+                    }
+                }
             }
         }
-        value = out
+        searching = false
     }
-    val people by produceState<List<app.tvo.tv.data.Person>>(emptyList(), query) {
-        value = if (query.trim().length < 2 || !app.tvo.tv.data.Tmdb.enabled) emptyList() else { delay(450); app.tvo.tv.data.Tmdb.searchPeople(query.trim()) }
+    val people by produceState<List<app.tvo.tv.data.Person>>(emptyList(), q) {
+        value = if (!active || !app.tvo.tv.data.Tmdb.enabled) emptyList() else { delay(300); app.tvo.tv.data.Tmdb.searchPeople(query.trim()).sortedBy { relevance(it.name, q) } }
     }
-    val sagas by produceState<List<app.tvo.tv.data.Tmdb.Saga>>(emptyList(), query) {
-        value = if (query.trim().length < 2 || !app.tvo.tv.data.Tmdb.enabled) emptyList() else { delay(450); app.tvo.tv.data.Tmdb.searchSagas(query.trim()) }
+    val sagas by produceState<List<app.tvo.tv.data.Tmdb.Saga>>(emptyList(), q) {
+        value = if (!active || !app.tvo.tv.data.Tmdb.enabled) emptyList() else { delay(300); app.tvo.tv.data.Tmdb.searchSagas(query.trim()).sortedBy { relevance(it.name, q) } }
     }
     val trendMovies by produceState<List<MetaPreview>>(emptyList()) { value = if (app.tvo.tv.data.Tmdb.enabled) app.tvo.tv.data.Tmdb.trending("movie") else emptyList() }
     val popPeople by produceState<List<app.tvo.tv.data.Person>>(emptyList()) { value = if (app.tvo.tv.data.Tmdb.enabled) app.tvo.tv.data.Tmdb.popularPeople().take(20) else emptyList() }
     val trendSeries by produceState<List<MetaPreview>>(emptyList()) { value = if (app.tvo.tv.data.Tmdb.enabled) app.tvo.tv.data.Tmdb.trending("series") else emptyList() }
-    Box(Modifier.fillMaxSize().imageBackdrop(TvoColors.Blue)) {
-        val r = results
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 24.dp, bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-            // Clavier en haut : on peut descendre dans les résultats, le fond reste visible
-            item(key = "kbd") {
-                Column(Modifier.padding(start = 40.dp).width(820.dp).clip(SquircleShape(26.dp))
-                    .background(Brush.verticalGradient(listOf(Color(0x80101014), Color(0x990A0B0F)))).border(1.dp, Color.White.copy(alpha = 0.10f), SquircleShape(26.dp)).padding(horizontal = 22.dp, vertical = 16.dp)) {
-                    Row(Modifier.fillMaxWidth().clip(SquircleShape(16.dp)).background(Color.White.copy(alpha = 0.10f))
-                        .border(1.dp, Color.White.copy(alpha = if (query.isEmpty()) 0.14f else 0.35f), SquircleShape(16.dp)).padding(horizontal = 16.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.Search, null, Modifier.size(22.dp), tint = if (query.isEmpty()) TvoColors.Muted else Color.White)
-                        Spacer(Modifier.width(12.dp))
-                        Text(if (query.isEmpty()) "Recherche : film, série, saga ou acteur" else "$query▏", fontSize = 19.sp, fontWeight = if (query.isEmpty()) FontWeight.Normal else FontWeight.SemiBold,
-                            color = if (query.isEmpty()) TvoColors.Muted else TvoColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    TvKeyboard(onKey = { query += it }, onBackspace = { query = query.dropLast(1) }, onClear = { query = "" }, firstKey = firstKey, wide = true)
-                }
+
+    val movies = titles.filter { it.type == "movie" }
+    val series = titles.filter { it.type == "series" }
+    val others = titles.filter { it.type != "movie" && it.type != "series" }
+    // Si le filtre choisi n'a plus de résultat, on revient sur « Tout »
+    val tabs = listOf("all" to "Tout", "movie" to "Films (${movies.size})", "series" to "Séries (${series.size})", "people" to "Acteurs (${people.size})", "saga" to "Sagas (${sagas.size})")
+        .filter { (k, _) -> k == "all" || when (k) { "movie" -> movies.isNotEmpty(); "series" -> series.isNotEmpty(); "people" -> people.isNotEmpty(); else -> sagas.isNotEmpty() } }
+    val f = if (tabs.any { it.first == filter }) filter else "all"
+    val shown = when (f) { "movie" -> movies; "series" -> series; "people", "saga" -> emptyList(); else -> titles }
+    val total = titles.size + people.size + sagas.size
+
+    Row(Modifier.fillMaxSize().imageBackdrop(TvoColors.Blue).padding(start = 36.dp, end = 36.dp, top = 24.dp, bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+        // ── Colonne de gauche : champ + clavier, toujours à la même place
+        Column(Modifier.width(430.dp).fillMaxHeight().clip(SquircleShape(24.dp))
+            .background(Brush.verticalGradient(listOf(Color(0x99101014), Color(0xB30A0B0F)))).border(1.dp, Color.White.copy(alpha = 0.10f), SquircleShape(24.dp)).padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(Modifier.fillMaxWidth().clip(SquircleShape(16.dp)).background(Color.White.copy(alpha = 0.10f))
+                .border(1.dp, Color.White.copy(alpha = if (query.isEmpty()) 0.14f else 0.40f), SquircleShape(16.dp)).padding(horizontal = 16.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Search, null, Modifier.size(24.dp), tint = if (query.isEmpty()) TvoColors.Muted else Color.White)
+                Spacer(Modifier.width(12.dp))
+                Text(if (query.isEmpty()) "Film, série, saga, acteur…" else "$query▏", fontSize = 20.sp, fontWeight = if (query.isEmpty()) FontWeight.Normal else FontWeight.SemiBold,
+                    color = if (query.isEmpty()) TvoColors.Muted else TvoColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            when {
-                r == null -> item(key = "wait") { Text("Recherche…", Modifier.padding(start = 48.dp), fontSize = 20.sp, color = TvoColors.Muted) }
-                query.trim().length < 2 -> {
-                    item(key = "ask") { Text("Que veux-tu regarder ?", Modifier.padding(start = 48.dp), fontSize = 24.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text) }
-                    if (popPeople.isNotEmpty()) item(key = "popPeople") {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            TvKeyboard(onKey = { query += it }, onBackspace = { query = query.dropLast(1) }, onClear = { query = "" }, firstKey = firstKey, fill = true, cols = 7, modifier = Modifier.fillMaxWidth())
+            Text(when {
+                !active -> "Tape au moins 2 lettres."
+                searching && total == 0 -> "Recherche…"
+                total == 0 -> "Aucun résultat"
+                else -> "$total résultat${if (total > 1) "s" else ""}${if (searching) " · recherche…" else ""}"
+            }, fontSize = 15.sp, color = TvoColors.Muted)
+        }
+        // ── Colonne de droite : filtres puis résultats (ils défilent seuls, le clavier ne bouge pas)
+        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (active && tabs.size > 1) androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                tabs.forEach { (k, label) -> Chip(label, f == k, { filter = k }, big = true) }
+            }
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides GridCenterSpec) {
+            androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
+                columns = androidx.compose.foundation.lazy.grid.GridCells.Adaptive(128.dp),
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(top = 6.dp, bottom = 32.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                val full: androidx.compose.foundation.lazy.grid.LazyGridItemSpanScope.() -> androidx.compose.foundation.lazy.grid.GridItemSpan = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }
+                if (!active) {
+                    item(span = full, key = "ask") { Text("Que veux-tu regarder ?", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text) }
+                    if (popPeople.isNotEmpty()) item(span = full, key = "popPeople") {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             SectionTitle("Acteurs et actrices du moment")
-                            androidx.compose.foundation.lazy.LazyRow(contentPadding = RowPadding, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                            androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(18.dp), contentPadding = PaddingValues(vertical = 8.dp)) {
                                 items(popPeople.distinctBy { it.id }, key = { it.id }) { pp -> PersonBubble(pp) { nav.openPerson(pp.id) } }
                             }
                         }
                     }
-                    if (trendMovies.isNotEmpty()) item(key = "tm") { PosterRow("Films tendance", trendMovies, nav.openMeta, {}) }
-                    if (trendSeries.isNotEmpty()) item(key = "ts") { PosterRow("Séries tendance", trendSeries, nav.openMeta, {}) }
-                }
-                r.isEmpty() && people.isEmpty() && sagas.isEmpty() -> item(key = "none") {
-                    Column(Modifier.padding(start = 48.dp)) {
-                        Text("Aucun résultat", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
-                        Text("Essaie un autre titre, en anglais ou en français.", fontSize = 16.sp, color = TvoColors.Muted)
+                    if (trendMovies.isNotEmpty()) item(span = full, key = "tm") { PosterRow("Films tendance", trendMovies, nav.openMeta, {}) }
+                    if (trendSeries.isNotEmpty()) item(span = full, key = "ts") { PosterRow("Séries tendance", trendSeries, nav.openMeta, {}) }
+                } else {
+                    if (total == 0 && !searching) item(span = full, key = "none") {
+                        Column { Text("Aucun résultat pour « $query »", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
+                            Text("Vérifie l'orthographe, ou essaie le titre en anglais ou en français.", fontSize = 16.sp, color = TvoColors.Muted) }
                     }
-                }
-                else -> {
-                    if (people.isNotEmpty()) item(key = "people") {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if ((f == "all" || f == "people") && people.isNotEmpty()) item(span = full, key = "people") {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             SectionTitle("Acteurs et actrices")
-                            androidx.compose.foundation.lazy.LazyRow(contentPadding = RowPadding, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                            androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(18.dp), contentPadding = PaddingValues(vertical = 8.dp)) {
                                 items(people.distinctBy { it.id }, key = { it.id }) { pp -> PersonBubble(pp) { nav.openPerson(pp.id) } }
                             }
                         }
                     }
-                    if (sagas.isNotEmpty()) item(key = "sagas") {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if ((f == "all" || f == "saga") && sagas.isNotEmpty()) item(span = full, key = "sagas") {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             SectionTitle("Sagas et collections")
-                            androidx.compose.foundation.lazy.LazyRow(contentPadding = RowPadding, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                            androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(16.dp), contentPadding = PaddingValues(vertical = 8.dp)) {
                                 items(sagas.distinctBy { it.id }, key = { it.id }) { sg -> SagaTile(sg) { nav.openGenre("movie", "col:${sg.id}") } }
                             }
                         }
                     }
-                    items(r.distinctBy { it.first }, key = { it.first }) { (title, list) -> PosterRow(title, list, nav.openMeta, {}) }
+                    if (shown.isNotEmpty()) item(span = full, key = "titres") { SectionTitle(when (f) { "movie" -> "Films"; "series" -> "Séries"; else -> "Films et séries" }) }
+                    items(shown, key = { it.type + it.id }) { m -> PortraitCard(m, { nav.openMeta(m) }, width = 128.dp) }
                 }
+            }
             }
         }
     }
