@@ -264,7 +264,14 @@ class PlayerActivity : ComponentActivity() {
         setContentView(root)
         playerView.requestFocus()
         getSharedPreferences("tvo_ui", MODE_PRIVATE).let { subSize = it.getFloat("sub_size", 1f); subBox = it.getBoolean("sub_box", false); subColor = it.getInt("sub_color", android.graphics.Color.WHITE) }
+        getSharedPreferences("tvo_ui", MODE_PRIVATE).let { subEdge = it.getInt("sub_edge", 0); subPos = it.getInt("sub_pos", 1) }
         applySubStyle()
+        runCatching {
+            val l = getSharedPreferences("tvo_ui", MODE_PRIVATE).getString("sub_lang", "fr") ?: "fr"
+            val b = player.trackSelectionParameters.buildUpon()
+            if (l == "off") b.setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT, true) else b.setPreferredTextLanguage(l)
+            player.trackSelectionParameters = b.build()
+        }
 
         // Retour : ferme le menu ouvert, sinon quitte le lecteur (un seul appui, jamais de boucle).
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -493,13 +500,16 @@ class PlayerActivity : ComponentActivity() {
 
     private var subSize by mutableStateOf(1f)
     private var subBox by mutableStateOf(false)
+    private var subEdge = 0
+    private var subPos = 1
     private var subColor by mutableIntStateOf(android.graphics.Color.WHITE)
     private fun applySubStyle() {
         val sv = playerView.subtitleView ?: return
         sv.setFractionalTextSize(androidx.media3.ui.SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * subSize)
+        sv.setBottomPaddingFraction(floatArrayOf(0.0f, 0.08f, 0.16f, 0.26f)[subPos.coerceIn(0, 3)])
         sv.setStyle(androidx.media3.ui.CaptionStyleCompat(subColor,
             if (subBox) 0xB3000000.toInt() else android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT,
-            if (subBox) androidx.media3.ui.CaptionStyleCompat.EDGE_TYPE_NONE else androidx.media3.ui.CaptionStyleCompat.EDGE_TYPE_DROP_SHADOW,
+            if (subBox || subEdge == 2) androidx.media3.ui.CaptionStyleCompat.EDGE_TYPE_NONE else if (subEdge == 1) androidx.media3.ui.CaptionStyleCompat.EDGE_TYPE_OUTLINE else androidx.media3.ui.CaptionStyleCompat.EDGE_TYPE_DROP_SHADOW,
             android.graphics.Color.BLACK, null))
         getSharedPreferences("tvo_ui", MODE_PRIVATE).edit().putFloat("sub_size", subSize).putBoolean("sub_box", subBox).putInt("sub_color", subColor).apply()
     }

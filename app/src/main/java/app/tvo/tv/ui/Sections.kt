@@ -431,7 +431,6 @@ fun SettingsSection(nav: Nav) {
         SetPage("apparence", "Apparence", Icons.Default.Star, "Fond, son"),
         SetPage("soustitres", "Sous-titres", Icons.Default.Info, "Taille, couleur, fond"),
         SetPage("addons", "Add-ons", Icons.Default.Build, "${addons.size} installé${if (addons.size > 1) "s" else ""}"),
-        SetPage("accueil", "Page d'accueil", Icons.Default.Home, "Rangées"),
         SetPage("app", "Application", Icons.Default.Info, "Version ${BuildConfig.VERSION_NAME}"),
     )
     var page by rememberSaveable { mutableStateOf("profil") }
@@ -440,9 +439,9 @@ fun SettingsSection(nav: Nav) {
     Row(Modifier.fillMaxSize().padding(start = 36.dp, end = 40.dp, top = 28.dp, bottom = 20.dp)) {
         // Rubriques : on revient toujours sur la rubrique ouverte en revenant du contenu avec ◀
         val menuFr = remember { FocusRequester() }
-        Column(Modifier.width(250.dp).fillMaxHeight().focusProperties { enter = { menuFr } }) {
-            Text("Réglages", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text, modifier = Modifier.padding(start = 8.dp, bottom = 16.dp))
-            pages.forEach { pg ->
+        LazyColumn(Modifier.width(250.dp).fillMaxHeight().focusProperties { enter = { menuFr } }, contentPadding = PaddingValues(bottom = 24.dp)) {
+            item { Text("Réglages", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text, modifier = Modifier.padding(start = 8.dp, bottom = 12.dp)) }
+            items(pages, key = { it.key }) { pg ->
                 val on = pg.key == page
                 Surface(
                     onClick = { page = pg.key },
@@ -484,7 +483,6 @@ fun SettingsSection(nav: Nav) {
                         "apparence" -> "L'ambiance de TVO sur ta télé."
                         "soustitres" -> "Comment s'affichent les sous-titres pendant un film."
                         "addons" -> "Les sources de tes films et séries. Le premier de la liste est prioritaire."
-                        "accueil" -> "Les rangées affichées sur l'accueil, dans l'ordre que tu veux."
                         else -> "Version, mises à jour et titres en français."
                     }, fontSize = 14.sp, color = TvoColors.Muted)
                   }
@@ -556,6 +554,18 @@ fun SettingsSection(nav: Nav) {
                             SettingRow("Taille", "Plus grand si tu es loin de l'écran.", sizes, "%.1f".format(java.util.Locale.US, size)) { k -> size = k.toFloat(); sp.edit().putFloat("sub_size", size).apply() }
                             SettingRow("Couleur du texte", "Le jaune est souvent plus facile à lire.", colors.map { it.first.toString() to it.second }, color.toString()) { k -> color = k.toInt(); sp.edit().putInt("sub_color", color).apply() }
                             SettingRow("Fond noir derrière le texte", "Aide à lire sur les scènes très claires.", listOf("0" to "Sans fond", "1" to "Avec fond"), if (box) "1" else "0") { k -> box = k == "1"; sp.edit().putBoolean("sub_box", box).apply() }
+                            var edge by remember { mutableStateOf(sp.getInt("sub_edge", 0)) }
+                            var pos by remember { mutableStateOf(sp.getInt("sub_pos", 1)) }
+                            var lang by remember { mutableStateOf(sp.getString("sub_lang", "fr") ?: "fr") }
+                            SettingRow("Contour du texte", "Ombre douce, contour net ou rien.", listOf("0" to "Ombre", "1" to "Contour", "2" to "Aucun"), edge.toString()) { k -> edge = k.toInt(); sp.edit().putInt("sub_edge", edge).apply() }
+                            SettingRow("Position", "Remonte les sous-titres s'ils sont coupés par le bas de l'écran.", listOf("0" to "Tout en bas", "1" to "Normale", "2" to "Plus haut", "3" to "Haute"), pos.toString()) { k -> pos = k.toInt(); sp.edit().putInt("sub_pos", pos).apply() }
+                            SubHeading("Langue")
+                            SettingRow("Langue préférée", "Choisie automatiquement quand le film la propose (fichier ou add-on de sous-titres).",
+                                listOf("fr" to "Français", "en" to "Anglais", "es" to "Espagnol", "de" to "Allemand", "it" to "Italien", "off" to "Aucun"), lang) { k -> lang = k; sp.edit().putString("sub_lang", k).apply() }
+                            val subAddons = addons.filter { ad -> ad.manifest.resources.any { it.name == "subtitles" } }
+                            SubHeading("Sources de sous-titres (add-ons)")
+                            Text(if (subAddons.isEmpty()) "Aucun add-on de sous-titres. Ajoutes-en un dans Add-ons (OpenSubtitles est gratuit)."
+                                else "Utilisés automatiquement : " + subAddons.joinToString(", ") { it.manifest.name }, fontSize = 13.sp, color = TvoColors.Muted)
                         }
                     }
                 }
@@ -571,7 +581,6 @@ fun SettingsSection(nav: Nav) {
                         }
                     }
                 }
-                "accueil" -> { item { HomeEditor() } }
                 else -> {
                     item {
                         Row(Modifier.fillMaxWidth().clip(SquircleShape(18.dp)).background(Color.White.copy(alpha = 0.05f)).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
