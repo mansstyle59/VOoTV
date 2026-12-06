@@ -403,6 +403,37 @@ fun LandscapeCard(
     }
 }
 
+/** Carte du Top 10 : affiche horizontale, grand numéro dégradé posé sur l'image, titre à côté (même style que le téléphone). */
+@Composable
+fun Top10Card(item: MetaPreview, rank: Int, onClick: () -> Unit, modifier: Modifier = Modifier, width: Dp = 340.dp, onFocus: () -> Unit = {}) {
+    val shape = SquircleShape(16.dp)
+    var menu by remember { mutableStateOf(false) }
+    QuickMenuHost(item, onClick, menu) { menu = false }
+    Card(
+        onClick = onClick,
+        onLongClick = { menu = true },
+        modifier = modifier.width(width).aspectRatio(16f / 9f).onFocused(onFocus),
+        shape = CardDefaults.shape(shape),
+        scale = CardDefaults.scale(focusedScale = 1.05f),
+        border = CardDefaults.border(focusedBorder = Border(BorderStroke(3.dp, Color.White), shape = shape)),
+        colors = CardDefaults.colors(containerColor = TvoColors.Surface),
+    ) {
+        Box(Modifier.fillMaxSize()) {
+            FbImage(item.background ?: item.poster, item.id, false, item.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color(0xD9050812), 0.45f to Color(0x40050812), 0.7f to Color.Transparent)))
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.55f to Color.Transparent, 1f to Color(0xCC050812))))
+            Row(Modifier.align(Alignment.BottomStart).padding(start = 12.dp, end = 14.dp, bottom = 4.dp), verticalAlignment = Alignment.Bottom) {
+                Text("$rank", fontWeight = FontWeight.Black, letterSpacing = (-5).sp, maxLines = 1,
+                    style = androidx.compose.ui.text.TextStyle(fontSize = 92.sp, lineHeight = 92.sp,
+                        brush = Brush.verticalGradient(listOf(Color.White, Color(0xFF8FC2FF))),
+                        shadow = androidx.compose.ui.graphics.Shadow(Color(0x99000000), androidx.compose.ui.geometry.Offset(0f, 6f), 18f)))
+                Text(item.name, Modifier.padding(start = 10.dp, bottom = 14.dp), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 19.sp)
+            }
+        }
+    }
+}
+
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 fun LandscapeRow(

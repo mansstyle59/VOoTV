@@ -961,7 +961,7 @@ fun fmtTime(ms: Long): String { val t = ms / 1000; val h = t / 3600; val m = (t 
     return if (h > 0) "%d:%02d:%02d".format(h, m, sec) else "%d:%02d".format(m, sec) }
 
 
-/** Top 10 de la semaine : grands chiffres à côté des affiches. */
+/** Top 10 de la semaine : affiches horizontales avec grands numéros (comme sur le téléphone). */
 @Composable
 private fun Top10Row(type: String?, nav: Nav) {
     val select = LocalSelect.current
@@ -969,12 +969,9 @@ private fun Top10Row(type: String?, nav: Nav) {
     if (items.size < 3) return
     PanelSection("Top 10 " + when (type) { "movie" -> "films de la semaine"; "series" -> "séries de la semaine"; else -> "de la semaine" }) {
         val rf = rememberRowFocus()
-        LazyRow(Modifier.rowEnter(rf), contentPadding = PaddingValues(horizontal = 48.dp, vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        LazyRow(Modifier.rowEnter(rf), contentPadding = PaddingValues(horizontal = 48.dp, vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             itemsIndexed(items, key = { _, it -> it.id }) { i, m -> RowItem(rf, i) {
-                Row(verticalAlignment = Alignment.Bottom) {
-                    Text("${i + 1}", Modifier.padding(end = 2.dp), fontSize = 96.sp, fontWeight = FontWeight.Black, color = Color(0xFF3A3A3A), letterSpacing = (-6).sp)
-                    PortraitCard(m, { nav.openMeta(m) }, onFocus = { select(m) })
-                }
+                Top10Card(m, i + 1, { nav.openMeta(m) }, onFocus = { select(m) })
             } }
         }
     }
