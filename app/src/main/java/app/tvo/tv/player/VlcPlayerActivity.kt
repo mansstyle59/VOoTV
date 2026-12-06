@@ -131,6 +131,11 @@ class VlcPlayerActivity : ComponentActivity() {
                 MediaPlayer.Event.Playing -> {
                     runCatching { mp.currentVideoTrack?.let { t -> if (t.frameRateDen > 0) Afr.apply(this@VlcPlayerActivity, t.frameRateNum.toFloat() / t.frameRateDen) } }
                     playing = true
+                    // Une piste nommée « French », « [French] », « VFF »… : la source est bien en français
+                    runCatching {
+                        val fr = mp.audioTracks?.any { t -> t.id != -1 && Regex("french|fran[cç]ais|\\bvf[fqi2]?\\b|\\b(fre|fra)\\b", RegexOption.IGNORE_CASE).containsMatchIn(t.name.orEmpty()) } == true
+                        if (fr) Tvo.store.recordAudio(req.url, true)
+                    }
                     if (!startApplied && req.startPosition > 0) { startApplied = true; mp.time = req.startPosition }
                 }
                 MediaPlayer.Event.Paused -> playing = false

@@ -193,7 +193,8 @@ class PlayerActivity : ComponentActivity() {
                         Regex("^(fr|fre|fra)([-_]|$)", RegexOption.IGNORE_CASE).containsMatchIn(f.language.orEmpty()) ||
                             Regex("french|fran[cç]ais|\\bvff?\\b|\\bvfq\\b|true[ ._-]?french", RegexOption.IGNORE_CASE).containsMatchIn(f.label.orEmpty())
                     } }
-                    Tvo.store.recordAudio(req.url, hasFrench)
+                    val allLabelled = audio.all { g -> (0 until g.length).all { i -> val l = g.getTrackFormat(i).language.orEmpty(); l.isNotBlank() && !l.equals("und", true) } }
+                    if (hasFrench || allLabelled) Tvo.store.recordAudio(req.url, hasFrench)
                 }
                 // Piste française sans étiquette de langue (seulement « VFF », « French »… dans son nom) : on la choisit quand même
                 if (!frPicked && audio.size > 1) {

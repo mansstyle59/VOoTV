@@ -197,7 +197,9 @@ class MpvPlayerActivity : ComponentActivity() {
                 if (isFrench) id else null
             }
             val hasAudio = (0 until count).any { MPVLib.getPropertyString("track-list/$it/type") == "audio" }
-            if (hasAudio) Tvo.store.recordAudio(req.url, candidates.isNotEmpty())
+            val allLabelled = (0 until count).filter { MPVLib.getPropertyString("track-list/$it/type") == "audio" }
+                .all { val l = MPVLib.getPropertyString("track-list/$it/lang").orEmpty().trim(); l.isNotEmpty() && !l.equals("und", true) }
+            if (hasAudio && (candidates.isNotEmpty() || allLabelled)) Tvo.store.recordAudio(req.url, candidates.isNotEmpty())
             candidates.firstOrNull()?.let { MPVLib.setPropertyString("aid", it) }
         }
     }

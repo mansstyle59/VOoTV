@@ -121,7 +121,9 @@ fun StreamsScreen(type: String, metaId: String, videoId: String) {
     }
     fun langOf(s: StreamItem): String {
         val detected = Tvo.store.audioHasFrench(s.url)
-        return when { detected == true -> "MULTI"; detected == false && srcLang(s) != "VOSTFR" -> "VO"; else -> srcLang(s) }
+        val named = srcLang(s)
+        // Un nom qui dit « VF », « French », « VFF »… reste en français, même si un lecteur n'a pas reconnu la piste.
+        return when { detected == true -> if (named == "VF") "VF" else "MULTI"; detected == false && named != "VOSTFR" && named != "VF" -> "VO"; else -> named }
     }
     /** Raison du blocage (cadenas) ou null si la source est utilisable. */
     fun lockOf(s: StreamItem): String? {
