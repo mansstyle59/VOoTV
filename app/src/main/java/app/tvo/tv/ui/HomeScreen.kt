@@ -225,9 +225,9 @@ private fun SideRail(current: Section, profile: Profile?, onSelect: (Section) ->
     val w by androidx.compose.animation.core.animateDpAsState(if (open) 270.dp else RailWidth, androidx.compose.animation.core.tween(220), label = "rail")
     val items = listOf(Section.SEARCH) + Section.entries.filter { it.inRail && (it != Section.LIVE || showLive) }
     Box(Modifier.fillMaxHeight().width(if (open) 520.dp else RailWidth)) {
-        // Fond : noir plein sous les icônes ; dégradé large quand le menu est ouvert, pour lire les noms par-dessus l'image
-        Box(Modifier.fillMaxSize().background(if (open) Brush.horizontalGradient(0f to Color(0xFA03050C), 0.45f to Color(0xE603050C), 1f to Color.Transparent)
-            else Brush.horizontalGradient(0f to Color(0xFF03050C), 1f to Color(0xF203050C))))
+                // Fond translucide : on devine le fond d'ambiance derrière les icônes ; un peu plus sombre quand le menu est ouvert, pour lire les noms
+        Box(Modifier.fillMaxSize().background(if (open) Brush.horizontalGradient(0f to Color(0xD903050C), 0.5f to Color(0x9903050C), 1f to Color.Transparent)
+            else Brush.horizontalGradient(0f to Color(0x7303050C), 1f to Color.Transparent)))
         Column(
             Modifier.fillMaxHeight().width(w).padding(vertical = 26.dp).onFocusChanged { open = it.hasFocus }
                 .focusProperties { enter = { currentFr } }.focusGroup(),
