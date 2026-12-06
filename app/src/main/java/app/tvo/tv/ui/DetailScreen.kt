@@ -38,6 +38,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.border
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.foundation.layout.offset
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
@@ -172,7 +174,7 @@ private fun DetailContent(meta: MetaDetail, nav: Nav) {
     val density = androidx.compose.ui.platform.LocalDensity.current.density
     val cfg = androidx.compose.ui.platform.LocalConfiguration.current
     var heroMeasured by remember { mutableStateOf(0f) }
-    val heroFullPx = maxOf((cfg.screenHeightDp - 96).coerceAtLeast(340) * density, heroMeasured)
+    val heroFullPx = maxOf((cfg.screenHeightDp - 72).coerceAtLeast(340) * density, heroMeasured)
     val widthPx = cfg.screenWidthDp * density
     // Deux « pages », comme Nuvio :
     //  - page 1 = la fiche (logo, boutons, infos) : tant qu'on est sur les boutons, la fiche est affichée en entier ;
@@ -208,7 +210,7 @@ private fun DetailContent(meta: MetaDetail, nav: Nav) {
     // Hauteur du bloc d'infos : toujours assez courte pour que la 1re rangée reste visible (sinon elle n'est pas atteignable)
     // Série : saisons à droite et épisodes en bas, sur le même écran que le titre (maquette)
     val seriesLayout = p.type == "series" && seasons.isNotEmpty()
-    val heroFull = if (seriesLayout) (screenH - 12).coerceAtLeast(380).dp else (screenH - 96).coerceAtLeast(340).dp
+    val heroFull = if (seriesLayout) (screenH - 12).coerceAtLeast(380).dp else (screenH - 72).coerceAtLeast(340).dp
     Box(Modifier.fillMaxSize()) {
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         // Visuel plein écran (image fixe), voilé à gauche et en bas pour garder le texte lisible
@@ -396,17 +398,17 @@ private fun DetailContent(meta: MetaDetail, nav: Nav) {
                 Box(Modifier.fillMaxWidth().heightIn(min = 236.dp)) {
                 if (tab == 0 && meta.people.isNotEmpty()) run {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    val fr = remember { FocusRequester() }
-                    LazyRow(Modifier, contentPadding = PaddingValues(horizontal = 48.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                        itemsIndexed(meta.people.distinctBy { it.id }, key = { ki, it -> "${it.id}#$ki" }) { i, person -> Box(if (i == 0) Modifier.focusRequester(fr).focusGroup() else Modifier) { PersonBubble(person) { nav.openPerson(person.id) } } }
+                    val rf = rememberRowFocus()
+                    LazyRow(Modifier.rowEnter(rf), contentPadding = PaddingValues(horizontal = 48.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                        itemsIndexed(meta.people.distinctBy { it.id }, key = { ki, it -> "${it.id}#$ki" }) { i, person -> RowItem(rf, i) { PersonBubble(person) { nav.openPerson(person.id) } } }
                     }
                 }
             }
                 if (tab == 1 && similar.isNotEmpty()) run {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    val fr = remember { FocusRequester() }
-                    LazyRow(Modifier, contentPadding = PaddingValues(horizontal = 48.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        itemsIndexed(similar.distinctBy { it.id }, key = { ki, it -> "${it.id}#$ki" }) { i, m -> Box(if (i == 0) Modifier.focusRequester(fr).focusGroup() else Modifier) { PosterCard(m, { nav.openMeta(m) }, width = 136.dp) } }
+                    val rf = rememberRowFocus()
+                    LazyRow(Modifier.rowEnter(rf), contentPadding = PaddingValues(horizontal = 48.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        itemsIndexed(similar.distinctBy { it.id }, key = { ki, it -> "${it.id}#$ki" }) { i, m -> RowItem(rf, i) { PosterCard(m, { nav.openMeta(m) }, width = 136.dp) } }
                     }
                 }
             }
@@ -420,15 +422,15 @@ private fun DetailContent(meta: MetaDetail, nav: Nav) {
                     }
                     val list = videos.filter { it.type == cur }
                     androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides RowSideSpec) {
-                        val fr = remember { FocusRequester() }
-                        LazyRow(Modifier, contentPadding = PaddingValues(horizontal = 48.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                            itemsIndexed(list, key = { ki, v -> "${v.key}#$ki" }) { i, v ->
-                                Column(Modifier.width(260.dp).let { if (i == 0) it.focusRequester(fr).focusGroup() else it }) {
+                        val rf = rememberRowFocus()
+                        LazyRow(Modifier.rowEnter(rf), contentPadding = PaddingValues(horizontal = 48.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                            itemsIndexed(list, key = { ki, v -> "${v.key}#$ki" }) { i, v -> RowItem(rf, i) {
+                                Column(Modifier.width(260.dp)) {
                                     WideCard(image = "https://i.ytimg.com/vi/${v.key}/hqdefault.jpg", title = v.name, subtitle = v.year ?: "", progress = null,
                                         onClick = { videoKey = v.key; trailerMode = 2 }, width = 260.dp, showPlay = true)
                                     Text(v.name, Modifier.padding(top = 6.dp), fontSize = 13.sp, color = TvoColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
-                            }
+                            } }
                         }
                     }
                 }
@@ -439,20 +441,30 @@ private fun DetailContent(meta: MetaDetail, nav: Nav) {
                 val nm = sg.first.name.replace(" - Saga", "").replace(" Collection", "").trim()
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     DetailHeading("$nm - Saga")
-                    val fr = remember { FocusRequester() }
-                    LazyRow(Modifier, contentPadding = PaddingValues(horizontal = 48.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        itemsIndexed(sg.second.distinctBy { it.id }, key = { ki, m -> "${m.id}#$ki" }) { i, m ->
-                            Column(Modifier.width(280.dp).let { if (i == 0) it.focusRequester(fr).focusGroup() else it }) {
+                    val rf = rememberRowFocus()
+                    LazyRow(Modifier.rowEnter(rf), contentPadding = PaddingValues(horizontal = 48.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        itemsIndexed(sg.second.distinctBy { it.id }, key = { ki, m -> "${m.id}#$ki" }) { i, m -> RowItem(rf, i) {
+                            Column(Modifier.width(280.dp)) {
                                 WideCard(image = m.background ?: m.poster, title = m.name,
                                     subtitle = listOfNotNull("SAGA ${i + 1}/${sg.second.size}", m.genres.firstOrNull()?.let { genreLabel(it) }, m.imdbRating?.let { "★ $it" }, m.releaseInfo).joinToString(" • "),
                                     progress = null, onClick = { nav.openMeta(m) }, width = 280.dp)
                                 Text(m.name + (m.releaseInfo?.let { " ($it)" } ?: ""), Modifier.padding(top = 6.dp), fontSize = 13.sp, color = TvoColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
-                        }
+                        } }
                     }
                 }
             } }
         }
+        }
+        // Petite flèche discrète, au centre en bas : il y a la distribution, les similaires et la bande-annonce en dessous
+        val moreBelow = meta.people.isNotEmpty() || similar.isNotEmpty() || videos.isNotEmpty()
+        if (onHero && moreBelow && trailerMode == 0) {
+            val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "more")
+            val dy by t.animateFloat(0f, 5f, androidx.compose.animation.core.infiniteRepeatable(
+                androidx.compose.animation.core.tween(900, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+                androidx.compose.animation.core.RepeatMode.Reverse), label = "dy")
+            androidx.tv.material3.Icon(androidx.compose.material.icons.Icons.Default.KeyboardArrowDown, "Descendre pour voir la suite",
+                Modifier.align(Alignment.BottomCenter).padding(bottom = 2.dp).offset(y = dy.dp).size(30.dp), tint = Color.White.copy(alpha = 0.6f))
         }
     }
     // Bande-annonce plein écran avec le son. Retour pour fermer ; à la fin, retour automatique à la fiche.
