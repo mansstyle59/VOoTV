@@ -5106,9 +5106,9 @@ var qrcode = function() {
   }
 
   // Catégories en rectangles avec image (une affiche de film par genre, mise en cache 7 jours)
-  const GENRE_TILES = [["Action", "#ef4444"], ["Adventure", "#f97316"], ["Comedy", "#f59e0b"], ["Drama", "#a855f7"], ["Thriller", "#14b8a6"],
-    ["Crime", "#64748b"], ["Sci-Fi", "#6366f1"], ["Fantasy", "#8b5cf6"], ["Horror", "#991b1b"], ["Romance", "#ec4899"], ["Animation", "#22c55e"],
-    ["Family", "#06b6d4"], ["Mystery", "#475569"], ["History", "#b45309"], ["War", "#57534e"], ["Western", "#c2410c"], ["Documentary", "#0ea5e9"]];
+  const GENRE_TILES = [["Action", "#ef4444"], ["Adventure", "#f97316"], ["Comedy", "#f59e0b"], ["Drama", "#a855f7"], ["Thriller", "#14b8a6"], ["Horror", "#991b1b"],
+    ["Sci-Fi", "#6366f1"], ["Fantasy", "#8b5cf6"], ["Animation", "#22c55e"], ["Family", "#06b6d4"], ["Crime", "#64748b"], ["Mystery", "#475569"],
+    ["Romance", "#ec4899"], ["War", "#57534e"], ["History", "#b45309"], ["Western", "#c2410c"], ["Documentary", "#0ea5e9"]];
   /** Profil enfant : seules ces catégories sont proposées (même liste que sur la télé). */
   const KIDS_GENRES = ["Animation", "Comedy", "Family", "Adventure", "Fantasy"];
   let GENRE_IMG = LS.get("genreimg", { t: 0, m: {} });
@@ -6318,16 +6318,16 @@ var qrcode = function() {
     if (!stop && document.body.contains(box)) { toast("Code expiré, recommence", 4000); drawAD(); }
   }
   const SECT_INFO = { "Compte": "Ton compte TVO et la synchronisation", "Gestion des profils": "Activer, désactiver et modifier les profils", "Inviter ma famille": "QR code ou code à 6 chiffres pour rejoindre ton compte", "Clés API": "TMDB et clé de synchronisation (masquées)", "Icône de l'appli": "Classique, turquoise, nuit, clair, Noël, or", "Installer sur la télé": "Code Downloader 7971420 et étapes", "Connecter une TV": "QR code ou code à 6 chiffres", "Lecteur": "Lecteur intégré ou appli externe",
-    "Titres et résumés (TMDB)": "Catalogues et fiches en français", "Add-ons": "AllDebrid, catalogues, sources, chaînes, sous-titres, accès par profil", "Page d'accueil": "Rangées affichées et ordre", "Apparence": "Clair ou sombre, style et ambiance", "Application": "Version et mises à jour" };
+    "Titres et résumés (TMDB)": "Catalogues et fiches en français", "Sous-titres": "Taille, couleur, fond, contour", "Add-ons": "AllDebrid, catalogues, sources, chaînes, sous-titres, accès par profil", "Page d'accueil": "Rangées affichées et ordre", "Apparence": "Clair ou sombre, style et ambiance", "Application": "Version et mises à jour" };
   const SECT_GROUPS = [
     ["Mon compte", ["Compte", "Inviter ma famille"]],
     ["Télévision", ["Installer sur la télé", "Connecter une TV"]],
-    ["Lecture et contenus", ["Lecteur", "Add-ons", "Page d'accueil", "Titres et résumés (TMDB)"]],
+    ["Lecture et contenus", ["Lecteur", "Sous-titres", "Add-ons", "Page d'accueil", "Titres et résumés (TMDB)"]],
     ["Apparence", ["Apparence", "Icône de l'appli"]],
     ["Administration", ["@accounts", "Gestion des profils", "Clés API"]],
     ["Application", ["Application"]],
   ];
-  const SECT_ICON = { "Compte": ["check", "#3d7cff"], "Inviter ma famille": ["smile", "#22c55e"], "Connecter une TV": ["live", "#0ea5e9"], "Installer sur la télé": ["series", "#0d9488"], "Lecteur": ["play", "#22c55e"], "Add-ons": ["plus", "#8b5cf6"],
+  const SECT_ICON = { "Compte": ["check", "#3d7cff"], "Inviter ma famille": ["smile", "#22c55e"], "Connecter une TV": ["live", "#0ea5e9"], "Installer sur la télé": ["series", "#0d9488"], "Lecteur": ["play", "#22c55e"], "Sous-titres": ["doc", "#06b6d4"], "Add-ons": ["plus", "#8b5cf6"],
     "Page d'accueil": ["home", "#f59e0b"], "Titres et résumés (TMDB)": ["doc", "#14b8a6"], "Apparence": ["bolt", "#ec4899"], "Icône de l'appli": ["grid", "#6366f1"],
     "Gestion des profils": ["smile", "#f97316"], "Clés API": ["more", "#64748b"], "Application": ["settings", "#475569"] };
   function makeCollapsible(root, openByDefault) {
@@ -6437,6 +6437,17 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
       <div class="chips">${QPREFS.map(([k, l]) => `<button class="chip ${qpref() === k ? "on" : ""}" data-qp="${k}">${l}</button>`).join("")}</div>
       <p class="pad small muted">Choisis la qualité proposée dans les sources : « 4K » ne montre que la 4K, « 1080p » bloque la 4K et le reste, « 720p et moins » pour une connexion lente. Si aucune source n'a cette qualité, toutes sont affichées. Synchronisé avec la télé.</p>
       <p class="pad small muted">${isIOS ? "Le moteur MPV lit presque tout (MKV, HEVC, DTS, TrueHD, sous-titres intégrés), comme Nuvio. Le moteur Apple ne lit que MP4 et HLS." : ANDROID_APP() && MPV() ? "Le lecteur TVO lit presque tout (MKV, HEVC, sons Dolby et DTS, sous-titres intégrés) et te laisse choisir la langue audio, comme sur l'iPhone." : "Le lecteur TVO lit MP4, HLS et la plupart des MKV. Pour un fichier au son illisible (DTS, TrueHD), choisis VLC ou Infuse s'ils sont installés."}</p>
+      <h2 class="section-title section"><span>Sous-titres</span></h2>
+      <div class="pad" id="subSet">
+        ${(() => { const sp = LS.get("subpref", { size: 1, box: false }); const sh = sp.box || sp.edge === 2 ? "none" : sp.edge === 1 ? "-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000,1px 1px 0 #000" : "0 1px 3px #000,0 0 6px rgba(0,0,0,.85)";
+          return `<div class="subprev" id="subPrev"><span style="font-size:${Math.round(17 * (sp.size || 1))}px;color:${sp.color || "#fff"};background:${sp.box ? "rgba(0,0,0,.72)" : "transparent"};text-shadow:${sh}">Voici l'aspect de tes sous-titres</span></div>`; })()}
+        ${(() => { const sp = LS.get("subpref", { size: 1, box: false }); const row = (t, k, opts, cur) => `<div class="small" style="margin:12px 0 6px;font-weight:700">${t}</div><div class="chips">${opts.map(([v, l]) => `<button class="chip ${String(cur) === String(v) ? "on" : ""}" data-sp="${k}" data-v="${v}">${l}</button>`).join("")}</div>`;
+          return row("Taille", "size", [[0.8, "Petite"], [1, "Normale"], [1.25, "Grande"], [1.5, "Très grande"]], sp.size)
+            + row("Couleur", "color", [["#ffffff", "Blanc"], ["#ffe000", "Jaune"], ["#00e5ff", "Cyan"], ["#7cff6b", "Vert"]], sp.color || "#ffffff")
+            + row("Fond noir", "box", [[0, "Sans fond"], [1, "Avec fond"]], sp.box ? 1 : 0)
+            + row("Contour", "edge", [[0, "Ombre"], [1, "Contour"], [2, "Aucun"]], sp.edge || 0); })()}
+        <p class="small muted">Ces réglages s'appliquent à tous tes films et séries, aussi sur le lecteur. Les sous-titres viennent du fichier ou de tes add-ons de sous-titres.</p>
+      </div>
       ${isAccountAdmin() || !isAdmin(p) ? "" : `      <h2 class="section-title section"><span>Titres et résumés (TMDB)</span></h2>
       <div class="list">
         <div class="card small muted">${tmdbKey() ? `Clé TMDB active (…${esc(tmdbKey().slice(-4))}). Catalogues, fiches et épisodes en français.` : "Ajoute ta clé API TMDB (gratuite sur themoviedb.org › Paramètres › API) : catalogues, titres, résumés et affiches en français. Elle passe aussi sur la TV par la synchro."}</div>
@@ -6712,6 +6723,8 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
         try { S.addons[i] = await installAddon(S.addons[i].url); saveAddons(); cache.clear(); toast("Add-on à jour ✓"); draw(); }
         catch (e) { toast("Impossible d'actualiser (" + e.message + ")"); }
       }));
+      app.querySelectorAll("[data-sp]").forEach((b) => b.addEventListener("click", () => { const sp = LS.get("subpref", { size: 1, box: false }); const k = b.dataset.sp, v = b.dataset.v;
+        sp[k] = k === "size" ? Number(v) : k === "box" ? v === "1" : k === "edge" ? Number(v) : v; LS.set("subpref", sp); draw(); }));
       app.querySelectorAll("[data-qp]").forEach((b) => b.addEventListener("click", () => { LS.set("qpref", { v: b.dataset.qp, t: Date.now() }); syncNow(); draw(); }));
       app.querySelectorAll("[data-pl]").forEach((b) => b.addEventListener("click", () => { S.player = b.dataset.pl; LS.set("player", S.player); draw(); }));
       app.querySelectorAll("[data-mpv]").forEach((b) => b.addEventListener("click", () => { LS.set("mpv", b.dataset.mpv === "true"); draw(); }));
@@ -7112,6 +7125,8 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
       el.style.setProperty("--sub-size", subPref.size);
       if (useMpv) video.P.setSubScale({ scale: subPref.size });
       el.classList.toggle("sub-box", !!subPref.box);
+      el.style.setProperty("--sub-color", subPref.color || "#fff");
+      el.dataset.subEdge = String(subPref.edge || 0);
       LS.set("subpref", subPref);
     };
     applySubStyle();
