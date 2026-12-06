@@ -657,7 +657,7 @@ fun PersonScreen(id: String, nav: Nav) {
                     Chip("Films (${p.works.count { it.type == "movie" }})", kind == "movie", { kind = "movie" }, big = true)
                     Chip("Séries (${p.works.count { it.type == "series" }})", kind == "series", { kind = "series" }, big = true)
                     if (p.directed.isNotEmpty()) Chip("Réalisation (${p.works.count { it.id in p.directed }})", kind == "dir", { kind = "dir" }, big = true)
-                    Spacer(Modifier.width(18.dp))
+                    Spacer(Modifier.width(6.dp))
                     Chip("Plus récents", sort == "new", { sort = "new" }, big = true)
                     Chip("Plus anciens", sort == "old", { sort = "old" }, big = true)
                     Chip("Populaires", sort == "pop", { sort = "pop" }, big = true)

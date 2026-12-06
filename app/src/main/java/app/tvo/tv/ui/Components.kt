@@ -288,7 +288,7 @@ fun Chip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifie
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
     ) {
-        Text(text, Modifier.padding(horizontal = if (big) 22.dp else 18.dp, vertical = if (big) 11.dp else 8.dp), fontSize = if (big) 16.sp else 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+        Text(text, Modifier.padding(horizontal = if (big) 17.dp else 18.dp, vertical = if (big) 10.dp else 8.dp), fontSize = if (big) 15.sp else 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
     }
 }
 
