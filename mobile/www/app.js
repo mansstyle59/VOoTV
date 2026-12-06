@@ -4484,7 +4484,7 @@ var qrcode = function() {
         <span class="hb-hi"><small>Bonjour</small><b>${esc(p.name || "")}</b></span>
         <button class="icon-btn round mob-only" data-go="#/list" aria-label="Ma liste">${ICON.heart}</button>
         <button class="icon-btn round dsk-only" data-go="#/discover" aria-label="Rechercher">${ICON.search}</button>
-        <button class="icon-btn round" data-go="#/settings" aria-label="Réglages">${ICON.settings}</button></header><div class="mob-only home-pills">${navChips("home")}</div>`)
+        <button class="icon-btn round" data-go="#/settings" aria-label="Réglages">${ICON.settings}</button></header>`)
       + `<div id="upd"></div>${!navigator.onLine && DLP() ? `<div class="pad"><button class="off-bn" id="offBn">${I_DL}<span><b>Pas de connexion Internet</b><small>Regarde tes films et séries téléchargés</small></span><i>›</i></button></div>` : ""}<div id="hero"></div><div id="rows"></div>`;
     const ob = $("#offBn"); if (ob) ob.addEventListener("click", () => { LS.set("listui", { ...LS.get("listui", {}), tab: "dl" }); go("#/list"); });
     const rowsEl = $("#rows");
