@@ -82,6 +82,14 @@ key $RIGHT; shot reglages "lecture-ligne"
 key $OK; shot reglages "lecture-change"
 key $LEFT; key $DOWN; shot reglages "apparence"
 key $DOWN; key $DOWN; key $DOWN; shot reglages "application"
+# Sagas et collections : liste des sagas, puis page d'une saga (Harry Potter = 1241)
+open genre "movie|sagas"; n=0
+shot sagas "liste"
+key $RIGHT; shot sagas "liste-droite"
+key $DOWN; shot sagas "liste-bas"
+open genre "movie|col:1241"; n=0
+shot saga "page"
+key $DOWN; shot saga "page-bas"
 fiche 2-film movie "${MOVIE:-tt0099785}"
 fiche 3-serie series "${SERIES:-tt0903747}"
 adb logcat -d -t 400 '*:E' > shots/erreurs.txt || true
