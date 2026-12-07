@@ -3804,3 +3804,16 @@ html:root body #app .card.addon .ptog .chip.pa.on { background: rgba(34,197,94,.
   .card.addon .actions .btn { flex: 0 0 auto; padding: 0 22px; }
   .card.addon .actions .btn.danger { flex: 0 0 48px; padding: 0; }
 }
+
+/* Aucun trait sous l'en-tête (accueil, films, séries…) */
+html:root #app .header,
+html:root #app .header.scrolled,
+html:root #app .header.homebar,
+html:root #app .header.homebar.scrolled,
+html:root #app .header.topbar,
+html:root #app .header.topbar.scrolled,
+html:root body.scrolled-bg #app.is-home .header.homebar {
+  border-bottom: 0 !important;
+  border-bottom-color: transparent !important;
+  box-shadow: none !important;
+}
