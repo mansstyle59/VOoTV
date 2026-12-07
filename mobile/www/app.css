@@ -3824,3 +3824,34 @@ html:root body.scrolled-bg #app.is-home .header.homebar {
   border-bottom-color: transparent !important;
   box-shadow: none !important;
 }
+
+/* ===== Réglages : design premium (carte profil, rubriques, icônes, lisibilité) ===== */
+.set-hero { position: relative; overflow: hidden; margin: 10px var(--pad) 6px; padding: 18px; border-radius: 24px; gap: 14px 16px;
+  background: radial-gradient(120% 140% at 0% 0%, rgba(var(--acc-rgb,61,124,255),.30) 0%, rgba(var(--acc-rgb,61,124,255),0) 60%), var(--surface);
+  border: 1px solid rgba(var(--acc-rgb,61,124,255),.28); box-shadow: 0 14px 34px rgba(0,0,0,.32); }
+.set-hero > .avatar { width: 68px; height: 68px; font-size: 28px; border-radius: 22px; box-shadow: 0 0 0 3px rgba(255,255,255,.10), 0 10px 24px rgba(0,0,0,.4); }
+.set-who b { font-size: 21px; letter-spacing: -.01em; }
+.set-who small { font-size: 13px; line-height: 1.35; }
+.set-acts .btn { min-height: 46px; border-radius: 14px; font-weight: 700; background: rgba(255,255,255,.09); border: 1px solid rgba(255,255,255,.10); }
+.set-acts .btn:active { transform: scale(.98); background: rgba(255,255,255,.16); }
+.sect-block { margin-top: 24px; }
+.sect-label { display: flex; align-items: center; gap: 8px; margin: 0 calc(var(--pad) + 4px) 9px; font-size: 12px; font-weight: 800; letter-spacing: .09em; color: var(--muted); }
+.sect-label::before { content: ""; width: 4px; height: 13px; border-radius: 3px; background: var(--acc, #3d7cff); }
+.sect-group { border-radius: 22px; border: 1px solid rgba(255,255,255,.09); box-shadow: 0 10px 28px rgba(0,0,0,.26); }
+.sect-group .sect-head { padding: 16px 16px; gap: 14px; min-height: 68px; }
+.sect-group .sect-head:active { background: rgba(255,255,255,.05); }
+.sect-ic { width: 40px; height: 40px; border-radius: 12px; box-shadow: inset 0 1px 0 rgba(255,255,255,.3), 0 4px 12px rgba(0,0,0,.28); }
+.sect-ic svg { width: 22px; height: 22px; }
+.sect-group .sect-t b { font-size: 16.5px; font-weight: 700; letter-spacing: -.005em; }
+.sect-group .sect-t small { font-size: 13px; line-height: 1.3; }
+.sect-group details.sect[open] { background: rgba(255,255,255,.03); }
+.sect-body { padding: 2px 18px 18px; }
+.set-out { text-align: center; }
+@media (min-width: 1024px) {
+  .set-hero, .sect-block { max-width: 860px; margin-left: auto; margin-right: auto; }
+  .sect-group .sect-head:hover { background: rgba(255,255,255,.04); }
+}
+html[data-mode="light"]:root .set-hero { background: radial-gradient(120% 140% at 0% 0%, rgba(var(--acc-rgb,61,124,255),.16) 0%, rgba(var(--acc-rgb,61,124,255),0) 60%), var(--surface); box-shadow: 0 10px 26px rgba(15,23,42,.10); }
+html[data-mode="light"]:root .sect-group { box-shadow: 0 8px 22px rgba(15,23,42,.08); }
+html[data-mode="light"]:root .set-acts .btn { background: rgba(15,23,42,.05); border-color: rgba(15,23,42,.10); }
+@media (max-width: 1023px) { .set-out { margin-bottom: calc(112px + env(safe-area-inset-bottom, 0px)); } }

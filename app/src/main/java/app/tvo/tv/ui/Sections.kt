@@ -531,7 +531,7 @@ fun SettingsSection(nav: Nav) {
         // Contenu de la rubrique : panneau sombre, titres sobres, une ligne par réglage
         // Depuis le contenu, ◀ ramène toujours sur la rubrique (sans passer par Retour, qui fermait les réglages)
         LazyColumn(Modifier.weight(1f).fillMaxHeight().clip(SquircleShape(24.dp)).background(Brush.verticalGradient(listOf(Color(0xB8141418), Color(0xD1090A0D))))
-            .border(1.dp, Color.White.copy(alpha = 0.10f), SquircleShape(24.dp)).padding(horizontal = 26.dp)
+            .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.18f), Color.White.copy(alpha = 0.06f))), SquircleShape(24.dp)).padding(horizontal = 26.dp)
             // focusRestorer : après une action (monter, actualiser, retirer), le focus reste dans le contenu au lieu de tomber sur le menu
             .focusRestorer()
             .focusProperties { exit = { dir -> if (dir == androidx.compose.ui.focus.FocusDirection.Left) menuFr else FocusRequester.Default } },
@@ -691,10 +691,11 @@ private fun SettingRow(title: String, desc: String, options: List<Pair<String, S
         modifier = Modifier.fillMaxWidth(),
         shape = ClickableSurfaceDefaults.shape(SquircleShape(16.dp)),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.01f),
-        colors = ClickableSurfaceDefaults.colors(containerColor = Color.White.copy(alpha = 0.05f), contentColor = TvoColors.Text,
+        border = ClickableSurfaceDefaults.border(border = androidx.tv.material3.Border(androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.07f)), shape = SquircleShape(16.dp))),
+        colors = ClickableSurfaceDefaults.colors(containerColor = Color.White.copy(alpha = 0.06f), contentColor = TvoColors.Text,
             focusedContainerColor = Color.White, focusedContentColor = Color.Black),
     ) {
-        Row(Modifier.padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(title, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                 Text(desc, fontSize = 13.sp, maxLines = 2, color = androidx.tv.material3.LocalContentColor.current.copy(alpha = 0.62f))
@@ -706,7 +707,11 @@ private fun SettingRow(title: String, desc: String, options: List<Pair<String, S
 }
 
 @Composable
-private fun Heading(t: String) = Text(t, Modifier.padding(top = 14.dp), fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = TvoColors.Cyan)
+private fun Heading(t: String) = Row(Modifier.padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+    Box(Modifier.size(width = 4.dp, height = 18.dp).clip(RoundedCornerShape(2.dp)).background(TvoColors.Cyan))
+    Spacer(Modifier.width(10.dp))
+    Text(t, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = TvoColors.Cyan)
+}
 
 /** Petit bouton d'action des add-ons : pilule compacte, toutes de la même hauteur, rouge pour « Retirer ». */
 @Composable
