@@ -69,11 +69,13 @@ jobs:
           npx cap sync ios
       - name: Démarrer le simulateur iPhone
         run: |
-          DEVICE_ID="$(xcrun simctl list devices available | grep -m1 -E 'iPhone 16 Pro \(' | sed -E 's/.*\(([A-F0-9-]+)\).*/\1/')"
+          DEVICE_ID="$(xcrun simctl list devices available | awk '/iPhone.*\\([A-F0-9-]+\\)/ { if (match($0, /\\([A-F0-9-]+\\)/)) { print substr($0, RSTART + 1, RLENGTH - 2); exit } }')"
           if [ -z "$DEVICE_ID" ]; then
-            DEVICE_ID="$(xcrun simctl list devices available | grep -m1 -E 'iPhone 16 \(' | sed -E 's/.*\(([A-F0-9-]+)\).*/\1/')"
+            echo "Aucun simulateur iPhone disponible sur ce runner." >&2
+            xcrun simctl list devices available
+            exit 1
           fi
-          test -n "$DEVICE_ID"
+          echo "Simulateur sélectionné : $DEVICE_ID"
           echo "DEVICE_ID=$DEVICE_ID" >> "$GITHUB_ENV"
           xcrun simctl boot "$DEVICE_ID" || true
           xcrun simctl bootstatus "$DEVICE_ID" -b
