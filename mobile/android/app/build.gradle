@@ -16,19 +16,27 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    // Signature : mots de passe jamais dans le code (variables d'environnement ou gradle.properties local).
+    def tvoStoreFile = project.findProperty('TVO_STORE_FILE') ?: System.getenv('TVO_STORE_FILE')
+    def tvoStorePassword = project.findProperty('TVO_STORE_PASSWORD') ?: System.getenv('TVO_STORE_PASSWORD')
+    def tvoKeyAlias = project.findProperty('TVO_KEY_ALIAS') ?: System.getenv('TVO_KEY_ALIAS')
+    def tvoKeyPassword = project.findProperty('TVO_KEY_PASSWORD') ?: System.getenv('TVO_KEY_PASSWORD')
+    def hasTvoSigning = [tvoStoreFile, tvoStorePassword, tvoKeyAlias, tvoKeyPassword].every { it }
     signingConfigs {
-        tvo {
-            storeFile file("../../../app/tvo-release.jks")
-            storePassword "tvo-store-2026"
-            keyAlias "tvo"
-            keyPassword "tvo-store-2026"
+        if (hasTvoSigning) {
+            tvo {
+                storeFile file(tvoStoreFile)
+                storePassword tvoStorePassword
+                keyAlias tvoKeyAlias
+                keyPassword tvoKeyPassword
+            }
         }
     }
     buildTypes {
-        debug { signingConfig signingConfigs.tvo }
+        debug { if (hasTvoSigning) signingConfig signingConfigs.tvo }
         release {
             minifyEnabled false
-            signingConfig signingConfigs.tvo
+            if (hasTvoSigning) signingConfig signingConfigs.tvo
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
     }

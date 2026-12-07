@@ -23,12 +23,22 @@ android {
         ndk { abiFilters += listOf("armeabi-v7a", "arm64-v8a") }
     }
 
+    // Signature : jamais de mot de passe dans le code. Valeurs lues depuis les
+    // variables d'environnement (CI, secrets GitHub) ou gradle.properties local (ignoré par Git).
+    val tvoStoreFile = (findProperty("TVO_STORE_FILE") ?: System.getenv("TVO_STORE_FILE"))?.toString()
+    val tvoStorePassword = (findProperty("TVO_STORE_PASSWORD") ?: System.getenv("TVO_STORE_PASSWORD"))?.toString()
+    val tvoKeyAlias = (findProperty("TVO_KEY_ALIAS") ?: System.getenv("TVO_KEY_ALIAS"))?.toString()
+    val tvoKeyPassword = (findProperty("TVO_KEY_PASSWORD") ?: System.getenv("TVO_KEY_PASSWORD"))?.toString()
+    val hasTvoSigning = listOf(tvoStoreFile, tvoStorePassword, tvoKeyAlias, tvoKeyPassword).all { !it.isNullOrBlank() }
+
     signingConfigs {
-        create("tvo") {
-            storeFile = file("tvo-release.jks")
-            storePassword = "tvo-store-2026"
-            keyAlias = "tvo"
-            keyPassword = "tvo-store-2026"
+        if (hasTvoSigning) {
+            create("tvo") {
+                storeFile = file(tvoStoreFile!!)
+                storePassword = tvoStorePassword
+                keyAlias = tvoKeyAlias
+                keyPassword = tvoKeyPassword
+            }
         }
     }
 
@@ -37,10 +47,10 @@ android {
             isMinifyEnabled = false
             isShrinkResources = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.getByName("tvo")
+            if (hasTvoSigning) signingConfig = signingConfigs.getByName("tvo")
         }
         debug {
-            signingConfig = signingConfigs.getByName("tvo")
+            if (hasTvoSigning) signingConfig = signingConfigs.getByName("tvo")
             // Version de test seulement : ajoute les bibliothèques pour la télé virtuelle (processeur de PC)
             ndk { abiFilters += listOf("x86", "x86_64") }
         }
