@@ -21,7 +21,17 @@ jobs:
       - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: "17" }
       - uses: gradle/actions/setup-gradle@v4
+      - name: Décoder la clé de signature
+        env:
+          TVO_KEYSTORE_B64: ${{ secrets.TVO_KEYSTORE_B64 }}
+        run: |
+          echo "$TVO_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/tvo-release.jks"
+          echo "TVO_STORE_FILE=$RUNNER_TEMP/tvo-release.jks" >> "$GITHUB_ENV"
       - name: Compiler l'APK TV
+        env:
+          TVO_STORE_PASSWORD: ${{ secrets.TVO_STORE_PASSWORD }}
+          TVO_KEY_PASSWORD: ${{ secrets.TVO_KEY_PASSWORD }}
+          TVO_KEY_ALIAS: ${{ secrets.TVO_KEY_ALIAS }}
         run: |
           chmod +x gradlew
           ./gradlew assembleRelease --no-daemon
@@ -49,8 +59,18 @@ jobs:
           node --check www/boot.js
           node --check www/app.js
           npx cap sync android
+      - name: Décoder la clé de signature
+        env:
+          TVO_KEYSTORE_B64: ${{ secrets.TVO_KEYSTORE_B64 }}
+        run: |
+          echo "$TVO_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/tvo-release.jks"
+          echo "TVO_STORE_FILE=$RUNNER_TEMP/tvo-release.jks" >> "$GITHUB_ENV"
       - name: Compiler l'APK mobile
         working-directory: mobile/android
+        env:
+          TVO_STORE_PASSWORD: ${{ secrets.TVO_STORE_PASSWORD }}
+          TVO_KEY_PASSWORD: ${{ secrets.TVO_KEY_PASSWORD }}
+          TVO_KEY_ALIAS: ${{ secrets.TVO_KEY_ALIAS }}
         run: |
           chmod +x gradlew
           ./gradlew assembleRelease --no-daemon
