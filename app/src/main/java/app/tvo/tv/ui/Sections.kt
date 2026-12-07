@@ -528,8 +528,10 @@ fun SettingsSection(nav: Nav) {
         }
         Spacer(Modifier.width(28.dp))
         // Contenu de la rubrique : panneau sombre, titres sobres, une ligne par réglage
+        // Depuis le contenu, ◀ ramène toujours sur la rubrique (sans passer par Retour, qui fermait les réglages)
         LazyColumn(Modifier.weight(1f).fillMaxHeight().clip(SquircleShape(24.dp)).background(Brush.verticalGradient(listOf(Color(0xB8141418), Color(0xD1090A0D))))
-            .border(1.dp, Color.White.copy(alpha = 0.10f), SquircleShape(24.dp)).padding(horizontal = 26.dp),
+            .border(1.dp, Color.White.copy(alpha = 0.10f), SquircleShape(24.dp)).padding(horizontal = 26.dp)
+            .focusProperties { exit = { dir -> if (dir == androidx.compose.ui.focus.FocusDirection.Left) menuFr else FocusRequester.Default } },
             contentPadding = PaddingValues(top = 22.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val cur = pages.first { it.key == page }
             item(key = "title-$page") {
