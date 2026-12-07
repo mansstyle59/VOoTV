@@ -306,7 +306,7 @@ private fun UpdatePrompt() {
                 Text("⬆", fontSize = 18.sp, color = NoticeBlue)
                 Column(Modifier.padding(start = 12.dp)) {
                     Text("TVO ${tr?.versionName ?: ""} arrive", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                    Text("Menu › Mise à jour quand tu veux", fontSize = 12.sp, color = Color(0xB3FFFFFF))
+                    Text("Menu de gauche › Mise à jour", fontSize = 12.sp, color = Color(0xB3FFFFFF))
                 }
             }
         }
@@ -329,7 +329,7 @@ private fun UpdatePrompt() {
         file != null -> "Installer"
         downloading -> "Téléchargement… ${(((prog ?: bgProg) ?: 0f) * 100).toInt()} %"
         failed -> "Réessayer"
-        else -> "Télécharger"
+        else -> "Mettre à jour"
     }
     val sub = when {
         msg != null -> msg
