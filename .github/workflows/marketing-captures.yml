@@ -69,7 +69,7 @@ jobs:
           npx cap sync ios
       - name: Démarrer le simulateur iPhone
         run: |
-          DEVICE_ID="$(xcrun simctl list devices available | awk '/iPhone.*\\([A-F0-9-]+\\)/ { if (match($0, /\\([A-F0-9-]+\\)/)) { print substr($0, RSTART + 1, RLENGTH - 2); exit } }')"
+          DEVICE_ID="$(xcrun simctl list devices available | grep -m1 'iPhone' | sed -E 's/.*\(([A-F0-9-]+)\).*/\1/')"
           if [ -z "$DEVICE_ID" ]; then
             echo "Aucun simulateur iPhone disponible sur ce runner." >&2
             xcrun simctl list devices available
