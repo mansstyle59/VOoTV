@@ -216,7 +216,7 @@ fun HomeScreen(nav: Nav) {
     val railW by androidx.compose.animation.core.animateDpAsState(if (railOpen.value) RailOpenWidth else RailWidth, androidx.compose.animation.core.tween(260, easing = androidx.compose.animation.core.FastOutSlowInEasing), label = "railPush")
     Box(Modifier.fillMaxSize()) {
       // Fond commun sous toutes les pages : quand le menu pousse la page, la bande découverte garde le même fond (plus de coupure)
-      Box(Modifier.fillMaxSize().imageBackdrop(TvoColors.Blue))
+      Box(Modifier.fillMaxSize().imageBackdrop(TvoColors.Blue, null))
       androidx.compose.runtime.CompositionLocalProvider(LocalNavHidden provides navHidden, LocalRailOpen provides railOpen) {
         // En revenant du menu (flèche droite), on retrouve l'élément où l'on était, pas le plus proche à l'écran
         Box(Modifier.fillMaxSize().padding(start = railW, top = if (immersive) 0.dp else NavBarHeight).focusRequester(contentFr)) {
