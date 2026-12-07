@@ -3824,3 +3824,18 @@ html:root body.scrolled-bg #app.is-home .header.homebar {
   border-bottom-color: transparent !important;
   box-shadow: none !important;
 }
+
+/* ===== Téléphone : en-tête des pages à titre opaque + fond plein derrière la barre du bas (rien ne défile derrière) ===== */
+@media (max-width: 1023px) {
+  html:root .header:not(.topbar):not(.homebar),
+  html:root .header:not(.topbar):not(.homebar).scrolled {
+    background: var(--bg) !important;
+    -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  }
+  html:root #app > .header:not(.topbar):not(.homebar) { border-bottom: 1px solid var(--line) !important; }
+  html::after {
+    content: ""; position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; pointer-events: none;
+    height: calc(var(--safe-bottom) + 84px);
+    background: linear-gradient(180deg, transparent 0%, var(--bg) 42%);
+  }
+}
