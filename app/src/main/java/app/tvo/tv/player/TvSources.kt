@@ -24,6 +24,6 @@ object TvSources {
 
     /** Même film / épisode avec une autre source, reprise à [at] ms. */
     fun switched(req: PlayRequest, s: StreamItem, at: Long): PlayRequest =
-        req.copy(url = s.url!!, headers = s.headers, subtitles = (s.subtitles + req.subtitles).distinctBy { it.url }.take(40),
+        req.copy(url = s.url ?: req.url, headers = s.headers, subtitles = (s.subtitles + req.subtitles).distinctBy { it.url }.take(40),
             startPosition = at, bingeGroup = s.bingeGroup, addonName = s.addonName)
 }

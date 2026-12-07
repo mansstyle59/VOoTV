@@ -3634,7 +3634,7 @@ var qrcode = function() {
     if (onTv && !sessionStorage.getItem("tvo.form")) return screenTvLogin();
     app.innerHTML = `<div class="auth auth2">${authWall()}
       <div class="auth-hero"><span class="auth-logo">${LOGO_SVG}</span>
-        <h1 class="auth-title">Tous tes films et séries,<br>au même endroit.</h1>
+        <h1 class="auth-title">Tous tes films et séries, <br>au même endroit.</h1>
         <p class="auth-tag">Films, séries et TV en direct, sur ton téléphone, ta télé et ton ordinateur.</p>
         <div class="auth-pills"><span>Reprise où tu t'es arrêté</span><span>Ma liste synchronisée</span><span>Profils famille</span></div></div>
       <div class="auth-card">

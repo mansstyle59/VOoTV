@@ -12,6 +12,11 @@ env:
   BUILD_NUMBER: ${{ github.run_number }}
   UPDATE_REPO: ${{ github.repository }}
 
+# Un seul à la fois : un nouveau push remplace ceux encore en attente (la file ne se bouche plus)
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   tv:
     name: APK Android TV
