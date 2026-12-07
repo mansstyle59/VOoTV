@@ -62,6 +62,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
@@ -531,6 +532,8 @@ fun SettingsSection(nav: Nav) {
         // Depuis le contenu, ◀ ramène toujours sur la rubrique (sans passer par Retour, qui fermait les réglages)
         LazyColumn(Modifier.weight(1f).fillMaxHeight().clip(SquircleShape(24.dp)).background(Brush.verticalGradient(listOf(Color(0xB8141418), Color(0xD1090A0D))))
             .border(1.dp, Color.White.copy(alpha = 0.10f), SquircleShape(24.dp)).padding(horizontal = 26.dp)
+            // focusRestorer : après une action (monter, actualiser, retirer), le focus reste dans le contenu au lieu de tomber sur le menu
+            .focusRestorer()
             .focusProperties { exit = { dir -> if (dir == androidx.compose.ui.focus.FocusDirection.Left) menuFr else FocusRequester.Default } },
             contentPadding = PaddingValues(top = 22.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val cur = pages.first { it.key == page }

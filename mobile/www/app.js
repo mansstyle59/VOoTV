@@ -3569,7 +3569,7 @@ var qrcode = function() {
       w.innerHTML = rows.map((l, r) => `<div class="aw-row${r % 2 ? " rev" : ""}">${l.map((p) => `<img src="https://image.tmdb.org/t/p/w185${p}" alt="" loading="lazy" decoding="async">`).join("")}</div>`).join("");
     };
     const cached = LS.get("authwall", { t: 0, p: [] });
-    draw(cached.p);
+    setTimeout(() => draw(cached.p), 0); // l'élément n'existe pas encore au moment où le HTML est construit
     if (Date.now() - cached.t > 864e5 || !cached.p.length) {
       tget("/trending/all/week").then((d) => {
         const p = (d.results || []).map((x) => x.poster_path).filter(Boolean).slice(0, 28);
@@ -4340,7 +4340,7 @@ var qrcode = function() {
     // Ordre des profils : réservé au profil principal (administrateur), uniquement sur téléphone
     const canOrder = !!(S.profile && isAdmin(S.profile));
     const draw = () => {
-      app.innerHTML = `<div class="profiles-screen">${LOGO}
+      app.innerHTML = `<div class="profiles-screen">${authWall()}${LOGO}
         <h1>${manage ? "Gérer les profils" : "Qui regarde ?"}</h1>
         <div class="profiles">
           ${S.profiles.map((p, i) => `<button class="profile" data-p="${esc(p.id)}">${avatar(p).replace(/<\/div>$/, (manage ? `<span class="edit">${ICON.edit}</span>` : "") + (p.pin && !manage ? '<span class="pbadge">🔒</span>' : "") + "</div>")}<span>${esc(p.name)}</span>

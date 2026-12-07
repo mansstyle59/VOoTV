@@ -27,6 +27,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.draw.blur
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -58,6 +60,10 @@ fun ProfilesScreen(onSelected: () -> Unit, onEdit: (String) -> Unit) {
     val profiles by store.profiles.collectAsState()
     var manage by rememberSaveable { mutableStateOf(false) }
     val first = remember { FocusRequester() }
+    // Mur d'affiches du catalogue en fond (décor seulement, non focusable)
+    val posters by produceState<List<String>>(emptyList()) {
+        value = if (app.tvo.tv.data.Tmdb.enabled) app.tvo.tv.data.Tmdb.trending("movie").mapNotNull { it.poster }.take(21) else emptyList()
+    }
 
     LaunchedEffect(profiles.isEmpty()) { if (profiles.isEmpty()) onEdit("new") }
     val ctxP = androidx.compose.ui.platform.LocalContext.current
@@ -70,6 +76,7 @@ fun ProfilesScreen(onSelected: () -> Unit, onEdit: (String) -> Unit) {
     }
 
     Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0xFF1F1F1F), TvoColors.Bg), radius = 1400f))) {
+        ProfilePosterWall(posters)
         app.tvo.tv.ui.TvoLogo(Modifier.padding(start = 48.dp, top = 32.dp).height(40.dp))
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
             Text(if (manage) "Gérer les profils" else "Qui regarde ?", fontSize = 34.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
@@ -100,6 +107,25 @@ fun ProfilesScreen(onSelected: () -> Unit, onEdit: (String) -> Unit) {
         }
     }
     LaunchedEffect(profiles.size) { delay(80); runCatching { first.requestFocus() } }
+}
+
+/** Affiches floues et assombries derrière les profils (même idée que l'écran de connexion du mobile). */
+@Composable
+private fun ProfilePosterWall(posters: List<String>) {
+    if (posters.isEmpty()) return
+    Column(Modifier.fillMaxSize().blur(10.dp), verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally) {
+        repeat(3) { r ->
+            val row = posters.drop(r * 7).ifEmpty { posters }.let { (it + it).take(12) }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                row.forEach { url ->
+                    coil.compose.AsyncImage(model = url, contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, alpha = 0.6f,
+                        modifier = Modifier.size(width = 130.dp, height = 195.dp).clip(RoundedCornerShape(12.dp)))
+                }
+            }
+        }
+    }
+    Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(TvoColors.Bg.copy(alpha = 0.55f), TvoColors.Bg.copy(alpha = 0.94f)), radius = 1100f)))
 }
 
 @Composable
