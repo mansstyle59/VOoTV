@@ -268,6 +268,8 @@ private fun SideRail(current: Section, profile: Profile?, onSelect: (Section) ->
     fun leave() { leaving = true; runCatching { contentFr?.requestFocus() } }
     // Passer sur Films, Séries, Kids, Ma liste… affiche la page directement (petit délai pour ne pas tout charger en descendant vite)
     var hover by remember { mutableStateOf<Section?>(null) }
+    // Élément du menu qui a le focus : un seul est allumé à la fois (la page courante s'éteint quand on en survole une autre)
+    var railFocus by remember { mutableStateOf<Section?>(null) }
     LaunchedEffect(hover) { val h = hover ?: return@LaunchedEffect; delay(260); if (h != current && h != Section.SEARCH && h != Section.SETTINGS) onSelect(h) }
     // Retour dans le menu ouvert : on le replie et on revient sur l'écran, là où l'on était
     BackHandler(enabled = open) { leave() }
@@ -278,6 +280,7 @@ private fun SideRail(current: Section, profile: Profile?, onSelect: (Section) ->
         Column(
             Modifier.fillMaxHeight().fillMaxWidth().padding(vertical = 26.dp)
                 .onFocusChanged { f ->
+                    if (!f.hasFocus) railFocus = null
                     if (f.hasFocus) { if (settled) railOpen.value = true; leaving = false }
                     else if (railOpen.value && !leaving) scope.launch { delay(40); runCatching { currentFr.requestFocus() } }
                     else railOpen.value = false
@@ -298,14 +301,14 @@ private fun SideRail(current: Section, profile: Profile?, onSelect: (Section) ->
                 border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(2.dp, Color.White), shape = SquircleShape(12.dp))),
             ) { Avatar(profile.name, profile.color, 44.dp, icon = profile.icon) }
             Spacer(Modifier.weight(1f))
-            items.forEach { s -> RailItem(s, s == current, open, (if (s == current) Modifier.focusRequester(currentFr) else Modifier).onFocusChanged { if (it.hasFocus) hover = s }) {
+            items.forEach { s -> RailItem(s, s == current && (railFocus == null || railFocus == s), open, (if (s == current) Modifier.focusRequester(currentFr) else Modifier).onFocusChanged { if (it.hasFocus) { hover = s; railFocus = s } }) {
                 onSelect(s); scope.launch { delay(80); leave() } } }
             Spacer(Modifier.weight(1f))
             // Mise à jour pas encore installée : toujours accessible ici, même après « Plus tard »
             app.tvo.tv.PendingUpdate.release.value?.let { r ->
                 if (r.versionCode > app.tvo.tv.BuildConfig.VERSION_CODE) RailItem(null, false, open, Modifier, label = app.tvo.tv.PendingUpdate.progress.value?.let { "Téléchargement ${(it * 100).toInt()} %" } ?: "Mise à jour", icon = Icons.Default.KeyboardArrowUp, accent = true) { app.tvo.tv.PendingUpdate.go(ctxUp) }
             }
-            if (!kidsOnly) RailItem(Section.SETTINGS, current == Section.SETTINGS, open, if (current == Section.SETTINGS) Modifier.focusRequester(currentFr) else Modifier) { onSelect(Section.SETTINGS); scope.launch { delay(80); leave() } }
+            if (!kidsOnly) RailItem(Section.SETTINGS, current == Section.SETTINGS && (railFocus == null || railFocus == Section.SETTINGS), open, (if (current == Section.SETTINGS) Modifier.focusRequester(currentFr) else Modifier).onFocusChanged { if (it.hasFocus) railFocus = Section.SETTINGS }) { onSelect(Section.SETTINGS); scope.launch { delay(80); leave() } }
         }
     }
 }
