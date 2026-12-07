@@ -10,6 +10,25 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <link rel="icon" href="icon-180.png">
   <title>TVO</title>
+  <script>
+    // TVO est réservé aux applications natives : le navigateur web est redirigé
+    // vers la page officielle de présentation et d'abonnement.
+    (function () {
+      var nativeApp = false;
+      try {
+        nativeApp = !!(
+          window.Capacitor &&
+          typeof window.Capacitor.isNativePlatform === "function" &&
+          window.Capacitor.isNativePlatform()
+        );
+      } catch (_) {
+        nativeApp = false;
+      }
+      if (!nativeApp) {
+        window.location.replace("https://mansstyle59.github.io/VOoTV/");
+      }
+    })();
+  </script>
   <link rel="stylesheet" href="app.css" id="css">
 </head>
 <body>
