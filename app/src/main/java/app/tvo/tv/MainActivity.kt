@@ -134,7 +134,7 @@ class MainActivity : ComponentActivity() {
                     ) {
                         androidx.tv.material3.Text("L'application s'est fermée toute seule", fontSize = 28.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = androidx.compose.ui.graphics.Color.White)
                         androidx.tv.material3.Text("Voici l'erreur (montre cet écran en photo) :", fontSize = 16.sp, color = androidx.compose.ui.graphics.Color(0xFF8FC2FF))
-                        androidx.tv.material3.Text(crash!!.lines().take(14).joinToString("\n"), fontSize = 12.sp, color = androidx.compose.ui.graphics.Color(0xFFFFB4B4), maxLines = 16, modifier = Modifier.weight(1f))
+                        androidx.tv.material3.Text(crashSummary(crash!!), fontSize = 12.sp, color = androidx.compose.ui.graphics.Color(0xFFFFB4B4), maxLines = 16, modifier = Modifier.weight(1f))
                         app.tvo.tv.ui.TvoButton("Continuer", { crash = null }, primary = true)
                     }
                 }
@@ -615,4 +615,12 @@ private fun SplashScreen(onDone: () -> Unit) {
             }
         }
     }
+}
+
+/** Résumé lisible d'un plantage : version, message, puis surtout les lignes de TVO (là où se trouve la cause). */
+private fun crashSummary(raw: String): String {
+    val lines = raw.lines()
+    val head = lines.take(3)
+    val mine = lines.drop(3).filter { it.contains("app.tvo") }.take(9)
+    return (listOf("TVO ${BuildConfig.VERSION_NAME}") + head + listOf("— lignes TVO —") + mine.ifEmpty { listOf("(aucune : plantage interne Compose)") }).joinToString("\n")
 }
