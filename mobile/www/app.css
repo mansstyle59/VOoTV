@@ -3854,4 +3854,7 @@ html:root body.scrolled-bg #app.is-home .header.homebar {
 html[data-mode="light"]:root .set-hero { background: radial-gradient(120% 140% at 0% 0%, rgba(var(--acc-rgb,61,124,255),.16) 0%, rgba(var(--acc-rgb,61,124,255),0) 60%), var(--surface); box-shadow: 0 10px 26px rgba(15,23,42,.10); }
 html[data-mode="light"]:root .sect-group { box-shadow: 0 8px 22px rgba(15,23,42,.08); }
 html[data-mode="light"]:root .set-acts .btn { background: rgba(15,23,42,.05); border-color: rgba(15,23,42,.10); }
-@media (max-width: 1023px) { .set-out { margin-bottom: calc(112px + env(safe-area-inset-bottom, 0px)); } }
+@media (max-width: 1023px) {
+  .set-out { margin-bottom: 8px; }
+  #app:has(.set-hero) > .legal-links { margin: 16px 0 calc(104px + env(safe-area-inset-bottom, 0px)); }
+}
