@@ -1,0 +1,101 @@
+name: Captures marketing TVO (Android TV + iPhone)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/marketing-captures.yml"
+      - ".github/scripts/tv-remote-test.sh"
+      - "app/src/main/**"
+      - "mobile/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android-tv:
+    name: Captures sur Android TV virtuel
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Compiler l'application Android TV
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+      - name: Lancer la télé virtuelle et capturer les écrans
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          MOVIE: tt0099785
+          SERIES: tt0903747
+          TMDB: ${{ secrets.TVO_TEST_TMDB }}
+        with:
+          api-level: 30
+          target: android-tv
+          arch: x86
+          profile: tv_1080p
+          disable-animations: false
+          emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: bash .github/scripts/tv-remote-test.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: captures-android-tv
+          path: shots/
+          if-no-files-found: warn
+          retention-days: 14
+
+  iphone:
+    name: Captures sur simulateur iPhone
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Installer les dépendances et synchroniser Capacitor
+        working-directory: mobile
+        run: |
+          npm ci
+          printf 'window.TVO_VERSION = { code: 1, name: "capture", repo: "%s" };\n' "${{ github.repository }}" > www/version.js
+          cp node_modules/hls.js/dist/hls.min.js www/vendor/hls.min.js
+          npx cap sync ios
+      - name: Démarrer le simulateur iPhone
+        run: |
+          DEVICE_ID="$(xcrun simctl list devices available | grep -m1 -E 'iPhone 16 Pro \(' | sed -E 's/.*\(([A-F0-9-]+)\).*/\1/')"
+          if [ -z "$DEVICE_ID" ]; then
+            DEVICE_ID="$(xcrun simctl list devices available | grep -m1 -E 'iPhone 16 \(' | sed -E 's/.*\(([A-F0-9-]+)\).*/\1/')"
+          fi
+          test -n "$DEVICE_ID"
+          echo "DEVICE_ID=$DEVICE_ID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$DEVICE_ID" || true
+          xcrun simctl bootstatus "$DEVICE_ID" -b
+          xcrun simctl status_bar "$DEVICE_ID" override --time "9:41" --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
+      - name: Compiler l'application pour le simulateur
+        working-directory: mobile/ios/App
+        run: |
+          xcodebuild -project App.xcodeproj -scheme App -configuration Debug \
+            -sdk iphonesimulator -destination "id=$DEVICE_ID" \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+      - name: Installer, lancer et capturer TVO
+        run: |
+          APP_PATH="mobile/ios/App/build/Build/Products/Debug-iphonesimulator/App.app"
+          mkdir -p marketing-captures/iphone
+          xcrun simctl install "$DEVICE_ID" "$APP_PATH"
+          xcrun simctl launch "$DEVICE_ID" app.tvo.mobile
+          sleep 35
+          xcrun simctl io "$DEVICE_ID" screenshot marketing-captures/iphone/tvo-iphone-simulator.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: captures-iphone
+          path: marketing-captures/iphone/
+          if-no-files-found: warn
+          retention-days: 14
