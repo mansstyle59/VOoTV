@@ -496,15 +496,36 @@ object PendingUpdate {
         if (r.versionCode <= BuildConfig.VERSION_CODE) return
         release.value = r
         if (fileVersion == r.versionCode || busy) return
-        toast.value = true
         busy = true; progress.value = 0f
         val app = ctx.applicationContext
         scope.launch {
             val f = runCatching { Updater.download(app, r.apkUrl) { p -> progress.value = p } }.getOrNull()
-            if (f != null) { file.value = f; fileVersion = r.versionCode }
+            if (f != null) { file.value = f; fileVersion = r.versionCode; if (wantInstall) { Updater.install(app, f)?.let { say(app, it) }; wantInstall = false } }
             progress.value = null; busy = false
         }
     }
+
+    private fun say(ctx: android.content.Context, m: String) =
+        android.os.Handler(android.os.Looper.getMainLooper()).post { android.widget.Toast.makeText(ctx.applicationContext, m, android.widget.Toast.LENGTH_LONG).show() }
+
+    /** Un seul clic sur « Mise à jour » : installe tout de suite (ou télécharge puis installe), sans fenêtre ni bannière. */
+    fun go(ctx: android.content.Context) {
+        val r = release.value ?: return
+        val f = file.value
+        if (f != null) { Updater.install(ctx, f)?.let { say(ctx, it) }; return }
+        if (busy) { say(ctx, "Téléchargement en cours, l'installation démarre ensuite."); wantInstall = true; return }
+        busy = true; wantInstall = true; progress.value = 0f
+        val app = ctx.applicationContext
+        say(app, "Téléchargement de la mise à jour…")
+        scope.launch {
+            val d = runCatching { Updater.download(app, r.apkUrl) { p -> progress.value = p } }.getOrNull()
+            progress.value = null; busy = false
+            if (d != null) { file.value = d; fileVersion = r.versionCode; if (wantInstall) Updater.install(app, d)?.let { say(app, it) } }
+            else say(app, "Échec du téléchargement, vérifie la connexion puis réessaie.")
+            wantInstall = false
+        }
+    }
+    private var wantInstall = false
 
     /** Monte d'un cran pour ouvrir la fenêtre de mise à jour (ouverture de TVO, bouton « Mise à jour » de l'accueil). */
     val reopen = androidx.compose.runtime.mutableIntStateOf(0)

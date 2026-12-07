@@ -251,6 +251,7 @@ fun HomeScreen(nav: Nav) {
 @Composable
 private fun SideRail(current: Section, profile: Profile?, onSelect: (Section) -> Unit, onProfile: () -> Unit, showLive: Boolean = true, contentFr: FocusRequester? = null,
                      railOpen: androidx.compose.runtime.MutableState<Boolean>, kidsOnly: Boolean = false) {
+    val ctxUp = androidx.compose.ui.platform.LocalContext.current
     val open = railOpen.value
     val currentFr = remember { FocusRequester() }
     val scope = rememberCoroutineScope()
@@ -301,7 +302,7 @@ private fun SideRail(current: Section, profile: Profile?, onSelect: (Section) ->
             Spacer(Modifier.weight(1f))
             // Mise à jour pas encore installée : toujours accessible ici, même après « Plus tard »
             app.tvo.tv.PendingUpdate.release.value?.let { r ->
-                if (r.versionCode > app.tvo.tv.BuildConfig.VERSION_CODE) RailItem(null, false, open, Modifier, label = "Mise à jour", icon = Icons.Default.KeyboardArrowUp, accent = true) { app.tvo.tv.PendingUpdate.reopen.intValue++ }
+                if (r.versionCode > app.tvo.tv.BuildConfig.VERSION_CODE) RailItem(null, false, open, Modifier, label = app.tvo.tv.PendingUpdate.progress.value?.let { "Téléchargement ${(it * 100).toInt()} %" } ?: "Mise à jour", icon = Icons.Default.KeyboardArrowUp, accent = true) { app.tvo.tv.PendingUpdate.go(ctxUp) }
             }
             if (!kidsOnly) RailItem(Section.SETTINGS, current == Section.SETTINGS, open, if (current == Section.SETTINGS) Modifier.focusRequester(currentFr) else Modifier) { onSelect(Section.SETTINGS); scope.launch { delay(80); leave() } }
         }
@@ -336,6 +337,7 @@ private fun RailItem(s: Section?, on: Boolean, open: Boolean, modifier: Modifier
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun TopNav(current: Section, profile: Profile?, onSelect: (Section) -> Unit, onProfile: () -> Unit, hidden: Boolean = false, showLive: Boolean = true) {
+    val ctxUp = androidx.compose.ui.platform.LocalContext.current
     val currentFr = remember { FocusRequester() }
     Row(
         Modifier.fillMaxWidth().height(NavBarHeight).alpha(if (hidden) 0f else 1f)
@@ -372,7 +374,7 @@ private fun TopNav(current: Section, profile: Profile?, onSelect: (Section) -> U
         app.tvo.tv.PendingUpdate.release.value?.let { r ->
             if (r.versionCode > app.tvo.tv.BuildConfig.VERSION_CODE) {
                 Surface(
-                    onClick = { app.tvo.tv.PendingUpdate.reopen.intValue++ },
+                    onClick = { app.tvo.tv.PendingUpdate.go(ctxUp) },
                     shape = ClickableSurfaceDefaults.shape(SquircleShape(20.dp)),
                     scale = ClickableSurfaceDefaults.scale(focusedScale = 1.08f),
                     colors = ClickableSurfaceDefaults.colors(containerColor = Color(0xFF3D7CFF), contentColor = Color.White,
