@@ -172,12 +172,25 @@ class AddonClient(private val http: OkHttpClient) {
                     }.getOrNull()
                 } ?: emptyList()
             }
-        }.awaitAll().flatten().distinctBy { it.url }.sortedBy { subRank(it.lang) }  // français d'abord, puis anglais (le lecteur n'en garde que 20)
+        }.awaitAll().let { mergeSubtitles(it) }  // sans doublons, français d'abord, puis anglais (le lecteur n'en garde que 20)
     }
 
     private fun subRank(l: String?): Int {
         val x = (l ?: "").lowercase()
         return if (Regex("^(fr|fre|fra|french|fran)").containsMatchIn(x)) 0 else if (Regex("^(en|eng|english)").containsMatchIn(x)) 1 else 2
+    }
+
+    /** Fusionne les sous-titres sans doublons : même URL retirée, et au plus [perLang] par langue. */
+    fun mergeSubtitles(lists: List<List<SubtitleItem>>, perLang: Int = 4): List<SubtitleItem> {
+        val seen = HashSet<String>()
+        val count = HashMap<String, Int>()
+        return lists.flatten().filter { s ->
+            if (!seen.add(s.url)) return@filter false
+            val key = subRank(s.lang).toString() + (s.lang ?: "und").lowercase()
+            val n = count.getOrDefault(key, 0)
+            count[key] = n + 1
+            n < perLang
+        }.sortedBy { subRank(it.lang) }
     }
 
     // ---------- parsers ----------
