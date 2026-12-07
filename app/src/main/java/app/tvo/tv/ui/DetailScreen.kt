@@ -158,6 +158,16 @@ private fun DetailContent(meta: MetaDetail, nav: Nav) {
     var tab by remember(p.id) { mutableStateOf(0) }
     val videos by produceState(emptyList<app.tvo.tv.data.Tmdb.TVideo>(), p.id) { value = if (app.tvo.tv.data.Tmdb.enabled) app.tvo.tv.data.Tmdb.videosFr(p.type, p.id) else emptyList() }
     val trailerWin = trailerMode == 2
+    // Fiche laissée tranquille 5 minutes : la bande-annonce démarre toute seule en plein écran (Retour = fermer)
+    LaunchedEffect(p.id, trailer) {
+        if (trailer == null) return@LaunchedEffect
+        val from = android.os.SystemClock.uptimeMillis()
+        while (true) {
+            delay(10_000)
+            val idle = android.os.SystemClock.uptimeMillis() - maxOf(app.tvo.tv.TvoKeys.last, from)
+            if (trailerMode == 0 && idle >= 300_000) { videoKey = null; trailerMode = 2; break }
+        }
+    }
     androidx.activity.compose.BackHandler(enabled = trailerMode != 0) { trailerMode = 0; videoKey = null }
     val similar by produceState(emptyList<MetaPreview>(), p.id) { value = if (app.tvo.tv.data.Tmdb.enabled) app.tvo.tv.data.Tmdb.similar(p.type, p.id) else emptyList() }
     val saga by produceState<Pair<app.tvo.tv.data.Tmdb.Saga, List<MetaPreview>>?>(null, p.id) {

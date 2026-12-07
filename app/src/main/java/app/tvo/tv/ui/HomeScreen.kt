@@ -198,7 +198,8 @@ fun HomeScreen(nav: Nav) {
     val act = androidx.compose.ui.platform.LocalContext.current as? android.app.Activity
     var exitAsk by remember { mutableStateOf(0L) }
     BackHandler(enabled = section == start) {
-        if (System.currentTimeMillis() - exitAsk < 3000) act?.finish() else exitAsk = System.currentTimeMillis()
+        if (System.currentTimeMillis() - exitAsk < 3000) act?.finish()
+        else { exitAsk = System.currentTimeMillis(); act?.let { android.widget.Toast.makeText(it, "Appuie encore sur Retour pour quitter TVO", android.widget.Toast.LENGTH_SHORT).show() } }
     }
     LaunchedEffect(exitAsk) { if (exitAsk > 0) { delay(3000); exitAsk = 0L } }
     val immersive = section == Section.HOME || section == Section.MOVIES || section == Section.SERIES || section == Section.KIDS || section == Section.LIVE
@@ -1125,8 +1126,11 @@ private fun Top10Row(type: String?, nav: Nav) {
     // Tant que la personne n'a touché aucune touche, on le ramène sur la 1re affiche du Top 10 dès qu'il est là.
     val topFr = remember { androidx.compose.ui.focus.FocusRequester() }
     LaunchedEffect(Unit) {
-        delay(150)
-        if (type == null && app.tvo.tv.TvoKeys.last < app.tvo.tv.TvoKeys.pageStart) runCatching { topFr.requestFocus() }
+        // Réessaie quelques secondes : tant que personne n'a touché la télécommande, le focus reste sur le Top 10 (jamais sur les catégories)
+        repeat(12) {
+            delay(250)
+            if (type == null && app.tvo.tv.TvoKeys.last < app.tvo.tv.TvoKeys.pageStart) runCatching { topFr.requestFocus() }
+        }
     }
     PanelSection("Top 10 " + when (type) { "movie" -> "films de la semaine"; "series" -> "séries de la semaine"; else -> "de la semaine" }) {
         val rf = rememberRowFocus()

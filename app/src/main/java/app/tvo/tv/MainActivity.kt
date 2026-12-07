@@ -463,7 +463,7 @@ private fun WhatsNew() {
         prefs.edit().putInt("seen_code", cur).apply()
         // Nouvelle version installée : on efface le fichier d'installation de l'ancienne mise à jour
         if (seen != cur) runCatching { java.io.File(ctx.cacheDir, "updates").deleteRecursively() }
-        if (seen in 0 until cur) { delay(3000); notes = Updater.notesSince(seen, cur) }
+        // Plus de détails des nouveautés après une mise à jour : on s'en passe
     }
     if (notes.isEmpty()) return
     // Bannière discrète, sans prendre le focus : disparaît seule après quelques secondes
