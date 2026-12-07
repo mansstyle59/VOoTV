@@ -113,19 +113,19 @@ fun ProfilesScreen(onSelected: () -> Unit, onEdit: (String) -> Unit) {
 @Composable
 private fun ProfilePosterWall(posters: List<String>) {
     if (posters.isEmpty()) return
-    Column(Modifier.fillMaxSize().blur(10.dp), verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+    Column(Modifier.fillMaxSize().blur(5.dp), verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally) {
         repeat(3) { r ->
             val row = posters.drop(r * 7).ifEmpty { posters }.let { (it + it).take(12) }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 row.forEach { url ->
-                    coil.compose.AsyncImage(model = url, contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, alpha = 0.6f,
-                        modifier = Modifier.size(width = 130.dp, height = 195.dp).clip(RoundedCornerShape(12.dp)))
+                    coil.compose.AsyncImage(model = url, contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, alpha = 0.9f,
+                        modifier = Modifier.size(width = 150.dp, height = 225.dp).clip(RoundedCornerShape(12.dp)))
                 }
             }
         }
     }
-    Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(TvoColors.Bg.copy(alpha = 0.55f), TvoColors.Bg.copy(alpha = 0.94f)), radius = 1100f)))
+    Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(TvoColors.Bg.copy(alpha = 0.30f), TvoColors.Bg.copy(alpha = 0.82f)), radius = 1300f)))
 }
 
 @Composable
