@@ -550,9 +550,9 @@ fun GlassMoreTile(width: androidx.compose.ui.unit.Dp, height: androidx.compose.u
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
         border = ClickableSurfaceDefaults.border(
             border = Border(BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)), shape = shape),
-            focusedBorder = Border(BorderStroke(1.5.dp, Color.White.copy(alpha = 0.7f)), shape = shape),
+            focusedBorder = Border(BorderStroke(3.dp, Color.White), shape = shape),
         ),
-        colors = ClickableSurfaceDefaults.colors(containerColor = Color.White.copy(alpha = 0.10f), focusedContainerColor = Color.White.copy(alpha = 0.24f)),
+        colors = ClickableSurfaceDefaults.colors(containerColor = Color.White.copy(alpha = 0.10f), focusedContainerColor = Color.White.copy(alpha = 0.32f)),
     ) {
         Box(
             Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.White.copy(alpha = 0.16f), 0.5f to Color.White.copy(alpha = 0.03f), 1f to Color.Transparent)),
