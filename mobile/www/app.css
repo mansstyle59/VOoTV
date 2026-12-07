@@ -1305,9 +1305,10 @@ body::after { content: ""; position: fixed; top: 0; left: 0; right: 0; height: v
   #app.is-home .car-bg img { opacity: .7; }
   #app.is-home .car-bg::after { background: linear-gradient(180deg, rgba(10,15,30,.25) 0%, rgba(10,15,30,.1) 30%, var(--bg) 94%); }
   /* En défilant : léger voile dégradé (pas de flou, texte toujours net) au lieu d'un bandeau opaque */
-  body.scrolled-bg #app.is-home .header.homebar { background: linear-gradient(180deg, rgba(10,15,30,.92) 0%, rgba(10,15,30,.72) 70%, rgba(10,15,30,0) 100%) !important; }
+  /* En défilant : bandeau OPAQUE (plus d'affiches visibles derrière le logo et les boutons, ni sous l'heure) */
+  body.scrolled-bg #app.is-home .header.homebar { background: var(--bg, #0a0f1e) !important; border-bottom: 1px solid var(--line, rgba(255,255,255,.08)); }
   body:has(#app.is-home)::after { background: transparent; }
-  body.scrolled-bg:has(#app.is-home)::after { background: rgba(10,15,30,.92); }
+  body.scrolled-bg:has(#app.is-home)::after { background: var(--bg, #0a0f1e); }
   #app.is-home .homebar h1 { text-shadow: 0 1px 12px rgba(0,0,0,.45); }
   #app.is-home .homebar .icon-btn { background: rgba(255,255,255,.12) !important; border: 1px solid rgba(255,255,255,.22); }
 }
