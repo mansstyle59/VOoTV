@@ -50,7 +50,10 @@ class TvoApp : Application(), ImageLoaderFactory {
         Thread.setDefaultUncaughtExceptionHandler { t, e ->
             runCatching {
                 val sw = java.io.StringWriter(); e.printStackTrace(java.io.PrintWriter(sw))
-                java.io.File(filesDir, "crash.txt").writeText("Fil : ${t.name}\n$sw".take(6000))
+                val all = sw.toString().lines()
+                // On garde le début et toutes les lignes de TVO (la pile Compose est très longue et couperait la cause)
+                val keep = all.take(40) + all.drop(40).filter { it.contains("app.tvo") || it.startsWith("Caused") }
+                java.io.File(filesDir, "crash.txt").writeText("Fil : ${t.name}\n${keep.joinToString("\n")}".take(8000))
             }
             previous?.uncaughtException(t, e)
         }
