@@ -3565,14 +3565,16 @@ var qrcode = function() {
   function authWall() {
     const draw = (posters) => {
       const w = $("#authWall"); if (!w || !posters.length) return;
-      const rows = [0, 1, 2, 3].map((r) => { const l = posters.slice(r * 7).concat(posters).slice(0, 10); return l.concat(l); });
+      // Films et séries, ordre aléatoire à chaque ouverture, chaque rangée avec d'autres affiches
+      const mix = posters.slice().sort(() => Math.random() - .5);
+      const rows = [0, 1, 2, 3].map((r) => { const l = mix.slice(r * 8).concat(mix).slice(0, 10); return l.concat(l); });
       w.innerHTML = rows.map((l, r) => `<div class="aw-row${r % 2 ? " rev" : ""}">${l.map((p) => `<img src="https://image.tmdb.org/t/p/w185${p}" alt="" loading="lazy" decoding="async">`).join("")}</div>`).join("");
     };
     const cached = LS.get("authwall", { t: 0, p: [] });
     setTimeout(() => draw(cached.p), 0); // l'élément n'existe pas encore au moment où le HTML est construit
     if (Date.now() - cached.t > 864e5 || !cached.p.length) {
-      tget("/trending/all/week").then((d) => {
-        const p = (d.results || []).map((x) => x.poster_path).filter(Boolean).slice(0, 28);
+      Promise.all([tget("/trending/movie/week"), tget("/trending/tv/week"), tget("/movie/popular"), tget("/tv/popular")].map((q) => q.catch(() => ({})))).then((ds) => {
+        const p = [...new Set(ds.flatMap((d) => (d.results || []).map((x) => x.poster_path)).filter(Boolean))].slice(0, 60);
         if (p.length) { LS.set("authwall", { t: Date.now(), p }); if (!cached.p.length) draw(p); }
       }).catch(() => {});
     }

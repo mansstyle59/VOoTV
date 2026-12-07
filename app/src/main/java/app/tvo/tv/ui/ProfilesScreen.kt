@@ -62,7 +62,10 @@ fun ProfilesScreen(onSelected: () -> Unit, onEdit: (String) -> Unit) {
     val first = remember { FocusRequester() }
     // Mur d'affiches du catalogue en fond (décor seulement, non focusable)
     val posters by produceState<List<String>>(emptyList()) {
-        value = if (app.tvo.tv.data.Tmdb.enabled) app.tvo.tv.data.Tmdb.trending("movie").mapNotNull { it.poster }.take(21) else emptyList()
+        value = if (app.tvo.tv.data.Tmdb.enabled)
+            // Films et séries mélangés, ordre différent à chaque ouverture
+            (app.tvo.tv.data.Tmdb.trending("movie") + app.tvo.tv.data.Tmdb.trending("series")).mapNotNull { it.poster }.distinct().shuffled().take(36)
+        else emptyList()
     }
 
     LaunchedEffect(profiles.isEmpty()) { if (profiles.isEmpty()) onEdit("new") }
@@ -113,10 +116,10 @@ fun ProfilesScreen(onSelected: () -> Unit, onEdit: (String) -> Unit) {
 @Composable
 private fun ProfilePosterWall(posters: List<String>) {
     if (posters.isEmpty()) return
-    Column(Modifier.fillMaxSize().blur(5.dp), verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+    Column(Modifier.fillMaxSize().blur(3.dp), verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally) {
         repeat(3) { r ->
-            val row = posters.drop(r * 7).ifEmpty { posters }.let { (it + it).take(12) }
+            val row = posters.drop(r * 12).ifEmpty { posters }.let { (it + posters).take(12) }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 row.forEach { url ->
                     coil.compose.AsyncImage(model = url, contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, alpha = 0.9f,
