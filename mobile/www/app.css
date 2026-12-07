@@ -3834,7 +3834,7 @@ html:root body.scrolled-bg #app.is-home .header.homebar {
   }
   html:root #app > .header:not(.topbar):not(.homebar) { border-bottom: 1px solid var(--line) !important; }
   html::after {
-    content: ""; position: fixed; left: 0; right: 0; bottom: 0; z-index: 25; pointer-events: none;
+    content: ""; position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; pointer-events: none;
     height: calc(var(--safe-bottom) + 84px);
     background: linear-gradient(180deg, transparent 0%, var(--bg) 42%);
   }
