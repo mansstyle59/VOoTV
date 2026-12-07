@@ -74,7 +74,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** Dernière touche de télécommande pressée (pour savoir si la personne a déjà bougé dans la page). */
-object TvoKeys { @Volatile var last = 0L; @Volatile var pageStart = 0L }
+object TvoKeys { @Volatile var last = 0L; @Volatile var pageStart = 0L; @Volatile var topClaimed = -1L }
 
 class MainActivity : ComponentActivity() {
     override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {

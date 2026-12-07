@@ -575,7 +575,8 @@ fun Immersive(hero: List<MetaPreview>, nav: Nav, key: Any?, rows: androidx.compo
         if (m != null) repeat(8) {
             if (railOpenState.value) return@LaunchedEffect
             delay(if (it == 0) 150 else 120)
-            if (inRows || heroOn) return@LaunchedEffect
+            // Le Top 10 a déjà pris la sélection à l'ouverture : on ne la lui reprend pas (sinon elle sautait sans arrêt entre les deux)
+            if (inRows || heroOn || app.tvo.tv.TvoKeys.topClaimed == app.tvo.tv.TvoKeys.pageStart) return@LaunchedEffect
             runCatching { watchFr.requestFocus() }
         }
     }
@@ -1132,7 +1133,11 @@ private fun Top10Row(type: String?, nav: Nav) {
         // Réessaie quelques secondes : tant que personne n'a touché la télécommande, le focus reste sur le Top 10 (jamais sur les catégories)
         repeat(12) {
             delay(250)
-            if (type == null && app.tvo.tv.TvoKeys.last < app.tvo.tv.TvoKeys.pageStart) runCatching { topFr.requestFocus() }
+            if (app.tvo.tv.TvoKeys.topClaimed == app.tvo.tv.TvoKeys.pageStart) return@LaunchedEffect
+            if (type == null && app.tvo.tv.TvoKeys.last < app.tvo.tv.TvoKeys.pageStart) {
+                runCatching { topFr.requestFocus() }
+                app.tvo.tv.TvoKeys.topClaimed = app.tvo.tv.TvoKeys.pageStart
+            }
         }
     }
     PanelSection("Top 10 " + when (type) { "movie" -> "films de la semaine"; "series" -> "séries de la semaine"; else -> "de la semaine" }) {
