@@ -123,7 +123,7 @@ fun StreamsScreen(type: String, metaId: String, videoId: String) {
         val detected = Tvo.store.audioHasFrench(s.url)
         val named = srcLang(s)
         // Un nom qui dit « VF », « French », « VFF »… reste en français, même si un lecteur n'a pas reconnu la piste.
-        return when { detected == true -> if (named == "VF") "VF" else "MULTI"; detected == false && named != "VOSTFR" && named != "VF" -> "VO"; else -> named }
+        return when { detected == true -> if (named == "VF" || named == "VFQ") named else "MULTI"; detected == false && named != "VOSTFR" && named != "VF" && named != "VFQ" -> "VO"; else -> named }
     }
     /** Raison du blocage (cadenas) ou null si la source est utilisable. */
     fun lockOf(s: StreamItem): String? {
@@ -147,7 +147,7 @@ fun StreamsScreen(type: String, metaId: String, videoId: String) {
     val qFallback = qprefV.v != "all" && qOk.isEmpty() && usableAll.isNotEmpty()
     val sorted = if (qFallback) usableAll else qOk
     val allLang = sorted.filter { lockOf(it) == null }
-    val all = if (showOther) allLang else allLang.filter { val l = langOf(it); l == "VF" || l == "MULTI" }
+    val all = if (showOther) allLang else allLang.filter { val l = langOf(it); l == "VF" || l == "MULTI" || l == "VFQ" }
     val hiddenLang = allLang.size - all.size
     val locked = sorted.filter { lockOf(it) != null }
     val playable = all.filter { qFilter == null || it.quality == qFilter }
@@ -212,9 +212,9 @@ fun StreamsScreen(type: String, metaId: String, videoId: String) {
                 // Meilleure source en tête, puis : Version française (VF, MULTI) › VOSTFR › Autres langues, rangées par add-on (logo + nom)
                 playable.firstOrNull()?.let { b -> item(key = "best|${b.url}") {
                     StreamRow(b, badgeOf(b), langOf(b), qFilter == null, Modifier, onLongClick = { if (b.url != null) reportFor = b }) { start(b) } } }
-                val sections = listOf(Triple("fr", "Version française", "VF et MULTI · français vérifié à la lecture"), Triple("vost", "VOSTFR", "VO sous-titrée en français"), Triple("vo", "Autres langues", "Version originale ou langue non précisée"))
+                val sections = listOf(Triple("fr", "Version française", "VF, VFQ et MULTI · français vérifié à la lecture"), Triple("vost", "VOSTFR", "VO sous-titrée en français"), Triple("vo", "Autres langues", "Version originale ou langue non précisée"))
                 sections.forEach { (key, title, sub) ->
-                    val l = playable.drop(1).filter { x -> val lg = langOf(x); when (key) { "fr" -> lg == "VF" || lg == "MULTI"; "vost" -> lg == "VOSTFR"; else -> lg.isEmpty() || lg == "VO" } }
+                    val l = playable.drop(1).filter { x -> val lg = langOf(x); when (key) { "fr" -> lg == "VF" || lg == "MULTI" || lg == "VFQ"; "vost" -> lg == "VOSTFR"; else -> lg.isEmpty() || lg == "VO" } }
                     if (l.isEmpty()) return@forEach
                     item(key = "sec|$key") {
                         Row(Modifier.padding(top = 14.dp, bottom = 2.dp), verticalAlignment = Alignment.Bottom) {
@@ -385,10 +385,11 @@ fun srcLang(s: StreamItem): String {
     val multi = Regex("\\bmulti\\b|multi-?audio|dual[ .-]?audio").containsMatchIn(t)
     // MULTI reste candidat même si l'add-on ne décrit pas ses pistes : le lecteur vérifiera le flux réel.
     if (multi || (fr && Regex("🇬🇧|🇺🇸|\\b(eng|english)\\b").containsMatchIn(t))) return "MULTI"
+    if (fr && Regex("vfq|\\bfr[-_]ca\\b|quebec|quebecois|canad").containsMatchIn(t)) return "VFQ"
     return if (fr) "VF" else ""
 }
 /** Sur la télé, le lecteur choisit seul la piste française d'un fichier MULTI : VF et MULTI se valent. */
-fun langRank(l: String): Int = when (l) { "VF", "MULTI" -> 3; "VOSTFR" -> 1; else -> 0 }
+fun langRank(l: String): Int = when (l) { "VF", "MULTI" -> 3; "VFQ" -> 2; "VOSTFR" -> 1; else -> 0 }
 
 @Composable
 private fun AddonHeader(name: String, count: Int) {
@@ -437,7 +438,7 @@ private fun StreamRow(s: StreamItem, badge: String, lang: String, best: Boolean,
                 Text(file.replace(Regex("(?<=\\w)[._](?=\\w)"), " "), fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     val chip = Color(0x22FFFFFF); val chipTx = Color(0xFFE6EEFF)
-                    if (lang.isNotEmpty()) Pill(lang, when (lang) { "VF" -> Color(0xFF2563EB); "MULTI" -> Color(0xFF7C3AED); else -> Color(0xFFB45309) }, Color.White)
+                    if (lang.isNotEmpty()) Pill(lang, when (lang) { "VF" -> Color(0xFF2563EB); "VFQ" -> Color(0xFF0891B2); "MULTI" -> Color(0xFF7C3AED); else -> Color(0xFFB45309) }, Color.White)
                     techOf(s).forEach { Pill(it, chip, chipTx) }
                     val bc = when { badge.startsWith("🔒") -> Color(0xFFF87171); badge.startsWith("⚡") -> Color(0xFF4ADE80); else -> chipTx }
                     Pill(badge, chip, bc)

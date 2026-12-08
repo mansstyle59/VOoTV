@@ -5964,12 +5964,14 @@ var qrcode = function() {
     if (/vostfr|vost-fr|sub\s?french|subfrench|\bstfr\b|french subtitles?|subtitles? in french|sous[- ]titres? francais/.test(t)) return "VOSTFR";
     const fr = /\b(vff|vfq|vfi|vf2|vf|true[ ._-]?french|french|fre|fra|francais)\b|\bfr[-_](fr|ca|be|ch)\b|🇫🇷|[\[(|]\s*fr\s*[\])|]/.test(t);
     if (/\bmulti\b|multi-?audio|dual[ .-]?audio/.test(t) || (fr && /🇬🇧|🇺🇸|\b(eng|english)\b/.test(t))) return "MULTI";
+    if (fr && /vfq|\bfr[-_]ca\b|quebec|quebecois|canad/.test(t)) return "VFQ"; // français québécois
     return fr ? "VF" : "";
   }
   /** Le lecteur du téléphone Android ne sait pas choisir la langue d'un fichier MULTI (il prend souvent l'anglais) :
    *  là, une source VF (français seul) passe avant une MULTI. Ailleurs, MULTI et VF sont équivalentes (français choisi tout seul). */
   const multiAudioOk = () => isIOS || !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform() && Capacitor.getPlatform() !== "android") || !/Android/i.test(navigator.userAgent);
-  const langRank = (l) => l === "VF" ? 3 : l === "MULTI" ? (multiAudioOk() ? 3 : 2) : l === "VOSTFR" ? 1 : 0;
+  const isFrL = (l) => l === "VF" || l === "MULTI" || l === "VFQ";
+  const langRank = (l) => l === "VF" ? 3 : l === "VFQ" ? 2 : l === "MULTI" ? (multiAudioOk() ? 3 : 2) : l === "VOSTFR" ? 1 : 0;
   const addonLogo = (name) => { const a = S.addons.find((x) => x.manifest && x.manifest.name === name); return a && a.manifest.logo ? a.manifest.logo : ""; };
   async function screenSources(type, metaId, videoId) {
     setTabs(null);
@@ -6039,7 +6041,7 @@ var qrcode = function() {
       const usable = found.filter((s) => (s.url || s.externalUrl) && !isBad(s));
       const qOk = usable.filter(qpass), qFallback = qpref() !== "all" && !qOk.length && usable.length > 0;
       const allPlay = (qFallback ? usable : qOk).sort((a, b) => score(b) - score(a));
-      const isFr = (s) => { const l = lang(s); return l === "VF" || l === "MULTI"; };
+      const isFr = (s) => { const l = lang(s); return isFrL(l); };
       const hidden = allPlay.filter((s) => !isFr(s));
       const playable = showOther ? allPlay : allPlay.filter(isFr);
       const torrents = found.length - allPlay.length;
@@ -6070,12 +6072,12 @@ var qrcode = function() {
       }
       const best = playable.find((s) => !s.url || (test.get(s.url) || {}).ok !== false) || playable[0];
       // Classement : Version française (VF + MULTI) › VOSTFR › Autres langues ; dans chaque partie, rangé par add-on (avec son logo)
-      const LSEC = [["fr", "Version française", "VF et MULTI", (l) => l === "VF" || l === "MULTI"], ["vost", "VOSTFR", "VO sous-titrée en français", (l) => l === "VOSTFR"], ["vo", "Autres langues", "Version originale ou langue non précisée", (l) => !l]];
+      const LSEC = [["fr", "Version française", "VF, VFQ et MULTI", (l) => isFrL(l)], ["vost", "VOSTFR", "VO sous-titrée en français", (l) => l === "VOSTFR"], ["vo", "Autres langues", "Version originale ou langue non précisée", (l) => !l]];
       const addonHead = (n, cnt) => { const lg = addonLogo(n); return `<div class="src-addon"><span class="sa-ic">${esc((n || "?").slice(0, 2).toUpperCase())}${lg ? `<img src="${esc(lg)}" alt="" onerror="this.remove()">` : ""}</span><b>${esc(n)}</b><small>${cnt} lien${cnt > 1 ? "s" : ""}</small></div>`; };
       $("#list").innerHTML = `<div class="best-src"><div class="src-h"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l4.5 4L12 4l4.5 7L21 7l-2 11H5L3 7zm2 13h14v2H5z"/></svg>Meilleure source<small>choisie pour lancer vite, en français</small></div>${row(best, true)}</div>` +
         LSEC.map(([key, title, sub, f]) => { const l = playable.filter((x) => f(lang(x))); if (!l.length) return "";
           const byAddon = []; l.forEach((x) => { let g = byAddon.find((y) => y[0] === x.addonName); if (!g) byAddon.push(g = [x.addonName, []]); g[1].push(x); });
-          const open = openQ.has(key) || (key === "fr" && !openQ.has("fr-closed")) || (key !== "fr" && !playable.some((x) => lang(x) === "VF" || lang(x) === "MULTI") && key === "vost");
+          const open = openQ.has(key) || (key === "fr" && !openQ.has("fr-closed")) || (key !== "fr" && !playable.some((x) => isFrL(lang(x))) && key === "vost");
           return `<details class="qgroup lgroup" data-q="${key}" ${open ? "open" : ""}><summary><b>${title}</b><span class="small muted">${l.length} lien${l.length > 1 ? "s" : ""} · ${sub}</span><i class="chev"></i></summary>
             ${byAddon.map(([n, xs]) => addonHead(n, xs.length) + `<div class="list">${xs.map(row).join("")}</div>`).join("")}</details>`; }).join("");
       if (otherBtn) { $("#list").insertAdjacentHTML("beforeend", `<div class="pad">${otherBtn}</div>`); bindOther(); }
