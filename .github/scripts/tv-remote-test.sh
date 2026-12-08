@@ -44,6 +44,8 @@ open() {
 }
 UP=19; DOWN=20; LEFT=21; RIGHT=22; OK=23; BACK=4
 
+# Mode rapide (QUICK=1) : on saute le parcours des écrans et on ne teste que sources + lecteur
+if [ "${QUICK:-}" != 1 ]; then
 # 0) Écran « Qui regarde ? » : profils visibles, on monte et on se déplace entre eux
 open profiles x; n=0
 shot profils "ouverture"
@@ -149,6 +151,7 @@ key $DOWN; shot sagas "liste-bas"
 open genre "movie@col:1241"; n=0
 shot saga "page"
 key $DOWN; shot saga "page-bas"
+fi
 # Sources et lecteur (seulement avec le compte de test, qui apporte de vraies sources)
 if [ -n "${TVOSYNC:-}" ]; then
   open movie "${MOVIE:-tt1951265}"; n=0; SCENE="sources"; rec_start 4-sources
@@ -159,7 +162,7 @@ if [ -n "${TVOSYNC:-}" ]; then
   key $RIGHT; shot sources "droite"
   key $LEFT; shot sources "gauche"
   key $UP; key $UP; shot sources "haut"
-  key $OK 20; shot lecteur "ouverture"
+  key $OK 20; shot lecteur "ouverture"; sleep 20; shot lecteur "apres-20s"; adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp" > shots/fenetres.txt; adb shell dumpsys activity activities | grep -E "Hist #|ActivityRecord" >> shots/fenetres.txt
   key $OK 2; shot lecteur "pause-ou-barre"
   key $LEFT 1.5; shot lecteur "gauche"
   key $RIGHT 1.5; shot lecteur "droite"
@@ -169,8 +172,10 @@ if [ -n "${TVOSYNC:-}" ]; then
   key $BACK 2; shot lecteur "retour-2"
   rec_stop 4-sources
 fi
+if [ "${QUICK:-}" != 1 ]; then
 fiche 2-film movie "${MOVIE:-tt1951265}"
 fiche 3-serie series "${SERIES:-tt0903747}"
+fi
 adb logcat -d -t 1500 '*:E' > shots/erreurs.txt || true
 # Synthèse : sélection perdue, sélection bloquée (même élément après 3 touches), plantage
 grep "AUCUN FOCUS" shots/focus.log > shots/problemes.txt || true

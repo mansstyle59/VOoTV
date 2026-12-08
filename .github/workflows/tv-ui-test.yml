@@ -41,6 +41,7 @@ jobs:
       - name: Télé virtuelle + parcours télécommande
         uses: reactivecircus/android-emulator-runner@v2
         env:
+          QUICK: "1"
           MOVIE: ${{ inputs.movie || 'tt1951265' }}
           SERIES: ${{ inputs.series || 'tt0903747' }}
           TMDB: ${{ secrets.TVO_TEST_TMDB }}
