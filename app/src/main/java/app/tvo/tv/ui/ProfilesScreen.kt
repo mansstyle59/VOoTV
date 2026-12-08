@@ -2,6 +2,9 @@ package app.tvo.tv.ui
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -60,6 +63,14 @@ fun ProfilesScreen(onSelected: () -> Unit, onEdit: (String) -> Unit) {
     val profiles by store.profiles.collectAsState()
     var manage by rememberSaveable { mutableStateOf(false) }
     val first = remember { FocusRequester() }
+    // Mur d'affiches du catalogue en fond (décor seulement, non focusable)
+    val posters by produceState<List<String>>(emptyList()) {
+        value = if (app.tvo.tv.data.Tmdb.enabled)
+            // Films et séries mélangés, ordre différent à chaque ouverture
+            (app.tvo.tv.data.Tmdb.trending("movie") + app.tvo.tv.data.Tmdb.trending("series")).mapNotNull { it.poster }.distinct().shuffled().take(36)
+        else emptyList()
+    }
+
     LaunchedEffect(profiles.isEmpty()) { if (profiles.isEmpty()) onEdit("new") }
     val ctxP = androidx.compose.ui.platform.LocalContext.current
     var pinFor by remember { mutableStateOf<Pair<app.tvo.tv.data.Profile, Boolean>?>(null) }
@@ -71,6 +82,7 @@ fun ProfilesScreen(onSelected: () -> Unit, onEdit: (String) -> Unit) {
     }
 
     Box(Modifier.fillMaxSize().background(Color(0xFF141414))) { // fond noir façon Netflix
+        ProfilePosterWall(posters)
         app.tvo.tv.ui.TvoLogo(Modifier.padding(start = 48.dp, top = 32.dp).height(40.dp))
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
             Text(if (manage) "Modifier les profils" else "Qui regarde ?", fontSize = 34.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
@@ -109,7 +121,28 @@ fun ProfilesScreen(onSelected: () -> Unit, onEdit: (String) -> Unit) {
     LaunchedEffect(profiles.size) { delay(80); runCatching { first.requestFocus() } }
 }
 
-/** Affiches floues et assombries derrière les profils (même idée que l'écran de connexion du mobile). */
+/** Mur d'affiches façon Netflix : affiches nettes, inclinées, assombries, bords très noirs (décor seulement, non focusable). */
+@Composable
+private fun ProfilePosterWall(posters: List<String>) {
+    if (posters.isEmpty()) return
+    Box(Modifier.fillMaxSize().clipToBounds()) {
+        Column(Modifier.fillMaxSize().graphicsLayer { rotationZ = -9f; scaleX = 1.35f; scaleY = 1.35f; alpha = 0.55f },
+            verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally) {
+            repeat(4) { r ->
+                val row = (posters.drop(r * 9) + posters).take(14)
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.wrapContentWidth(unbounded = true)) {
+                    row.forEach { url ->
+                        coil.compose.AsyncImage(model = url, contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                            modifier = Modifier.size(width = 150.dp, height = 225.dp).clip(RoundedCornerShape(6.dp)))
+                    }
+                }
+            }
+        }
+        // Voile Netflix : très noir en haut et en bas, plus clair au milieu pour laisser voir les affiches
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF141414), Color(0xCC141414), Color(0x66141414), Color(0xCC141414), Color(0xFF141414)))))
+    }
+}
+
 @Composable
 private fun ProfilePosterWall(posters: List<String>) {
     if (posters.isEmpty()) return
