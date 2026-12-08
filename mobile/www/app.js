@@ -4801,7 +4801,7 @@ var qrcode = function() {
     const m = { id, type, name, poster: wide ? null : src, background: wide ? src : null };
     const acts = [];
     if (type === "movie" || type === "series") {
-      acts.push({ label: inLib(id) ? "Retirer de la bibliothèque" : "Ajouter à la bibliothèque", icon: inLib(id) ? I_MINUS : I_PLUS, run: () => { toggleLib(m); toast(inLib(id) ? "Ajouté à ta liste ✓" : "Retiré de ta liste"); } });
+      acts.push({ label: inLib(id) ? "Retirer de la bibliothèque" : "Ajouter à la bibliothèque", icon: inLib(id) ? I_MINUS : I_PLUS, run: () => { toggleLib(m); toast(inLib(id) ? "Ajouté à ta liste ✓" : "Retiré de ta liste"); if (curHash() === "#/list" || curHash() === "#/" || curHash() === "") route(); } });
       if (type === "movie") {
         const seen = seenMovie(id);
         acts.push({ label: seen ? "Marquer comme non vu" : "Marquer comme vu", icon: I_CHECKC, run: () => {
