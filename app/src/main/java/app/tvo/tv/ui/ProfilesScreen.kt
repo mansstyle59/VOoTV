@@ -60,14 +60,6 @@ fun ProfilesScreen(onSelected: () -> Unit, onEdit: (String) -> Unit) {
     val profiles by store.profiles.collectAsState()
     var manage by rememberSaveable { mutableStateOf(false) }
     val first = remember { FocusRequester() }
-    // Mur d'affiches du catalogue en fond (décor seulement, non focusable)
-    val posters by produceState<List<String>>(emptyList()) {
-        value = if (app.tvo.tv.data.Tmdb.enabled)
-            // Films et séries mélangés, ordre différent à chaque ouverture
-            (app.tvo.tv.data.Tmdb.trending("movie") + app.tvo.tv.data.Tmdb.trending("series")).mapNotNull { it.poster }.distinct().shuffled().take(36)
-        else emptyList()
-    }
-
     LaunchedEffect(profiles.isEmpty()) { if (profiles.isEmpty()) onEdit("new") }
     val ctxP = androidx.compose.ui.platform.LocalContext.current
     var pinFor by remember { mutableStateOf<Pair<app.tvo.tv.data.Profile, Boolean>?>(null) }
@@ -78,8 +70,7 @@ fun ProfilesScreen(onSelected: () -> Unit, onEdit: (String) -> Unit) {
         return
     }
 
-    Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0xFF1F1F1F), TvoColors.Bg), radius = 1400f))) {
-        ProfilePosterWall(posters)
+    Box(Modifier.fillMaxSize().background(Color(0xFF141414))) { // fond noir façon Netflix
         app.tvo.tv.ui.TvoLogo(Modifier.padding(start = 48.dp, top = 32.dp).height(40.dp))
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
             Text(if (manage) "Modifier les profils" else "Qui regarde ?", fontSize = 34.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)

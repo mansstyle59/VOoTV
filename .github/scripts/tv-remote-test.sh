@@ -45,6 +45,7 @@ open() {
 UP=19; DOWN=20; LEFT=21; RIGHT=22; OK=23; BACK=4
 
 # Mode rapide (QUICK=1) : on saute le parcours des écrans et on ne teste que sources + lecteur
+open profiles x; n=0; shot profils-rapide "ouverture"
 if [ "${QUICK:-}" != 1 ]; then
 # 0) Écran « Qui regarde ? » : profils visibles, on monte et on se déplace entre eux
 open profiles x; n=0

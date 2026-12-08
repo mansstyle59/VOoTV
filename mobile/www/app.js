@@ -4417,7 +4417,7 @@ var qrcode = function() {
     // Ordre des profils : réservé au profil principal (administrateur), uniquement sur téléphone
     const canOrder = !!(S.profile && isAdmin(S.profile));
     const draw = () => {
-      app.innerHTML = `<div class="profiles-screen">${authWall()}${LOGO}
+      app.innerHTML = `<div class="profiles-screen">${LOGO}
         <h1>${manage ? "Modifier les profils" : "Qui regarde ?"}</h1>
         <div class="profiles">
           ${S.profiles.map((p, i) => `<button class="profile" data-p="${esc(p.id)}">${avatar(p).replace(/<\/div>$/, (manage ? `<span class="edit">${ICON.edit}</span>` : "") + (p.pin && !manage ? '<span class="pbadge">🔒</span>' : "") + "</div>")}<span>${esc(p.name)}</span>

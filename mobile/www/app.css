@@ -223,7 +223,7 @@ body.no-tabs #app { padding-bottom: calc(var(--safe-bottom) + 24px); }
   min-height: 100vh; min-height: 100dvh;
   padding: calc(var(--safe-top) + 24px) var(--pad) calc(var(--safe-bottom) + 24px);
   display: flex; flex-direction: column; align-items: center;
-  background: radial-gradient(120% 70% at 50% 0%, #1d1636 0%, var(--bg) 60%);
+  background: #141414; /* fond noir façon Netflix */
 }
 .profiles-screen .logo { height: 30px; margin-bottom: 5vh; }
 .profiles-screen { position: relative; isolation: isolate; }
