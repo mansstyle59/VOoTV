@@ -92,8 +92,8 @@ fun ProfilesScreen(onSelected: () -> Unit, onEdit: (String) -> Unit) {
             val perRow = if (slots.size <= 5) slots.size else (slots.size + 1) / 2
             val rows = slots.chunked(perRow)
             androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 56.dp), contentAlignment = Alignment.Center) {
-                val gap = 28.dp
-                val tile = ((maxWidth - gap * (perRow - 1)) / perRow).coerceIn(96.dp, TILE)
+                val gap = 24.dp
+                val tile = ((maxWidth - gap * (perRow - 1)) / perRow).coerceIn(80.dp, TILE)
                 Column(verticalArrangement = Arrangement.spacedBy(26.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                   rows.forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
@@ -292,7 +292,7 @@ private fun PinDialog(title: String, onCancel: () -> Unit, onSubmit: (String) ->
 
 /** Nombre maximum de profils par compte (téléphone et télé). */
 const val MAX_PROFILES = 10
-private val TILE = 150.dp
+private val TILE = 100.dp
 
 /** Icônes de profil, identiques au téléphone ("" = initiale du prénom). */
 val PROFILE_ICONS = listOf("", "🦊", "🐼", "🐯", "🦁", "🐸", "🐙", "🦄", "🐶", "🐱", "🚀", "⭐", "🎮", "⚽", "🎧", "🍿")
