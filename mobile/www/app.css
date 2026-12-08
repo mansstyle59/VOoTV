@@ -3974,3 +3974,7 @@ html[data-mode="light"]:root .set-acts .btn { background: rgba(15,23,42,.05); bo
 .nv-rb, .nv-tb { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .nv-tb:active { transform: scale(.94); }
 .nv-rb.in-list, .nv-tb.in-list { background: var(--acc, #2f5bff) !important; color: #fff !important; }
+
+/* Page saga : vrai espace entre les boutons de tri et la grille d'affiches */
+.chips.coll-sort { margin: 14px 0 18px; padding-bottom: 2px; flex-wrap: wrap; }
+.chips.coll-sort + .grid { margin-top: 0; padding-top: 0; }

@@ -4951,7 +4951,7 @@ var qrcode = function() {
         <div class="pv-brand"><h1>${esc(d.name.replace(/\s*[-–]\s*(Saga|Collection)$/i, ""))}</h1></div></div>
       <div class="pad small" style="color:var(--cyan);margin-top:10px">${list.length} film${list.length > 1 ? "s" : ""}${years.length ? ` · ${years[0]} – ${years[years.length - 1]}` : ""}</div>
       ${d.overview ? `<p class="pad desc" style="margin-top:6px">${esc(d.overview)}</p>` : ""}
-      <div class="chips pad" id="cs" style="margin-top:6px"><button class="chip on" data-s="asc">Ordre de sortie</button><button class="chip" data-s="desc">Plus récents</button></div>
+      <div class="chips pad coll-sort" id="cs"><button class="chip on" data-s="asc">Ordre de sortie</button><button class="chip" data-s="desc">Plus récents</button></div>
       <div class="grid" id="cgr"></div>`;
     { const h = $(".header"); if (h) app.style.setProperty("--hh", h.offsetHeight + "px"); }
     const drawC = (o) => { $("#cgr").innerHTML = (o === "desc" ? [...list].reverse() : list).map(portraitHTML).join(""); };
