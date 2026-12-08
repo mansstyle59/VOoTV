@@ -885,6 +885,8 @@ private val KIDS_TILES = listOf(
 /** Tuiles thématiques de la page Kids : grosses bulles colorées, un appui filtre les rangées par thème. */
 @Composable
 private fun KidsTiles(selected: String, onPick: (String) -> Unit) {
+    androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(app.tvo.tv.R.drawable.logo_kids), contentDescription = "Kids",
+        modifier = Modifier.padding(start = 48.dp, top = 12.dp, bottom = 4.dp).height(64.dp))
     PanelSection("Que veux-tu regarder ?") {
         val rf = rememberRowFocus()
         LazyRow(Modifier.rowEnter(rf), contentPadding = PaddingValues(horizontal = 48.dp, vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
