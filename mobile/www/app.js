@@ -5879,9 +5879,14 @@ var qrcode = function() {
       if (!st.total) return;
       st.done.then((list) => { if (!list.length) markSoon(m.type === "movie" ? "Pas encore disponible dans tes sources. Reviens bientôt !" : "Cet épisode n'a pas encore de source. Reviens bientôt, ou choisis-en un autre dans la liste."); }).catch(() => {});
     })();
-    const toggleL = () => { toggleLib(m); const ic = inLib(m.id) ? ICON.check : I_PLUS; $("#libTop").innerHTML = ic; $("#lib").innerHTML = ic; toast(inLib(m.id) ? "Ajouté à ta liste" : "Retiré de ta liste"); };
-    $("#libTop").addEventListener("click", toggleL);
-    $("#lib").addEventListener("click", toggleL);
+    // Ma liste : réagit dès que le doigt touche le bouton (pas d'attente du « click »), et ignore un 2e appui trop rapproché
+    // (sinon un double appui retire puis remet aussitôt le titre).
+    let libT = 0;
+    const paintL = () => { const on = inLib(m.id); ["#libTop", "#lib"].forEach((q) => { const b = $(q); if (!b) return; b.innerHTML = on ? ICON.check : I_PLUS; b.classList.toggle("in-list", on); b.setAttribute("aria-pressed", on); }); };
+    const toggleL = (e) => { if (e) e.preventDefault(); const now = Date.now(); if (now - libT < 700) return; libT = now;
+      toggleLib(m); paintL(); toast(inLib(m.id) ? "Ajouté à ta liste ✓" : "Retiré de ta liste"); if (navigator.vibrate) navigator.vibrate(10); };
+    paintL();
+    ["#libTop", "#lib"].forEach((q) => { const b = $(q); if (!b) return; b.addEventListener("pointerup", toggleL); b.addEventListener("click", (e) => e.preventDefault()); });
     $("#seen").addEventListener("click", () => {
       const was = !!(prog && finished(prog));
       saveProgress({ videoId: vid, metaId: m.id, type: m.type, name: m.name, poster: m.poster, background: m.background,

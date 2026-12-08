@@ -3969,3 +3969,8 @@ html[data-mode="light"]:root .set-acts .btn { background: rgba(15,23,42,.05); bo
 .page-title.kids-title img { height: 24px; width: auto; display: block; filter: drop-shadow(0 2px 8px rgba(0,0,0,.55)); }
 .header.topbar .logo.kids-logo { display: inline-flex !important; align-items: center; height: 38px; }
 .header.topbar .logo.kids-logo img { height: 100%; width: auto; display: block; }
+
+/* Fiche : bouton Ma liste — réponse immédiate au toucher et état « dans ma liste » bien visible */
+.nv-rb, .nv-tb { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.nv-tb:active { transform: scale(.94); }
+.nv-rb.in-list, .nv-tb.in-list { background: var(--acc, #2f5bff) !important; color: #fff !important; }
