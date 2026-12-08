@@ -7207,7 +7207,7 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
     video.addEventListener("timeupdate", () => {
       if (dragging) return;
       if (isFinite(video.duration) && video.duration > 0) { seekEl.disabled = false; seekEl.value = String(Math.round(video.currentTime / video.duration * 1000)); timeEl.textContent = fmt(video.currentTime) + " / " + fmt(video.duration); seekEl.style.setProperty("--p", (video.currentTime / video.duration * 100) + "%"); }
-      else { timeEl.textContent = "● En direct"; seekEl.disabled = true; }
+      else { timeEl.textContent = m.type === "tv" ? "● En direct" : "Chargement…"; seekEl.disabled = true; }
     });
     // Heure actuelle et heure de fin (tient compte de la vitesse), en haut à droite, à la seconde près
     const hm = (d) => d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
