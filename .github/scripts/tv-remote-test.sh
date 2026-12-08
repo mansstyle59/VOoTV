@@ -5,10 +5,37 @@ mkdir -p shots
 adb install -r -g app/build/outputs/apk/debug/app-debug.apk
 n=0
 shot() { n=$((n+1)); f=$(printf "shots/%s-%02d-%s.png" "$1" "$n" "$2"); adb exec-out screencap -p > "$f"; echo "capture $f"; }
-key() { adb shell input keyevent "$1"; sleep "${2:-1.6}"; }
+SCENE="début"; NAMES=(); NAMES[19]=HAUT; NAMES[20]=BAS; NAMES[21]=GAUCHE; NAMES[22]=DROITE; NAMES[23]=OK; NAMES[4]=RETOUR
+mkdir -p shots; : > shots/focus.log; : > shots/problemes.txt
+# Relève l'élément qui a la sélection (uiautomator) : un seul attendu après chaque touche
+focus() {
+  for t in 1 2 3; do
+    adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1 && adb pull /sdcard/u.xml /tmp/u.xml >/dev/null 2>&1 && break
+    sleep 0.7
+  done
+  python3 - "$SCENE" "$1" <<'PY'
+import sys, re, xml.etree.ElementTree as ET
+scene, k = sys.argv[1], sys.argv[2]
+try: root = ET.parse('/tmp/u.xml').getroot()
+except Exception: print(f"{scene} | {k} | (relevé impossible)"); sys.exit(0)
+f = [n for n in root.iter('node') if n.get('focused') == 'true']
+def label(n):
+    t = (n.get('text') or n.get('content-desc') or '').strip()
+    if not t:
+        t = ' / '.join(x for x in ((c.get('text') or c.get('content-desc') or '').strip() for c in n.iter('node')) if x)[:40]
+    return f"{n.get('class','').split('.')[-1]}[{t}]{n.get('bounds')}"
+if f: print(f"{scene} | {k} | " + " ; ".join(label(n) for n in f[:2]))
+else: print(f"{scene} | {k} | AUCUN FOCUS")
+PY
+}
+key() {
+  adb shell input keyevent "$1"; sleep "${2:-1.6}"
+  focus "${NAMES[$1]:-$1}" | tee -a shots/focus.log
+}
 rec_start() { adb shell "screenrecord --bit-rate 6000000 --time-limit 175 /sdcard/$1.mp4" & REC=$!; sleep 1; }
 rec_stop() { adb shell pkill -INT screenrecord || true; wait $REC 2>/dev/null || true; sleep 2; adb pull "/sdcard/$1.mp4" "shots/$1.mp4" || true; }
 open() {
+  SCENE="$1 $2"
   adb shell am force-stop app.tvo.tv
   # la clé TMDB n'est passée que si elle existe (un paramètre vide fait échouer le lancement)
   if [ -n "${TMDB:-}" ]; then adb shell am start -n app.tvo.tv/.MainActivity --es tvo_test_type "$1" --es tvo_test_id "$2" --es tvo_test_tmdb "$TMDB"
@@ -43,6 +70,18 @@ key $DOWN; shot accueil "fiche-bas"
 key $BACK 3; shot accueil "retour"
 key $BACK 1; shot accueil "quitter-message"
 rec_stop 1-accueil
+
+# 1a) Menu de gauche : chaque rubrique est ouverte, on passe au contenu (droite) puis on revient (gauche) et on referme (retour)
+for i in 1 2 3 4 5 6; do
+  open home x; n=0; SCENE="menu rubrique-$i"
+  key $LEFT 1.2
+  for j in $(seq 1 $i); do key $DOWN 1.2; done
+  sleep 1.2; shot menu "rubrique-$i"
+  key $RIGHT 1.5; shot menu "contenu-$i"
+  key $DOWN 1.2; key $UP 1.2
+  key $LEFT 1.2; shot menu "retour-menu-$i"
+  key $BACK 1.2
+done
 
 # 1b) Descente puis remontée rangée par rangée (aucune rangée ne doit être sautée)
 open home x; n=0; rec_start 1b-rangees
@@ -82,6 +121,15 @@ key $RIGHT; shot reglages "lecture-ligne"
 key $OK; shot reglages "lecture-change"
 key $LEFT; key $DOWN; shot reglages "apparence"
 key $DOWN; key $DOWN; key $DOWN; shot reglages "application"
+# Réglages > Modules complémentaires : descendre jusqu'aux modules, parcourir les boutons de chaque ligne, puis sortir par la gauche
+open home x; n=0; SCENE="reglages addons"
+key $LEFT; for i in 1 2 3 4 5 6; do key $DOWN 1.0; done; key $OK 3
+for i in $(seq 1 12); do key $DOWN 0.9; done; shot addons "bas"
+key $RIGHT 0.9; key $RIGHT 0.9; shot addons "droite"
+key $LEFT 0.9; key $LEFT 0.9; key $LEFT 1.2; shot addons "sortie-gauche"
+for i in $(seq 1 12); do key $UP 0.7; done; shot addons "haut"
+key $BACK 1.5; shot addons "retour"
+
 # Page acteur fictive (sans clé TMDB) : ouverture, déplacement dans « Connu pour », descente vers les filtres puis la filmographie
 open person demo; n=0
 shot acteur "ouverture"
@@ -103,5 +151,22 @@ shot saga "page"
 key $DOWN; shot saga "page-bas"
 fiche 2-film movie "${MOVIE:-tt0099785}"
 fiche 3-serie series "${SERIES:-tt0903747}"
-adb logcat -d -t 400 '*:E' > shots/erreurs.txt || true
+adb logcat -d -t 1500 '*:E' > shots/erreurs.txt || true
+# Synthèse : sélection perdue, sélection bloquée (même élément après 3 touches), plantage
+grep "AUCUN FOCUS" shots/focus.log > shots/problemes.txt || true
+python3 - <<'PY' >> shots/problemes.txt
+import re
+prev=None; same=0
+for l in open('shots/focus.log'):
+    p=l.rstrip('\n').split(' | ')
+    if len(p)<3 or p[1] not in ('HAUT','BAS','GAUCHE','DROITE'): prev=None; same=0; continue
+    key=(p[0],p[2])
+    same = same+1 if prev==key else 0
+    prev=key
+    if same==3: print(f"BLOQUÉ ({p[0]}) : 4 touches de suite sur {p[2]}")
+PY
+grep -E "FATAL EXCEPTION|ANR in app.tvo" shots/erreurs.txt >> shots/problemes.txt || true
+echo "=== PROBLÈMES DE NAVIGATION ==="; cat shots/problemes.txt
+{ echo "### Navigation télécommande"; echo "Relevés : $(wc -l < shots/focus.log) touches. Problèmes : $(wc -l < shots/problemes.txt)"; echo '```'; head -40 shots/problemes.txt; echo '```'; } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
+if grep -qE "FATAL EXCEPTION|ANR in app.tvo" shots/problemes.txt; then echo "PLANTAGE détecté"; exit 1; fi
 ls -la shots
