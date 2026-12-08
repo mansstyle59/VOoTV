@@ -4357,7 +4357,7 @@ var qrcode = function() {
     const p = S.profile;
     // Même en-tête que l'accueil : profil à gauche, recherche et réglages ronds à droite
     return `<header class="header topbar hb-like">
-      <button class="hb-av" data-go="#/profiles" aria-label="Changer de profil">${avatar(p, "sm")}</button><span class="hb-hi mob-only"><small>Bonjour</small><b>${esc(p.name || "")}</b></span>${title === "Kids" ? `<span class="logo kids-logo"><img src="logo-kids.png" alt="Kids"></span>` : LOGO}<span class="spacer"></span>
+      <button class="hb-av" data-go="#/profiles" aria-label="Changer de profil">${avatar(p, "sm")}</button><span class="hb-hi mob-only"><small>Bonjour</small><b>${esc(p.name || "")}</b></span>${title === "Kids" ? `<span class="logo kids-logo">${BIMG("logo-kids.png", "", "Kids")}</span>` : LOGO}<span class="spacer"></span>
       <button class="icon-btn round mob-only" data-go="#/list" aria-label="Ma liste">${ICON.heart}</button>
       <button class="icon-btn round dsk-only" data-go="#/search" aria-label="Rechercher">${ICON.search}</button>
       <button class="icon-btn round" data-go="#/settings" aria-label="Réglages">${ICON.settings}</button></header>
