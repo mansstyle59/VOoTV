@@ -15,7 +15,7 @@ on:
       - "app/src/main/AndroidManifest.xml"
   workflow_dispatch:
     inputs:
-      movie: { description: "Film (id IMDb)", default: "tt0099785" }
+      movie: { description: "Film (id IMDb)", default: "tt1951265" }
       series: { description: "Série (id IMDb)", default: "tt0903747" }
 
 # Un seul à la fois : un nouveau push remplace ceux encore en attente (la file ne se bouche plus)
@@ -41,7 +41,7 @@ jobs:
       - name: Télé virtuelle + parcours télécommande
         uses: reactivecircus/android-emulator-runner@v2
         env:
-          MOVIE: ${{ inputs.movie || 'tt0099785' }}
+          MOVIE: ${{ inputs.movie || 'tt1951265' }}
           SERIES: ${{ inputs.series || 'tt0903747' }}
           TMDB: ${{ secrets.TVO_TEST_TMDB }}
           TVOSYNC: ${{ secrets.TVO_TEST_SYNC }}

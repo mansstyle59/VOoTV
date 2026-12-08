@@ -151,7 +151,7 @@ shot saga "page"
 key $DOWN; shot saga "page-bas"
 # Sources et lecteur (seulement avec le compte de test, qui apporte de vraies sources)
 if [ -n "${TVOSYNC:-}" ]; then
-  open movie "${MOVIE:-tt0099785}"; n=0; SCENE="sources"; rec_start 4-sources
+  open movie "${MOVIE:-tt1951265}"; n=0; SCENE="sources"; rec_start 4-sources
   sleep 8; shot sources "fiche"
   key $OK 14; shot sources "liste-sources"
   key $DOWN; shot sources "bas-1"
@@ -169,7 +169,7 @@ if [ -n "${TVOSYNC:-}" ]; then
   key $BACK 2; shot lecteur "retour-2"
   rec_stop 4-sources
 fi
-fiche 2-film movie "${MOVIE:-tt0099785}"
+fiche 2-film movie "${MOVIE:-tt1951265}"
 fiche 3-serie series "${SERIES:-tt0903747}"
 adb logcat -d -t 1500 '*:E' > shots/erreurs.txt || true
 # Synthèse : sélection perdue, sélection bloquée (même élément après 3 touches), plantage
