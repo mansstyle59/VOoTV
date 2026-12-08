@@ -4361,7 +4361,7 @@ var qrcode = function() {
       <button class="icon-btn round mob-only" data-go="#/list" aria-label="Ma liste">${ICON.heart}</button>
       <button class="icon-btn round dsk-only" data-go="#/search" aria-label="Rechercher">${ICON.search}</button>
       <button class="icon-btn round" data-go="#/settings" aria-label="Réglages">${ICON.settings}</button></header>
-      ${title ? `<h1 class="page-title">${esc(title)}</h1>` : ""}`;
+      ${title ? `<h1 class="page-title${title === "Kids" ? " kids-title" : ""}">${title === "Kids" ? `<img src="logo-kids.png" alt="Kids">` : esc(title)}</h1>` : ""}`;
   }
   document.addEventListener("click", (e) => { const g = e.target.closest("[data-go]"); if (g) go(g.dataset.go); });
   function navChips(active) {

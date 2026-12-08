@@ -3963,3 +3963,7 @@ html[data-mode="light"]:root .set-acts .btn { background: rgba(15,23,42,.05); bo
   }
   html:root #app:has(.car-wrap) > .page-title { position: fixed !important; z-index: 41; pointer-events: none; }
 }
+
+/* Logo « KIDS » (image à fond transparent) à la place du mot Kids dans le titre de la page */
+.page-title.kids-title { display: flex; align-items: center; }
+.page-title.kids-title img { height: 24px; width: auto; display: block; filter: drop-shadow(0 2px 8px rgba(0,0,0,.55)); }
