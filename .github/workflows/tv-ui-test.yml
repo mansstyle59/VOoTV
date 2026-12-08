@@ -44,6 +44,7 @@ jobs:
           MOVIE: ${{ inputs.movie || 'tt0099785' }}
           SERIES: ${{ inputs.series || 'tt0903747' }}
           TMDB: ${{ secrets.TVO_TEST_TMDB }}
+          TVOSYNC: ${{ secrets.TVO_TEST_SYNC }}
         with:
           api-level: 30
           target: android-tv

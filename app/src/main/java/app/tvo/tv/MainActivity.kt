@@ -120,6 +120,8 @@ class MainActivity : ComponentActivity() {
         val testTarget = if (BuildConfig.DEBUG) intent?.let { i ->
             val t = i.getStringExtra("tvo_test_type"); val id = i.getStringExtra("tvo_test_id")
             i.getStringExtra("tvo_test_tmdb")?.takeIf { it.isNotBlank() }?.let { k -> Tvo.store.tmdbKey.value = k }
+            // Test seulement : rejoint le compte de test (add-ons partagés) sans rien écrire dans le dépôt
+            i.getStringExtra("tvo_test_sync")?.takeIf { it.length > 20 }?.let { id -> Tvo.store.setSyncId(id); app.tvo.tv.data.Sync.syncInBackground() }
             if (t != null && id != null) t to id else null
         } else null
         TvoColors.amb = getSharedPreferences("tvo_ui", MODE_PRIVATE).getString("amb", "oled") ?: "oled"

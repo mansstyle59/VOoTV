@@ -38,8 +38,8 @@ open() {
   SCENE="$1 $2"
   adb shell am force-stop app.tvo.tv
   # la clé TMDB n'est passée que si elle existe (un paramètre vide fait échouer le lancement)
-  if [ -n "${TMDB:-}" ]; then adb shell am start -n app.tvo.tv/.MainActivity --es tvo_test_type "$1" --es tvo_test_id "$2" --es tvo_test_tmdb "$TMDB"
-  else adb shell am start -n app.tvo.tv/.MainActivity --es tvo_test_type "$1" --es tvo_test_id "$2"; fi
+  # compte de test (add-ons partagés) : identifiant fourni par un secret, jamais écrit dans le dépôt
+  adb shell am start -n app.tvo.tv/.MainActivity --es tvo_test_type "$1" --es tvo_test_id "$2" --es tvo_test_tmdb "${TMDB:-}" --es tvo_test_sync "${TVOSYNC:-}"
   sleep 18
 }
 UP=19; DOWN=20; LEFT=21; RIGHT=22; OK=23; BACK=4
@@ -149,6 +149,26 @@ key $DOWN; shot sagas "liste-bas"
 open genre "movie@col:1241"; n=0
 shot saga "page"
 key $DOWN; shot saga "page-bas"
+# Sources et lecteur (seulement avec le compte de test, qui apporte de vraies sources)
+if [ -n "${TVOSYNC:-}" ]; then
+  open movie "${MOVIE:-tt0099785}"; n=0; SCENE="sources"; rec_start 4-sources
+  sleep 8; shot sources "fiche"
+  key $OK 14; shot sources "liste-sources"
+  key $DOWN; shot sources "bas-1"
+  key $DOWN; shot sources "bas-2"
+  key $RIGHT; shot sources "droite"
+  key $LEFT; shot sources "gauche"
+  key $UP; key $UP; shot sources "haut"
+  key $OK 20; shot lecteur "ouverture"
+  key $OK 2; shot lecteur "pause-ou-barre"
+  key $LEFT 1.5; shot lecteur "gauche"
+  key $RIGHT 1.5; shot lecteur "droite"
+  key $DOWN 1.5; shot lecteur "bas"
+  key $UP 1.5; shot lecteur "haut"
+  key $BACK 2; shot lecteur "retour-1"
+  key $BACK 2; shot lecteur "retour-2"
+  rec_stop 4-sources
+fi
 fiche 2-film movie "${MOVIE:-tt0099785}"
 fiche 3-serie series "${SERIES:-tt0903747}"
 adb logcat -d -t 1500 '*:E' > shots/erreurs.txt || true
