@@ -114,7 +114,7 @@ fun ProfilesScreen(onSelected: () -> Unit, onEdit: (String) -> Unit) {
                 }
             }
             Spacer(Modifier.height(36.dp))
-            TvoButton(if (manage) "Terminé" else "Modifier les profils", { manage = !manage }, Modifier.height(60.dp).widthIn(min = 260.dp),
+            TvoButton(if (manage) "Terminé" else "Modifier les profils", { manage = !manage }, Modifier.widthIn(min = 260.dp),
                 icon = if (manage) Icons.Default.Check else Icons.Default.Edit)
         }
     }
