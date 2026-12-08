@@ -49,6 +49,8 @@ footer{padding:24px 0 calc(24px + env(safe-area-inset-bottom));border-top:1px so
 .mk-labels{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 14px;margin-top:14px;font-size:11px;font-weight:700;color:#b6c8ed}
 .mk-tag{margin:10px auto 0;width:max-content;max-width:100%;padding:8px 14px;border:1px solid #78a5ff55;border-radius:99px;background:#0d1830;color:#dce8ff;font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;text-align:center}
 @media(max-width:520px){.mk{aspect-ratio:1/0.8}.mk-ph{border-radius:14px}.mk-ph-screen{border-radius:11px}.mk-labels{font-size:9.5px}.mk-tag{font-size:8.5px}}
+.plan-cta { margin-top: 18px; font: inherit; border: 0; cursor: pointer; }
+.plan-msg { margin: 18px 0 0; min-height: 1.4em; color: var(--muted); text-align: center; }
 </style>
 <link rel="stylesheet" href="mobile-layout-fix.css">
 </head>
@@ -62,7 +64,7 @@ footer{padding:24px 0 calc(24px + env(safe-area-inset-bottom));border-top:1px so
 <section class="hero"><div class="wrap hero-grid">
 <div><span class="eyebrow">Une expérience. Tous tes écrans.</span><h1>Le meilleur de TVO.<br><span class="gradient">Partout avec toi.</span></h1>
 <p class="hero-copy">Films, séries et télévision en direct dans une interface pensée pour le grand écran comme pour le mobile. Retrouve tes profils, ta liste et ta progression avec un seul compte.</p>
-<div class="actions"><a class="button" href="#installer">Installer TVO <span>→</span></a><a class="button secondary" href="#apercu">Voir l'aperçu</a></div>
+<div class="actions"><a class="button" href="#tarifs">Voir les abonnements <span>→</span></a><a class="button secondary" href="#apercu">Voir l'aperçu</a></div>
 <div class="platforms"><span>iPhone & iPad</span><span>Android</span><span>Android TV</span><span>Box & Fire TV</span><span>Mac</span></div></div>
 <div class="mk-wrap"><div class="mk" role="img" aria-label="Aperçu de TVO sur télévision, ordinateur et smartphone">
 <div class="mk-tv"><div class="mk-tv-body"><div class="mk-tv-screen"><img src="img/d-accueil.webp" alt=""></div></div><i class="mk-tv-neck"></i><i class="mk-tv-foot"></i></div>
@@ -93,16 +95,9 @@ footer{padding:24px 0 calc(24px + env(safe-area-inset-bottom));border-top:1px so
 <div class="feature"><span class="feature-icon">⚡</span><b>Lecture intelligente</b><p>Sources testées et classées par langue, qualité et vitesse.</p></div>
 <div class="feature"><span class="feature-icon">🔒</span><b>Protection & confidentialité</b><p>Échanges HTTPS, mot de passe chiffré, aucune publicité. Suppression du compte depuis l'appli.</p></div>
 </div></div></section>
-<section id="installer"><div class="wrap"><div class="section-head"><div><span class="eyebrow">Prêt à commencer ?</span><h2>Installe TVO sur ton appareil.</h2><p class="sub">Connecte-toi avec ton compte. Les nouveaux comptes sont activés par l'administrateur ; tu reçois un e-mail dès que c'est fait.</p></div></div>
-<div class="install-grid">
-<div class="install-card"><h3>📺 Télé Android, box & Fire TV</h3><p class="hint">Installation avec Downloader</p><ol><li>Installe Downloader depuis le store de ta télé.</li><li>Autorise l'installation depuis cette source si demandé.</li><li>Entre le code <span class="code">7971420</span> ou télécharge l'APK ci-dessous.</li><li>Ouvre TVO et scanne le QR code avec ton téléphone.</li></ol><a class="button" href="https://github.com/mansstyle59/VOoTV/releases/latest/download/TVO-TV.apk">Télécharger TVO-TV.apk ↗</a></div>
-<div class="install-card"><h3>📱 iPhone & iPad</h3><p class="hint">Installation avec ESign ou KSign</p><ol><li>Télécharge le fichier TVO-iOS.ipa.</li><li>Ouvre-le avec ESign ou KSign et lance l'installation.</li><li>Si demandé : Réglages › Général › VPN et gestion de l'appareil › fais confiance au profil.</li><li>Connecte-toi ; Face ID peut déverrouiller tes profils.</li></ol><a class="button" href="https://github.com/mansstyle59/VOoTV/releases/latest/download/TVO-iOS.ipa">Télécharger pour iPhone ↗</a></div>
-<div class="install-card"><h3>🤖 Téléphone Android</h3><p class="hint">Installation par fichier APK</p><ol><li>Télécharge Android-Mobile.apk sur ton téléphone.</li><li>Ouvre le fichier et autorise l'installation si Android le demande.</li><li>Ouvre TVO et connecte-toi.</li></ol><a class="button" href="https://github.com/mansstyle59/VOoTV/releases/latest/download/Android-Mobile.apk">Télécharger pour Android ↗</a></div>
-<div class="install-card"><h3>💻 Mac</h3><p class="hint">Apple Silicon et Intel</p><ol><li>Télécharge TVO-macOS.dmg et ouvre-le.</li><li>Glisse TVO dans le dossier Applications.</li><li>Au premier lancement, autorise l'ouverture si macOS le demande.</li></ol><a class="button" href="https://github.com/mansstyle59/VOoTV/releases/latest/download/TVO-macOS.dmg">Télécharger pour Mac ↗</a></div>
-</div><p class="sub" style="margin-top:14px">Les mises à jour sont proposées dans l'application avec un récapitulatif des nouveautés.</p>
-</div></section>
 <section id="tarifs"><div class="wrap"><div class="section-head"><div><span class="eyebrow">Un tarif simple</span><h2>Choisis ton abonnement.</h2><p class="sub">Sans engagement, résiliable à tout moment.</p></div></div>
-<div class="prices"><div class="price-card"><b>Mensuel</b><div class="amount">3,99 €<small> / mois</small></div><p>Tous les appareils · jusqu'à 6 profils</p></div><div class="price-card featured"><b>Annuel · 2 mois offerts</b><div class="amount">39,90 €<small> / an</small></div><p>Soit 3,33 € par mois au lieu de 47,88 €.</p></div></div>
+<div class="prices"><div class="price-card"><b>Mensuel</b><div class="amount">3,99 €<small> / mois</small></div><p>Tous les appareils · jusqu'à 6 profils</p><button class="button plan-cta" data-plan="monthly" type="button">Choisir le mensuel <span>→</span></button></div><div class="price-card featured"><b>Annuel · 2 mois offerts</b><div class="amount">39,90 €<small> / an</small></div><p>Soit 3,33 € par mois au lieu de 47,88 €.</p><button class="button plan-cta" data-plan="annual" type="button">Choisir l'annuel <span>→</span></button></div></div>
+<p class="plan-msg" id="planMsg" aria-live="polite"></p>
 </div></section>
 <section id="faq" class="faq"><div class="wrap"><div class="section-head"><div><span class="eyebrow">Besoin d'aide ?</span><h2>Questions fréquentes.</h2></div></div>
 <details><summary>Faut-il un compte ?</summary><p>Oui. Crée-le dans l'appli ou en scannant le QR code affiché sur la télé. L'administrateur l'active (essai ou abonnement) et tu es prévenu par e-mail.</p></details>
@@ -110,6 +105,32 @@ footer{padding:24px 0 calc(24px + env(safe-area-inset-bottom));border-top:1px so
 <details><summary>Mes données sont-elles protégées ?</summary><p>Ton mot de passe est chiffré et n'est jamais stocké en clair. Les échanges passent en HTTPS. Aucune publicité, aucune revente de données. Tu peux supprimer ton compte à tout moment depuis l'appli.</p></details>
 <details><summary>TVO fournit-il les films ?</summary><p>Non. TVO est un lecteur et un organiseur : il affiche les informations des films (TMDB) et lit les vidéos des services et add-ons que tu ajoutes, dans le respect des droits des contenus.</p></details>
 </div></section>
+<section id="installer"><div class="wrap"><div class="section-head"><div><span class="eyebrow">Déjà abonné ?</span><h2>Installe TVO sur ton appareil.</h2><p class="sub">Connecte-toi avec ton compte. Les nouveaux comptes sont activés par l'administrateur ; tu reçois un e-mail dès que c'est fait.</p></div></div>
+<div class="install-grid">
+<div class="install-card"><h3>📺 Télé Android, box & Fire TV</h3><p class="hint">Installation avec Downloader</p><ol><li>Installe Downloader depuis le store de ta télé.</li><li>Autorise l'installation depuis cette source si demandé.</li><li>Entre le code <span class="code">7971420</span> ou télécharge l'APK ci-dessous.</li><li>Ouvre TVO et scanne le QR code avec ton téléphone.</li></ol><a class="button" href="https://github.com/mansstyle59/VOoTV/releases/latest/download/TVO-TV.apk">Télécharger TVO-TV.apk ↗</a></div>
+<div class="install-card"><h3>📱 iPhone & iPad</h3><p class="hint">Installation avec ESign ou KSign</p><ol><li>Télécharge le fichier TVO-iOS.ipa.</li><li>Ouvre-le avec ESign ou KSign et lance l'installation.</li><li>Si demandé : Réglages › Général › VPN et gestion de l'appareil › fais confiance au profil.</li><li>Connecte-toi ; Face ID peut déverrouiller tes profils.</li></ol><a class="button" href="https://github.com/mansstyle59/VOoTV/releases/latest/download/TVO-iOS.ipa">Télécharger pour iPhone ↗</a></div>
+<div class="install-card"><h3>🤖 Téléphone Android</h3><p class="hint">Installation par fichier APK</p><ol><li>Télécharge Android-Mobile.apk sur ton téléphone.</li><li>Ouvre le fichier et autorise l'installation si Android le demande.</li><li>Ouvre TVO et connecte-toi.</li></ol><a class="button" href="https://github.com/mansstyle59/VOoTV/releases/latest/download/Android-Mobile.apk">Télécharger pour Android ↗</a></div>
+<div class="install-card"><h3>💻 Mac</h3><p class="hint">Apple Silicon et Intel</p><ol><li>Télécharge TVO-macOS.dmg et ouvre-le.</li><li>Glisse TVO dans le dossier Applications.</li><li>Au premier lancement, autorise l'ouverture si macOS le demande.</li></ol><a class="button" href="https://github.com/mansstyle59/VOoTV/releases/latest/download/TVO-macOS.dmg">Télécharger pour Mac ↗</a></div>
+</div><p class="sub" style="margin-top:14px">Les mises à jour sont proposées dans l'application avec un récapitulatif des nouveautés.</p>
+</div></section>
 </main>
 <footer><div class="wrap"><span class="brand"><svg xmlns="http://www.w3.org/2000/svg" viewBox="-10 -40 640 280"><defs><linearGradient id="footG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#34E4D8"/><stop offset=".5" stop-color="#3D7CFF"/><stop offset="1" stop-color="#2A4FE6"/></linearGradient></defs><path d="M0 0 H150 V40 H96 V200 H54 V40 H0 Z M170 0 H215 L262 146 L309 0 H354 L284 200 H240 Z" fill="#F3F6FF"/><g transform="translate(372 -28) scale(.5)"><circle cx="256" cy="256" r="196" fill="none" stroke="url(#footG)" stroke-width="36"/><path d="M212 172 Q212 152 230 162 L352 238 Q368 248 352 258 L230 334 Q212 344 212 324 Z" fill="url(#footG)"/></g></svg></span><span>© 2026 TVO</span><span>Données des films : TMDB. Ce produit utilise l'API TMDB mais n'est ni approuvé ni certifié par TMDB.</span><span>Conditions d'utilisation et politique de confidentialité : dans l'appli, Réglages › Aide.</span></div></footer>
+<script>
+/* Abonnement : le paiement Stripe Checkout se branche ici.
+   CHECKOUT_URL = adresse de la fonction serveur qui crée la session Stripe (vide tant que Stripe n'est pas configuré). */
+(function () {
+  var CHECKOUT_URL = "";
+  var msg = document.getElementById("planMsg");
+  document.querySelectorAll(".plan-cta").forEach(function (b) {
+    b.addEventListener("click", function () {
+      if (!CHECKOUT_URL) { msg.textContent = "Les abonnements ouvrent très bientôt. Reviens dans quelques jours."; return; }
+      msg.textContent = "Redirection vers le paiement sécurisé…";
+      fetch(CHECKOUT_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ plan: b.dataset.plan }) })
+        .then(function (r) { return r.json(); })
+        .then(function (d) { location.href = d.url; })
+        .catch(function () { msg.textContent = "Le paiement n'a pas pu démarrer. Réessaie dans un instant."; });
+    });
+  });
+})();
+</script>
 </body></html>
