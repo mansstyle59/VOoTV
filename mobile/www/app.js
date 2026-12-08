@@ -3829,14 +3829,18 @@ var qrcode = function() {
   }
 
   // ------------------------------------------------------------------ activité d'un compte (administrateur : lecture seule)
-  async function screenActivity(user) {
+  async function screenActivity(user, preP) {
     setTabs(null);
     const back = `<button class="icon-btn" onclick="history.back()" aria-label="Retour">${ICON.back}</button>`;
     user = decodeURIComponent(user || "");
-    if (!isAccountAdmin() || !isAdmin(S.profile)) { app.innerHTML = header("Activité", back) + `<div class="empty">Réservé au profil administrateur.</div>`; return; }
-    app.innerHTML = header("Activité · " + esc(user), back) + `<div class="empty small">Chargement…</div>`;
+    const mine = user === "__me"; // profils de MON compte : données locales (déjà synchronisées entre appareils), réservé au profil principal
+    if (mine ? !isAdmin(S.profile) : (!isAccountAdmin() || !isAdmin(S.profile))) { app.innerHTML = header("Activité", back) + `<div class="empty">Réservé au profil principal.</div>`; return; }
     let d;
-    try { d = await rpc("tvo_admin_activity", { p_token: acct().token, p_user: user }); } catch (e) { app.innerHTML = header("Activité", back) + `<div class="empty small">${esc(e.message)}</div>`; return; }
+    if (mine) { user = (acct() && acct().user) || "Mon compte"; d = { profiles: S.profiles, prog: Object.fromEntries(S.profiles.map((p) => [p.id, Object.fromEntries(LS.get("prog." + p.id, []).map((x) => [x.videoId, x]))])) }; }
+    else {
+      app.innerHTML = header("Activité · " + esc(user), back) + `<div class="empty small">Chargement…</div>`;
+      try { d = await rpc("tvo_admin_activity", { p_token: acct().token, p_user: user }); } catch (e) { app.innerHTML = header("Activité", back) + `<div class="empty small">${esc(e.message)}</div>`; return; }
+    }
     const profs = (d && d.profiles) || [], progAll = (d && d.prog) || {};
     const fin = (x) => finished(x);
     const stats = (pid) => {
@@ -3850,7 +3854,7 @@ var qrcode = function() {
     };
     const fmtH = (h) => (h < 1 ? Math.round(h * 60) + " min" : (h < 10 ? h.toFixed(1).replace(".", ",") : Math.round(h)) + " h");
     const ago = (t) => { if (!t) return "jamais"; const m = Math.floor((Date.now() - t) / 60000); if (m < 2) return "à l'instant"; if (m < 60) return `il y a ${m} min`; const h = Math.floor(m / 60); if (h < 24) return `il y a ${h} h`; const j = Math.floor(h / 24); return j === 1 ? "hier" : `il y a ${j} j`; };
-    let cur = profs.length ? profs[0].id : null, filt = "all";
+    let cur = profs.length ? ((preP && profs.some((p) => p.id === decodeURIComponent(preP))) ? decodeURIComponent(preP) : profs[0].id) : null, filt = "all";
     const draw = () => {
       const all = profs.map((p) => ({ p, s: stats(p.id) }));
       const tot = all.reduce((n, x) => ({ movies: n.movies + x.s.movies, eps: n.eps + x.s.eps, shows: n.shows + x.s.shows, hours: n.hours + x.s.hours }), { movies: 0, eps: 0, shows: 0, hours: 0 });
@@ -5773,7 +5777,11 @@ var qrcode = function() {
 
     // Barre du haut qui apparaît en défilant (retour, logo, Ma liste)
     const top = $("#nvTop"); const heroEl = app.querySelector(".nv-hero");
-    const onScroll = () => { if (!document.body.contains(top)) return window.removeEventListener("scroll", onScroll); top.classList.toggle("on", window.scrollY > heroEl.offsetHeight - 120); };
+    // Hauteur de l'affiche lue une seule fois par image (et pas à chaque pixel de défilement : évitait de petites saccades)
+    let heroH = heroEl ? heroEl.offsetHeight : 0, nvRaf = 0;
+    const onScroll = () => { if (!document.body.contains(top)) return window.removeEventListener("scroll", onScroll);
+      if (nvRaf) return; nvRaf = requestAnimationFrame(() => { nvRaf = 0; top.classList.toggle("on", window.scrollY > heroH - 120); }); };
+    window.addEventListener("resize", () => { if (heroEl && document.body.contains(heroEl)) heroH = heroEl.offsetHeight; }, { passive: true });
     window.addEventListener("scroll", onScroll, { passive: true }); onScroll();
 
     // Épisodes (séries) : saisons en pastilles, épisodes en liste
@@ -6793,10 +6801,11 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
               <div class="pm-top">${avatar(pp, "sm")}<span class="ht"><b>${esc(pp.name)}</b><span><span class="pstat ${cls}">${esc(st)}</span></span></span>
                 ${adm ? "" : `<label class="sw mini"><input type="checkbox" data-pon="${esc(pp.id)}" ${pp.disabled ? "" : "checked"}><i></i></label>`}</div>
               ${adm ? `<div class="small muted">Le profil principal a toujours accès à tout.</div>` : ""}
-              <button class="btn sm" data-pedit="${esc(pp.id)}">Modifier le profil (nom, avatar, enfant, code)</button></div>`; }).join("")
+              <div class="pm-btns"><button class="btn sm" data-pedit="${esc(pp.id)}">Modifier le profil</button><button class="btn sm" data-pact="${esc(pp.id)}">${ICON.play} Voir l'activité</button></div></div>`; }).join("")
             + `<button class="btn accent block" id="pAdd">${ICON.plus} Ajouter un profil</button>`;
           const upd = (id, f) => { const pp = S.profiles.find((x) => x.id === id); if (!pp) return; f(pp); pp.t = Date.now(); saveProfiles(); drawP(); };
           $("#pman").querySelectorAll("[data-pon]").forEach((b) => b.addEventListener("change", () => upd(b.dataset.pon, (pp) => { pp.disabled = !b.checked; })));
+          $("#pman").querySelectorAll("[data-pact]").forEach((b) => b.addEventListener("click", () => go("#/activity/__me/" + enc(b.dataset.pact))));
           $("#pman").querySelectorAll("[data-pedit]").forEach((b) => b.addEventListener("click", () => go("#/profile/" + enc(b.dataset.pedit))));
           $("#pAdd").addEventListener("click", () => go("#/profile/new"));
         };
@@ -7784,7 +7793,7 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
     if (!acct() || !(acct().token || acct().device)) return screenAuth();
     if (!acctOk()) return screenBlocked();
     if (page === "accounts") return screenAccounts();
-    if (page === "activity") return screenActivity(a);
+    if (page === "activity") return screenActivity(a, b);
     if (page === "profile") return screenProfileEdit(a);
     if (page === "profiles" || !S.profile) return screenProfiles();
     // Profil enfant : seulement Kids (son accueil), Ma liste, les fiches et la lecture ; tout le reste renvoie vers Kids

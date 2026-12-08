@@ -3932,3 +3932,8 @@ html[data-mode="light"]:root .set-acts .btn { background: rgba(15,23,42,.05); bo
 #fkind { padding-bottom: 2px; }
 #fsort { margin-top: 10px !important; padding-bottom: 16px; }
 #fgrid { padding-top: 2px; }
+
+/* Réglages › Profils : deux boutons côte à côte (Modifier / Voir l'activité) */
+.card.pm .pm-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.card.pm .pm-btns .btn { width: 100%; justify-content: center; gap: 6px; }
+.card.pm .pm-btns .btn svg { width: 16px; height: 16px; }
