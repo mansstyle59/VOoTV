@@ -277,6 +277,11 @@ private fun SideRail(current: Section, profile: Profile?, onSelect: (Section) ->
         // Fond translucide replié ; plus dense ouvert (la page est poussée à droite, rien n'est recouvert)
         Box(Modifier.fillMaxSize().background(if (open) Brush.horizontalGradient(0f to Color(0x3303050C), 1f to Color.Transparent)
             else Brush.horizontalGradient(0f to Color(0x1A03050C), 1f to Color.Transparent)))
+        // « Liquide glace » : panneau de verre légèrement transparent, reflet en diagonale et fin liseré clair (le contenu du menu ne change pas)
+        val glassShape = RoundedCornerShape(30.dp)
+        Box(Modifier.fillMaxSize().padding(start = 8.dp, top = 14.dp, bottom = 14.dp, end = 2.dp).clip(glassShape)
+            .background(Brush.linearGradient(listOf(Color.White.copy(alpha = 0.18f), Color.White.copy(alpha = 0.05f), Color.White.copy(alpha = 0.11f))))
+            .border(1.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = 0.50f), Color.White.copy(alpha = 0.06f), Color.White.copy(alpha = 0.28f))), glassShape))
         Column(
             Modifier.fillMaxHeight().fillMaxWidth().padding(vertical = 26.dp)
                 .onFocusChanged { f ->
