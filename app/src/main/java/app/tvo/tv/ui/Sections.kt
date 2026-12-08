@@ -271,10 +271,27 @@ private fun ProviderGrid(id: String, nav: Nav, initial: String = "movie") {
 
 @Composable
 private fun CollectionScreen(id: String, nav: Nav) {
-    val data by produceState<Pair<app.tvo.tv.data.Tmdb.Saga, List<MetaPreview>>?>(null, id) { value = app.tvo.tv.data.Tmdb.collection(id) }
-    UniversePage(data?.first?.name ?: "Saga", "Tous les films de la saga, dans l'ordre de sortie", null, data?.first?.backdrop ?: data?.second?.firstNotNullOfOrNull { it.background },
-        Color(0xFFF59E0B), "movie", {}, data?.second ?: emptyList(), data == null, nav, tabs = false, onNearEnd = {})
-    LaunchedEffect(data) { if (data != null) delay(150) }
+    // Si la saga ne charge pas, on le dit et on propose « Réessayer » (sinon aucune touche n'était sélectionnable)
+    var retry by remember { mutableStateOf(0) }
+    var failed by remember { mutableStateOf(false) }
+    val data by produceState<Pair<app.tvo.tv.data.Tmdb.Saga, List<MetaPreview>>?>(null, id, retry) {
+        failed = false
+        value = null
+        value = app.tvo.tv.data.Tmdb.collection(id)
+        if (value == null) failed = true
+    }
+    val retryFr = remember { FocusRequester() }
+    Box(Modifier.fillMaxSize()) {
+        UniversePage(data?.first?.name ?: "Saga", "Tous les films de la saga, dans l'ordre de sortie", null, data?.first?.backdrop ?: data?.second?.firstNotNullOfOrNull { it.background },
+            Color(0xFFF59E0B), "movie", {}, data?.second ?: emptyList(), data == null && !failed, nav, tabs = false, onNearEnd = {})
+        if (failed) {
+            Column(Modifier.align(Alignment.TopStart).padding(start = 56.dp, top = 210.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Text("Impossible de charger cette saga pour le moment.", fontSize = 17.sp, color = Color.White.copy(alpha = 0.8f))
+                TvoButton("Réessayer", { retry++ }, Modifier.focusRequester(retryFr), primary = true)
+            }
+            LaunchedEffect(Unit) { delay(150); runCatching { retryFr.requestFocus() } }
+        }
+    }
 }
 
 @Composable
