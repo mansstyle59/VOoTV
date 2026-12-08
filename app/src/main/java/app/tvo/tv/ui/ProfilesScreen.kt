@@ -144,24 +144,6 @@ private fun ProfilePosterWall(posters: List<String>) {
 }
 
 @Composable
-private fun ProfilePosterWall(posters: List<String>) {
-    if (posters.isEmpty()) return
-    Column(Modifier.fillMaxSize().blur(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
-        horizontalAlignment = Alignment.CenterHorizontally) {
-        repeat(3) { r ->
-            val row = posters.drop(r * 12).ifEmpty { posters }.let { (it + posters).take(12) }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                row.forEach { url ->
-                    coil.compose.AsyncImage(model = url, contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, alpha = 0.9f,
-                        modifier = Modifier.size(width = 150.dp, height = 225.dp).clip(RoundedCornerShape(12.dp)))
-                }
-            }
-        }
-    }
-    Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(TvoColors.Bg.copy(alpha = 0.40f), TvoColors.Bg.copy(alpha = 0.86f)), radius = 1300f)))
-}
-
-@Composable
 private fun ProfileTile(p: Profile, manage: Boolean, tile: androidx.compose.ui.unit.Dp, modifier: Modifier, onClick: () -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Surface(
