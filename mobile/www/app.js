@@ -3742,6 +3742,7 @@ var qrcode = function() {
               <div><dt>Accès</dt><dd>${u.expires_at && left > 0 ? `Jusqu'au ${when(u.expires_at)}` : esc(access)}</dd></div>
               <div><dt>Inscrit</dt><dd>${when(u.created_at)}</dd></div>
               <div><dt>Dernière visite</dt><dd>${ago(u.last_seen)}</dd></div></dl>
+            <button class="acc-act" data-view="${esc(u.user)}"><span><b>Voir l'activité</b><small>Ce que chaque profil a regardé, temps passé, épisodes</small></span><i></i></button>
             ${self && !u.email ? `<button class="acc-link" data-myemail="1">Ajouter mon e-mail</button>` : ""}
             ${admin ? "" : `<p class="acc-sub">${u.eff === "pending" ? "Autoriser pour" : "Durée d'accès"}</p>
             <div class="acc-dur">${durations.map(([d, t]) => `<button data-act="${esc(u.user)}|active|${d}">${t}</button>`).join("")}</div>
@@ -3794,6 +3795,7 @@ var qrcode = function() {
     $("#acL").addEventListener("click", async (e) => {
       if (e.target.closest("[data-myemail]")) { const v = prompt("Ton adresse e-mail"); if (!v) return;
         try { await rpc("tvo_set_email", { p_token: acct().token, p_email: v.trim() }); toast("E-mail enregistré ✓"); load(); } catch (err) { toast(err.message, 4000); } return; }
+      const vw = e.target.closest("[data-view]"); if (vw) { go("#/activity/" + enc(vw.dataset.view)); return; }
       const mb = e.target.closest("[data-mail]"), mc = e.target.closest("[data-mcopy]");
       if (mb || mc) { const u = list.find((x) => x.user === (mb || mc).dataset[mb ? "mail" : "mcopy"]); if (!u) return; const ml = mailFor(u);
         if (mc) { try { await navigator.clipboard.writeText(`À : ${ml.to}\nObjet : ${ml.subject}\n\n${ml.body}`); toast("Message copié ✓"); } catch { toast("Copie impossible"); } return; }
@@ -3826,6 +3828,75 @@ var qrcode = function() {
     load();
   }
 
+  // ------------------------------------------------------------------ activité d'un compte (administrateur : lecture seule)
+  async function screenActivity(user) {
+    setTabs(null);
+    const back = `<button class="icon-btn" onclick="history.back()" aria-label="Retour">${ICON.back}</button>`;
+    user = decodeURIComponent(user || "");
+    if (!isAccountAdmin() || !isAdmin(S.profile)) { app.innerHTML = header("Activité", back) + `<div class="empty">Réservé au profil administrateur.</div>`; return; }
+    app.innerHTML = header("Activité · " + esc(user), back) + `<div class="empty small">Chargement…</div>`;
+    let d;
+    try { d = await rpc("tvo_admin_activity", { p_token: acct().token, p_user: user }); } catch (e) { app.innerHTML = header("Activité", back) + `<div class="empty small">${esc(e.message)}</div>`; return; }
+    const profs = (d && d.profiles) || [], progAll = (d && d.prog) || {};
+    const fin = (x) => finished(x);
+    const stats = (pid) => {
+      const list = Object.values(progAll[pid] || {}).filter((x) => x && x.videoId);
+      const movies = list.filter((x) => x.type === "movie" && fin(x));
+      const eps = list.filter((x) => x.type !== "movie" && fin(x));
+      const shows = new Set(list.filter((x) => x.type !== "movie").map((x) => x.metaId));
+      const ms = list.reduce((n, x) => n + Math.max(0, Math.min(x.position || 0, x.duration || x.position || 0)), 0);
+      const last = list.reduce((m, x) => Math.max(m, x.updatedAt || 0), 0);
+      return { list, movies: movies.length, eps: eps.length, shows: shows.size, hours: ms / 3600000, last };
+    };
+    const fmtH = (h) => (h < 1 ? Math.round(h * 60) + " min" : (h < 10 ? h.toFixed(1).replace(".", ",") : Math.round(h)) + " h");
+    const ago = (t) => { if (!t) return "jamais"; const m = Math.floor((Date.now() - t) / 60000); if (m < 2) return "à l'instant"; if (m < 60) return `il y a ${m} min`; const h = Math.floor(m / 60); if (h < 24) return `il y a ${h} h`; const j = Math.floor(h / 24); return j === 1 ? "hier" : `il y a ${j} j`; };
+    let cur = profs.length ? profs[0].id : null, filt = "all";
+    const draw = () => {
+      const all = profs.map((p) => ({ p, s: stats(p.id) }));
+      const tot = all.reduce((n, x) => ({ movies: n.movies + x.s.movies, eps: n.eps + x.s.eps, shows: n.shows + x.s.shows, hours: n.hours + x.s.hours }), { movies: 0, eps: 0, shows: 0, hours: 0 });
+      const sel = all.find((x) => x.p.id === cur) || all[0];
+      const tile = (n, l, ic) => `<div class="act-tile"><span class="act-ti">${ic}</span><b>${n}</b><small>${l}</small></div>`;
+      let body = "";
+      if (!all.length) body = `<div class="act-empty">Aucun profil sur ce compte pour l'instant.</div>`;
+      else {
+        const { p, s } = sel;
+        const items = s.list.filter((x) => filt === "all" || (filt === "movie" ? x.type === "movie" : x.type !== "movie")).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).slice(0, 60);
+        // Une carte par titre (une série = un seul poster, avec son dernier épisode)
+        const seen = new Set(), cards = items.filter((x) => (seen.has(x.metaId) ? false : seen.add(x.metaId))).slice(0, 24);
+        body = `
+        <div class="act-who">${avatar(p)}<div><b>${esc(p.name)}</b><small>${p.kids ? "Profil enfant · " : ""}Dernière activité ${esc(ago(s.last))}</small></div></div>
+        <div class="act-tiles">${tile(s.movies, s.movies > 1 ? "films vus" : "film vu", ICON.movie)}${tile(s.shows, s.shows > 1 ? "séries suivies" : "série suivie", ICON.series)}${tile(s.eps, s.eps > 1 ? "épisodes vus" : "épisode vu", ICON.play)}${tile(fmtH(s.hours), "temps regardé", ICON.bolt)}</div>
+        <div class="act-hd"><h3>Derniers visionnages</h3><div class="act-seg" id="actF">${[["all", "Tout"], ["movie", "Films"], ["series", "Séries"]].map(([k, l]) => `<button class="${filt === k ? "on" : ""}" data-f="${k}">${l}</button>`).join("")}</div></div>
+        ${cards.length ? `<div class="act-grid">${cards.map((x) => { const fr = fraction(x), done = fin(x), img = x.poster || x.background || "";
+          return `<button class="act-card" data-t="${esc(x.type)}|${esc(x.metaId)}|${esc(x.videoId)}">
+            <span class="act-poster">${img ? `<img src="${esc(img)}" alt="" loading="lazy" onerror="this.remove()">` : `<em>${esc((x.name || "?").slice(0, 1))}</em>`}
+              <i class="act-badge ${done ? "ok" : ""}">${done ? "Vu" : Math.round(fr * 100) + " %"}</i>${!done && fr > 0 ? `<i class="act-bar" style="width:${Math.round(fr * 100)}%"></i>` : ""}</span>
+            <b>${esc(x.name || "Sans titre")}</b><small>${esc(x.type === "movie" ? "Film" : "Série")} · ${esc(ago(x.updatedAt))}</small></button>`; }).join("")}</div>`
+          : `<div class="act-empty">Rien de regardé pour l'instant.</div>`}`;
+      }
+      app.innerHTML = header("Activité", back) + `<div class="act pad">
+        <div class="act-top"><b>${esc(user)}</b><span>${all.length} profil${all.length > 1 ? "s" : ""} · ${tot.movies} film${tot.movies > 1 ? "s" : ""} · ${tot.eps} épisode${tot.eps > 1 ? "s" : ""} · ${fmtH(tot.hours)}</span></div>
+        ${all.length > 1 ? `<div class="act-profs" id="actP">${all.map(({ p }) => `<button class="${p.id === sel.p.id ? "on" : ""}" data-p="${esc(p.id)}">${avatar(p)}<span>${esc(p.name)}</span></button>`).join("")}</div>` : ""}
+        ${body}
+        <p class="small muted act-note">Lecture seule : tu vois ce qui a été regardé, tu ne peux rien modifier. Le temps est estimé d'après la progression de lecture.</p></div>`;
+    };
+    draw();
+    if (app._actH) app.removeEventListener("click", app._actH);
+    app.addEventListener("click", app._actH = function h(e) {
+      if (!document.body.contains($(".act"))) { app.removeEventListener("click", h); return; }
+      const pb = e.target.closest("#actP [data-p]"); if (pb) { cur = pb.dataset.p; draw(); return; }
+      const fb = e.target.closest("#actF [data-f]"); if (fb) { filt = fb.dataset.f; draw(); return; }
+      const c = e.target.closest(".act-card"); if (!c) return;
+      const [type, id, vid] = c.dataset.t.split("|"); const { s } = (profs.map((p) => ({ p, s: stats(p.id) })).find((x) => x.p.id === cur)) || {};
+      const x = s && s.list.find((y) => y.videoId === vid); if (!x) return;
+      const fr = fraction(x), done = fin(x);
+      actionSheet(x.name || "Titre", [
+        { label: "Regarder", icon: ICON.play, run: () => go(`#/title/${enc(type)}/${enc(id)}`) },
+        { label: done ? "Vu en entier" : fr > 0 ? `Arrêté à ${Math.round(fr * 100)} %` : "Pas commencé", icon: ICON.check || ICON.play, run: () => {} },
+      ]);
+    });
+  }
+
   // ------------------------------------------------------------------ pages légales et aide
   const LEGAL = {
     help: ["Aide · Comment ça marche", `
@@ -3844,7 +3915,7 @@ var qrcode = function() {
       <h3>6. Fin d'utilisation</h3><p>Tu peux supprimer ton compte à tout moment dans Réglages › Compte. Ces conditions sont régies par le droit français.</p>`],
     privacy: ["Politique de confidentialité", `
       <p class="small muted">Dernière mise à jour : novembre 2026</p>
-      <h3>Données enregistrées</h3><p>Ton identifiant ; ton mot de passe sous forme chiffrée (bcrypt, jamais en clair) ; tes profils, ta liste, ta progression de lecture, tes add-ons et réglages, pour les synchroniser entre tes appareils ; la date d'inscription et de dernière activité ; le statut et la durée d'accès de ton compte.</p>
+      <h3>Données enregistrées</h3><p>Ton identifiant ; ton mot de passe sous forme chiffrée (bcrypt, jamais en clair) ; tes profils, ta liste, ta progression de lecture, tes add-ons et réglages, pour les synchroniser entre tes appareils (l'administrateur de TVO peut consulter, en lecture seule, ce qui a été regardé : titres, avancement et temps estimé) ; la date d'inscription et de dernière activité ; le statut et la durée d'accès de ton compte.</p>
       <h3>Données non collectées</h3><p>Pas d'adresse e-mail obligatoire, pas de nom, pas de géolocalisation, pas de publicité, pas de revente ni de partage de données à des tiers.</p>
       <h3>Hébergement</h3><p>Les données sont hébergées chez Supabase (serveurs en Europe) et ne sont accessibles qu'à travers des fonctions contrôlées. Les échanges sont chiffrés (HTTPS).</p>
       <h3>Services tiers</h3><p>Les informations des films viennent de TMDB, les bandes-annonces de YouTube, les mises à jour de GitHub. Ces services reçoivent les requêtes techniques nécessaires (adresse IP), selon leurs propres politiques. La vérification des mots de passe ayant fuité n'envoie qu'un fragment anonyme de son empreinte.</p>
@@ -6397,6 +6468,9 @@ var qrcode = function() {
           ${acct() ? `<small>Profil du compte « ${esc(acct().user)} »${isAccountAdmin() ? (isAdmin(p) ? " · gère tous les comptes TVO" : " · compte administrateur") : ""}</small>` : ""}</div>
         <div class="set-acts"><button class="btn" id="editP">${ICON.edit} Modifier</button><button class="btn" id="switchP">${ICON.series} Changer</button></div>
       </div>
+      ${(() => { const L = S.prog || [], mv = L.filter((x) => x.type === "movie" && finished(x)).length, ep = L.filter((x) => x.type !== "movie" && finished(x)).length,
+        h = L.reduce((n, x) => n + Math.max(0, Math.min(x.position || 0, x.duration || x.position || 0)), 0) / 3600000;
+        return L.length ? `<div class="set-stats"><span><b>${mv}</b>film${mv > 1 ? "s" : ""} vu${mv > 1 ? "s" : ""}</span><span><b>${ep}</b>épisode${ep > 1 ? "s" : ""} vu${ep > 1 ? "s" : ""}</span><span><b>${h < 1 ? Math.round(h * 60) + " min" : (h < 10 ? h.toFixed(1).replace(".", ",") : Math.round(h)) + " h"}</b>regardé</span></div>` : ""; })()}
       ${acctOk() && isAdmin(p) ? `<h2 class="section-title section"><span>Inviter ma famille</span></h2>
       <div class="list">
         <div class="card small muted">Pour qu'un proche se connecte à ton compte sans ton identifiant ni ton mot de passe : sur l'écran de connexion de TVO, il touche « Scanner le QR » ou « Taper le code ». Il choisit ensuite son profil.</div>
@@ -6520,7 +6594,7 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
       <div class="amb-pick ap-pick" id="ambPick">${AMBS.map(([k, l, d]) => (document.documentElement.dataset.mode === "light" ? [k, ...AMBS_LIGHT[k]] : [k, l, d])).map(([k, l, d]) => `<button class="ap-t amb-t amb-${k} ${amb() === k ? "on" : ""}" data-amb="${k}"><span class="ap-prev am-${k}"><i class="h1"></i><i class="h2"></i><i class="h3"></i><span class="mk"><u></u><u></u><u></u></span></span><em class="ck">✓</em><b>${l}</b><small>${d}</small></button>`).join("")}</div></div>
       ${APPICON() ? `<h2 class="section-title section"><span>Icône de l'appli</span></h2>
       <div class="list">${SHELL < ICONS_SINCE ? `<div class="card ntc-old"><b>Ton appli installée est ancienne (1.0.${SHELL})</b><div class="small">Elle contient encore les anciennes icônes. Installe le dernier fichier TVO-iOS.ipa avec ESign, par-dessus l'appli, pour avoir les nouvelles.</div></div>` : ""}<div class="card small muted">Change l'icône de TVO sur l'écran d'accueil, sans réinstaller.</div><div class="aicons" id="aicons">${APP_ICONS.map(iconTile).join("")}</div></div>` : ""}
-      ${isAccountAdmin() && isAdmin(p) ? `<button class="sect-head sect-link" id="goAcc"><span class="sect-ic" style="--ic:#3d7cff">${ICON.doc}</span><span class="sect-t"><b>Gestion des comptes</b><small>Créer, autoriser, bloquer les comptes · partage des add-ons</small></span><i class="chev r"></i></button>` : ""}
+      ${isAccountAdmin() && isAdmin(p) ? `<button class="sect-head sect-link" id="goAcc"><span class="sect-ic" style="--ic:#3d7cff">${ICON.doc}</span><span class="sect-t"><b>Comptes et activité</b><small>Créer et gérer les comptes · voir ce que chaque profil regarde</small></span><i class="chev r"></i></button>` : ""}
       ${isAdmin(p) ? `<h2 class="section-title section"><span>Gestion des profils</span></h2>
       <div class="list" id="pman"></div>
       ` : ""}${isAccountAdmin() && isAdmin(p) ? `<h2 class="section-title section"><span>Clés API</span></h2>
@@ -7710,6 +7784,7 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
     if (!acct() || !(acct().token || acct().device)) return screenAuth();
     if (!acctOk()) return screenBlocked();
     if (page === "accounts") return screenAccounts();
+    if (page === "activity") return screenActivity(a);
     if (page === "profile") return screenProfileEdit(a);
     if (page === "profiles" || !S.profile) return screenProfiles();
     // Profil enfant : seulement Kids (son accueil), Ma liste, les fiches et la lecture ; tout le reste renvoie vers Kids

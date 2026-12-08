@@ -3869,3 +3869,48 @@ html[data-mode="light"]:root .set-acts .btn { background: rgba(15,23,42,.05); bo
     box-shadow: inset 0 1px 0 rgba(255,255,255,.18), inset 0 -1px 0 rgba(255,255,255,.04), 0 10px 28px rgba(0,0,0,.35) !important;
   }
 }
+
+/* ---------- Activité d'un compte (administrateur, lecture seule) : opaque, sans flou, responsive ---------- */
+.acc-act { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; margin: 10px 0 4px; padding: 13px 14px; border-radius: 14px; text-align: left; font: inherit; color: var(--text); cursor: pointer;
+  background: linear-gradient(135deg, rgba(61,124,255,.22), rgba(139,92,246,.18)); border: 1px solid rgba(255,255,255,.14); }
+.acc-act span { display: grid; gap: 2px; min-width: 0; } .acc-act small { font-size: 12.5px; opacity: .72; }
+.acc-act i { flex: none; width: 9px; height: 9px; border-top: 2px solid currentColor; border-right: 2px solid currentColor; transform: rotate(45deg); opacity: .6; }
+.act { max-width: 980px; margin: 0 auto; padding-bottom: calc(40px + env(safe-area-inset-bottom, 0px)); }
+.act-top { display: grid; gap: 4px; padding: 6px 0 14px; }
+.act-top b { font-size: 22px; letter-spacing: -.01em; } .act-top span { font-size: 13.5px; color: var(--muted); }
+.act-profs { display: flex; gap: 10px; overflow-x: auto; padding: 2px 0 14px; scrollbar-width: none; }
+.act-profs::-webkit-scrollbar { display: none; }
+.act-profs button { flex: none; display: grid; justify-items: center; gap: 6px; width: 72px; padding: 8px 4px; border-radius: 16px; background: var(--surface); border: 1px solid rgba(255,255,255,.08); color: var(--muted); font: inherit; font-size: 12.5px; cursor: pointer; }
+.act-profs button.on { color: var(--text); border-color: rgba(120,160,255,.7); background: var(--surface-2); }
+.act-profs .avatar { width: 40px; height: 40px; font-size: 17px; }
+.act-profs span { max-width: 64px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.act-who { display: flex; align-items: center; gap: 12px; padding: 4px 0 12px; min-width: 0; }
+.act-who .avatar { width: 52px; height: 52px; font-size: 22px; flex: none; }
+.act-who div { display: grid; gap: 2px; min-width: 0; } .act-who b { font-size: 18px; } .act-who small { font-size: 13px; color: var(--muted); }
+.act-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 18px; }
+.act-tile { position: relative; display: grid; gap: 2px; padding: 14px 14px 12px; border-radius: 18px; background: var(--surface); border: 1px solid rgba(255,255,255,.08); overflow: hidden; }
+.act-tile b { font-size: 28px; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; } .act-tile small { font-size: 13px; color: var(--muted); }
+.act-ti { position: absolute; top: 12px; right: 12px; width: 20px; height: 20px; opacity: .45; } .act-ti svg { width: 100%; height: 100%; }
+.act-hd { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.act-hd h3 { margin: 0; font-size: 17px; }
+.act-seg { display: flex; gap: 4px; padding: 3px; border-radius: 12px; background: rgba(255,255,255,.06); }
+.act-seg button { padding: 7px 12px; border-radius: 9px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 13.5px; font-weight: 700; cursor: pointer; }
+.act-seg button.on { background: rgba(255,255,255,.14); color: #fff; }
+.act-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 10px; }
+.act-card { display: grid; gap: 4px; text-align: left; padding: 0; border: 0; background: none; color: var(--text); font: inherit; cursor: pointer; min-width: 0; }
+.act-card b { font-size: 13px; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.act-card small { font-size: 12px; color: var(--muted); }
+.act-poster { position: relative; display: block; aspect-ratio: 2 / 3; border-radius: 12px; overflow: hidden; background: var(--surface-2); }
+.act-poster img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.act-poster em { position: absolute; inset: 0; display: grid; place-items: center; font-style: normal; font-size: 32px; font-weight: 800; opacity: .5; }
+.act-badge { position: absolute; top: 6px; left: 6px; font-style: normal; font-size: 11px; font-weight: 800; padding: 3px 7px; border-radius: 999px; background: rgba(15,16,22,.88); color: #fff; }
+.act-badge.ok { background: #16a34a; }
+.act-bar { position: absolute; left: 0; bottom: 0; height: 4px; background: linear-gradient(90deg, #3d7cff, #22d3ee); }
+.act-empty { padding: 28px 12px; text-align: center; color: var(--muted); border-radius: 16px; background: var(--surface); }
+.act-note { margin-top: 20px; text-align: center; }
+@media (hover: hover) and (pointer: fine) { .act-card:hover .act-poster { outline: 2px solid rgba(120,160,255,.7); } }
+@media (min-width: 560px) { .act-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } .act-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (min-width: 900px) { .act-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+.set-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 10px var(--pad) 4px; }
+.set-stats span { display: grid; gap: 1px; padding: 10px 8px; border-radius: 14px; text-align: center; font-size: 12px; color: var(--muted); background: var(--surface); border: 1px solid rgba(255,255,255,.08); }
+.set-stats b { font-size: 19px; font-weight: 800; color: var(--text); letter-spacing: -.01em; }
