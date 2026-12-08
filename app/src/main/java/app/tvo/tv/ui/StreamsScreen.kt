@@ -381,7 +381,7 @@ fun srcLang(s: StreamItem): String {
         .replace(Regex("\\p{Mn}+"), "").lowercase()
     // Une mention de sous-titres ne prouve jamais la présence d'une piste audio française.
     if (Regex("vostfr|vost-fr|sub\\s?french|subfrench|\\bstfr\\b|french subtitles?|subtitles? in french|sous[- ]titres? francais").containsMatchIn(t)) return "VOSTFR"
-    val fr = Regex("\\b(vff|vfq|vfi|vf2|vf|true[ ._-]?french|french|fre|fra|francais)\\b|\\bfr[-_](fr|ca|be|ch)\\b|🇫🇷|[\\[(|]\\s*fr\\s*[\\])|]").containsMatchIn(t)
+    val fr = Regex("\\b(vff|vfq|vfi|vf2|vf|true[ ._-]?french|french|fre|fra|francais|francaise|francophone|fr)\\b|\\bfr[-_](fr|ca|be|ch)\\b|🇫🇷|[\\[(|]\\s*fr\\s*[\\])|]").containsMatchIn(t)
     val multi = Regex("\\bmulti\\b|multi-?audio|dual[ .-]?audio").containsMatchIn(t)
     // MULTI reste candidat même si l'add-on ne décrit pas ses pistes : le lecteur vérifiera le flux réel.
     if (multi || (fr && Regex("🇬🇧|🇺🇸|\\b(eng|english)\\b").containsMatchIn(t))) return "MULTI"
