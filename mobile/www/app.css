@@ -3967,3 +3967,5 @@ html[data-mode="light"]:root .set-acts .btn { background: rgba(15,23,42,.05); bo
 /* Logo « KIDS » (image à fond transparent) à la place du mot Kids dans le titre de la page */
 .page-title.kids-title { display: flex; align-items: center; }
 .page-title.kids-title img { height: 24px; width: auto; display: block; filter: drop-shadow(0 2px 8px rgba(0,0,0,.55)); }
+.header.topbar .logo.kids-logo { display: inline-flex !important; align-items: center; height: 38px; }
+.header.topbar .logo.kids-logo img { height: 100%; width: auto; display: block; }
