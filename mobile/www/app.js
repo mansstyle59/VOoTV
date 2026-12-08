@@ -4343,13 +4343,13 @@ var qrcode = function() {
     const canOrder = !!(S.profile && isAdmin(S.profile));
     const draw = () => {
       app.innerHTML = `<div class="profiles-screen">${authWall()}${LOGO}
-        <h1>${manage ? "Gérer les profils" : "Qui regarde ?"}</h1>
+        <h1>${manage ? "Modifier les profils" : "Qui regarde ?"}</h1>
         <div class="profiles">
           ${S.profiles.map((p, i) => `<button class="profile" data-p="${esc(p.id)}">${avatar(p).replace(/<\/div>$/, (manage ? `<span class="edit">${ICON.edit}</span>` : "") + (p.pin && !manage ? '<span class="pbadge">🔒</span>' : "") + "</div>")}<span>${esc(p.name)}</span>
             <small class="prole ${profileStatus(p)[1]}">${esc(profileStatus(p)[0])}</small>${manage && canOrder ? `<span class="pmove">${i > 0 ? `<span class="mv" role="button" data-mv="${i}" data-d="-1" aria-label="Déplacer à gauche">‹</span>` : '<span class="mv off"></span>'}${i < S.profiles.length - 1 ? `<span class="mv" role="button" data-mv="${i}" data-d="1" aria-label="Déplacer à droite">›</span>` : '<span class="mv off"></span>'}</span>` : ""}</button>`).join("")}
           ${S.profiles.length < 10 ? `<button class="profile" data-new><div class="avatar add-avatar">${ICON.plus}</div><span>Ajouter</span></button>` : ""}
         </div>
-        <div style="margin-top:36px"><button class="btn" id="manage">${manage ? ICON.check + " Terminé" : ICON.edit + " Gérer les profils"}</button></div>
+        <div style="margin-top:36px"><button class="btn" id="manage">${manage ? ICON.check + " Terminé" : ICON.edit + " Modifier les profils"}</button></div>
       </div>`;
       app.querySelectorAll("[data-mv]").forEach((m) => m.addEventListener("click", (e) => {
         e.stopPropagation();
