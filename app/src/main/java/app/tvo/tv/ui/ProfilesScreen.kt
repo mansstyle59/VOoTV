@@ -82,7 +82,7 @@ fun ProfilesScreen(onSelected: () -> Unit, onEdit: (String) -> Unit) {
         ProfilePosterWall(posters)
         app.tvo.tv.ui.TvoLogo(Modifier.padding(start = 48.dp, top = 32.dp).height(40.dp))
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(if (manage) "Gérer les profils" else "Qui regarde ?", fontSize = 34.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
+            Text(if (manage) "Modifier les profils" else "Qui regarde ?", fontSize = 34.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
             Spacer(Modifier.height(32.dp))
             // Grandes tuiles : une ligne jusqu'à 5 cases, sinon deux lignes horizontales équilibrées (jamais de tuile écrasée)
             val slots: List<Int> = profiles.indices.toList() + (if (profiles.size < MAX_PROFILES) listOf(-1) else emptyList())
@@ -111,7 +111,7 @@ fun ProfilesScreen(onSelected: () -> Unit, onEdit: (String) -> Unit) {
                 }
             }
             Spacer(Modifier.height(36.dp))
-            TvoButton(if (manage) "Terminé" else "Gérer les profils", { manage = !manage }, Modifier.height(60.dp).widthIn(min = 260.dp),
+            TvoButton(if (manage) "Terminé" else "Modifier les profils", { manage = !manage }, Modifier.height(60.dp).widthIn(min = 260.dp),
                 icon = if (manage) Icons.Default.Check else Icons.Default.Edit)
         }
     }
