@@ -134,7 +134,8 @@ fun StreamsScreen(type: String, metaId: String, videoId: String) {
     }
     fun score(s: StreamItem): Long { val r = s.url?.let { tests[it] }
         val alive = when { r == null -> 1; r.ms < 0 -> 1; r.ok -> 2; else -> 0 }
-        return alive * 100_000_000L + langRank(langOf(s)) * 1_000_000L + s.quality * 100_000L - (if (r != null && r.ok) r.ms.coerceAtMost(99_999) else 50_000) }
+        val threeD = Regex("(^|[^a-z0-9])(3d|h-?sbs|half[ ._-]?sbs|f-?sbs|sbs|h-?ou|half[ ._-]?ou|over[ ._-]?under|anaglyph)([^a-z0-9]|$)", RegexOption.IGNORE_CASE).containsMatchIn("${s.name} ${s.title}")
+        return alive * 100_000_000L - (if (threeD) 150_000_000L else 0L) + langRank(langOf(s)) * 1_000_000L + s.quality * 100_000L - (if (r != null && r.ok) r.ms.coerceAtMost(99_999) else 50_000) }
     var qFilter by remember(videoId) { mutableStateOf<Int?>(null) }
     var showLocked by remember(videoId) { mutableStateOf(false) }
     var showOther by remember(videoId) { mutableStateOf(false) } // MULTI reste visible ; le lecteur vérifie ensuite les pistes audio

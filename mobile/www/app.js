@@ -5971,6 +5971,8 @@ var qrcode = function() {
    *  là, une source VF (français seul) passe avant une MULTI. Ailleurs, MULTI et VF sont équivalentes (français choisi tout seul). */
   const multiAudioOk = () => isIOS || !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform() && Capacitor.getPlatform() !== "android") || !/Android/i.test(navigator.userAgent);
   const isFrL = (l) => l === "VF" || l === "MULTI" || l === "VFQ";
+  /** Fichier 3D (deux images côte à côte ou l'une sur l'autre) : s'affiche en « 2 écrans » sur un lecteur normal, donc jamais choisi en premier. */
+  const is3D = (s) => /(^|[^a-z0-9])(3d|h-?sbs|half[ ._-]?sbs|f-?sbs|sbs|h-?ou|half[ ._-]?ou|over[ ._-]?under|anaglyph)([^a-z0-9]|$)/i.test(`${s.name || ""} ${s.title || ""} ${s.description || ""}`);
   const langRank = (l) => l === "VF" ? 3 : l === "VFQ" ? 2 : l === "MULTI" ? (multiAudioOk() ? 3 : 2) : l === "VOSTFR" ? 1 : 0;
   const addonLogo = (name) => { const a = S.addons.find((x) => x.manifest && x.manifest.name === name); return a && a.manifest.logo ? a.manifest.logo : ""; };
   async function screenSources(type, metaId, videoId) {
@@ -6004,7 +6006,7 @@ var qrcode = function() {
       return [line.slice(0, 90), tags.join(" · ")].filter(Boolean).join("  |  ");
     };
     const score = (s) => { const r = test.get(s.url); const alive = !r ? 1 : r.ok ? 2 : 0;
-      return alive * 1e8 + (iosBad(s) ? 0 : 3e7) + langRank(lang(s)) * 1e6 + s.quality * 1e5 - (r && r.ok ? Math.min(r.ms, 99999) : 50000); };
+      return alive * 1e8 - (is3D(s) ? 1.5e8 : 0) + (iosBad(s) ? 0 : 3e7) + langRank(lang(s)) * 1e6 + s.quality * 1e5 - (r && r.ok ? Math.min(r.ms, 99999) : 50000); };
     // Test rapide : on mesure le temps de réponse de chaque lien (sans télécharger la vidéo)
     const queue = []; let running = 0;
     const pump = () => {
@@ -6242,7 +6244,7 @@ var qrcode = function() {
         // Qualité Standard : 1080p au plus et le fichier le plus léger ; Supérieure : la meilleure image
         const std = dlOpts().quality !== "high";
         const qs = (x) => std ? ((x.quality || 0) <= 3 ? 1 : 0) * 5 - Math.min(dlSizeOf(x) || 3e9, 2e10) / 4e9 : (x.quality || 0);
-        const pick = all.sort((a, b) => ((b.addonName === want.addon) - (a.addonName === want.addon)) * 100
+        const pick = all.sort((a, b) => (is3D(a) - is3D(b)) * 1000 + ((b.addonName === want.addon) - (a.addonName === want.addon)) * 100
           + ((srcLang(b) === want.lang) - (srcLang(a) === want.lang)) * 50 + (langRank(srcLang(b)) - langRank(srcLang(a))) * 10 + (qs(b) - qs(a)))[0];
         if (pick) { await dlStart(m, next, pick, next.id, true); toast(`Épisode suivant en téléchargement (S${next.season} É${next.episode})`, 3500); }
       } catch { /* hors connexion : on réessaiera plus tard */ }
