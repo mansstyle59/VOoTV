@@ -3864,7 +3864,7 @@ html[data-mode="light"]:root .set-acts .btn { background: rgba(15,23,42,.05); bo
    Doit passer par-dessus la « couche finale » (html:root body #tabs.tabs) : même sélecteur, placé après. */
 @media (max-width: 1023px) {
   html:root body #tabs.tabs, html.glass:root body #tabs.tabs {
-    background: linear-gradient(180deg, rgba(120,132,175,.46) 0%, rgba(34,38,58,.58) 55%, rgba(20,23,38,.66) 100%) !important;
+    background: linear-gradient(180deg, rgba(120,132,175,.54) 0%, rgba(34,38,58,.64) 55%, rgba(20,23,38,.72) 100%) !important;
     border: 1px solid rgba(255,255,255,.26) !important;
     border-top-color: rgba(255,255,255,.45) !important;
     box-shadow: inset 0 1px 0 rgba(255,255,255,.28), inset 0 -1px 0 rgba(255,255,255,.06), 0 10px 26px rgba(0,0,0,.30) !important;
@@ -3940,3 +3940,13 @@ html[data-mode="light"]:root .set-acts .btn { background: rgba(15,23,42,.05); bo
 .card.pm .pm-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .card.pm .pm-btns .btn { width: 100%; justify-content: center; gap: 6px; }
 .card.pm .pm-btns .btn svg { width: 16px; height: 16px; }
+
+/* ---------- Téléphone : cœur, réglages et autres boutons de l'en-tête = même verre que le menu ---------- */
+@media (max-width: 1023px) {
+  html:root #app .header .icon-btn, html:root #app .header.topbar .icon-btn, html:root #app .header.homebar .icon-btn {
+    background: linear-gradient(180deg, rgba(120,132,175,.54) 0%, rgba(34,38,58,.64) 55%, rgba(20,23,38,.72) 100%) !important;
+    border: 1px solid rgba(255,255,255,.26) !important;
+    border-top-color: rgba(255,255,255,.45) !important;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.28), 0 6px 16px rgba(0,0,0,.28) !important;
+  }
+}
