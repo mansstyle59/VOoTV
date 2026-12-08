@@ -7373,7 +7373,9 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
       hls.on(window.Hls.Events.MANIFEST_PARSED, () => { try {
         const tracks = hls.audioTracks || [];
         if (tracks.length) saveAudioVerification(s.url, tracks.map((t) => ({ type: "audio", lang: t.lang, title: t.name })), window.TVO_AUDIO_CONTEXT);
-        const ix = tracks.findIndex((t) => /^(fr|fre|fra)\\b/i.test(t.lang || "") || /fran|\\bvf|french/i.test(t.name || ""));
+        const isFrT = (t) => /^(fr|fre|fra)\\b/i.test(t.lang || "") || /fran|\\bvf|french|\\bfr\\b/i.test(t.name || "");
+        const isQc = (t) => /vfq|quebec|canad|fr[-_]ca/i.test((t.lang || "") + " " + (t.name || ""));
+        const ixA = tracks.findIndex((t) => isFrT(t) && !isQc(t)); const ix = ixA >= 0 ? ixA : tracks.findIndex(isFrT);
         if (tracks.length > 1 && ix >= 0) hls.audioTrack = ix;
       } catch { /* */ } });
       // Un segment bien reçu remet le compteur à zéro : quelques coupures isolées pendant un long film ne font plus échouer la lecture (la limite de 3 erreurs consécutives reste)
@@ -7385,11 +7387,12 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
     }
     if (!useMpv) video.addEventListener("loadedmetadata", () => { if (ctx.start > 0 && ctx.start < video.duration - 5) video.currentTime = ctx.start; }, { once: true });
     // Fichier à plusieurs langues : le français est choisi tout seul (sinon le lecteur prend souvent l'anglais)
-    const isFr = (c, l) => /^(fr|fre|fra)\b/i.test(c || "") || /fran|\bvf|french/i.test(l || "");
+    const isFr = (c, l) => /^(fr|fre|fra)\b/i.test(c || "") || /fran|\bvf|french|\bfr\b/i.test(l || "");
+    const isQcT = (c, l) => /vfq|quebec|canad|fr[-_]ca/i.test((c || "") + " " + (l || ""));
     if (!useMpv) video.addEventListener("loadedmetadata", () => { try {
       const at = video.audioTracks ? [...video.audioTracks] : [];
       if (at.length) saveAudioVerification(s.url, at.map((t) => ({ type: "audio", lang: t.language, title: t.label })), window.TVO_AUDIO_CONTEXT);
-      const i = at.findIndex((t) => isFr(t.language, t.label));
+      const iA = at.findIndex((t) => isFr(t.language, t.label) && !isQcT(t.language, t.label)); const i = iA >= 0 ? iA : at.findIndex((t) => isFr(t.language, t.label));
       if (at.length > 1 && i >= 0 && !at[i].enabled) at.forEach((t, k) => (t.enabled = k === i));
     } catch { /* */ } }, { once: true });
 

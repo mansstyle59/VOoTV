@@ -133,8 +133,13 @@ class VlcPlayerActivity : ComponentActivity() {
                     playing = true
                     // Une piste nommée « French », « [French] », « VFF »… : la source est bien en français
                     runCatching {
-                        val fr = mp.audioTracks?.any { t -> t.id != -1 && Regex("french|fran[cç]ais|\\bvf[fqi2]?\\b|\\b(fre|fra)\\b", RegexOption.IGNORE_CASE).containsMatchIn(t.name.orEmpty()) } == true
-                        if (fr) Tvo.store.recordAudio(req.url, true)
+                        val frTracks = mp.audioTracks?.filter { t -> t.id != -1 && Regex("french|fran[cç]ais|francophone|\\bvf[fqi2]?\\b|\\b(fre|fra|fr)\\b", RegexOption.IGNORE_CASE).containsMatchIn(t.name.orEmpty()) }.orEmpty()
+                        if (frTracks.isNotEmpty()) {
+                            Tvo.store.recordAudio(req.url, true)
+                            // Choix automatique : France d'abord, VFQ (québécois) en dernier recours
+                            val best = frTracks.sortedBy { Regex("vfq|qu[eé]b|canad", RegexOption.IGNORE_CASE).containsMatchIn(it.name.orEmpty()) }.first()
+                            if (mp.audioTrack != best.id) mp.audioTrack = best.id
+                        }
                     }
                     if (!startApplied && req.startPosition > 0) { startApplied = true; mp.time = req.startPosition }
                 }

@@ -193,14 +193,15 @@ class MpvPlayerActivity : ComponentActivity() {
                 val normalized = java.text.Normalizer.normalize(title, java.text.Normalizer.Form.NFD)
                     .replace(Regex("\\p{Mn}+"), "").lowercase()
                 val isFrench = Regex("^(fr|fre|fra)([-_]|$)", RegexOption.IGNORE_CASE).containsMatchIn(lang) ||
-                    Regex("\\b(french|francais|vff|vfq|vfi|vf2|true[ ._-]?french)\\b", RegexOption.IGNORE_CASE).containsMatchIn(normalized)
-                if (isFrench) id else null
+                    Regex("\\b(french|francais|francaise|francophone|vff|vfq|vfi|vf2|vf|fr|true[ ._-]?french)\\b", RegexOption.IGNORE_CASE).containsMatchIn(normalized)
+                if (isFrench) Pair(id, Regex("vfq|quebec|canad|fr[-_]ca", RegexOption.IGNORE_CASE).containsMatchIn(lang + " " + normalized)) else null
             }
             val hasAudio = (0 until count).any { MPVLib.getPropertyString("track-list/$it/type") == "audio" }
             val allLabelled = (0 until count).filter { MPVLib.getPropertyString("track-list/$it/type") == "audio" }
                 .all { val l = MPVLib.getPropertyString("track-list/$it/lang").orEmpty().trim(); l.isNotEmpty() && !l.equals("und", true) }
             if (hasAudio && (candidates.isNotEmpty() || allLabelled)) Tvo.store.recordAudio(req.url, candidates.isNotEmpty())
-            candidates.firstOrNull()?.let { MPVLib.setPropertyString("aid", it) }
+            // France d'abord ; le français québécois (VFQ) seulement s'il n'y a pas d'autre piste française
+            candidates.sortedBy { it.second }.firstOrNull()?.let { MPVLib.setPropertyString("aid", it.first) }
         }
     }
 
