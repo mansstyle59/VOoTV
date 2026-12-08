@@ -3916,3 +3916,14 @@ html[data-mode="light"]:root .set-acts .btn { background: rgba(15,23,42,.05); bo
 .set-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 10px var(--pad) 4px; }
 .set-stats span { display: grid; gap: 1px; padding: 10px 8px; border-radius: 14px; text-align: center; font-size: 12px; color: var(--muted); background: var(--surface); border: 1px solid rgba(255,255,255,.08); }
 .set-stats b { font-size: 19px; font-weight: 800; color: var(--text); letter-spacing: -.01em; }
+
+/* ---------- Téléphone : le haut (profil, logo, cœur, réglages) reste en haut en descendant ----------
+   Accueil, Kids, Films, Séries : en-tête fixe, transparent sur l'affiche puis fond opaque dès qu'on défile (règle iPhone : pas de flou). */
+@media (max-width: 1023px) {
+  html:root #app .header.homebar, html:root #app:has(.car-wrap) > .header.topbar {
+    position: fixed !important; top: 0; left: 0; right: 0; z-index: 40;
+  }
+  html:root body.scrolled-bg #app .header.homebar, html:root body.scrolled-bg #app:has(.car-wrap) > .header.topbar {
+    background: var(--bg, #0a0f1e) !important; border-bottom: 1px solid var(--line, rgba(255,255,255,.08)) !important;
+  }
+}
