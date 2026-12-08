@@ -15,10 +15,13 @@ import org.json.JSONObject;
 /** Lecteur natif Android (ExoPlayer) : ouvre la vidéo en plein écran et renvoie la position à la fermeture. */
 @CapacitorPlugin(name = "TvoExo")
 public class TvoExoPlugin extends Plugin {
+    private boolean opening = false; // empêche d'empiler 2 lecteurs
     @PluginMethod
     public void open(PluginCall call) {
         String url = call.getString("url");
         if (url == null) { call.reject("url manquante"); return; }
+        if (opening) { call.reject("Lecteur déjà ouvert"); return; }
+        opening = true;
         Intent i = new Intent(getContext(), TvoExoActivity.class);
         i.putExtra("url", url);
         i.putExtra("title", call.getString("title", ""));
@@ -32,6 +35,7 @@ public class TvoExoPlugin extends Plugin {
 
     @ActivityCallback
     private void onResult(PluginCall call, ActivityResult result) {
+        opening = false;
         if (call == null) return;
         Intent d = result.getData();
         JSObject r = new JSObject();

@@ -7057,7 +7057,13 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
   /** Téléphone Android : lecteur natif (comme la télé) qui permet de choisir la langue audio et lit le son Dolby.
    *  Présent à partir de l'appli Android 1.0.301 ; avant, on garde le lecteur intégré. */
   const EXO = () => !MPV() && !!(window.Capacitor && Capacitor.getPlatform && Capacitor.getPlatform() === "android" && Capacitor.isPluginAvailable && Capacitor.isPluginAvailable("TvoExo") && LS.get("exo", true));
+  let exoBusy = false; // un seul lecteur natif à la fois (évite 2 écrans empilés sur double appui)
   async function openExo(ctx) {
+    if (exoBusy) return;
+    exoBusy = true;
+    try { await openExo1(ctx); } finally { exoBusy = false; }
+  }
+  async function openExo1(ctx) {
     const { m, s, v } = ctx;
     const t = m.type === "series" && v ? `${m.name} · S${v.season}E${v.episode}${v.title ? " · " + v.title : ""}` : m.name;
     const subs = (ctx.subs || []).filter((x) => x && x.url).map((x) => ({ url: x.url, lang: x.lang || "", label: (LANG[String(x.lang || "").toLowerCase()] || x.lang || "Sous-titres") }));
