@@ -3920,8 +3920,11 @@ html[data-mode="light"]:root .set-acts .btn { background: rgba(15,23,42,.05); bo
 /* ---------- Téléphone : le haut (profil, logo, cœur, réglages) reste en haut en descendant ----------
    Accueil, Kids, Films, Séries : en-tête fixe, transparent sur l'affiche puis fond opaque dès qu'on défile (règle iPhone : pas de flou). */
 @media (max-width: 1023px) {
-  html:root #app .header.homebar, html:root #app:has(.car-wrap) > .header.topbar {
+  html:root #app .header.homebar, html:root #app:has(.car-wrap) > .header.topbar, html:root #app:has(.kidspage) > .header.topbar {
     position: fixed !important; top: 0; left: 0; right: 0; z-index: 40;
+  }
+  html:root body.scrolled-bg #app:has(.kidspage) > .header.topbar {
+    background: var(--bg, #0a0f1e) !important; border-bottom: 1px solid var(--line, rgba(255,255,255,.08)) !important;
   }
   html:root body.scrolled-bg #app .header.homebar, html:root body.scrolled-bg #app:has(.car-wrap) > .header.topbar {
     background: var(--bg, #0a0f1e) !important; border-bottom: 1px solid var(--line, rgba(255,255,255,.08)) !important;
