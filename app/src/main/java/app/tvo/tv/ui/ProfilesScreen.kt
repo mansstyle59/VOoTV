@@ -84,13 +84,17 @@ fun ProfilesScreen(onSelected: () -> Unit, onEdit: (String) -> Unit) {
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
             Text(if (manage) "Gérer les profils" else "Qui regarde ?", fontSize = 34.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
             Spacer(Modifier.height(32.dp))
-            // Tous les profils sur une seule ligne : la taille des tuiles s'adapte au nombre (10 profils + « Ajouter » tiennent).
+            // Grandes tuiles : une ligne jusqu'à 5 cases, sinon deux lignes horizontales équilibrées (jamais de tuile écrasée)
             val slots: List<Int> = profiles.indices.toList() + (if (profiles.size < MAX_PROFILES) listOf(-1) else emptyList())
+            val perRow = if (slots.size <= 5) slots.size else (slots.size + 1) / 2
+            val rows = slots.chunked(perRow)
             androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 56.dp), contentAlignment = Alignment.Center) {
-                val gap = 18.dp
-                val tile = ((maxWidth - gap * (slots.size - 1)) / slots.size).coerceIn(56.dp, TILE)
-                Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
-                    slots.forEach { i ->
+                val gap = 28.dp
+                val tile = ((maxWidth - gap * (perRow - 1)) / perRow).coerceIn(96.dp, TILE)
+                Column(verticalArrangement = Arrangement.spacedBy(26.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                  rows.forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                    row.forEach { i ->
                         if (i < 0) AddTile(tile) { onEdit("new") }
                         else {
                             val p = profiles[i]
@@ -102,10 +106,12 @@ fun ProfilesScreen(onSelected: () -> Unit, onEdit: (String) -> Unit) {
                             }
                         }
                     }
+                    }
+                  }
                 }
             }
             Spacer(Modifier.height(36.dp))
-            TvoButton(if (manage) "Terminé" else "Gérer les profils", { manage = !manage },
+            TvoButton(if (manage) "Terminé" else "Gérer les profils", { manage = !manage }, Modifier.height(60.dp).widthIn(min = 260.dp),
                 icon = if (manage) Icons.Default.Check else Icons.Default.Edit)
         }
     }
@@ -116,7 +122,7 @@ fun ProfilesScreen(onSelected: () -> Unit, onEdit: (String) -> Unit) {
 @Composable
 private fun ProfilePosterWall(posters: List<String>) {
     if (posters.isEmpty()) return
-    Column(Modifier.fillMaxSize().blur(3.dp), verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+    Column(Modifier.fillMaxSize().blur(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally) {
         repeat(3) { r ->
             val row = posters.drop(r * 12).ifEmpty { posters }.let { (it + posters).take(12) }
@@ -128,7 +134,7 @@ private fun ProfilePosterWall(posters: List<String>) {
             }
         }
     }
-    Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(TvoColors.Bg.copy(alpha = 0.30f), TvoColors.Bg.copy(alpha = 0.82f)), radius = 1300f)))
+    Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(TvoColors.Bg.copy(alpha = 0.40f), TvoColors.Bg.copy(alpha = 0.86f)), radius = 1300f)))
 }
 
 @Composable
@@ -147,7 +153,7 @@ private fun ProfileTile(p: Profile, manage: Boolean, tile: androidx.compose.ui.u
                 Icon(Icons.Default.Edit, "Modifier", Modifier.size(32.dp), tint = Color.White)
             }
         }
-        Text(p.name, Modifier.padding(top = 10.dp).width(tile + 16.dp), fontSize = if (tile < 90.dp) 14.sp else 16.sp, color = TvoColors.Muted, maxLines = 1,
+        Text(p.name, Modifier.padding(top = 12.dp).width(tile + 16.dp), fontSize = 18.sp, color = TvoColors.Muted, maxLines = 1,
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 }
@@ -165,7 +171,8 @@ private fun AddTile(tile: androidx.compose.ui.unit.Dp, onClick: () -> Unit) {
         ) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Icon(Icons.Default.Add, "Ajouter", Modifier.size(tile * 0.4f)) }
         }
-        Text("Ajouter", Modifier.padding(top = 10.dp), fontSize = if (tile < 90.dp) 14.sp else 16.sp, color = TvoColors.Muted)
+        Text("Ajouter", Modifier.padding(top = 12.dp).width(tile + 16.dp), fontSize = 18.sp, color = TvoColors.Muted, maxLines = 1, softWrap = false,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 }
 
@@ -279,7 +286,7 @@ private fun PinDialog(title: String, onCancel: () -> Unit, onSubmit: (String) ->
 
 /** Nombre maximum de profils par compte (téléphone et télé). */
 const val MAX_PROFILES = 10
-private val TILE = 104.dp
+private val TILE = 150.dp
 
 /** Icônes de profil, identiques au téléphone ("" = initiale du prénom). */
 val PROFILE_ICONS = listOf("", "🦊", "🐼", "🐯", "🦁", "🐸", "🐙", "🦄", "🐶", "🐱", "🚀", "⭐", "🎮", "⚽", "🎧", "🍿")
