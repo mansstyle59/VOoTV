@@ -43,7 +43,29 @@ public class TvoMpvPlugin: CAPPlugin, CAPBridgedPlugin {
         NotificationCenter.default.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak self] _ in
             self?.player?.enterForeground()
         }
+        // Appel, Siri, autre appli qui prend le son : on met en pause, puis on reprend seulement si c'est nous qui avons mis en pause.
+        NotificationCenter.default.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] note in
+            guard let self, let p = self.player,
+                  let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+                  let type = AVAudioSession.InterruptionType(rawValue: raw) else { return }
+            if type == .began {
+                self.pausedByInterruption = !p.isPaused
+                p.setPause(true)
+            } else if self.pausedByInterruption {
+                self.pausedByInterruption = false
+                let opts = AVAudioSession.InterruptionOptions(rawValue: (note.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt) ?? 0)
+                if opts.contains(.shouldResume) { p.setPause(false) }
+            }
+        }
+        // Écouteurs ou casque débranchés : on met en pause (comportement attendu par iOS, sinon le film sort sur le haut-parleur).
+        NotificationCenter.default.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] note in
+            guard let raw = note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
+                  AVAudioSession.RouteChangeReason(rawValue: raw) == .oldDeviceUnavailable else { return }
+            self?.player?.setPause(true)
+        }
     }
+
+    private var pausedByInterruption = false
 
     @objc func open(_ call: CAPPluginCall) {
         guard let url = call.getString("url"), !url.isEmpty else { call.reject("Adresse vidéo manquante"); return }
