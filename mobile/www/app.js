@@ -7278,6 +7278,9 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
       const hlsAudio = hls ? hls.audioTracks : [];
       const audioItems = (hlsAudio.length > 1 ? hlsAudio.map((t, i) => [`ha${i}`, langName(t.lang, t.name), hls.audioTrack === i])
         : at.map((t, i) => [`a${i}`, langName(t.language, t.label), t.enabled])).sort((x, y) => x[1].rank - y[1].rank);
+      // Pistes de même nom (ex. 2 × « Français 5.1 ») : on les numérote pour pouvoir les distinguer
+      { const seen = {}, tot = {}; audioItems.forEach((x) => { tot[x[1].name] = (tot[x[1].name] || 0) + 1; });
+        audioItems.forEach((x) => { if (tot[x[1].name] > 1) { seen[x[1].name] = (seen[x[1].name] || 0) + 1; x[1] = { ...x[1], name: `${x[1].name} (${seen[x[1].name]})` }; } }); }
       const subItems = tt.map((t, i) => [`t${i}`, langName(t.language, t.label), t.mode === "showing"]).sort((x, y) => x[1].rank - y[1].rank);
       const off = tt.every((t) => t.mode !== "showing");
       const row = ([k, n, on]) => `<button data-k="${k}" class="sd-opt${on ? " cur" : ""}"><span class="ck">${on ? "✓" : ""}</span><b>${esc(n.name)}</b>${n.tags.map((g) => `<i>${esc(g)}</i>`).join("")}</button>`;
