@@ -26,6 +26,8 @@
 		<string>vlc</string>
 		<string>infuse</string>
 	</array>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>UIStatusBarStyle</key>
 	<string>UIStatusBarStyleDefault</string>
   <key>CAPACITOR_DEBUG</key>

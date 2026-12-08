@@ -6931,7 +6931,7 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
         else if (e.type === "ended") { this._emit("ended"); }
       });
       this._poll = setInterval(() => this._tick(), 400);
-      await this.P.open({ url, start: start || 0, headers: headers || {}, subtitles: subs || [] });
+      await this.P.open({ url, start: start || 0, headers: headers || {}, subtitles: subs || [], title: (window.TVO_NOW && window.TVO_NOW.title) || "TVO", poster: (window.TVO_NOW && window.TVO_NOW.poster) || "" });
       this._emit("loadstart");
     }
     async _tick() {
@@ -7082,6 +7082,8 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
     // Sinon (MKV, DTS, en-têtes…) : moteur MPV. Si Safari échoue, on bascule tout seul sur MPV.
     const safariOk = (x) => !!x && !x.needsHeaders && !(x.headers && Object.keys(x.headers).length) && /\.(mp4|m4v|mov|m3u8)(\?|$)/i.test(x.url || "")
       && !/\bmkv\b|\bremux\b|\bdts\b|dts-hd|truehd|\bavi\b/i.test(`${x.name || ""} ${x.title || ""}`);
+    // Titre et affiche pour l'écran verrouillé de l'iPhone (lecteur MPV)
+    window.TVO_NOW = { title: m.type === "series" && ctx.v ? `${m.name} · S${ctx.v.season}E${ctx.v.episode}` : (m.name || "TVO"), poster: m.poster || "" };
     const useMpv = MPV() && m.type !== "tv" && !ctx.forceNative && (ANDROID_APP() || ctx.forceMpv || !LS.get("pip_auto", true) || !safariOk(s));
     if (useMpv) { $("#vid").remove(); mpvVid = new MpvVideo(); document.documentElement.classList.add("mpv-on"); }
     const video = useMpv ? mpvVid : $("#vid");

@@ -3,6 +3,7 @@ import UIKit
 import AVFoundation
 import AVKit
 import Capacitor
+import MediaPlayer
 
 /// Pont entre la page web TVO et le lecteur mpv.
 /// La vidéo est dessinée sous la page web (rendue transparente) : les commandes TVO restent identiques.
@@ -70,6 +71,8 @@ public class TvoMpvPlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func open(_ call: CAPPluginCall) {
         guard let url = call.getString("url"), !url.isEmpty else { call.reject("Adresse vidéo manquante"); return }
         let start = call.getDouble("start") ?? 0
+        let npTitle = call.getString("title") ?? "TVO"
+        let npPoster = call.getString("poster") ?? ""
         var headers: [String: String] = [:]
         if let h = call.getObject("headers") { for (k, v) in h { if let s = v as? String { headers[k] = s } } }
         var subs: [[String: String]] = []
@@ -107,6 +110,7 @@ public class TvoMpvPlugin: CAPPlugin, CAPBridgedPlugin {
                     pl.view.setNeedsLayout()
                 }
                 p.load(url: url, start: start, headers: headers, subtitles: subs)
+                self.startNowPlaying(title: npTitle, poster: npPoster)
                 call.resolve(["ok": true])
             }
         }
@@ -123,6 +127,7 @@ public class TvoMpvPlugin: CAPPlugin, CAPBridgedPlugin {
         pipTimer?.invalidate(); pipTimer = nil; pipCtl = nil; pipActive = false
         guard let p = player else { done(); return }
         player = nil
+        stopNowPlaying()
         fitTimer?.invalidate(); fitTimer = nil
         if let webView = bridge?.webView, let s = saved {
             webView.isOpaque = s.opaque
@@ -262,3 +267,68 @@ extension TvoMpvPlugin: AVPictureInPictureSampleBufferPlaybackDelegate, AVPictur
         completionHandler(true)
     }
 }
+
+// MARK: - Écran verrouillé et centre de contrôle (titre, lecture/pause, ±10 s, barre de progression)
+extension TvoMpvPlugin {
+    private static var npTimer: Timer?
+    private static var npInfo: [String: Any] = [:]
+    private static var npTargets: [Any] = []
+
+    func startNowPlaying(title: String, poster: String) {
+        stopNowPlaying()
+        Self.npInfo = [MPMediaItemPropertyTitle: title, MPMediaItemPropertyArtist: "TVO",
+                       MPNowPlayingInfoPropertyMediaType: MPNowPlayingInfoMediaType.video.rawValue]
+        let cc = MPRemoteCommandCenter.shared()
+        cc.skipForwardCommand.preferredIntervals = [10]
+        cc.skipBackwardCommand.preferredIntervals = [10]
+        func on(_ c: MPRemoteCommand, _ f: @escaping (MPRemoteCommandEvent) -> Void) {
+            c.isEnabled = true
+            Self.npTargets.append((c, c.addTarget { e in f(e); return .success }))
+        }
+        on(cc.playCommand) { [weak self] _ in self?.player?.setPause(false) }
+        on(cc.pauseCommand) { [weak self] _ in self?.player?.setPause(true) }
+        on(cc.togglePlayPauseCommand) { [weak self] _ in if let p = self?.player { p.setPause(!p.isPaused) } }
+        on(cc.skipForwardCommand) { [weak self] _ in self?.jump(10) }
+        on(cc.skipBackwardCommand) { [weak self] _ in self?.jump(-10) }
+        on(cc.changePlaybackPositionCommand) { [weak self] e in
+            if let e = e as? MPChangePlaybackPositionCommandEvent { self?.player?.seek(e.positionTime) }
+        }
+        updateNowPlaying()
+        Self.npTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.updateNowPlaying() }
+        if let u = URL(string: poster), poster.hasPrefix("http") {
+            URLSession.shared.dataTask(with: u) { data, _, _ in
+                guard let data, let img = UIImage(data: data) else { return }
+                DispatchQueue.main.async {
+                    guard !Self.npInfo.isEmpty else { return }
+                    Self.npInfo[MPMediaItemPropertyArtwork] = MPMediaItemArtwork(boundsSize: img.size) { _ in img }
+                    MPNowPlayingInfoCenter.default().nowPlayingInfo = Self.npInfo
+                }
+            }.resume()
+        }
+    }
+
+    private func jump(_ d: Double) {
+        guard let p = player, let t = p.state()["time"] as? Double else { return }
+        p.seek(t + d)
+    }
+
+    private func updateNowPlaying() {
+        guard let p = player, !Self.npInfo.isEmpty else { return }
+        let st = p.state()
+        let dur = (st["duration"] as? Double) ?? -1
+        Self.npInfo[MPNowPlayingInfoPropertyElapsedPlaybackTime] = (st["time"] as? Double) ?? 0
+        if dur > 0 { Self.npInfo[MPMediaItemPropertyPlaybackDuration] = dur }
+        let paused = (st["paused"] as? Bool) ?? false
+        Self.npInfo[MPNowPlayingInfoPropertyPlaybackRate] = paused ? 0.0 : ((st["speed"] as? Double) ?? 1.0)
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = Self.npInfo
+    }
+
+    func stopNowPlaying() {
+        Self.npTimer?.invalidate(); Self.npTimer = nil
+        for case let (c, t) as (MPRemoteCommand, Any) in Self.npTargets { c.removeTarget(t) }
+        Self.npTargets = []
+        Self.npInfo = [:]
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+    }
+}
+
