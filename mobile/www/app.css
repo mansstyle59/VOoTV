@@ -3992,17 +3992,13 @@ html[data-mode="light"] .colcats .chip.on small, html[data-mode="light"] .lchips
 html[data-mode="light"] .colcats .chip.on, html[data-mode="light"] .lchips .chip.on { background: #2563eb; }
 
 /* ── Thème clair : accueil / sources — textes lisibles sur les images et barre d'état ── */
-/* En-tête opaque et clair en permanence sur les pages à grande affiche (heure et batterie noires lisibles, pas de texte posé sur l'image) */
+/* En-tête comme en thème sombre : transparent sur l'affiche (texte blanc), opaque et clair seulement quand on descend */
 @media (max-width: 1023px) {
-  html[data-mode="light"]:root body #app:has(.car-wrap) > .header.topbar,
-  html[data-mode="light"]:root body #app:has(.kidspage) > .header.topbar,
-  html[data-mode="light"]:root body #app .header.homebar {
-    background: var(--bg) !important; border-bottom: 1px solid var(--line, rgba(15,23,42,.1)) !important; box-shadow: none !important;
-    -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
-  }
-  html[data-mode="light"]:root body #app:has(.car-wrap) > .header.topbar .hb-hi small { color: var(--muted); text-shadow: none; }
-  html[data-mode="light"]:root body #app:has(.car-wrap) > .header.topbar .hb-hi b { color: var(--text); text-shadow: none; }
-  html[data-mode="light"]:root body #app:has(.car-wrap) > .header.topbar .logo { filter: none; }
+  html[data-mode="light"]:root body:not(.scrolled-bg) #app:has(.car-wrap) > .header.topbar .hb-hi small { color: rgba(255,255,255,.85); text-shadow: 0 1px 10px rgba(0,0,0,.6); }
+  html[data-mode="light"]:root body:not(.scrolled-bg) #app:has(.car-wrap) > .header.topbar .hb-hi b { color: #fff; text-shadow: 0 1px 10px rgba(0,0,0,.6); }
+  html[data-mode="light"]:root body.scrolled-bg #app:has(.car-wrap) > .header.topbar .hb-hi small { color: var(--muted); text-shadow: none; }
+  html[data-mode="light"]:root body.scrolled-bg #app:has(.car-wrap) > .header.topbar .hb-hi b { color: var(--text); text-shadow: none; }
+  html[data-mode="light"]:root body:not(.scrolled-bg) #app:has(.car-wrap) > .header.topbar .icon-btn, html[data-mode="light"]:root body:not(.scrolled-bg) #app:has(.kidspage) > .header.topbar .icon-btn { background: rgba(10,15,30,.5) !important; color: #fff !important; border: 1px solid rgba(255,255,255,.3) !important; box-shadow: 0 4px 14px rgba(0,0,0,.3) !important; }
 }
 /* Texte du bas de l'affiche : bandeau sombre pleine largeur derrière, texte blanc */
 html[data-mode="light"]:root #app .car-info { background: #0a0f1e; box-shadow: 0 0 0 100vmax #0a0f1e; clip-path: inset(0 -100vmax); }
