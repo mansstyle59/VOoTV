@@ -5261,7 +5261,7 @@ var qrcode = function() {
       <div class="car-dots" id="carDots">${items.map((_, i) => `<i data-d="${i}"></i>`).join("")}</div></div>`;
     const car = $("#car"), bg = $("#carBg"), info = $("#carInfo"), dots = $("#carDots");
     const slides = [...car.children];
-    const LAYERED = () => window.innerWidth < 1024; el.querySelector(".car-wrap").classList.toggle("layered", LAYERED());
+    const LAYERED = () => window.innerWidth < 1024; el.querySelector(".car-wrap").classList.toggle("fullhero", LAYERED());
     // Cartes superposées : image paysage (fond du film) plutôt que l'affiche verticale
     if (LAYERED()) slides.forEach((sl, i) => { const m = items[i], im = sl.querySelector("img"); const bgU = m && m.background && String(m.background).replace(/(image\.tmdb\.org\/t\/p\/)(original|w\d+)\//, "$1w1280/");
       if (im && bgU) { im.removeAttribute("srcset"); im.src = bgU; im.onerror = () => { im.onerror = null; im.src = hiPoster(m.poster); }; } });
@@ -5293,13 +5293,8 @@ var qrcode = function() {
         const c = sl.offsetLeft + sl.offsetWidth / 2, d = (c - mid) / sl.offsetWidth;
         const ad = Math.min(Math.abs(d), 1.6);
         if (LAYERED()) {
-          // Cartes superposées (téléphone) : la carte du centre devant, les voisines glissées derrière, plus petites et assombries
-          const cd = Math.max(-2.4, Math.min(2.4, d)), a2 = Math.min(Math.abs(cd), 2.4);
-          sl.style.transform = `perspective(1100px) translateX(${-cd * 88}%) rotateY(${-Math.max(-1, Math.min(1, cd)) * 12}deg) scale(${1 - a2 * 0.12})`;
-          sl.style.zIndex = String(100 - Math.round(a2 * 10));
-          sl.style.opacity = String(a2 > 2.3 ? 0 : 1);
-          sl.style.setProperty("--dim", String(Math.min(a2, 1) * 0.5));
-          if (i === 0) info.style.top = (car.offsetTop + sl.offsetTop + 12) + "px"; // badge calé en haut de la carte
+          // Grand en-tête plein écran (téléphone) : l'image visible est le fond (fondu enchaîné) ; les diapositives restent invisibles, pour le balayage et le toucher
+          sl.style.transform = ""; sl.style.opacity = ""; sl.style.zIndex = "";
         } else {
         sl.style.transform = `perspective(900px) translateZ(${-ad * 90}px) rotateY(${Math.max(-1, Math.min(1, d)) * -16}deg) scale(${1 - ad * 0.06})`;
         sl.style.opacity = String(1 - ad * 0.35);

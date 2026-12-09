@@ -4136,3 +4136,48 @@ html:root #app:has(.pv-hero) .header:not(.scrolled) > .icon-btn svg { color: #ff
   html:root body #app .car-wrap.layered #carList.btn { width: 36px !important; height: 36px !important; min-height: 36px !important; min-width: 36px !important; font-size: 18px !important;
     box-sizing: border-box; border: 1px solid rgba(255,255,255,.22) !important; background: rgba(255,255,255,.14) !important; }
 }
+
+/* ---------- Accueil téléphone : grand en-tête plein écran (façon plateformes de streaming) ---------- */
+@media (max-width: 1023px) {
+  html:root #app .car-wrap.fullhero { --hero-h: min(70vh, 640px); position: relative; overflow: hidden; padding: 0 !important; height: var(--hero-h); }
+  html:root #app .car-wrap.fullhero .car-bg { display: block !important; position: absolute; inset: 0 !important; height: auto; -webkit-mask-image: none !important; mask-image: none !important; z-index: 0; }
+  html:root #app .car-wrap.fullhero .car-bg img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 20%; filter: none !important; }
+  html:root #app .car-wrap.fullhero .car-bg img.in { opacity: 1 !important; }
+  html:root #app .car-wrap.fullhero .car-bg::after { display: block; content: ""; position: absolute; inset: 0; z-index: 2;
+    background: linear-gradient(180deg, rgba(0,0,0,.55) 0%, rgba(0,0,0,0) 22%, rgba(0,0,0,0) 40%, rgba(0,0,0,.55) 68%, var(--bg) 100%),
+      linear-gradient(90deg, rgba(0,0,0,.5) 0%, rgba(0,0,0,0) 70%) !important; }
+  /* Les diapositives restent là (balayage + toucher pour ouvrir la fiche) mais invisibles : l'image affichée est le fond */
+  html:root #app .car-wrap.fullhero .carousel { position: absolute; inset: 0; z-index: 3; padding: 0 !important; margin: 0 !important; gap: 0 !important; scroll-padding: 0 !important; }
+  html:root #app .car-wrap.fullhero .cslide { flex: 0 0 100vw !important; height: 100% !important; aspect-ratio: auto !important; max-width: none !important; border: 0 !important;
+    border-radius: 0 !important; background: transparent !important; box-shadow: none !important; transform: none !important; opacity: 1 !important; }
+  html:root #app .car-wrap.fullhero .cslide img, html:root #app .car-wrap.fullhero .cslide::before, html:root #app .car-wrap.fullhero .cslide::after, html:root #app .car-wrap.fullhero .cslide .shine { opacity: 0 !important; display: none !important; }
+  /* Texte du film en bas à gauche */
+  html:root #app .car-wrap.fullhero .car-info { position: absolute; z-index: 4; left: var(--pad); right: var(--pad); top: auto !important; bottom: 40px; display: flex; flex-direction: column;
+    align-items: flex-start; text-align: left; padding: 0; min-height: 0; background: none; pointer-events: none; }
+  html:root #app .car-wrap.fullhero .car-info > * { pointer-events: auto; max-width: 100%; }
+  html:root #app .car-wrap.fullhero .car-info .car-badge { display: none !important; }
+  html:root #app .car-wrap.fullhero .car-info > b { order: 1; margin: 0; font-size: 32px; font-weight: 900; line-height: 1.05; letter-spacing: -.02em; white-space: normal;
+    text-shadow: 0 1px 3px rgba(0,0,0,.6) !important; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  html:root #app .car-wrap.fullhero .car-info > .car-meta { order: 2; display: flex; flex-wrap: nowrap; gap: 0; justify-content: flex-start; margin-top: 10px; white-space: nowrap; overflow: hidden; }
+  html:root #app .car-wrap.fullhero .car-info > .car-meta i { background: none !important; border: 0 !important; padding: 0 !important; font-size: 13px; font-weight: 600; color: rgba(255,255,255,.88); }
+  html:root #app .car-wrap.fullhero .car-info > .car-meta i + i::before { content: "•"; margin: 0 7px; opacity: .6; }
+  html:root #app .car-wrap.fullhero .car-info > .car-meta .car-rate { order: -1; margin: 0 10px 0 0; padding: 0; background: none; color: #f5c518; font-size: 13px; }
+  html:root #app .car-wrap.fullhero .car-info .car-syn { order: 3; margin: 10px 0 0; font-size: 14px; line-height: 1.45; color: rgba(255,255,255,.85); text-align: left; text-shadow: 0 1px 2px rgba(0,0,0,.5);
+    display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+  html:root #app .car-wrap.fullhero .car-info .car-act { order: 4; display: flex; align-items: center; gap: 10px; margin: 16px 0 0 !important; }
+  html:root body #app .car-wrap.fullhero .car-info .car-act .btn { height: 40px !important; min-height: 40px !important; min-width: 0 !important; padding: 0 18px !important; border-radius: 999px !important;
+    font-size: 14px !important; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; line-height: 1; box-shadow: none !important; }
+  html:root body #app .car-wrap.fullhero .car-info .car-act .btn.primary { background: #fff !important; color: #0b0d14 !important; border: 0 !important; }
+  html:root body #app .car-wrap.fullhero #carList.btn { width: auto !important; background: rgba(255,255,255,.16) !important; color: #fff !important; border: 1px solid rgba(255,255,255,.22) !important; }
+  html:root body #app .car-wrap.fullhero #carList.btn span { display: inline !important; }
+  /* Barres de progression à la place des points : la barre active se remplit jusqu'à l'affiche suivante */
+  html:root #app .car-wrap.fullhero .car-dots { position: absolute; z-index: 4; left: var(--pad); bottom: 16px; height: auto; margin: 0; display: flex; gap: 6px; justify-content: flex-start; }
+  html:root #app .car-wrap.fullhero .car-dots i { position: relative; width: 16px; height: 3px; border-radius: 2px; background: rgba(255,255,255,.3) !important; overflow: hidden; margin: 0; flex: none; }
+  html:root #app .car-wrap.fullhero .car-dots i.on { width: 30px; }
+  html:root #app .car-wrap.fullhero .car-dots i.on::after { content: ""; position: absolute; inset: 0; background: #fff; transform-origin: left; animation: heroBar 7s linear both; }
+}
+@keyframes heroBar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@media (prefers-reduced-motion: reduce) { html:root #app .car-wrap.fullhero .car-dots i.on::after { animation: none; } }
+@media (max-width: 1023px) {
+  html:root body #app .car-wrap.fullhero #carList.btn { height: 40px !important; min-height: 40px !important; min-width: 0 !important; padding: 0 16px !important; border-radius: 999px !important; font-size: 14px !important; }
+}
