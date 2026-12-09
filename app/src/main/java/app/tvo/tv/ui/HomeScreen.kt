@@ -177,6 +177,17 @@ fun RowItem(rf: RowFocus, i: Int, content: @Composable () -> Unit) {
     Box(Modifier.focusRequester(r).onFocusChanged { if (it.hasFocus) rf.last = i }) { content() }
 }
 
+/** Grande image de l'accueil : les listes donnent des images TMDB petites (w780) qui deviennent floues étirées sur une télé.
+ *  On demande la version plus grande (w1280) de la même image ; les autres adresses sont laissées telles quelles. */
+private val TMDB_SIZE = Regex("/t/p/w\\d+/")
+internal fun heroImage(u: String?): String? = u?.let {
+    when {
+        it.contains("image.tmdb.org/t/p/") -> TMDB_SIZE.replace(it, "/t/p/w1280/")
+        it.contains("images.metahub.space/background/medium/") -> it.replace("/background/medium/", "/background/large/")
+        else -> it
+    }
+}
+
 /** Marge du haut des écrans (le menu est maintenant une colonne à gauche, façon Netflix). */
 val NavBarHeight = 28.dp
 /** Largeur de la colonne de menu repliée (icônes seules). */
@@ -469,7 +480,7 @@ fun Immersive(hero: List<MetaPreview>, nav: Nav, key: Any?, rows: androidx.compo
         // Images chargées en mémoire avant l'affichage
         kotlinx.coroutines.withTimeoutOrNull(2500) {
             val loader = coil.Coil.imageLoader(ctxH)
-            listOfNotNull(merged.background ?: merged.poster, lg).forEach { u -> runCatching { loader.execute(coil.request.ImageRequest.Builder(ctxH).data(u).build()) } }
+            listOfNotNull(heroImage(merged.background ?: merged.poster), lg).forEach { u -> runCatching { loader.execute(coil.request.ImageRequest.Builder(ctxH).data(u).build()) } }
         }
         val dk = lg != null && logoIsDark(ctxH, lg)
         mState = merged; logoState = lg; logoDark = dk
@@ -491,7 +502,7 @@ fun Immersive(hero: List<MetaPreview>, nav: Nav, key: Any?, rows: androidx.compo
                     drawRect(Brush.verticalGradient(0.55f to Color.Black, 1f to Color.Transparent),
                         blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
                 }) {
-                FbImage(m.background ?: m.poster, m.id, false, null,
+                FbImage(heroImage(m.background ?: m.poster), m.id, false, null,
                     Modifier.fillMaxSize().let { if (tv) it.padding(60.dp) else it },
                     contentScale = if (tv) ContentScale.Fit else ContentScale.Crop, alignment = if (m.type == "person") Alignment.TopCenter else Alignment.Center)
             }
