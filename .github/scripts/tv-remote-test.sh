@@ -61,6 +61,25 @@ if [ "${REPRO:-}" = deep ]; then
   exit 0
 fi
 
+# Fluidité (REPRO=perf) : touches rapides (comme une touche maintenue) sur l'accueil et une rubrique ; on relève les images lentes (gfxinfo) et la mémoire.
+if [ "${REPRO:-}" = perf ]; then
+  for sec in 0 2; do
+    open home x; n=0
+    for k in $(seq 1 $sec); do adb shell input keyevent 21; sleep 1; adb shell input keyevent 20; sleep 1; done
+    [ "$sec" -gt 0 ] && { adb shell input keyevent 23; sleep 4; adb shell input keyevent 22; sleep 1; }
+    adb shell dumpsys gfxinfo app.tvo.tv reset >/dev/null
+    for r in 1 2 3; do
+      for i in $(seq 1 14); do adb shell input keyevent 20; sleep 0.18; done
+      for i in 1 2 3 4 5 6; do adb shell input keyevent 22; sleep 0.18; done
+      for i in 1 2 3 4 5 6; do adb shell input keyevent 21; sleep 0.18; done
+      for i in $(seq 1 14); do adb shell input keyevent 19; sleep 0.18; done
+    done
+    sleep 1
+    { echo "=== rubrique $sec ==="; adb shell dumpsys gfxinfo app.tvo.tv | grep -E "Total frames|Janky|50th|90th|95th|99th|Number (Missed|High input|Slow)"; adb shell dumpsys meminfo app.tvo.tv | grep -E "TOTAL PSS|Java Heap|Native Heap|Graphics"; } | tee -a shots/fluidite.txt
+  done
+  exit 0
+fi
+
 # Parcours de navigation sans blocage (REPRO=nav) : accueil, menu, rubriques ; chaque touche doit laisser un élément sélectionné.
 if [ "${REPRO:-}" = nav ]; then
   rec_start nav-sans-blocage

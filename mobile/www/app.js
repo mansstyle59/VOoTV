@@ -3898,7 +3898,7 @@ var qrcode = function() {
         <div class="act-hd"><h3>Derniers visionnages</h3><div class="act-seg" id="actF">${[["all", "Tout"], ["movie", "Films"], ["series", "Séries"]].map(([k, l]) => `<button class="${filt === k ? "on" : ""}" data-f="${k}">${l}</button>`).join("")}</div></div>
         ${cards.length ? `<div class="act-grid">${cards.map((x) => { const fr = fraction(x), done = fin(x), img = x.poster || x.background || "";
           return `<button class="act-card" data-t="${esc(x.type)}|${esc(x.metaId)}|${esc(x.videoId)}">
-            <span class="act-poster">${img ? `<img src="${esc(img)}" alt="" loading="lazy" onerror="this.remove()">` : `<em>${esc((x.name || "?").slice(0, 1))}</em>`}
+            <span class="act-poster">${img ? `<img src="${esc(img)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : `<em>${esc((x.name || "?").slice(0, 1))}</em>`}
               <i class="act-badge ${done ? "ok" : ""}">${done ? "Vu" : Math.round(fr * 100) + " %"}</i>${!done && fr > 0 ? `<i class="act-bar" style="width:${Math.round(fr * 100)}%"></i>` : ""}</span>
             <b>${esc(x.name || "Sans titre")}</b><small>${esc(x.type === "movie" ? "Film" : "Série")} · ${esc(ago(x.updatedAt))}</small></button>`; }).join("")}</div>`
           : `<div class="act-empty">Rien de regardé pour l'instant.</div>`}`;
@@ -4279,24 +4279,24 @@ var qrcode = function() {
     });
   }
   const posterHTML = (m) => `<button class="poster" data-open="${esc(m.type)}|${esc(m.id)}" aria-label="${esc(m.name)}">
-      <span class="fallback">${esc(m.name)}</span>${m.poster ? `<img src="${esc(m.poster)}" alt="" loading="lazy" onerror="tvoImgFb(this)">` : ""}</button>`;
+      <span class="fallback">${esc(m.name)}</span>${m.poster ? `<img src="${esc(m.poster)}" alt="" loading="lazy" decoding="async" onerror="tvoImgFb(this)">` : ""}</button>`;
   const landHTML = (m) => `<button class="land ${m.type === "tv" || m.type === "channel" ? "channel" : ""}" data-open="${esc(m.type)}|${esc(m.id)}" aria-label="${esc(m.name)}">
-      ${m.background || m.poster ? `<img src="${esc(m.type === "tv" || m.type === "channel" ? m.poster : m.background || m.poster)}" alt="" loading="lazy" onerror="this.remove()">` : ""}
+      ${m.background || m.poster ? `<img src="${esc(m.type === "tv" || m.type === "channel" ? m.poster : m.background || m.poster)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ""}
       <span class="cap"><b>${esc(m.name)}</b><span>${[m.releaseInfo, typeLabel(m.type, false), m.imdbRating ? "★ " + m.imdbRating : ""].filter(Boolean).map(esc).join(" · ")}</span></span></button>`;
   const portraitHTML = (m) => {
     const tv = m.type === "tv" || m.type === "channel";
     return `<button class="pcard" data-open="${esc(m.type)}|${esc(m.id)}" aria-label="${esc(m.name)}">
-      <span class="pimg ${tv ? "channel" : ""}">${m.poster || m.background ? `<img src="${esc(m.poster || m.background)}" alt="" loading="lazy" onerror="tvoImgFb(this)">` : `<span class="pfall">${esc(m.name)}</span>`}
+      <span class="pimg ${tv ? "channel" : ""}">${m.poster || m.background ? `<img src="${esc(m.poster || m.background)}" alt="" loading="lazy" decoding="async" onerror="tvoImgFb(this)">` : `<span class="pfall">${esc(m.name)}</span>`}
         ${m.imdbRating ? `<span class="rate">★ ${esc(m.imdbRating)}</span>` : tv ? '<span class="rate live">● En direct</span>' : ""}${m.type === "movie" && seenMovie(m.id) ? '<span class="seen">✓ Vu</span>' : ""}</span>
       <span class="pname">${esc(m.name)}</span></button>`;
   };
   const landCard = (m) => `<button class="lcard" data-open="${esc(m.type)}|${esc(m.id)}" aria-label="${esc(m.name)}">
-      <span class="limg">${m.background || m.poster ? `<img src="${esc(m.background || m.poster)}" alt="" loading="lazy" onerror="this.remove()">` : ""}${m.imdbRating ? `<span class="rate">★ ${esc(m.imdbRating)}</span>` : ""}</span>
+      <span class="limg">${m.background || m.poster ? `<img src="${esc(m.background || m.poster)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ""}${m.imdbRating ? `<span class="rate">★ ${esc(m.imdbRating)}</span>` : ""}</span>
       <span class="pname">${esc(m.name)}</span></button>`;
   const isDesk = () => matchMedia("(min-width: 1024px)").matches;
   /** Ordinateur et TV : grandes images horizontales, qui s'agrandissent au survol (titre, année, note). */
   const netCard = (m) => (m.type === "tv" || m.type === "channel") ? landCard(m) : `<button class="ncard" data-open="${esc(m.type)}|${esc(m.id)}" aria-label="${esc(m.name)}">
-      <span class="nimg">${m.background || m.poster ? `<img src="${esc(m.background || m.poster)}" alt="" loading="lazy" onerror="this.remove()">` : ""}</span>
+      <span class="nimg">${m.background || m.poster ? `<img src="${esc(m.background || m.poster)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ""}</span>
       <span class="nshade"></span><span class="ninfo"><b>${esc(m.name)}</b><span>${[m.releaseInfo, m.imdbRating ? "★ " + m.imdbRating : "", (m.genres || []).slice(0, 2).map(genreLabel).join(" · ")].filter(Boolean).map(esc).join("  ·  ")}</span></span></button>`;
   const isLandRow = (title) => /^(Nouv|Dernier|Actuellement|Bientôt)/.test(title);
   const KIDS_EMO = [[/tout-petits/i, "🧸"], [/disney/i, "🏰"], [/netflix|prime/i, "🍿"], [/animation|dessins/i, "🎨"], [/aventure/i, "🧭"], [/com[eé]die/i, "😄"], [/nouveaux/i, "🎬"], [/s[eé]ries/i, "📺"], [/enfants|famille/i, "🌈"]];
@@ -4559,7 +4559,7 @@ var qrcode = function() {
     }
     return out;
   }
-  const t10HTML = (list) => list.map((m, i) => `<button class="t10 h" data-open="${esc(m.type)}|${esc(m.id)}" aria-label="${i + 1}. ${esc(m.name)}"><span class="t10img"><img src="${esc(m.background || m.poster)}" alt="" loading="lazy" onerror="if(this.src!=='${esc(m.poster)}')this.src='${esc(m.poster)}'"><span class="t10shade"></span><span class="t10n">${i + 1}</span><span class="t10t">${esc(m.name)}</span></span></button>`).join("");
+  const t10HTML = (list) => list.map((m, i) => `<button class="t10 h" data-open="${esc(m.type)}|${esc(m.id)}" aria-label="${i + 1}. ${esc(m.name)}"><span class="t10img"><img src="${esc(m.background || m.poster)}" alt="" loading="lazy" decoding="async" onerror="if(this.src!=='${esc(m.poster)}')this.src='${esc(m.poster)}'"><span class="t10shade"></span><span class="t10n">${i + 1}</span><span class="t10t">${esc(m.name)}</span></span></button>`).join("");
   function top10Section(type) {
     const sec = document.createElement("section"); sec.className = "section"; sec.hidden = true;
     sec.innerHTML = `<h2 class="section-title"><span class="st">${ICON.trophy}Top 10 ${type === "movie" ? "films de la semaine" : type === "series" ? "séries de la semaine" : "de la semaine"}</span></h2><div class="row top10"></div>`;
@@ -4621,7 +4621,7 @@ var qrcode = function() {
       const sec = document.createElement("section"); sec.className = "section";
       sec.innerHTML = `<h2 class="section-title"><span class="st">${ICON.play}Continuer à regarder</span></h2><div class="row">${cont.map((x) => `
         <button class="ccard" data-resume="${esc(x.type)}|${esc(x.metaId)}|${esc(x.videoId)}" data-menu="cont|${esc(x.videoId)}">
-          <span class="cimg">${contArt(x) ? `<img src="${esc(contArt(x))}" alt="" loading="lazy" onerror="if(this.dataset.p!=1&&'${esc(x.poster || "")}'){this.dataset.p=1;this.src='${esc(x.poster || "")}'}else this.remove()">` : ""}</span><span class="cshade"></span>
+          <span class="cimg">${contArt(x) ? `<img src="${esc(contArt(x))}" alt="" loading="lazy" decoding="async" onerror="if(this.dataset.p!=1&&'${esc(x.poster || "")}'){this.dataset.p=1;this.src='${esc(x.poster || "")}'}else this.remove()">` : ""}</span><span class="cshade"></span>
           <span class="cplay">${ICON.play}</span>
           <span class="cinfo"><b>${esc(x.name || (S.lib.find((y) => y.id === x.metaId) || {}).name || "")}</b><span>${x.season != null ? `S${x.season} · É${x.episode} · ` : ""}Reprendre à ${fmtClock(x.position / 1000)} · reste ${fmtMin(Math.max(1, (x.duration - x.position) / 60000))}</span></span>
           <span class="cbar"><i style="width:${Math.round(fraction(x) * 100)}%"></i></span>
@@ -4903,7 +4903,7 @@ var qrcode = function() {
     ...COL_MORE["Animation et famille"]]);
   let COLS = LS.get("collections", { t: 0, list: [], q: {} });
   function colCard(c) {
-    return `<a class="colcard" href="#/collection/${c.id}"><span class="cimg">${c.b ? `<img src="${esc(c.b)}" alt="" loading="lazy">` : ""}</span>
+    return `<a class="colcard" href="#/collection/${c.id}"><span class="cimg">${c.b ? `<img src="${esc(c.b)}" alt="" loading="lazy" decoding="async">` : ""}</span>
       <span class="cshade"></span><b>${esc(c.n.replace(/\s*[-–]\s*(Saga|Collection)$/i, "").replace(/^(Saga|Collection)\s+/i, ""))}</b></a>`;
   }
   async function loadCollections(onUpdate, kidsOnly) {
@@ -5112,7 +5112,7 @@ var qrcode = function() {
     const pl = (PROV_POOL[id] && PROV_POOL[id].l) || [];
     const rb = pl.length ? pl[Math.floor(Math.random() * pl.length)].b : PROV_BG[id];
     const bg = (rb ? "https://image.tmdb.org/t/p/w500" + rb : null);
-    return `<a class="prov ptile rich" style="--c:${c}" href="#/provider/${id}" aria-label="${esc(n)}">${bg ? `<img class="pbg" src="${esc(bg)}" alt="" loading="lazy">` : ""}<span class="pshade"></span>
+    return `<a class="prov ptile rich" style="--c:${c}" href="#/provider/${id}" aria-label="${esc(n)}">${bg ? `<img class="pbg" src="${esc(bg)}" alt="" loading="lazy" decoding="async">` : ""}<span class="pshade"></span>
       <span class="plogo">${logo ? `<img src="${esc(logo)}" alt="" onerror="this.remove()">` : esc(n.slice(0, 1))}</span><span class="ptx"><b>${esc(n)}</b><small>Films et séries</small></span></a>`;
   }
   /** Met à jour l'image de fond avec la série la plus populaire du moment (une fois par semaine). */
@@ -5181,7 +5181,7 @@ var qrcode = function() {
       const lg = logoOf(id);
       return `<a class="plcard" data-provider="${id}" href="#/provider/${id}" aria-label="${esc(name(id))}" title="${esc(name(id))}" style="--c:${cols[id] || "#20242c"}">
         <span class="plbackdrop" aria-hidden="true"></span><span class="plveil"></span>
-        <span class="pllogo">${lg ? `<img src="${esc(lg)}" alt="" loading="lazy" onerror="this.remove()">` : `<b>${esc(name(id).slice(0, 1))}</b>`}</span>
+        <span class="pllogo">${lg ? `<img src="${esc(lg)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : `<b>${esc(name(id).slice(0, 1))}</b>`}</span>
         <span class="plcaption">${esc(name(id))}</span>
       </a>`;
     }).join("");
@@ -5256,7 +5256,7 @@ var qrcode = function() {
     const kids = !!(S.profile && S.profile.kids);
     return `<div class="gtiles">${GENRE_TILES.filter(([g]) => (type !== "series" || g in TMDB.TV) && (!kids || KIDS_GENRES.includes(g))).map(([g, c]) => {
       const img = GENRE_IMG.m[g] || (GENRE_DEF[g] ? "https://image.tmdb.org/t/p/w500" + GENRE_DEF[g] : null);
-      return `<a class="gtile" style="--c:${c}" href="#/genre/${type}/${enc(g)}" data-gt="${g}">${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : ""}<span class="gshade"></span><b>${esc(genreLabel(g))}</b></a>`;
+      return `<a class="gtile" style="--c:${c}" href="#/genre/${type}/${enc(g)}" data-gt="${g}">${img ? `<img src="${esc(img)}" alt="" loading="lazy" decoding="async">` : ""}<span class="gshade"></span><b>${esc(genreLabel(g))}</b></a>`;
     }).join("")}</div>`;
   }
   async function fillGenreImages(root) {
@@ -5364,7 +5364,7 @@ var qrcode = function() {
     clearInterval(discoverHeroTimer); discoverHeroTimer = null;
     setTabs("discover");
     const di = LS.get("discimg", { t: 0, m: {} });
-    const dtile = (k, href, icon, label, sub, cls = "") => `<a class="dx ${cls}" href="${href}" data-dx="${k}">${di.m[k] ? `<img src="${esc(di.m[k])}" alt="" loading="lazy">` : ""}
+    const dtile = (k, href, icon, label, sub, cls = "") => `<a class="dx ${cls}" href="${href}" data-dx="${k}">${di.m[k] ? `<img src="${esc(di.m[k])}" alt="" loading="lazy" decoding="async">` : ""}
       <span class="dx-shade"></span><span class="dx-txt">${icon}<b>${label}</b><small>${sub}</small></span></a>`;
     app.innerHTML = topBar("Découvrir") + `<div class="pad"><div class="search-box">${ICON.search}
       <input class="field" id="q" type="search" enterkeyhint="search" placeholder="Film, série, saga, acteur…" value="" autocomplete="off" autocorrect="off"></div></div>
@@ -5477,7 +5477,7 @@ var qrcode = function() {
     const st = { c: "*", q: "" };
     const initials = (n) => esc(String(n).replace(/[^\p{L}\p{N} ]/gu, "").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase() || "TV");
     const tile = (m) => `<button class="ltile" data-open="${esc(m.type)}|${esc(m.id)}" data-cn="${esc(chanKey(m.name))}" aria-label="${esc(m.name)}">
-        <span class="llogo">${m.poster ? `<img src="${esc(m.poster)}" alt="" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('i'),{textContent:'${initials(m.name)}'}))">` : `<i>${initials(m.name)}</i>`}</span>
+        <span class="llogo">${m.poster ? `<img src="${esc(m.poster)}" alt="" loading="lazy" decoding="async" onerror="this.replaceWith(Object.assign(document.createElement('i'),{textContent:'${initials(m.name)}'}))">` : `<i>${initials(m.name)}</i>`}</span>
         <b>${esc(m.name)}</b>${(() => { const e = nowNext(m); return e ? `<span class="lnow">${esc(e.now.t)}</span><span class="lbar"><i style="width:${e.pct}%"></i></span><span class="lnext">${hm(e.now.b)} · ${esc(e.next ? e.next.t : "")}</span>` : ""; })()}
         <span class="llive">● Direct</span></button>`;
     const draw = () => {
@@ -5546,7 +5546,7 @@ var qrcode = function() {
     const lastProg = (x) => S.prog.filter((p) => p.metaId === x.id && !finished(p) && fraction(p) > 0.02).sort((a, b) => (b.t || 0) - (a.t || 0))[0];
     const contCard = (x) => `
         <button class="ccard" data-resume="${esc(x.type)}|${esc(x.metaId)}|${esc(x.videoId)}">
-          <span class="cimg">${contArt(x) ? `<img src="${esc(contArt(x))}" alt="" loading="lazy" onerror="if(this.dataset.p!=1&&'${esc(x.poster || "")}'){this.dataset.p=1;this.src='${esc(x.poster || "")}'}else this.remove()">` : ""}</span><span class="cshade"></span>
+          <span class="cimg">${contArt(x) ? `<img src="${esc(contArt(x))}" alt="" loading="lazy" decoding="async" onerror="if(this.dataset.p!=1&&'${esc(x.poster || "")}'){this.dataset.p=1;this.src='${esc(x.poster || "")}'}else this.remove()">` : ""}</span><span class="cshade"></span>
           <span class="cplay">${ICON.play}</span>
           <span class="cinfo"><b>${esc(x.name || (S.lib.find((y) => y.id === x.metaId) || {}).name || "")}</b><span>${x.season != null ? `S${x.season} · É${x.episode} · ` : ""}reste ${fmtMin(Math.max(1, (x.duration - x.position) / 60000))}</span></span>
           <span class="cbar"><i style="width:${Math.round(fraction(x) * 100)}%"></i></span>
@@ -5647,7 +5647,7 @@ var qrcode = function() {
     if (!tmdbOn()) return;
     tget("/person/popular").then((d) => {
       const l = (d.results || []).filter((x) => x.profile_path).slice(0, 15), box = $("#qActorsR"); if (!box) return;
-      box.innerHTML = l.map((pp) => `<a class="bubble" href="#/person/${enc(String(pp.id))}"><span class="ph"><img src="${esc(timg(pp.profile_path, "w185"))}" alt="" loading="lazy"></span><b>${esc(pp.name)}</b></a>`).join("");
+      box.innerHTML = l.map((pp) => `<a class="bubble" href="#/person/${enc(String(pp.id))}"><span class="ph"><img src="${esc(timg(pp.profile_path, "w185"))}" alt="" loading="lazy" decoding="async"></span><b>${esc(pp.name)}</b></a>`).join("");
       $("#qActors").hidden = !l.length;
     }).catch(() => {});
     tget("/trending/all/day").then((d) => {
@@ -5690,7 +5690,7 @@ var qrcode = function() {
       const found = out.filter((x) => x.list.length);
       if (found.length || people.length || sagas.length) { const h = LS.get("qhist", []).filter((x) => x.toLowerCase() !== v.toLowerCase()); h.unshift(v); LS.set("qhist", h.slice(0, 8)); }
       const ppl = people.length ? `<section class="section"><h2 class="section-title"><span>Acteurs et actrices</span></h2><div class="row ppl-row">${people.map((pp) =>
-        `<a class="bubble" href="#/person/${enc(String(pp.id))}"><span class="ph"><img src="${esc(timg(pp.profile_path, "w185"))}" alt="" loading="lazy"></span><b>${esc(pp.name)}</b>${pp.known_for && pp.known_for[0] ? `<small>${esc(pp.known_for[0].title || pp.known_for[0].name || "")}</small>` : ""}</a>`).join("")}</div></section>` : "";
+        `<a class="bubble" href="#/person/${enc(String(pp.id))}"><span class="ph"><img src="${esc(timg(pp.profile_path, "w185"))}" alt="" loading="lazy" decoding="async"></span><b>${esc(pp.name)}</b>${pp.known_for && pp.known_for[0] ? `<small>${esc(pp.known_for[0].title || pp.known_for[0].name || "")}</small>` : ""}</a>`).join("")}</div></section>` : "";
       const sg = sagas.length ? `<section class="section"><h2 class="section-title"><span class="st">Sagas et collections</span></h2><div class="row colrow">${sagas.map((r) => colCard({ id: r.id, n: r.name, b: timg(r.backdrop_path || r.poster_path, "w780") })).join("")}</div></section>` : "";
       res.innerHTML = (found.length || people.length || sagas.length) ? sg + ppl + found.map((x) => `<section class="section"><h2 class="section-title"><span>${esc(x.title)}</span></h2>
         <div class="row">${x.list.map(posterHTML).join("")}</div></section>`).join("")
@@ -5810,7 +5810,7 @@ var qrcode = function() {
         ${m.description ? `<p class="nv-desc clamp" id="desc">${esc(m.description)}</p><button class="nv-moretxt" id="descMore">Afficher plus ▾</button>` : ""}
       </div>
       ${seasons.length ? `<section class="nv-sec" id="nvEps"></section>` : ""}
-      ${m.people && m.people.length ? `<section class="nv-sec"><h2 class="nv-h">Casting</h2><div class="nv-row">${m.people.map((pp) => `<a class="nv-cast" href="#/person/${enc(pp.id)}"><span class="ph">${pp.photo ? `<img src="${esc(pp.photo)}" alt="" loading="lazy">` : esc(pp.name.slice(0, 1))}</span>
+      ${m.people && m.people.length ? `<section class="nv-sec"><h2 class="nv-h">Casting</h2><div class="nv-row">${m.people.map((pp) => `<a class="nv-cast" href="#/person/${enc(pp.id)}"><span class="ph">${pp.photo ? `<img src="${esc(pp.photo)}" alt="" loading="lazy" decoding="async">` : esc(pp.name.slice(0, 1))}</span>
           <b>${esc(pp.name)}</b>${pp.role ? `<small>${esc(pp.role)}</small>` : ""}</a>`).join("")}</div></section>` : ""}
       <section class="nv-sec" id="nvVids" hidden></section>
       <section class="nv-sec"><h2 class="nv-h">Détails ${series ? "de la série" : "du film"}</h2><div class="nv-kvs">
@@ -5839,7 +5839,7 @@ var qrcode = function() {
       box.innerHTML = `<h2 class="nv-h">Épisodes</h2><div class="snum">${seasons.map((s2) => `<button class="${s2 === season ? "on" : ""}" data-s="${s2}">${s2 === 0 ? "Bonus" : "Saison " + s2}</button>`).join("")}</div>
         <div class="eplist">${eps.map((e) => {
           const p = S.prog.find((q) => q.videoId === e.id);
-          return `<button class="ep" data-v="${esc(e.id)}"><span class="th${e.thumbnail ? "" : " nost"}"${epBg ? ` style="background-image:url('${esc(epBg)}')"` : ""}>${e.thumbnail ? `<img src="${esc(e.thumbnail)}" alt="" loading="lazy" onerror="this.parentNode.classList.add('nost');this.remove()">` : ""}
+          return `<button class="ep" data-v="${esc(e.id)}"><span class="th${e.thumbnail ? "" : " nost"}"${epBg ? ` style="background-image:url('${esc(epBg)}')"` : ""}>${e.thumbnail ? `<img src="${esc(e.thumbnail)}" alt="" loading="lazy" decoding="async" onerror="this.parentNode.classList.add('nost');this.remove()">` : ""}
               <span class="pl">${ICON.play}</span>${p ? `<span class="bar"><i style="width:${Math.round(fraction(p) * 100)}%"></i></span>` : ""}</span>
             <span class="tx"><b>${e.episode ?? "?"}. ${esc(e.title || "Épisode " + (e.episode ?? ""))}</b>
               <small>${p && finished(p) ? "Vu · " : ""}${e.released ? new Date(e.released).toLocaleDateString("fr-FR") : ""}</small>
@@ -5869,7 +5869,7 @@ var qrcode = function() {
       const draw = () => {
         const list = vids.filter((v) => v.type === cur);
         box.innerHTML = `<div class="nv-hrow"><h2 class="nv-h">${VTYPE[cur]}</h2>${types.length > 1 ? `<label class="nv-sel"><select id="vtype">${types.map((t) => `<option value="${t}" ${t === cur ? "selected" : ""}>${VTYPE[t]}</option>`).join("")}</select></label>` : ""}</div>
-          <div class="nv-row">${list.map((v) => `<button class="nv-vid" data-k="${esc(v.key)}" data-n="${esc(v.name || "")}"><span class="th"><img src="${esc(ytThumb(v.key))}" alt="" loading="lazy"><span class="pl">${ICON.play}</span></span>
+          <div class="nv-row">${list.map((v) => `<button class="nv-vid" data-k="${esc(v.key)}" data-n="${esc(v.name || "")}"><span class="th"><img src="${esc(ytThumb(v.key))}" alt="" loading="lazy" decoding="async"><span class="pl">${ICON.play}</span></span>
             <b>${esc(v.name || "Vidéo")}</b><small>${esc((v.published_at || "").slice(0, 4))}</small></button>`).join("")}</div>`;
         const sel = $("#vtype"); if (sel) sel.addEventListener("change", () => { cur = sel.value; draw(); });
         box.querySelectorAll("[data-k]").forEach((b) => b.addEventListener("click", () => playTrailerKey(b.dataset.k, b.dataset.n)));
@@ -5885,7 +5885,7 @@ var qrcode = function() {
       box.innerHTML = `<section class="nv-sec"><h2 class="nv-h">${esc(nm)} - Saga</h2><div class="nv-row">${parts.map((p, i) => {
         const mv = tpreview(p, "movie"); if (!mv) return "";
         const cur = mv.id === m.id || String(p.id) === m.tmdbId;
-        return `<button class="nv-saga${cur ? " cur" : ""}" data-open="movie|${esc(mv.id)}"><span class="img">${mv.background || mv.poster ? `<img src="${esc(mv.background || mv.poster)}" alt="" loading="lazy">` : ""}
+        return `<button class="nv-saga${cur ? " cur" : ""}" data-open="movie|${esc(mv.id)}"><span class="img">${mv.background || mv.poster ? `<img src="${esc(mv.background || mv.poster)}" alt="" loading="lazy" decoding="async">` : ""}
           <span class="sg">SAGA · ${i + 1}/${parts.length}</span>${cur ? `<span class="now">Ce film</span>` : ""}<span class="ov"><b>${esc(mv.name)}</b><small>${[mv.releaseInfo, mv.imdbRating ? "★ " + mv.imdbRating : ""].filter(Boolean).map(esc).join(" · ")}</small></span></span></button>`;
       }).join("")}</div></section>`;
     }).catch(() => {});
@@ -6644,7 +6644,7 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
         let host = ""; try { host = new URL(a.url).host; } catch {}
         const icUrl = a.manifest.logo || (host ? "https://www.google.com/s2/favicons?domain=" + encodeURIComponent(host) + "&sz=128" : "");
         const mono = `<span class=&quot;ad-ic mono&quot; style=&quot;--h:${hue}&quot;>${ini}</span>`;
-        return `<div class="card addon"><div class="top">${icUrl ? `<span class="ad-ic logo"><img src="${esc(icUrl)}" alt="" loading="lazy" onerror="this.parentNode.outerHTML='${mono}'"></span>` : `<span class="ad-ic mono" style="--h:${hue}">${ini}</span>`}
+        return `<div class="card addon"><div class="top">${icUrl ? `<span class="ad-ic logo"><img src="${esc(icUrl)}" alt="" loading="lazy" decoding="async" onerror="this.parentNode.outerHTML='${mono}'"></span>` : `<span class="ad-ic mono" style="--h:${hue}">${ini}</span>`}
           <div style="min-width:0"><div class="ad-name"><b>${esc(a.manifest.name)}</b>${a.manifest.version ? `<span class="ad-ver">v${esc(String(a.manifest.version).replace(/^v/i, ""))}</span>` : ""}</div>
           <div class="ad-kinds">${kinds.length ? kinds.map((k) => `<i>${k}</i>`).join("") : "<i>—</i>"}</div>
           ${a.manifest.description ? `<div class="small muted">${esc(a.manifest.description)}</div>` : ""}</div></div>
@@ -7600,7 +7600,7 @@ ${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogu
     sh.innerHTML = `<div class="sd-head"><h2>Épisodes</h2><button class="sd-close" id="epClose">Fermer</button></div>
       <div class="sd-seasons">${seasons.map((n) => `<button class="${n === ss ? "on" : ""}" data-ss="${n}">${n === 0 ? "Bonus" : "Saison " + n}</button>`).join("")}</div>
       <div class="sd-list">${eps.map((e) => `<button class="sd-ep${e.id === ctx.videoId ? " cur" : ""}" data-ep="${esc(e.id)}">
-          <span class="th">${e.thumbnail || ctx.m.background ? `<img src="${esc(e.thumbnail || ctx.m.background)}" alt="" loading="lazy">` : ""}<i>S${e.season}E${e.episode}</i></span>
+          <span class="th">${e.thumbnail || ctx.m.background ? `<img src="${esc(e.thumbnail || ctx.m.background)}" alt="" loading="lazy" decoding="async">` : ""}<i>S${e.season}E${e.episode}</i></span>
           <span class="tx"><b>${esc(e.title || "Épisode " + e.episode)}</b>${fdate(e.released) ? `<small>${fdate(e.released)}</small>` : ""}${e.overview ? `<span class="ov">${esc(e.overview)}</span>` : ""}</span></button>`).join("") || `<div class="small muted">Aucun épisode.</div>`}</div>`;
     sh.onclick = (ev) => { if (ev.target === sh) sh.hidden = true; ev.stopPropagation(); };
     $("#epClose").onclick = (ev) => { ev.stopPropagation(); sh.hidden = true; };
