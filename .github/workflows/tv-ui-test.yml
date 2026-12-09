@@ -17,6 +17,7 @@ on:
     inputs:
       movie: { description: "Film (id IMDb)", default: "tt1951265" }
       series: { description: "Série (id IMDb)", default: "tt0903747" }
+      repro: { description: "Reproduction : deep = descendre tout en bas de l'accueil puis bouger", default: "" }
 
 # Un seul à la fois : un nouveau push remplace ceux encore en attente (la file ne se bouche plus)
 concurrency:
@@ -42,6 +43,7 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         env:
           QUICK: "1"
+          REPRO: ${{ inputs.repro || '' }}
           MOVIE: ${{ inputs.movie || 'tt1951265' }}
           SERIES: ${{ inputs.series || 'tt0903747' }}
           TMDB: ${{ secrets.TVO_TEST_TMDB }}

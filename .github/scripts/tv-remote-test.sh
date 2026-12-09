@@ -44,6 +44,23 @@ open() {
 }
 UP=19; DOWN=20; LEFT=21; RIGHT=22; OK=23; BACK=4
 
+# Reproduction du blocage « tout en bas de l'accueil » (REPRO=deep) : on descend rangée par rangée jusqu'en bas,
+# puis on essaie droite / gauche / bas / haut, avec le relevé de focus après chaque touche.
+if [ "${REPRO:-}" = deep ]; then
+  open home x; n=0; rec_start repro-bas
+  shot bas "ouverture"
+  for i in 1 2 3 4 5 6 7 8 9 10; do key $DOWN 2.2; shot bas "bas-$i"; done
+  key $RIGHT 1.5; shot bas "droite-1"
+  key $RIGHT 1.5; shot bas "droite-2"
+  key $LEFT 1.5; shot bas "gauche-1"
+  key $LEFT 1.5; shot bas "gauche-2"
+  key $LEFT 1.5; shot bas "gauche-3"
+  key $DOWN 1.5; shot bas "bas-apres"
+  key $UP 1.5; shot bas "haut-apres"
+  rec_stop repro-bas
+  exit 0
+fi
+
 # Mode rapide (QUICK=1) : on saute le parcours des écrans et on ne teste que sources + lecteur
 open profiles x; n=0; shot profils-rapide "ouverture"
 if [ "${QUICK:-}" != 1 ]; then
