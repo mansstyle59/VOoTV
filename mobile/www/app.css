@@ -3988,3 +3988,5 @@ html[data-mode="light"] .colcats .chip { background: rgba(15,23,42,.06); border-
 html[data-mode="light"] .colcats .chip.on { background: var(--blue, #3b82f6); color: #fff; }
 html[data-mode="light"] .act-seg { background: rgba(15,23,42,.07); }
 html[data-mode="light"] .act-seg button.on { background: #fff; color: #0f172a; box-shadow: 0 1px 4px rgba(15,23,42,.15); }
+html[data-mode="light"] .colcats .chip.on small, html[data-mode="light"] .lchips .chip.on small { color: #fff; opacity: .95; }
+html[data-mode="light"] .colcats .chip.on, html[data-mode="light"] .lchips .chip.on { background: #2563eb; }

@@ -5031,7 +5031,7 @@ var qrcode = function() {
     }
   }
 
-  const PROVIDERS = [["8", "Netflix", "#e50914"], ["119", "Prime Video", "#00a8e1"], ["337", "Disney+", "#113ccf"], ["381", "Canal+", "#111111"],
+  const PROVIDERS = [["8", "Netflix", "#e50914"], ["119", "Prime Video", "#0077a3"], ["337", "Disney+", "#113ccf"], ["381", "Canal+", "#111111"],
     ["350", "Apple TV+", "#555555"], ["531", "Paramount+", "#0064ff"], ["1899", "Max", "#002be7"]];
   /** Logos officiels intégrés (images TMDB, affichés même sans clé), complétés par TMDB quand c'est possible. */
   const PROV_DEF = {"8": "/rK1KljqmbvO9HQa1PBFLILWah72.png", "119": "/gMZdpavHmxFNnLpMHwVxfqeux2g.png", "337": "/5eZ872CghnHFLB1j8grszbrx0dx.png", "381": "/gliWKhLJVdm7QwL1braBCRko5dx.png", "350": "/v9SnyvYt0U3KGgBH3Sbh3z4yODe.png", "531": "/pkx3klJlwW5JdtaulvDx6hDNtch.png", "1899": "/skypuy7SXuugIQeYg0IglmzoKaS.png"};
