@@ -5255,7 +5255,7 @@ var qrcode = function() {
     clearInterval(carTimer);
     el.innerHTML = `<div class="car-wrap"><div class="car-bg" id="carBg"></div>
       <div class="carousel" id="car">${items.map((m, i) => `<button class="cslide" data-i="${i}" data-open="${esc(m.type)}|${esc(m.id)}" aria-label="${esc(m.name)}">
-        <img src="${esc(hiPoster(m.poster))}" srcset="${esc(hiSrcset(m.poster))}" sizes="100vw" alt="" decoding="async" ${i > 2 ? 'loading="lazy"' : 'fetchpriority="high"'}><span class="shine"></span></button>`).join("")}</div>
+        <img src="${esc(hiPoster(m.poster))}" srcset="${esc(hiSrcset(m.poster))}" sizes="100vw" alt="" decoding="async" ${i > 5 ? 'loading="lazy"' : (i > 2 ? 'loading="eager"' : 'fetchpriority="high"')}><span class="shine"></span></button>`).join("")}</div>
       <div class="car-info" id="carInfo"></div>
       <div class="car-dots" id="carDots">${items.map((_, i) => `<i data-d="${i}"></i>`).join("")}</div></div>`;
     const car = $("#car"), bg = $("#carBg"), info = $("#carInfo"), dots = $("#carDots");
