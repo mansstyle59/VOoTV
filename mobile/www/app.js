@@ -2374,6 +2374,8 @@ var qrcode = function() {
   };
   // Logo vectoriel dans le code : toujours net, et mis à jour avec l'appli (sans réinstaller)
   // Images de marque relues en ligne à chaque ouverture (la mise à jour automatique ne contient que le code) ; secours : fichier intégré
+  // Titres dont la langue d'origine est le français : leur VO est le français (les sources sans langue indiquée comptent comme VF).
+  const FR_ORIG = new Set();
   const BRAND = "https://raw.githubusercontent.com/mansstyle59/VOoTV/main/mobile/www/";
   const BIMG = (f, cls = "", alt = "") => `<img class="${cls}" src="${BRAND}${f}" data-local="${f}" onerror="if(this.dataset.local){this.src=this.dataset.local;this.dataset.local=''}" alt="${alt}">`;
   // Logo TVO (fond transparent) ; lettres foncées en thème clair
@@ -3001,6 +3003,7 @@ var qrcode = function() {
       const iso = ((d.production_countries || [])[0] || {}).iso_3166_1 || (d.origin_country || [])[0];
       m.extra.countryName = iso ? dn("region", iso) : m.extra.country;
       m.extra.langName = d.original_language ? dn("language", d.original_language) : null;
+      if (d.original_language === "fr") { FR_ORIG.add(String(m.id)); if (imdb) FR_ORIG.add(String(imdb)); FR_ORIG.add(`tmdb:${type}:${tid}`); }
       m.extra.statusFr = { Released: "Sorti", "Returning Series": "En cours", Ended: "Terminée", Canceled: "Annulée", Planned: "À venir", "In Production": "En production", "Post Production": "En post-production", Rumored: "Annoncé" }[d.status] || d.status || null;
       if (k === "tv") { m.extra.seasons = d.number_of_seasons || null; m.extra.episodes = d.number_of_episodes || null; }
       if (k === "tv") {
@@ -5972,7 +5975,11 @@ var qrcode = function() {
     const fr = /\b(vff|vfq|vfi|vf2|vf|true[ ._-]?french|french|fre|fra|francais|francaise|francophone|fr)\b|\bfr[-_](fr|ca|be|ch)\b|🇫🇷|[\[(|]\s*fr\s*[\])|]/.test(t);
     if (/\bmulti\b|multi-?audio|dual[ .-]?audio/.test(t) || (fr && /🇬🇧|🇺🇸|\b(eng|english)\b/.test(t))) return "MULTI";
     if (fr && /vfq|\bfr[-_]ca\b|quebec|quebecois|canad/.test(t)) return "VFQ"; // français québécois
-    return fr ? "VF" : "";
+    if (fr) return "VF";
+    // Film ou série d'origine française : sa version originale est en français.
+    const baseId = String(currentVideoId || "").split(":")[0];
+    if (baseId && (FR_ORIG.has(baseId) || FR_ORIG.has(String(currentVideoId).split(":").slice(0, 3).join(":")))) return "VF";
+    return "";
   }
   /** Le lecteur du téléphone Android ne sait pas choisir la langue d'un fichier MULTI (il prend souvent l'anglais) :
    *  là, une source VF (français seul) passe avant une MULTI. Ailleurs, MULTI et VF sont équivalentes (français choisi tout seul). */
