@@ -121,7 +121,8 @@ fun StreamsScreen(type: String, metaId: String, videoId: String) {
     }
     fun langOf(s: StreamItem): String {
         val detected = Tvo.store.audioHasFrench(s.url)
-        val named = srcLang(s)
+        // Film ou série d'origine française : sa version originale est en français, une source sans langue indiquée compte comme VF.
+        val named = srcLang(s).ifEmpty { if (meta?.extra?.get("lang") == "FR") "VF" else "" }
         // Un nom qui dit « VF », « French », « VFF »… reste en français, même si un lecteur n'a pas reconnu la piste.
         return when { detected == true -> if (named == "VF" || named == "VFQ") named else "MULTI"; detected == false && named != "VOSTFR" && named != "VF" && named != "VFQ" -> "VO"; else -> named }
     }
