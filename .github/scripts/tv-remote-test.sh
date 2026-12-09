@@ -39,7 +39,9 @@ open() {
   adb shell am force-stop app.tvo.tv
   # la clé TMDB n'est passée que si elle existe (un paramètre vide fait échouer le lancement)
   # compte de test (add-ons partagés) : identifiant fourni par un secret, jamais écrit dans le dépôt
-  adb shell am start -n app.tvo.tv/.MainActivity --es tvo_test_type "$1" --es tvo_test_id "$2" --es tvo_test_tmdb "${TMDB:-}" --es tvo_test_sync "${TVOSYNC:-}" --es tvo_test_ui "${UI:-}"
+  # un paramètre vide décale les suivants : chaque extra n'est passé que s'il a une valeur
+  X=""; [ -n "${TMDB:-}" ] && X="$X --es tvo_test_tmdb ${TMDB}"; [ -n "${TVOSYNC:-}" ] && X="$X --es tvo_test_sync ${TVOSYNC}"; [ -n "${UI:-}" ] && X="$X --es tvo_test_ui ${UI}"
+  adb shell am start -n app.tvo.tv/.MainActivity --es tvo_test_type "$1" --es tvo_test_id "$2" $X
   sleep 18
 }
 UP=19; DOWN=20; LEFT=21; RIGHT=22; OK=23; BACK=4
