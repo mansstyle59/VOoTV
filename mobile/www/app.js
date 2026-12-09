@@ -5943,12 +5943,12 @@ var qrcode = function() {
     if (!url || !Array.isArray(tracks)) return;
     const audio = tracks.filter((t) => t && String(t.type || "").toLowerCase() === "audio");
     if (!audio.length) return;
-    const norm = (v) => String(v || "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase().trim();
+    const norm = (v) => String(v || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
     const hasFrench = audio.some((t) => {
       const lang = norm(t.lang || t.language), label = norm([t.title, t.label, t.name].filter(Boolean).join(" "));
       return /^(fr|fre|fra)([-_]|$)/.test(lang) || /(^|[^a-z])(french|francais|vff|vfq|vfi|vf2)([^a-z]|$)/.test(label);
     });
-    const result = { fr: hasFrench, at: Date.now() };
+    const result = { fr: hasFrench, at: Date.now(), v: 2 };
     const all = LS.get("audio_verified", {}); all[audioVerifiedKey(url)] = result; LS.set("audio_verified", all);
     const mediaKey = audioMediaKey(context.videoId, context.addonName);
     if (mediaKey) { const byMedia = LS.get("audio_verified_media", {}); byMedia[mediaKey] = result; LS.set("audio_verified_media", byMedia); }
@@ -5960,7 +5960,9 @@ var qrcode = function() {
     const t = raw.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
     const mediaKey = audioMediaKey(currentVideoId, s.addonName);
     const verified = (mediaKey && LS.get("audio_verified_media", {})[mediaKey]) || (s.url && LS.get("audio_verified", {})[audioVerifiedKey(s.url)]);
-    if (verified && Date.now() - verified.at < 90 * 864e5) {
+    const frText = /\b(vff|vfq|vfi|vf2|vf|true[ ._-]?french|french|francais|francaise|francophone)\b|🇫🇷/.test(t) && !/vostfr|vost-fr|sub\s?french|subfrench|\bstfr\b|french subtitles?|subtitles? in french/.test(t);
+    // Une vérification faite par une ancienne version (v absent) ou négative alors que le nom annonce du français ne doit pas écraser le nom.
+    if (verified && verified.v === 2 && Date.now() - verified.at < 90 * 864e5 && (verified.fr || !frText)) {
       if (verified.fr) return "MULTI";
       if (/vostfr|vost-fr|sub\s?french|subfrench|\bstfr\b|french subtitles?|subtitles? in french|sous[- ]titres? francais/.test(t)) return "VOSTFR";
       return "VO";
