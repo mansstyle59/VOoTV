@@ -124,7 +124,7 @@ class MainActivity : ComponentActivity() {
             i.getStringExtra("tvo_test_sync")?.takeIf { it.length > 20 }?.let { id -> Tvo.store.setSyncId(id); app.tvo.tv.data.Sync.syncInBackground() }
             if (t != null && id != null) t to id else null
         } else null
-        TvoColors.amb = getSharedPreferences("tvo_ui", MODE_PRIVATE).getString("amb", "oled") ?: "oled"
+        TvoColors.amb = getSharedPreferences("tvo_ui", MODE_PRIVATE).getString("amb", "profil") ?: "profil"
         setContent {
             var crash by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(lastCrash) } // plus d'écran d'erreur : l'appli repart simplement
             if (crash != null) {

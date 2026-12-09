@@ -2463,7 +2463,7 @@ var qrcode = function() {
   const AMBS = [["oled", "Noir OLED", "Noir profond, halo léger"], ["nuit", "Bleu nuit", "Bleu très sombre"], ["aurore", "Aurore", "Halos colorés qui bougent doucement"], ["profil", "Couleur du profil", "Le fond prend la teinte du profil"]];
   // Mêmes ambiances en thème clair, avec leur version claire
   const AMBS_LIGHT = { oled: ["Blanc pur", "Blanc lumineux, halo léger"], nuit: ["Bleu ciel", "Bleu très doux"], aurore: ["Aurore pastel", "Halos pastel qui bougent doucement"], profil: ["Couleur du profil", "Le fond prend une touche de la couleur du profil"] };
-  const amb = () => { const a = LS.get("amb", "oled"); return AMBS.some((x) => x[0] === a) ? a : "oled"; };
+  const amb = () => { const a = LS.get("amb", "profil"); return AMBS.some((x) => x[0] === a) ? a : "profil"; };
   // Icône de l'appli choisie (iPhone) : l'accueil prend sa couleur (ex. rouge pour Noël, or pour Or)
   const ICON_TINT = { IconTurquoise: "#14b8c4", IconNoel: "#d0102b", IconOr: "#d4a13a" };
   const iconTint = () => ICON_TINT[LS.get("icon_theme", "")] || null;

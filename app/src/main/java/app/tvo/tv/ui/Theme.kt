@@ -23,7 +23,7 @@ val TvoEaseOut = androidx.compose.animation.core.CubicBezierEasing(0.23f, 1f, 0.
 
 object TvoColors {
     /** Ambiance (même choix que sur le téléphone) : « oled », « nuit », « aurore » ou « profil ». */
-    var amb by androidx.compose.runtime.mutableStateOf("oled")
+    var amb by androidx.compose.runtime.mutableStateOf("profil")
     private fun tint(k: Float, over: Long): Color = androidx.compose.ui.graphics.lerp(Color(over), base, k)
     val Bg: Color get() = when (amb) { "nuit" -> Color(0xFF02060F); "profil" -> tint(0.09f, 0xFF000000); else -> Color(0xFF000000) }
     val Panel: Color get() = when (amb) { "nuit" -> Color(0xFF050C1C); "profil" -> tint(0.11f, 0xFF040406); else -> Color(0xFF07080B) }
