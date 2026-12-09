@@ -4191,3 +4191,12 @@ html:root #app:has(.pv-hero) .header:not(.scrolled) > .icon-btn svg { color: #ff
     background: linear-gradient(180deg, rgba(0,0,0,.55) 0%, rgba(0,0,0,0) 22%, rgba(0,0,0,0) 40%, rgba(0,0,0,.55) 68%, var(--bg) 100%), linear-gradient(90deg, rgba(0,0,0,.5) 0%, rgba(0,0,0,0) 70%); }
   html:root #app .car-wrap.fullhero .car-info { transition: opacity .15s linear; }
 }
+
+/* Recherche de sources : barre d'avancement + attente claire tant que des add-ons n'ont pas répondu */
+.src-bar { height: 3px; margin: 0 var(--pad, 16px) 10px; border-radius: 2px; background: rgba(255,255,255,.12); overflow: hidden; }
+.src-bar[hidden] { display: none; }
+.src-bar > i { display: block; height: 100%; width: 0; background: var(--acc, #3d7cff); transition: width .3s ease; }
+#status.searching { color: var(--acc, #3d7cff); }
+.src-wait { display: flex; align-items: center; gap: 12px; padding: 22px 16px; color: var(--muted, #9aa3b2); }
+.src-spin { width: 18px; height: 18px; flex: none; border-radius: 50%; border: 2px solid rgba(255,255,255,.2); border-top-color: var(--acc, #3d7cff); animation: spin .9s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .src-spin { animation-duration: 3s; } .src-bar > i { transition: none; } }

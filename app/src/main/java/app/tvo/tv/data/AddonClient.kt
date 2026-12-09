@@ -140,19 +140,57 @@ class AddonClient(private val http: OkHttpClient) {
     /** Cartes des catalogues déjà chargés, pour faire une fiche quand l'add-on n'en fournit pas. */
     private val previewCache = java.util.concurrent.ConcurrentHashMap<String, MetaPreview>()
 
-    fun clearCaches() { catalogCache.clear(); metaCache.clear(); Tmdb.clearCache() }
+    fun clearCaches() { catalogCache.clear(); metaCache.clear(); streamCache.clear(); Tmdb.clearCache() }
+
+    // Sources anticipées : la recherche de chaque add-on se fait une seule fois (même si la fiche, la page Sources et le
+    // titre suivant la demandent en même temps), continue en tâche de fond si on quitte l'écran, et reste en mémoire un moment.
+    private class CachedStreams(val at: Long, val items: List<StreamItem>)
+    private val streamCache = java.util.concurrent.ConcurrentHashMap<String, CachedStreams>()
+    private val streamInflight = java.util.concurrent.ConcurrentHashMap<String, kotlinx.coroutines.Deferred<List<StreamItem>?>>()
+    private val streamScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
+
+    private fun streamKey(a: Addon, type: String, videoId: String) = "${a.url}|$type|$videoId"
+
+    private fun cachedStreams(key: String): List<StreamItem>? {
+        val c = streamCache[key] ?: return null
+        // Une réponse vide est gardée peu de temps (l'add-on peut trouver des sources un peu plus tard)
+        val ttl = if (c.items.isEmpty()) 90_000L else 600_000L
+        if (System.currentTimeMillis() - c.at > ttl) { streamCache.remove(key); return null }
+        return c.items
+    }
+
+    private fun fetchStreams(a: Addon, type: String, videoId: String): kotlinx.coroutines.Deferred<List<StreamItem>?> {
+        val key = streamKey(a, type, videoId)
+        cachedStreams(key)?.let { return kotlinx.coroutines.CompletableDeferred(it) }
+        return streamInflight.computeIfAbsent(key) {
+            streamScope.async {
+                try {
+                    val res = withTimeoutOrNull(25_000) {
+                        if (a.url == FreeTv.URL) return@withTimeoutOrNull runCatching { FreeTv.streams(videoId) }.getOrNull()
+                        if (a.url.startsWith(M3u.PREFIX)) return@withTimeoutOrNull runCatching { M3u.streams(videoId) }.getOrNull()
+                        runCatching {
+                            getJson("${a.url}/stream/$type/${enc(videoId)}.json").arr("streams")
+                                ?.mapNotNull { (it as? JsonObject)?.let { o -> parseStream(o, a.manifest.name) } } ?: emptyList()
+                        }.getOrNull()
+                    }
+                    if (res != null) streamCache[key] = CachedStreams(System.currentTimeMillis(), res)
+                    // On borne la mémoire : au-delà de 300 recherches gardées, les plus anciennes partent
+                    if (streamCache.size > 300) streamCache.entries.sortedBy { it.value.at }.take(60).forEach { streamCache.remove(it.key) }
+                    res
+                } finally { streamInflight.remove(key) }
+            }
+        }
+    }
+
+    /** Lance en avance la recherche de sources d'un film ou d'un épisode, sans rien afficher. */
+    fun prefetchStreams(addons: List<Addon>, type: String, videoId: String) {
+        addons.filter { supports(it, "stream", type, videoId) }.forEach { fetchStreams(it, type, videoId) }
+    }
 
     fun streams(addons: List<Addon>, type: String, videoId: String): Flow<AddonStreams> = channelFlow {
         addons.filter { supports(it, "stream", type, videoId) }.forEach { a ->
             launch {
-                val res = withTimeoutOrNull(25_000) {
-                    if (a.url == FreeTv.URL) return@withTimeoutOrNull runCatching { FreeTv.streams(videoId) }.getOrNull()
-                    if (a.url.startsWith(M3u.PREFIX)) return@withTimeoutOrNull runCatching { M3u.streams(videoId) }.getOrNull()
-                    runCatching {
-                        getJson("${a.url}/stream/$type/${enc(videoId)}.json").arr("streams")
-                            ?.mapNotNull { (it as? JsonObject)?.let { o -> parseStream(o, a.manifest.name) } } ?: emptyList()
-                    }.getOrNull()
-                }
+                val res = fetchStreams(a, type, videoId).await()
                 send(AddonStreams(a, res ?: emptyList(), res == null))
             }
         }

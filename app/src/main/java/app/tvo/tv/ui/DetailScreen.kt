@@ -147,6 +147,10 @@ private fun DetailContent(meta: MetaDetail, nav: Nav) {
         // Série : on regarde l'épisode proposé (les autres épisodes se choisissent dans la liste)
         val addons = Tvo.store.allowed(Tvo.store.addons.value)
         if (Tvo.client.streamAddonCount(addons, p.type, target) == 0) return@LaunchedEffect
+        // Anticipation : l'épisode suivant est cherché en tâche de fond pendant qu'on lit la fiche
+        if (p.type == "series") meta.videos.indexOfFirst { it.id == target }.takeIf { it >= 0 }?.let { i ->
+            meta.videos.getOrNull(i + 1)?.let { Tvo.client.prefetchStreams(addons, p.type, it.id) }
+        }
         var any = false
         Tvo.client.streams(addons, p.type, target).collect { if (it.items.isNotEmpty()) any = true }
         soon = if (any) null else if (p.type == "movie") "Pas encore disponible dans tes sources" else "Cet épisode n'a pas encore de source"

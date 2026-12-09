@@ -174,10 +174,15 @@ fun StreamsScreen(type: String, metaId: String, videoId: String) {
             Text("Choisis une source", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
             val status = when {
                 total == 0 -> "Aucun add-on de sources installé."
-                done < total -> "Recherche en cours… ($done/$total add-ons)"
+                done < total -> "Recherche en cours… ($done/$total add-ons)" +
+                    (if (all.isNotEmpty()) " · d'autres sources peuvent encore arriver" else if (hiddenLang > 0) " · pas encore de version française" else "")
                 else -> "${all.size} source(s) utilisable(s)" + (if (locked.isNotEmpty()) " · ${locked.size} bloquée(s) 🔒" else "") + if (torrents > 0) " · $torrents torrent(s) non pris en charge" else ""
             }
-            Text(status + (if (qprefV.v != "all") " · qualité : " + (mapOf("4k" to "4K", "1080" to "1080p", "720" to "720p et moins")[qprefV.v] ?: "") + (if (qFallback) " (aucune source, toutes affichées)" else "") else ""), Modifier.padding(top = 4.dp, bottom = 4.dp), fontSize = 14.sp, color = TvoColors.Muted)
+            Text(status + (if (qprefV.v != "all") " · qualité : " + (mapOf("4k" to "4K", "1080" to "1080p", "720" to "720p et moins")[qprefV.v] ?: "") + (if (qFallback) " (aucune source, toutes affichées)" else "") else ""), Modifier.padding(top = 4.dp, bottom = 4.dp), fontSize = 14.sp, color = if (total > 0 && done < total) TvoColors.Cyan else TvoColors.Muted)
+            // Barre d'avancement de la recherche : visible tant que des add-ons n'ont pas répondu
+            if (total > 0 && done < total) Box(Modifier.padding(bottom = 8.dp).width(320.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color(0x33FFFFFF))) {
+                Box(Modifier.fillMaxWidth(done.toFloat() / total).height(4.dp).background(TvoColors.Cyan))
+            }
             Text("Appui long sur une source pour la signaler si elle ne marche pas", Modifier.padding(bottom = 12.dp), fontSize = 12.sp, color = TvoColors.Muted)
             if (starting) Text("Préparation de la lecture…", fontSize = 16.sp, color = TvoColors.Cyan)
             if (all.isNotEmpty()) {

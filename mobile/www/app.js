@@ -3444,14 +3444,35 @@ var qrcode = function() {
       needsHeaders: Object.keys(headers).length > 0, subtitles: (o.subtitles || []).filter((s) => s && s.url).map((s) => ({ url: s.url, lang: s.lang || "und" })),
       bingeGroup: hints.bingeGroup || null, quality: quality(name + " " + title) };
   }
+  // Sources anticipées : chaque add-on n'est interrogé qu'une fois par titre (fiche, page Sources et épisode suivant partagent
+  // la même recherche), elle continue en tâche de fond si on change d'écran, et le résultat reste en mémoire un moment.
+  const srcCache = new Map();
+  const srcFetch = (a, type, videoId) => {
+    const key = `${a.url}|${type}|${videoId}`, c = srcCache.get(key);
+    if (c) {
+      if (c.p) return c.p;
+      if (Date.now() - c.at < (c.items.length ? 600000 : 90000)) return Promise.resolve(c.items);
+      srcCache.delete(key);
+    }
+    const p = (async () => {
+      let items = [], ok = true;
+      if (a.url === FREETV.URL || a.url.startsWith(M3U.P)) { try { items = a.url === FREETV.URL ? await freeStreams(videoId) : await m3uStreams(videoId); } catch { ok = false; } }
+      else { try { items = ((await getJson(`${a.url}/stream/${type}/${enc(videoId)}.json`, 25000)).streams || []).map((s) => parseStream(s, a.manifest.name)).filter(Boolean); } catch { ok = false; } }
+      if (ok) { srcCache.set(key, { at: Date.now(), items }); if (srcCache.size > 300) [...srcCache.keys()].slice(0, 60).forEach((k) => srcCache.delete(k)); }
+      else srcCache.delete(key);
+      return items;
+    })();
+    srcCache.set(key, { p });
+    return p;
+  };
+  /** Lance en avance la recherche de sources d'un film ou d'un épisode, sans rien afficher. */
+  function prefetchStreams(type, videoId) { if (!videoId) return; try { myAddons().filter((a) => supports(a, "stream", type, videoId)).forEach((a) => srcFetch(a, type, videoId)); } catch { /* */ } }
   function streams(type, videoId, onAddon) {
     subtitles(type, videoId).catch(() => {});
     const list = myAddons().filter((a) => supports(a, "stream", type, videoId));
     return { total: list.length, done: Promise.all(list.map(async (a) => {
-      let items = [];
-      if (a.url === FREETV.URL || a.url.startsWith(M3U.P)) { try { items = a.url === FREETV.URL ? await freeStreams(videoId) : await m3uStreams(videoId); } catch { /* */ } onAddon && onAddon(items, a); return items; }
-      try { items = ((await getJson(`${a.url}/stream/${type}/${enc(videoId)}.json`, 25000)).streams || []).map((s) => parseStream(s, a.manifest.name)).filter(Boolean); }
-      catch { /* ignore */ }
+      // Copie : chaque écran ajoute ses propres repères (_k) sur les sources
+      const items = (await srcFetch(a, type, videoId)).map((x) => ({ ...x }));
       onAddon && onAddon(items, a);
       return items;
     })).then((x) => x.flat()) };
@@ -5899,6 +5920,8 @@ var qrcode = function() {
       if (!sid) return;
       const st = streams(m.type, sid);
       if (!st.total) return;
+      // Anticipation : l'épisode suivant est cherché en tâche de fond pendant qu'on lit la fiche
+      if (m.type === "series" && Array.isArray(m.episodes)) { const i = m.episodes.findIndex((x) => x.id === sid); if (i >= 0 && m.episodes[i + 1]) prefetchStreams(m.type, m.episodes[i + 1].id); }
       st.done.then((list) => { if (!list.length) markSoon(m.type === "movie" ? "Pas encore disponible dans tes sources. Reviens bientôt !" : "Cet épisode n'a pas encore de source. Reviens bientôt, ou choisis-en un autre dans la liste."); }).catch(() => {});
     })();
     // Ma liste : réagit dès que le doigt touche le bouton (pas d'attente du « click »), et ignore un 2e appui trop rapproché
@@ -6015,7 +6038,7 @@ var qrcode = function() {
   async function screenSources(type, metaId, videoId) {
     setTabs(null);
     app.innerHTML = header("Sources", `<button class="icon-btn" onclick="history.back()" aria-label="Retour">${ICON.back}</button>`)
-      + `<div class="pad" id="info"></div><div class="pad small muted" id="status" style="margin:12px 0"></div><div class="list" id="list"></div>`;
+      + `<div class="pad" id="info"></div><div class="pad small muted" id="status" style="margin:12px 0 6px"></div><div class="src-bar" id="srcBar" hidden><i></i></div><div class="list" id="list"></div>`;
     const m = await meta(type, metaId);
     const v = m && m.videos.find((x) => x.id === videoId);
     // En-tête : image du titre en fond, affiche, nom, épisode
@@ -6087,8 +6110,11 @@ var qrcode = function() {
       const otherBtn = hidden.length ? `<button class="btn src-other" id="srcOther">${showOther ? "Masquer les autres langues" : `Afficher les autres langues (${hidden.length}) · VOSTFR, VO`}</button>` : "";
       const bindOther = () => { const ob = $("#srcOther"); if (ob) ob.addEventListener("click", () => { showOther = !showOther; draw(total); }); };
       const tested = playable.filter((s) => s.url && test.has(s.url)).length, toTest = playable.filter((s) => s.url).length;
+      const searching = total > 0 && done < total;
+      const bar = $("#srcBar"); if (bar) { bar.hidden = !searching; bar.firstElementChild.style.width = (total ? Math.round(100 * done / total) : 0) + "%"; }
+      $("#status").classList.toggle("searching", searching);
       $("#status").textContent = total === 0 ? "Aucun add-on de sources installé."
-        : done < total ? `Recherche des sources… (${done}/${total} add-ons)`
+        : searching ? `Recherche des sources… (${done}/${total} add-ons)` + (playable.length ? " · d'autres sources peuvent encore arriver" : hidden.length ? " · pas encore de version française" : "")
         : tested < toTest ? `${playable.length} sources · test des liens ${tested}/${toTest}…`
         : `${playable.length} sources testées et classées` + (qpref() !== "all" ? ` · filtre ${QPREFS.find((x) => x[0] === qpref())[1]}${qFallback ? " (aucune source, toutes affichées)" : ""}` : "") + (torrents ? ` · ${torrents} torrent(s) non pris en charge` : "");
       if (!playable.length && hidden.length && done >= total) {
@@ -6098,7 +6124,7 @@ var qrcode = function() {
         bindOther(); return;
       }
       if (!playable.length) {
-        if (done < total) { $("#list").innerHTML = ""; return; }
+        if (done < total) { $("#list").innerHTML = `<div class="src-wait"><i class="src-spin" aria-hidden="true"></i><span>${hidden.length ? "Pas encore de version française · la recherche continue…" : "Recherche dans tes add-ons…"}</span></div>`; return; }
         const ep = v && v.season != null;
         // Aucune source du tout : message clair « Prochainement » (au lieu d'une page vide ou d'une fausse source)
         $("#status").textContent = total === 0 ? "Aucun add-on de sources installé." : (found.length ? "Aucune source lisible pour le moment" : "Aucune source pour le moment");
@@ -6106,7 +6132,7 @@ var qrcode = function() {
           : `<div class="src-soon"><span class="ss-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
             <h3>Prochainement</h3><p>${ep ? "Cet épisode n'a pas encore de source." : "Ce titre n'a pas encore de source."} Elles arrivent souvent après la sortie : reviens un peu plus tard.${ep ? " Les autres épisodes peuvent déjà être disponibles." : ""}</p>
             <button class="btn primary" id="srcRetry">Réessayer</button></div>`;
-        const rb = $("#srcRetry"); if (rb) rb.addEventListener("click", () => screenSources(type, metaId, videoId));
+        const rb = $("#srcRetry"); if (rb) rb.addEventListener("click", () => { [...srcCache.keys()].forEach((k) => { if (k.endsWith("|" + type + "|" + videoId)) srcCache.delete(k); }); screenSources(type, metaId, videoId); });
         return;
       }
       const best = playable.find((s) => !s.url || (test.get(s.url) || {}).ok !== false) || playable[0];
