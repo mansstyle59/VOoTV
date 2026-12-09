@@ -61,6 +61,28 @@ if [ "${REPRO:-}" = deep ]; then
   exit 0
 fi
 
+# Parcours de navigation sans blocage (REPRO=nav) : accueil, menu, rubriques ; chaque touche doit laisser un élément sélectionné.
+if [ "${REPRO:-}" = nav ]; then
+  rec_start nav-sans-blocage
+  for sec in 0 1 2 3; do
+    open home x; n=0; SCENE="nav rubrique-$sec"
+    for k in $(seq 1 $sec); do key $LEFT 1.2; key $DOWN 1.0; done
+    [ "$sec" -gt 0 ] && { key $OK 4; key $RIGHT 1.2; }
+    for i in $(seq 1 14); do key $DOWN 1.4; done
+    shot nav "bas-$sec"
+    for i in 1 2 3; do key $RIGHT 1.2; done
+    for i in 1 2 3; do key $LEFT 1.2; done
+    for i in $(seq 1 14); do key $UP 1.4; done
+    shot nav "haut-$sec"
+    key $DOWN 1.2; key $DOWN 1.2; key $RIGHT 1.2; key $LEFT 1.2; key $LEFT 1.2; key $DOWN 1.2; key $RIGHT 1.2
+  done
+  rec_stop nav-sans-blocage
+  lost=$(grep -c "AUCUN FOCUS" shots/focus.log || true)
+  echo "touches sans sélection : $lost" | tee shots/problemes.txt
+  [ "$lost" -eq 0 ] || exit 1
+  exit 0
+fi
+
 # Mode rapide (QUICK=1) : on saute le parcours des écrans et on ne teste que sources + lecteur
 open profiles x; n=0; shot profils-rapide "ouverture"
 if [ "${QUICK:-}" != 1 ]; then
