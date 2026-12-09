@@ -275,3 +275,4 @@ echo "=== PROBLÈMES DE NAVIGATION ==="; cat shots/problemes.txt
 { echo "### Navigation télécommande"; echo "Relevés : $(wc -l < shots/focus.log) touches. Problèmes : $(wc -l < shots/problemes.txt)"; echo '```'; head -40 shots/problemes.txt; echo '```'; } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
 if grep -qE "FATAL EXCEPTION|ANR in app.tvo" shots/problemes.txt; then echo "PLANTAGE détecté"; exit 1; fi
 ls -la shots
+# relance
