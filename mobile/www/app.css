@@ -3990,3 +3990,30 @@ html[data-mode="light"] .act-seg { background: rgba(15,23,42,.07); }
 html[data-mode="light"] .act-seg button.on { background: #fff; color: #0f172a; box-shadow: 0 1px 4px rgba(15,23,42,.15); }
 html[data-mode="light"] .colcats .chip.on small, html[data-mode="light"] .lchips .chip.on small { color: #fff; opacity: .95; }
 html[data-mode="light"] .colcats .chip.on, html[data-mode="light"] .lchips .chip.on { background: #2563eb; }
+
+/* ── Thème clair : accueil / sources — textes lisibles sur les images et barre d'état ── */
+/* En-tête opaque et clair en permanence sur les pages à grande affiche (heure et batterie noires lisibles, pas de texte posé sur l'image) */
+@media (max-width: 1023px) {
+  html[data-mode="light"]:root body #app:has(.car-wrap) > .header.topbar,
+  html[data-mode="light"]:root body #app:has(.kidspage) > .header.topbar,
+  html[data-mode="light"]:root body #app .header.homebar {
+    background: var(--bg) !important; border-bottom: 1px solid var(--line, rgba(15,23,42,.1)) !important; box-shadow: none !important;
+    -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  }
+  html[data-mode="light"]:root body #app:has(.car-wrap) > .header.topbar .hb-hi small { color: var(--muted); text-shadow: none; }
+  html[data-mode="light"]:root body #app:has(.car-wrap) > .header.topbar .hb-hi b { color: var(--text); text-shadow: none; }
+  html[data-mode="light"]:root body #app:has(.car-wrap) > .header.topbar .logo { filter: none; }
+}
+/* Texte du bas de l'affiche : bandeau sombre pleine largeur derrière, texte blanc */
+html[data-mode="light"]:root #app .car-info { background: #0a0f1e; box-shadow: 0 0 0 100vmax #0a0f1e; clip-path: inset(0 -100vmax); }
+html[data-mode="light"]:root #app .car-info b { color: #fff; text-shadow: none; }
+html[data-mode="light"]:root #app .car-info > span, html[data-mode="light"] .car-info .car-syn { color: rgba(255,255,255,.88); text-shadow: none; }
+html[data-mode="light"]:root #app .car-info .car-meta i { background: rgba(255,255,255,.14); color: #fff; border-color: rgba(255,255,255,.18); }
+/* Page Sources : cartouche sombre, textes blancs */
+html[data-mode="light"] .src-hero { background: #0a0f1e; }
+html[data-mode="light"] .src-hero::after { background: linear-gradient(180deg, rgba(0,0,0,.2) 0%, rgba(0,0,0,.82) 100%); }
+html[data-mode="light"]:root #app .src-hero .sh-t, html[data-mode="light"]:root #app .src-hero .sh-t b { color: #fff; }
+html[data-mode="light"]:root #app .src-hero .sh-sub { color: rgba(255,255,255,.85); }
+html[data-mode="light"]:root #app .src-hero .sh-ep { color: #8fd0ff; }
+/* Bouton retour : verre clair, pas un bloc gris foncé */
+html[data-mode="light"]:root #app .header > .icon-btn { background: #fff; color: #0f172a; border: 1px solid #dfe3ea; box-shadow: 0 2px 8px rgba(15,23,42,.1); }
