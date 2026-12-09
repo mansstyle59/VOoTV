@@ -474,10 +474,10 @@ private fun DetailContent(meta: MetaDetail, nav: Nav) {
         val moreBelow = meta.people.isNotEmpty() || similar.isNotEmpty() || videos.isNotEmpty()
         if (onHero && moreBelow && trailerMode == 0) {
             val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "more")
-            val dy by t.animateFloat(0f, 5f, androidx.compose.animation.core.infiniteRepeatable(
+            val dyState = t.animateFloat(0f, 5f, androidx.compose.animation.core.infiniteRepeatable(
                 androidx.compose.animation.core.tween(900, easing = androidx.compose.animation.core.FastOutSlowInEasing),
                 androidx.compose.animation.core.RepeatMode.Reverse), label = "dy")
-            androidx.compose.foundation.Canvas(Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp).offset(y = dy.dp).size(width = 30.dp, height = 16.dp)) {
+            androidx.compose.foundation.Canvas(Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp).offset { androidx.compose.ui.unit.IntOffset(0, (dyState.value * density).toInt()) }.size(width = 30.dp, height = 16.dp)) {
                 val w = 3.dp.toPx()
                 drawLine(Color.White.copy(alpha = 0.6f), androidx.compose.ui.geometry.Offset(w, w), androidx.compose.ui.geometry.Offset(size.width / 2f, size.height - w), w, androidx.compose.ui.graphics.StrokeCap.Round)
                 drawLine(Color.White.copy(alpha = 0.6f), androidx.compose.ui.geometry.Offset(size.width - w, w), androidx.compose.ui.geometry.Offset(size.width / 2f, size.height - w), w, androidx.compose.ui.graphics.StrokeCap.Round)

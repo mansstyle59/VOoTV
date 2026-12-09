@@ -161,11 +161,12 @@ object UiScale { @Volatile var density: Float = android.content.res.Resources.ge
 fun AmbientBackground() {
     val glow = TvoColors.Glow; val a = TvoColors.amb
     val strong = when (a) { "aurore" -> 0.30f; "profil" -> 0.26f; "nuit" -> 0.20f; else -> 0.16f }
-    val drift = if (a == "aurore") androidx.compose.animation.core.rememberInfiniteTransition(label = "amb").animateFloat(0f, 1f,
-        androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(24000), androidx.compose.animation.core.RepeatMode.Reverse), label = "d").value else 0f
+    // L'état n'est lu que dans le dessin (pas dans la composition) : le fond se redessine sans recomposer tout l'écran à chaque image
+    val driftState = if (a == "aurore") androidx.compose.animation.core.rememberInfiniteTransition(label = "amb").animateFloat(0f, 1f,
+        androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(24000), androidx.compose.animation.core.RepeatMode.Reverse), label = "d") else null
     androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize().background(TvoColors.Bg)) {
         androidx.compose.foundation.Canvas(androidx.compose.ui.Modifier.fillMaxSize()) {
-            val w = size.width; val h = size.height
+            val w = size.width; val h = size.height; val drift = driftState?.value ?: 0f
             fun halo(cx: Float, cy: Float, r: Float, c: Color, k: Float) =
                 drawCircle(Brush.radialGradient(listOf(c.copy(alpha = k), Color.Transparent), androidx.compose.ui.geometry.Offset(cx, cy), r), r, androidx.compose.ui.geometry.Offset(cx, cy))
             halo(w * (0.08f + 0.12f * drift), h * (-0.05f + 0.1f * drift), w * 0.55f, glow, strong)
