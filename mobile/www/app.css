@@ -4016,4 +4016,7 @@ html[data-mode="light"]:root #app .src-hero .sh-t, html[data-mode="light"]:root 
 html[data-mode="light"]:root #app .src-hero .sh-sub { color: rgba(255,255,255,.85); }
 html[data-mode="light"]:root #app .src-hero .sh-ep { color: #8fd0ff; }
 /* Bouton retour : verre clair, pas un bloc gris foncé */
-html[data-mode="light"]:root #app .header > .icon-btn { background: #fff; color: #0f172a; border: 1px solid #dfe3ea; box-shadow: 0 2px 8px rgba(15,23,42,.1); }
+html[data-mode="light"]:root #app .header > .icon-btn { background: #fff !important; color: #0f172a !important; border: 1px solid #dfe3ea !important; box-shadow: 0 2px 8px rgba(15,23,42,.1) !important; }
+/* Sur une grande image (hero) : bouton verre sombre, flèche blanche bien visible */
+html[data-mode="light"]:root #app:has(.pv-hero) .header:not(.scrolled) > .icon-btn { background: rgba(10,15,30,.55) !important; color: #fff !important; border: 1px solid rgba(255,255,255,.35) !important; box-shadow: 0 4px 14px rgba(0,0,0,.3) !important; }
+html:root #app:has(.pv-hero) .header:not(.scrolled) > .icon-btn svg { color: #fff; stroke: currentColor; }
