@@ -287,9 +287,15 @@ private fun SideRail(current: Section, profile: Profile?, onSelect: (Section) ->
                 }
                 .onPreviewKeyEvent { e -> if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown && e.key == androidx.compose.ui.input.key.Key.DirectionRight) leaving = true; false }
                 .focusProperties {
-                    enter = { currentFr }
-                    // Flèche droite : retour sur l'élément quitté dans l'écran (pas le plus proche du menu)
-                    exit = { dir -> if (dir == androidx.compose.ui.focus.FocusDirection.Right && contentFr != null) contentFr else FocusRequester.Default }
+                    // On n'entre dans le menu que par la flèche gauche (ou par code). Haut/Bas depuis la page ne doivent jamais
+                    // « glisser » dans le menu quand il n'y a plus rien en dessous : le mouvement est simplement annulé.
+                    enter = { dir -> if (dir == androidx.compose.ui.focus.FocusDirection.Up || dir == androidx.compose.ui.focus.FocusDirection.Down || dir == androidx.compose.ui.focus.FocusDirection.Right) FocusRequester.Cancel else currentFr }
+                    // Flèche droite : retour sur l'élément quitté dans l'écran (pas le plus proche du menu). Haut/Bas ne sortent pas du menu.
+                    exit = { dir -> when (dir) {
+                        androidx.compose.ui.focus.FocusDirection.Right -> contentFr ?: FocusRequester.Default
+                        androidx.compose.ui.focus.FocusDirection.Up, androidx.compose.ui.focus.FocusDirection.Down -> FocusRequester.Cancel
+                        else -> FocusRequester.Default
+                    } }
                 }.focusGroup(),
             horizontalAlignment = Alignment.Start,
         ) {
