@@ -4824,7 +4824,10 @@ var qrcode = function() {
       timer = setTimeout(() => { fired = true; if (navigator.vibrate) navigator.vibrate(12); cardMenu(el); }, 480);
     }, { passive: true });
     document.addEventListener("touchmove", (e) => { if (timer && (Math.abs(e.touches[0].clientX - startX) > 10 || Math.abs(e.touches[0].clientY - startY) > 10)) { clearTimeout(timer); timer = null; } }, { passive: true });
-    document.addEventListener("touchend", () => { clearTimeout(timer); timer = null; }, { passive: true });
+    // Après un appui long, le clic de relâchement est avalé ; si iOS n'en envoie pas, on efface le drapeau tout de suite
+    // (sinon le premier tap sur « Retirer / Ajouter » serait perdu et il faudrait toucher plusieurs fois).
+    document.addEventListener("touchend", () => { clearTimeout(timer); timer = null; if (fired) setTimeout(() => { fired = false; }, 350); }, { passive: true });
+    document.addEventListener("touchcancel", () => { clearTimeout(timer); timer = null; if (fired) setTimeout(() => { fired = false; }, 350); }, { passive: true });
     document.addEventListener("click", (e) => { if (fired) { fired = false; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
     document.addEventListener("contextmenu", (e) => { const el = e.target.closest("[data-menu], [data-open]"); if (el) { e.preventDefault(); cardMenu(el); } });
   })();
