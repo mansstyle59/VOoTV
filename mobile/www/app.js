@@ -5303,6 +5303,8 @@ var qrcode = function() {
         if (Math.abs(d) < bd) { bd = Math.abs(d); best = i; }
       });
       show(best);
+      // Plein écran : le texte s'efface pendant le balayage et revient quand la nouvelle image est en place
+      if (LAYERED()) info.style.opacity = String(Math.max(0, 1 - bd * 2.5));
     };
     let raf = 0; car.addEventListener("scroll", () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(layout); }, { passive: true });
     const goTo = (i, smooth = true) => { const sl = slides[(i + slides.length) % slides.length]; if (sl) car.scrollTo({ left: sl.offsetLeft - (car.clientWidth - sl.offsetWidth) / 2, behavior: smooth ? "smooth" : "instant" }); };

@@ -4181,3 +4181,13 @@ html:root #app:has(.pv-hero) .header:not(.scrolled) > .icon-btn svg { color: #ff
 @media (max-width: 1023px) {
   html:root body #app .car-wrap.fullhero #carList.btn { height: 40px !important; min-height: 40px !important; min-width: 0 !important; padding: 0 16px !important; border-radius: 999px !important; font-size: 14px !important; }
 }
+/* Plein écran : l'image suit le doigt pendant le balayage (une affiche à la fois), dégradés posés par-dessus */
+@media (max-width: 1023px) {
+  html:root #app .car-wrap.fullhero .car-bg { display: none !important; }
+  html:root #app .car-wrap.fullhero .carousel { z-index: 1; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; touch-action: pan-x pan-y; -webkit-overflow-scrolling: touch; }
+  html:root #app .car-wrap.fullhero .cslide { scroll-snap-align: center; scroll-snap-stop: always; background: #05070d !important; }
+  html:root #app .car-wrap.fullhero .cslide img { display: block !important; opacity: 1 !important; width: 100%; height: 100%; object-fit: cover; object-position: center 20%; }
+  html:root #app .car-wrap.fullhero::after { content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none;
+    background: linear-gradient(180deg, rgba(0,0,0,.55) 0%, rgba(0,0,0,0) 22%, rgba(0,0,0,0) 40%, rgba(0,0,0,.55) 68%, var(--bg) 100%), linear-gradient(90deg, rgba(0,0,0,.5) 0%, rgba(0,0,0,0) 70%); }
+  html:root #app .car-wrap.fullhero .car-info { transition: opacity .15s linear; }
+}
