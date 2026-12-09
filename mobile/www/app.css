@@ -4035,3 +4035,20 @@ html:root #app:has(.pv-hero) .header:not(.scrolled) > .icon-btn svg { color: #ff
     background: linear-gradient(180deg, #0a0f1e 0%, rgba(10,15,30,.55) 40%, rgba(10,15,30,0) 100%); }
   html[data-mode="light"]:root #app .car-dots { position: relative; z-index: 2; padding-top: 14px; }
 }
+
+/* ---------- Carrousel « cartes superposées » (téléphone) ---------- */
+@media (max-width: 1023px) {
+  html:root #app .car-wrap.layered { overflow: hidden; padding-top: 0; }
+  html:root #app .car-wrap.layered .car-bg { display: block; top: 0 !important; bottom: 25%; inset-inline: -40px; }
+  html:root #app .car-wrap.layered .car-bg img { opacity: .7; }
+  html:root #app .car-wrap.layered .carousel { gap: 0 !important; padding: calc(var(--safe-top) + 76px) 19vw 18px !important; scroll-padding: 0 19vw !important; }
+  html:root #app .car-wrap.layered .cslide { flex: 0 0 62vw !important; max-width: 340px !important; height: auto !important; aspect-ratio: 2/3 !important;
+    border-radius: 22px !important; opacity: 1; box-shadow: 0 18px 40px rgba(0,0,0,.5) !important; background: #0b0f1c; }
+  html:root #app .car-wrap.layered .cslide + .cslide { margin-left: -14vw; }
+  html:root #app .car-wrap.layered .cslide::before { content: ""; position: absolute; inset: 0; z-index: 1; height: auto; pointer-events: none;
+    background: rgba(4,6,14,var(--dim, 0)) !important; }
+  html:root #app .car-wrap.layered .cslide::after { display: none !important; }
+  html:root #app .car-wrap.layered + * , html:root #app .car-wrap.layered .car-info .car-act { margin-top: 0 !important; }
+  html:root #app .car-wrap.layered .car-info { padding-top: 4px; }
+  html:root #app .car-wrap.layered .car-info .car-act { margin: 12px 0 2px !important; }
+}

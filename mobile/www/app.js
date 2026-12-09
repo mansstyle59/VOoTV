@@ -5261,6 +5261,7 @@ var qrcode = function() {
       <div class="car-dots" id="carDots">${items.map((_, i) => `<i data-d="${i}"></i>`).join("")}</div></div>`;
     const car = $("#car"), bg = $("#carBg"), info = $("#carInfo"), dots = $("#carDots");
     const slides = [...car.children];
+    const LAYERED = () => window.innerWidth < 1024; el.querySelector(".car-wrap").classList.toggle("layered", LAYERED());
     let cur = -1, user = 0, first = true; const born = Date.now();
     const posKey = curHash() || "#/home";
     const show = (i) => {
@@ -5288,8 +5289,17 @@ var qrcode = function() {
       slides.forEach((sl, i) => {
         const c = sl.offsetLeft + sl.offsetWidth / 2, d = (c - mid) / sl.offsetWidth;
         const ad = Math.min(Math.abs(d), 1.6);
+        if (LAYERED()) {
+          // Cartes superposées (téléphone) : la carte du centre devant, les voisines glissées derrière, plus petites et assombries
+          const cd = Math.max(-2.2, Math.min(2.2, d));
+          sl.style.transform = `translateX(${-cd * 14}%) scale(${1 - ad * 0.14})`;
+          sl.style.zIndex = String(100 - Math.round(ad * 10));
+          sl.style.opacity = String(ad > 2 ? 0 : 1);
+          sl.style.setProperty("--dim", String(Math.min(ad, 1) * 0.55));
+        } else {
         sl.style.transform = `perspective(900px) translateZ(${-ad * 90}px) rotateY(${Math.max(-1, Math.min(1, d)) * -16}deg) scale(${1 - ad * 0.06})`;
         sl.style.opacity = String(1 - ad * 0.35);
+        }
         sl.classList.toggle("center", ad < 0.3);
         if (Math.abs(d) < bd) { bd = Math.abs(d); best = i; }
       });
