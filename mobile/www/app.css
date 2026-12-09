@@ -4110,3 +4110,12 @@ html:root #app:has(.pv-hero) .header:not(.scrolled) > .icon-btn svg { color: #ff
   html:root body #app .car-wrap.layered .car-info .car-act .btn, html:root body #app .car-wrap.layered #carList.btn { border-radius: 999px !important; }
   html:root #app .car-wrap.layered .car-info > .car-meta { max-width: 100%; }
 }
+@media (max-width: 1023px) {
+  /* Fond flou : s'efface en douceur jusqu'en bas, sans ligne de coupure */
+  html:root #app .car-wrap.layered .car-bg { bottom: 0 !important; -webkit-mask-image: linear-gradient(180deg, #000 30%, transparent 85%) !important; mask-image: linear-gradient(180deg, #000 30%, transparent 85%) !important; }
+  html:root #app .car-wrap.layered .car-bg::after { background: linear-gradient(180deg, rgba(0,0,0,.15), var(--bg) 85%) !important; }
+  /* Bouton « + » : rond, centré, aligné sur Regarder */
+  html:root body #app .car-wrap.layered #carList.btn { display: inline-flex !important; align-items: center; justify-content: center; padding: 0 !important; margin: 0 !important;
+    width: 36px !important; height: 36px !important; min-height: 36px !important; line-height: 1; font-size: 20px !important; flex: none; align-self: center; }
+  html:root #app .car-wrap.layered .car-info .car-act { display: flex; align-items: center; }
+}
