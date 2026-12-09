@@ -5966,7 +5966,11 @@ var qrcode = function() {
     const frText = /\b(vff|vfq|vfi|vf2|vf|true[ ._-]?french|french|francais|francaise|francophone)\b|🇫🇷/.test(t) && !/vostfr|vost-fr|sub\s?french|subfrench|\bstfr\b|french subtitles?|subtitles? in french/.test(t);
     // Une vérification faite par une ancienne version (v absent) ou négative alors que le nom annonce du français ne doit pas écraser le nom.
     if (verified && verified.v === 2 && Date.now() - verified.at < 90 * 864e5 && (verified.fr || !frText)) {
-      if (verified.fr) return "MULTI";
+      if (verified.fr) {
+        // Le nom annonce du français seul (pas de MULTI ni d'anglais) : on affiche VF, pas MULTI.
+        if (frText && !/\bmulti\b|multi-?audio|dual[ .-]?audio|🇬🇧|🇺🇸|\b(eng|english)\b/.test(t)) return /vfq|\bfr[-_]ca\b|quebec|quebecois|canad/.test(t) ? "VFQ" : "VF";
+        return "MULTI";
+      }
       if (/vostfr|vost-fr|sub\s?french|subfrench|\bstfr\b|french subtitles?|subtitles? in french|sous[- ]titres? francais/.test(t)) return "VOSTFR";
       return "VO";
     }
