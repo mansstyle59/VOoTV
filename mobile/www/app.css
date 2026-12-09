@@ -4041,7 +4041,7 @@ html:root #app:has(.pv-hero) .header:not(.scrolled) > .icon-btn svg { color: #ff
   html:root #app .car-wrap.layered { overflow: hidden; padding-top: 0; }
   html:root #app .car-wrap.layered .car-bg { display: block; top: 0 !important; bottom: 25%; inset-inline: -40px; }
   html:root #app .car-wrap.layered .car-bg img { opacity: .7; }
-  html:root #app .car-wrap.layered .carousel { gap: 0 !important; padding: calc(var(--safe-top) + 76px) 19vw 18px !important; scroll-padding: 0 19vw !important; }
+  html:root #app .car-wrap.layered .carousel { gap: 0 !important; padding: calc(var(--safe-top) + 76px) 19vw 18px !important; margin-bottom: 0 !important; scroll-padding: 0 19vw !important; }
   html:root #app .car-wrap.layered .cslide { flex: 0 0 62vw !important; max-width: 340px !important; height: auto !important; aspect-ratio: 2/3 !important;
     border-radius: 22px !important; opacity: 1; box-shadow: 0 18px 40px rgba(0,0,0,.5) !important; background: #0b0f1c; }
   html:root #app .car-wrap.layered .cslide + .cslide { margin-left: -14vw; }
