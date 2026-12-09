@@ -2501,10 +2501,11 @@ var qrcode = function() {
   }
   /** Mode d'affichage : « auto » (suit l'iPhone / l'ordinateur), « dark » (sombre) ou « light » (clair). */
   const MODES = ["auto", "dark", "light"];
-  const viewMode = () => { const m = LS.get("mode", "dark"); return MODES.includes(m) ? m : "dark"; };
+  // Thème clair supprimé : TVO est toujours en sombre
+  const viewMode = () => "dark";
   const mq = window.matchMedia ? window.matchMedia("(prefers-color-scheme: light)") : null;
   function applyMode() {
-    const m = viewMode(), light = m === "light" || (m === "auto" && !!(mq && mq.matches));
+    const light = false;
     const root = document.documentElement;
     root.dataset.mode = light ? "light" : "dark";
     const tc = document.querySelector('meta[name="theme-color"]');
@@ -6611,9 +6612,7 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
       <p class="pad small muted" style="margin-top:-4px">Choisis les rangées affichées et leur ordre. Chaque catalogue d'add-on peut devenir une rangée.</p>
       <div class="list" id="homeEd"></div>
       <h2 class="section-title section"><span>Apparence</span></h2>
-      <div class="list"><div class="ap-l">Mode</div><div class="mode-pick" id="modePick" role="radiogroup" aria-label="Mode d'affichage">
-        ${[["auto", "Auto", ICON.sun2], ["dark", "Sombre", ICON.moon], ["light", "Clair", ICON.sun]].map(([k, l, ic]) => `<button role="radio" aria-checked="${viewMode() === k}" class="${viewMode() === k ? "on" : ""}" data-mode="${k}">${ic}<span>${l}</span></button>`).join("")}</div>
-      <p class="small muted mode-note">Auto suit le réglage de ton téléphone ou de ton ordinateur.</p>
+      
       <label class="card sw intro-sw"><span><b>Son à l'ouverture</b><small>Petit générique sonore quand TVO s'ouvre (coupé si le téléphone est en silencieux)</small></span><input type="checkbox" id="introSnd" ${introOn() ? "checked" : ""}><i></i></label>
       <div class="ap-l">Style</div>
       <div class="theme-pick ap-pick" id="themePick">
@@ -6655,7 +6654,7 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
       // Déconnexion et liens légaux toujours visibles tout en bas (hors des rubriques repliables)
       ["set-out", "legal-links"].forEach((c) => { const n = app.querySelector("." + c); if (n) app.appendChild(n); });
       $("#editP").addEventListener("click", () => go("#/profile/" + enc(p.id)));
-      $("#modePick").addEventListener("click", (e) => { const b = e.target.closest("[data-mode]"); if (!b) return; setMode(b.dataset.mode);
+      $("#modePick") && $("#modePick").addEventListener("click", (e) => { const b = e.target.closest("[data-mode]"); if (!b) return; setMode(b.dataset.mode);
         $("#modePick").querySelectorAll("[data-mode]").forEach((x) => { const on = x === b; x.classList.toggle("on", on); x.setAttribute("aria-checked", on); }); });
       $("#ambPick").addEventListener("click", (e) => { const b = e.target.closest("[data-amb]"); if (!b) return; setAmb(b.dataset.amb);
         $("#ambPick").querySelectorAll("[data-amb]").forEach((x) => x.classList.toggle("on", x === b)); });
