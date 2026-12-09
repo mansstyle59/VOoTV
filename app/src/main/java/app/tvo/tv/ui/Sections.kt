@@ -165,6 +165,15 @@ val PLATFORMS = listOf(
 /** Plateformes ajoutées en plus des principales (seules celles que TMDB propose en France sont affichées). */
 val PROV_EXTRA = listOf("283", "56", "234", "415", "513", "1754", "1968", "2", "10", "1870", "35")
 
+/** Plateformes utiles en France (nom normalisé) : écarte les doublons « Amazon Channel », « with ads », les boutiques d'achat et les offres étrangères. */
+private val USEFUL_PLATFORMS = setOf("netflix", "amazonprimevideo", "primevideo", "disney+", "disneyplus", "canal+", "appletv+", "appletvplus", "paramount+", "paramountplus", "max", "hbomax",
+    "crunchyroll", "animationdigitalnetwork", "arte", "francetv", "tf1+", "tf1plus", "m6+", "m6plus", "6play", "ocs", "mubi", "plutotv", "rakutentv", "filmo", "shadowz", "shudder", "universcine", "youtube", "tubi", "tubitv", "plex")
+
+private fun isUsefulPlatform(name: String): Boolean {
+    val n = java.text.Normalizer.normalize(name, java.text.Normalizer.Form.NFD).lowercase().replace(Regex("[^a-z0-9+]"), "")
+    return n in USEFUL_PLATFORMS
+}
+
 /** Plateformes principales + celles proposées par TMDB en France, avec leur nom officiel. */
 @Composable
 fun rememberAllPlatforms(onlyExtra: Boolean): List<Pair<Triple<String, String, Long>, String>> {
@@ -172,7 +181,7 @@ fun rememberAllPlatforms(onlyExtra: Boolean): List<Pair<Triple<String, String, L
         value = if (app.tvo.tv.data.Tmdb.enabled) app.tvo.tv.data.Tmdb.allProviders() else emptyList()
     }
     val known = PLATFORMS.map { it.first.first }.toSet()
-    val extra = tmdb.filter { it.first !in known && (!onlyExtra || it.first in PROV_EXTRA) }
+    val extra = tmdb.filter { it.first !in known && isUsefulPlatform(it.second) && (!onlyExtra || it.first in PROV_EXTRA) }
         .map { Triple(it.first, it.second, 0xFF2F5BFFL) to it.third }
         .let { l -> if (onlyExtra) PROV_EXTRA.mapNotNull { id -> l.firstOrNull { it.first.first == id } } else l }
     return PLATFORMS + extra

@@ -5049,13 +5049,17 @@ var qrcode = function() {
   }
   /** Nom officiel d'une plateforme : liste codée en dur, sinon nom donné par TMDB (en cache). */
   const provName = (id) => { const p = PROVIDERS.find((x) => x[0] === String(id)); return p ? p[1] : (PROV_LOGOS && PROV_LOGOS.n && PROV_LOGOS.n[id]) || "Plateforme"; };
+  /** Plateformes utiles en France (par nom normalisé) : on écarte les doublons « Amazon Channel », « with ads », les boutiques d'achat et les offres étrangères. */
+  const PROV_USEFUL = new Set(["netflix", "amazonprimevideo", "primevideo", "disney+", "disneyplus", "canal+", "appletv+", "appletvplus", "paramount+", "paramountplus", "max", "hbomax",
+    "crunchyroll", "animationdigitalnetwork", "arte", "francetv", "tf1+", "tf1plus", "m6+", "m6plus", "6play", "ocs", "mubi", "plutotv", "rakutentv", "filmo", "shadowz", "shudder", "universcine", "youtube", "tubi", "tubitv", "plex"]);
+  const provUseful = (id) => PROVIDERS.some((p) => p[0] === String(id)) || PROV_USEFUL.has(provName(id).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9+]/g, ""));
   /** Plateformes ajoutées sur l'accueil en plus des principales (seules celles que TMDB propose en France s'affichent). */
   const PROV_EXTRA = ["283", "513", "56", "234", "415", "1754", "1968", "2", "10", "1870", "35", "11", "300", "190", "475", "464", "430", "344", "99", "143", "510", "7", "3", "192", "188", "235"];
   function addExtraProvTiles(box) {
     if (!box) return;
     provLogos().then((m) => {
       if (!box.isConnected) return;
-      const ids = PROV_EXTRA.filter((id) => m[id] && !box.querySelector(`a[href$="/${id}"]`) && provName(id) !== "Plateforme");
+      const ids = PROV_EXTRA.filter((id) => m[id] && !box.querySelector(`a[href$="/${id}"]`) && provName(id) !== "Plateforme" && provUseful(id));
       ids.forEach((id) => {
         box.insertAdjacentHTML("beforeend", provTile(id, provName(id), "#2f5bff"));
         const tile = box.querySelector(`a[href$="/${id}"]`);
@@ -5144,7 +5148,7 @@ var qrcode = function() {
     const name = (id) => names[id] || provName(id);
     const logoOf = (id) => logos[id] || (PROV_DEF[id] ? "https://image.tmdb.org/t/p/w154" + PROV_DEF[id] : "");
     // Plateformes triées par nom (ordre alphabétique)
-    const ordered = [...PROVIDERS.map((p) => p[0]), ...ids.filter((id) => !names[id])].sort((x, y) => name(x).localeCompare(name(y), "fr"));
+    const ordered = [...PROVIDERS.map((p) => p[0]), ...ids.filter((id) => !names[id] && provUseful(id))].sort((x, y) => name(x).localeCompare(name(y), "fr"));
     $("#plGrid").innerHTML = ordered.map((id) => {
       const lg = logoOf(id);
       return `<a class="plcard" data-provider="${id}" href="#/provider/${id}" aria-label="${esc(name(id))}" title="${esc(name(id))}" style="--c:${cols[id] || "#20242c"}">
