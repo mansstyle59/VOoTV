@@ -227,7 +227,19 @@ fun HomeScreen(nav: Nav) {
     val railOpen = remember { mutableStateOf(false) }
     // Menu ouvert : la page se décale vers la droite (elle n'est pas recouverte)
     val railW by androidx.compose.animation.core.animateDpAsState(if (railOpen.value) RailOpenWidth else RailWidth, androidx.compose.animation.core.tween(260, easing = androidx.compose.animation.core.FastOutSlowInEasing), label = "railPush")
-    Box(Modifier.fillMaxSize()) {
+    // Filet de sécurité : si plus rien n'a la sélection (rangée supprimée, carte recyclée…), la télécommande ne répond plus.
+    // On rend alors la sélection au contenu au bout d'un instant, au lieu de laisser l'écran figé.
+    var anyFocus by remember { mutableStateOf(true) }
+    val winFocused = androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused
+    val guardFm = androidx.compose.ui.platform.LocalFocusManager.current
+    LaunchedEffect(anyFocus, winFocused) {
+        if (anyFocus || !winFocused) return@LaunchedEffect
+        delay(700)
+        runCatching { contentFr.requestFocus() }
+        delay(300)
+        if (!anyFocus) guardFm.moveFocus(androidx.compose.ui.focus.FocusDirection.Next)
+    }
+    Box(Modifier.fillMaxSize().onFocusChanged { anyFocus = it.hasFocus }) {
       // Fond commun sous toutes les pages : quand le menu pousse la page, la bande découverte garde le même fond (plus de coupure)
       Box(Modifier.fillMaxSize().imageBackdrop(TvoColors.Blue, null))
       androidx.compose.runtime.CompositionLocalProvider(LocalNavHidden provides navHidden, LocalRailOpen provides railOpen) {
