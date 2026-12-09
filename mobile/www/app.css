@@ -3978,3 +3978,13 @@ html[data-mode="light"]:root .set-acts .btn { background: rgba(15,23,42,.05); bo
 /* Page saga : vrai espace entre les boutons de tri et la grille d'affiches */
 .chips.coll-sort { margin: 14px 0 18px; padding-bottom: 2px; flex-wrap: wrap; }
 .chips.coll-sort + .grid { margin-top: 0; padding-top: 0; }
+
+/* ── Thème clair : textes qui restaient blancs / pastel sur fond clair ── */
+html[data-mode="light"] .ad-kinds i { color: #2b3f9e; background: rgba(76,107,255,.14); }
+html[data-mode="light"] .addon .chip.pa, html[data-mode="light"]:root body #app .card.addon .ptog .chip.pa { background: rgba(15,23,42,.07) !important; color: #475069; }
+html[data-mode="light"] .addon .chip.pa.on, html[data-mode="light"]:root body #app .card.addon .ptog .chip.pa.on { background: rgba(22,163,74,.14) !important; color: #166534; }
+html[data-mode="light"] .disc { color: #0f172a; background: #fff; border-color: #e3e6ec; }
+html[data-mode="light"] .colcats .chip { background: rgba(15,23,42,.06); border-color: rgba(15,23,42,.16); color: #0f172a; }
+html[data-mode="light"] .colcats .chip.on { background: var(--blue, #3b82f6); color: #fff; }
+html[data-mode="light"] .act-seg { background: rgba(15,23,42,.07); }
+html[data-mode="light"] .act-seg button.on { background: #fff; color: #0f172a; box-shadow: 0 1px 4px rgba(15,23,42,.15); }
