@@ -10,6 +10,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -789,11 +790,27 @@ private fun CatalogRow(row: RowSource, nav: Nav, seen: SeenRows = SeenRows()) {
     // Si on était sur la rangée pendant son chargement, la sélection passe sur sa 1re affiche dès qu'elle arrive
     val fr = remember { androidx.compose.ui.focus.FocusRequester() }
     var hadFocus by remember { mutableStateOf(false) }
+    // Rangée qui se révèle vide pendant qu'on est dessus : sa carte « en chargement » disparaît et la sélection se perdait
+    // (plus aucune touche ne répondait). On garde un point d'appui d'un instant, puis on passe à la rangée voisine.
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+    val park = remember { androidx.compose.ui.focus.FocusRequester() }
+    val emptyNow = state?.isEmpty() == true
+    val parkWanted = remember(emptyNow) { emptyNow && hadFocus }
+    var parkDone by remember(emptyNow) { mutableStateOf(false) }
     Box(Modifier.focusRequester(fr).onFocusChanged { hadFocus = it.hasFocus }.focusGroup()) {
         when {
             state == null -> LoadingRow(row.title)
-            state!!.isEmpty() -> Spacer(Modifier.height(0.dp))
+            state!!.isEmpty() -> if (parkWanted && !parkDone) Spacer(Modifier.height(1.dp).focusRequester(park).focusable()) else Spacer(Modifier.height(0.dp))
             else -> PortraitPanel(row.title, state!!, nav)
+        }
+    }
+    LaunchedEffect(parkWanted) {
+        if (parkWanted) {
+            androidx.compose.runtime.withFrameNanos { }
+            runCatching { park.requestFocus() }
+            androidx.compose.runtime.withFrameNanos { }
+            if (!focusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Down)) focusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Up)
+            parkDone = true
         }
     }
     LaunchedEffect(state != null && state!!.isNotEmpty()) { if (hadFocus && state?.isNotEmpty() == true) { androidx.compose.runtime.withFrameNanos { }; runCatching { fr.requestFocus() } } }
