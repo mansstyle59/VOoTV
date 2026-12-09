@@ -4716,14 +4716,18 @@ var qrcode = function() {
   }
 
   // ------------------------------------------------------------------ bandes-annonces (TMDB → YouTube), en français si possible
-  /** Bande-annonce en version française uniquement (aucune lecture si elle n'existe pas en VF). */
+  /** Ordre des vidéos : français de France, puis québécois, puis anglais, puis les autres langues (toutes acceptées). */
+  const vidRank = (v) => v.iso_639_1 === "fr" ? (v.iso_3166_1 === "CA" ? 1 : 0) : v.iso_639_1 === "en" ? 2 : 3;
+  const vidList = (r) => (r.results || []).filter((v) => v.site === "YouTube" && v.key).map((v, i) => [v, i]).sort((x, y) => vidRank(x[0]) - vidRank(y[0]) || x[1] - y[1]).map((x) => x[0]);
+  const VID_LANGS = { language: "fr-FR", include_video_language: "fr,en,null" };
+  /** Meilleure bande-annonce : en français, sinon québécoise, sinon la version originale (anglais, sous-titrée en français par le lecteur YouTube). */
   async function trailerVF(m) {
     if (!m.tmdbId) return null;
     const kind = m.tmdbKind || (m.type === "series" ? "tv" : "movie");
     let vids = [];
-    try { vids = ((await tget(`/${kind}/${m.tmdbId}/videos`, { language: "fr-FR", include_video_language: "fr" })).results || []); } catch { return null; }
-    vids = vids.filter((v) => v.site === "YouTube" && v.iso_639_1 === "fr" && !/vost|sous-titr|subtitled|\bvo\b/i.test(v.name || ""));
-    return vids.find((v) => v.type === "Trailer" && v.official) || vids.find((v) => v.type === "Trailer") || vids.find((v) => v.type === "Teaser") || null;
+    try { vids = vidList(await tget(`/${kind}/${m.tmdbId}/videos`, VID_LANGS)); } catch { return null; }
+    const best = (type) => { const l = vids.filter((v) => v.type === type); const r = l.length ? vidRank(l[0]) : 9; return l.find((v) => vidRank(v) === r && v.official) || l.find((v) => vidRank(v) === r) || null; };
+    return best("Trailer") || best("Teaser") || null;
   }
   /** Adresse de lecture YouTube. Dans l'appli (iPhone, Android, Mac), on passe par une page relais https,
    *  sinon YouTube refuse la lecture (erreur 153 : adresse d'origine manquante). */
@@ -5856,9 +5860,9 @@ var qrcode = function() {
     window.addEventListener("tvo-dl", dlRefresh);
 
     // Vidéos (bandes-annonces, teasers, extraits…) en français, avec un sélecteur de type
-    if (m.tmdbId && tmdbOn()) tget(`/${m.tmdbKind}/${m.tmdbId}/videos`, { language: "fr-FR", include_video_language: "fr" }).then((r) => {
+    if (m.tmdbId && tmdbOn()) tget(`/${m.tmdbKind}/${m.tmdbId}/videos`, VID_LANGS).then((r) => {
       const box = $("#nvVids"); if (!box) return;
-      const vids = (r.results || []).filter((v) => v.site === "YouTube" && v.key && v.iso_639_1 === "fr" && !/vost|sous-titr|subtitled|\bvo\b/i.test(v.name || ""));
+      const vids = vidList(r);
       if (!vids.length) return;
       const types = Object.keys(VTYPE).filter((t) => vids.some((v) => v.type === t));
       let cur = types[0];

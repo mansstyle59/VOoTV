@@ -509,7 +509,7 @@ object Tmdb {
             ?.filter { it.poster != null } ?: emptyList()
     }.getOrDefault(emptyList())
 
-    /** Clé YouTube de la bande-annonce en français (VF uniquement), ou null s'il n'y en a pas. */
+    /** Clé YouTube de la meilleure bande-annonce : française, sinon québécoise, sinon version originale. */
     suspend fun trailerVF(type: String, id: String): String? = runCatching {
         val k = kind(type)
         val tid = when {
@@ -520,13 +520,22 @@ object Tmdb {
             }
             else -> null
         } ?: return@runCatching null
-        val vids = get("/$k/$tid/videos", mapOf("language" to "fr-FR")).arr("results")?.mapNotNull { it as? JsonObject } ?: emptyList()
-        val fr = vids.filter { it.s("site") == "YouTube" && it.s("iso_639_1") == "fr" && !it.s("key").isNullOrBlank() }
-        (fr.firstOrNull { it.s("type") == "Trailer" } ?: fr.firstOrNull { it.s("type") == "Teaser" } ?: fr.firstOrNull())?.s("key")
+        val vids = ytVideos(k, tid)
+        // Français d'abord, puis québécois, puis version originale (anglais…) : le lecteur YouTube propose les sous-titres français
+        fun best(t: String): JsonObject? { val l = vids.filter { it.s("type") == t }; val r = l.firstOrNull()?.let { vidRank(it) } ?: return null
+            return l.firstOrNull { vidRank(it) == r && it.s("official") == "true" } ?: l.firstOrNull { vidRank(it) == r } }
+        (best("Trailer") ?: best("Teaser"))?.s("key")
     }.getOrNull()
 
+    /** Rang d'une vidéo : français de France, québécois, anglais, autres langues (toutes acceptées). */
+    private fun vidRank(o: JsonObject): Int = when (o.s("iso_639_1")) { "fr" -> if (o.s("iso_3166_1") == "CA") 1 else 0; "en" -> 2; else -> 3 }
+    private suspend fun ytVideos(k: String, tid: String): List<JsonObject> =
+        (get("/$k/$tid/videos", mapOf("language" to "fr-FR", "include_video_language" to "fr,en,null")).arr("results")?.mapNotNull { it as? JsonObject } ?: emptyList())
+            .filter { it.s("site") == "YouTube" && !it.s("key").isNullOrBlank() }
+            .withIndex().sortedWith(compareBy({ vidRank(it.value) }, { it.index })).map { it.value }
+
     data class TVideo(val key: String, val name: String, val type: String, val year: String?)
-    /** Toutes les vidéos YouTube en français (bandes-annonces, teasers, extraits, making-of…). */
+    /** Toutes les vidéos YouTube (bandes-annonces, teasers, extraits…), françaises d'abord, puis québécoises, puis les autres langues. */
     suspend fun videosFr(type: String, id: String): List<TVideo> = runCatching {
         val k = kind(type)
         val tid = when {
@@ -535,9 +544,7 @@ object Tmdb {
                 .arr(if (k == "tv") "tv_results" else "movie_results")?.firstOrNull() as? JsonObject)?.i("id")?.toString()
             else -> null
         } ?: return@runCatching emptyList()
-        (get("/$k/$tid/videos", mapOf("language" to "fr-FR")).arr("results")?.mapNotNull { it as? JsonObject } ?: emptyList())
-            .filter { it.s("site") == "YouTube" && it.s("iso_639_1") == "fr" && !it.s("key").isNullOrBlank() && !Regex("vost|sous-titr|subtitled|\\bvo\\b", RegexOption.IGNORE_CASE).containsMatchIn(it.s("name") ?: "") }
-            .map { TVideo(it.s("key")!!, it.s("name") ?: "Vidéo", it.s("type") ?: "Trailer", it.s("published_at")?.take(4)) }
+        ytVideos(k, tid).map { TVideo(it.s("key")!!, it.s("name") ?: "Vidéo", it.s("type") ?: "Trailer", it.s("published_at")?.take(4)) }
     }.getOrDefault(emptyList())
 
     /** French details on top of an add-on's meta (or a TMDB-only meta when [base] is null). */
