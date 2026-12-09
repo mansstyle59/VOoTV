@@ -4119,3 +4119,20 @@ html:root #app:has(.pv-hero) .header:not(.scrolled) > .icon-btn svg { color: #ff
     width: 36px !important; height: 36px !important; min-height: 36px !important; line-height: 1; font-size: 20px !important; flex: none; align-self: center; }
   html:root #app .car-wrap.layered .car-info .car-act { display: flex; align-items: center; }
 }
+/* Carrousel v3 : carte paysage, badge en haut à gauche, texte en bas, contour discret */
+@media (max-width: 1023px) {
+  html:root #app .car-wrap.layered .cslide { aspect-ratio: 16/10 !important; border: 0 !important; }
+  html:root #app .car-wrap.layered .cslide.center { border: 0 !important;
+    box-shadow: 0 0 0 1px rgba(255,255,255,.08), 0 12px 30px rgba(0,0,0,.5), 0 0 26px color-mix(in srgb, var(--accent, #7c5cff) 30%, transparent) !important; }
+  html:root #app .car-wrap.layered .car-info { top: calc(var(--safe-top) + 72px + 12px); bottom: calc(8px + 14px + var(--dots-h, 30px)); left: calc(10vw + 14px); right: calc(10vw + 14px);
+    display: flex; flex-direction: column; justify-content: flex-end; }
+  html:root #app .car-wrap.layered .car-info .car-badge { margin: 0 0 auto 0 !important; }
+  html:root #app .car-wrap.layered .car-info > b { font-size: 19px; }
+  html:root #app .car-wrap.layered .car-info > .car-meta { margin-top: 4px; }
+  html:root #app .car-wrap.layered .car-info > .car-meta i { font-size: 11.5px; }
+  html:root #app .car-wrap.layered .car-info .car-syn { font-size: 11.5px; margin-top: 4px; -webkit-line-clamp: 2; }
+  html:root #app .car-wrap.layered .car-info .car-act { margin-top: 8px !important; gap: 8px; }
+  html:root body #app .car-wrap.layered .car-info .car-act .btn.primary { height: 36px !important; min-height: 36px !important; padding: 0 16px !important; font-size: 13.5px !important; line-height: 1; display: inline-flex; align-items: center; }
+  html:root body #app .car-wrap.layered #carList.btn { width: 36px !important; height: 36px !important; min-height: 36px !important; min-width: 36px !important; font-size: 18px !important;
+    box-sizing: border-box; border: 1px solid rgba(255,255,255,.22) !important; background: rgba(255,255,255,.14) !important; }
+}

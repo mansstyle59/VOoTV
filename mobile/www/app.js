@@ -5299,6 +5299,7 @@ var qrcode = function() {
           sl.style.zIndex = String(100 - Math.round(a2 * 10));
           sl.style.opacity = String(a2 > 2.3 ? 0 : 1);
           sl.style.setProperty("--dim", String(Math.min(a2, 1) * 0.5));
+          if (i === 0) info.style.top = (car.offsetTop + sl.offsetTop + 12) + "px"; // badge calé en haut de la carte
         } else {
         sl.style.transform = `perspective(900px) translateZ(${-ad * 90}px) rotateY(${Math.max(-1, Math.min(1, d)) * -16}deg) scale(${1 - ad * 0.06})`;
         sl.style.opacity = String(1 - ad * 0.35);
