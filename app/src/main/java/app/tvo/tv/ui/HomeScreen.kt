@@ -244,9 +244,10 @@ fun HomeScreen(nav: Nav) {
       Box(Modifier.fillMaxSize().imageBackdrop(TvoColors.Blue, null))
       androidx.compose.runtime.CompositionLocalProvider(LocalNavHidden provides navHidden, LocalRailOpen provides railOpen) {
         // En revenant du menu (flèche droite), on retrouve l'élément où l'on était, pas le plus proche à l'écran
-        Box(Modifier.fillMaxSize().padding(start = railW, top = if (immersive) 0.dp else NavBarHeight).focusRequester(contentFr)) {
+        val grid = UiStyle.grid
+        Box(Modifier.fillMaxSize().padding(start = if (grid) 0.dp else railW, top = if (grid) GridBarHeight else if (immersive) 0.dp else NavBarHeight).focusRequester(contentFr)) {
             when (section) {
-                Section.HOME -> BrowseSection(null, nav)
+                Section.HOME -> if (grid && !kidsOnly) GridHome(nav) { section = it } else BrowseSection(null, nav)
                 Section.MOVIES -> BrowseSection("movie", nav)
                 Section.SERIES -> BrowseSection("series", nav)
                 Section.KIDS -> BrowseSection("kids", nav)
@@ -256,7 +257,8 @@ fun HomeScreen(nav: Nav) {
                 Section.SETTINGS -> SettingsSection(nav)
             }
         }
-        SideRail(section, profile, onSelect = { section = it }, onProfile = nav.switchProfile, showLive = hasTv, contentFr = contentFr, railOpen = railOpen, kidsOnly = kidsOnly)
+        if (grid) GridTopBar(section, profile, onSelect = { section = it }, onProfile = nav.switchProfile, kidsOnly = kidsOnly, modifier = Modifier.align(Alignment.TopStart))
+        else SideRail(section, profile, onSelect = { section = it }, onProfile = nav.switchProfile, showLive = hasTv, contentFr = contentFr, railOpen = railOpen, kidsOnly = kidsOnly)
         if (exitAsk > 0) Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 36.dp).clip(SquircleShape(28.dp))
             .background(Color(0xF0101626)).border(1.dp, Color.White.copy(alpha = 0.14f), SquircleShape(28.dp)).padding(horizontal = 22.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically) {
@@ -438,7 +440,7 @@ private fun TopNav(current: Section, profile: Profile?, onSelect: (Section) -> U
 }
 
 @Composable
-private fun RoundIconButton(icon: ImageVector, label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+internal fun RoundIconButton(icon: ImageVector, label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Surface(
         onClick = onClick, modifier = modifier.size(40.dp),
         shape = ClickableSurfaceDefaults.shape(SquircleShape(6.dp)),

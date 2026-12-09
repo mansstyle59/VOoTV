@@ -43,7 +43,7 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         env:
           QUICK: ${{ inputs.repro == 'full' && '0' || '1' }}
-          REPRO: ${{ inputs.repro || 'perf' }}
+          REPRO: ${{ inputs.repro || 'grid' }}
           MOVIE: ${{ inputs.movie || 'tt1951265' }}
           SERIES: ${{ inputs.series || 'tt0903747' }}
           TMDB: ${{ secrets.TVO_TEST_TMDB }}

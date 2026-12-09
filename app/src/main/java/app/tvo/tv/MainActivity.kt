@@ -125,6 +125,8 @@ class MainActivity : ComponentActivity() {
             if (t != null && id != null) t to id else null
         } else null
         TvoColors.amb = getSharedPreferences("tvo_ui", MODE_PRIVATE).getString("amb", "profil") ?: "profil"
+        app.tvo.tv.ui.UiStyle.grid = getSharedPreferences("tvo_ui", MODE_PRIVATE).getString("ui_style", "classic") == "grid"
+        if (BuildConfig.DEBUG) intent?.getStringExtra("tvo_test_ui")?.takeIf { it.isNotBlank() }?.let { app.tvo.tv.ui.UiStyle.grid = it == "grid" }
         setContent {
             var crash by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(lastCrash) } // plus d'écran d'erreur : l'appli repart simplement
             if (crash != null) {

@@ -39,7 +39,7 @@ open() {
   adb shell am force-stop app.tvo.tv
   # la clé TMDB n'est passée que si elle existe (un paramètre vide fait échouer le lancement)
   # compte de test (add-ons partagés) : identifiant fourni par un secret, jamais écrit dans le dépôt
-  adb shell am start -n app.tvo.tv/.MainActivity --es tvo_test_type "$1" --es tvo_test_id "$2" --es tvo_test_tmdb "${TMDB:-}" --es tvo_test_sync "${TVOSYNC:-}"
+  adb shell am start -n app.tvo.tv/.MainActivity --es tvo_test_type "$1" --es tvo_test_id "$2" --es tvo_test_tmdb "${TMDB:-}" --es tvo_test_sync "${TVOSYNC:-}" --es tvo_test_ui "${UI:-}"
   sleep 18
 }
 UP=19; DOWN=20; LEFT=21; RIGHT=22; OK=23; BACK=4
@@ -58,6 +58,27 @@ if [ "${REPRO:-}" = deep ]; then
   key $DOWN 1.5; shot bas "bas-apres"
   key $UP 1.5; shot bas "haut-apres"
   rec_stop repro-bas
+  exit 0
+fi
+
+# Interface « Grille » (REPRO=grid) : accueil, tuiles, liste plein écran, onglets, réglages ; une sélection doit rester après chaque touche.
+if [ "${REPRO:-}" = grid ]; then
+  UI=grid; open home x; n=0; SCENE="grille accueil"
+  shot grille "accueil"
+  key $RIGHT; key $RIGHT; shot grille "tuile-1"
+  key $RIGHT; key $RIGHT; shot grille "tuile-3"
+  key $DOWN; key $DOWN; shot grille "tuile-bas"
+  key $LEFT; key $LEFT; key $LEFT; shot grille "retour-gauche"
+  key $UP; key $UP; key $UP; shot grille "barre-haut"
+  key $RIGHT; key $OK 4; shot grille "films"
+  key $DOWN; key $DOWN; key $UP; key $UP; key $UP; shot grille "films-haut"
+  key $LEFT; key $OK 3; shot grille "accueil-retour"
+  key $RIGHT; key $RIGHT; key $OK 3; shot grille "liste-populaires"
+  key $DOWN; key $RIGHT; key $BACK 2; shot grille "liste-fermee"
+  key $UP; key $UP; key $RIGHT; key $RIGHT; key $RIGHT; key $RIGHT; key $RIGHT; key $OK 4; shot grille "reglages"
+  key $DOWN; key $DOWN; key $RIGHT; shot grille "reglages-2"
+  lost=$(grep -c "AUCUN FOCUS" shots/focus.log || true)
+  echo "touches sans sélection : $lost" | tee shots/problemes.txt
   exit 0
 fi
 

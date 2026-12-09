@@ -1,0 +1,257 @@
+package app.tvo.tv.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.tv.material3.Border
+import androidx.tv.material3.ClickableSurfaceDefaults
+import androidx.tv.material3.Surface
+import androidx.tv.material3.Text
+import app.tvo.tv.Tvo
+import app.tvo.tv.data.MetaPreview
+import app.tvo.tv.data.Profile
+import coil.compose.AsyncImage
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+/**
+ * Interface « Grille » (réglage Apparence > Interface) : barre du haut, grande affiche à gauche, tuiles à droite.
+ * Palette violette commune : fond indigo, accent violet (voir TvoColors, qui suit UiStyle.grid).
+ */
+object UiStyle {
+    var grid by mutableStateOf(false)
+    const val PURPLE = 0xFF7C5CFF
+}
+
+val GridBarHeight = 68.dp
+
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+/** Barre du haut : sections à gauche, heure et date, recherche, réglages et profil à droite. */
+@Composable
+fun GridTopBar(current: Section, profile: Profile?, onSelect: (Section) -> Unit, onProfile: () -> Unit, kidsOnly: Boolean, modifier: Modifier = Modifier) {
+    val currentFr = remember { FocusRequester() }
+    val tabs = if (kidsOnly) listOf(Section.KIDS, Section.LIST) else Section.entries.filter { it.inRail && it != Section.LIVE }
+    val time by produceState("") {
+        while (true) {
+            val d = java.util.Date()
+            value = java.text.SimpleDateFormat("HH:mm", java.util.Locale.FRANCE).format(d) + "|" +
+                java.text.SimpleDateFormat("EEEE d MMMM", java.util.Locale.FRANCE).format(d).uppercase()
+            delay(20_000)
+        }
+    }
+    Row(
+        modifier.fillMaxWidth().height(GridBarHeight).background(Color(0xFF0B0820))
+            .padding(horizontal = 48.dp).focusProperties { enter = { currentFr } },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        TvoLogo(Modifier.height(26.dp))
+        Spacer(Modifier.width(30.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            tabs.forEach { s ->
+                val on = s == current
+                Surface(
+                    onClick = { onSelect(s) },
+                    modifier = if (on) Modifier.focusRequester(currentFr) else Modifier,
+                    shape = ClickableSurfaceDefaults.shape(SquircleShape(8.dp)),
+                    scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
+                    colors = ClickableSurfaceDefaults.colors(
+                        containerColor = Color.Transparent, contentColor = if (on) Color.White else Color(0xFF9A93C8),
+                        focusedContainerColor = Color(UiStyle.PURPLE), focusedContentColor = Color.White,
+                    ),
+                ) {
+                    Column(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(s.label.uppercase(), fontSize = 14.sp, letterSpacing = 1.4.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium)
+                        Box(Modifier.padding(top = 4.dp).size(width = 20.dp, height = 3.dp).clip(SquircleShape(2.dp))
+                            .background(if (on) Color(UiStyle.PURPLE) else Color.Transparent))
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.weight(1f))
+        val parts = time.split("|")
+        if (parts.size == 2) Column(horizontalAlignment = Alignment.End) {
+            Text(parts[0], fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White)
+            Text(parts[1], fontSize = 10.sp, letterSpacing = 1.sp, color = Color(0xFF9A93C8))
+        }
+        Spacer(Modifier.width(20.dp))
+        RoundIconButton(Icons.Default.Search, "Recherche", if (current == Section.SEARCH) Modifier.focusRequester(currentFr) else Modifier) { onSelect(Section.SEARCH) }
+        Spacer(Modifier.width(8.dp))
+        RoundIconButton(Icons.Default.Settings, "Réglages", if (current == Section.SETTINGS) Modifier.focusRequester(currentFr) else Modifier) { onSelect(Section.SETTINGS) }
+        Spacer(Modifier.width(12.dp))
+        if (profile != null) Surface(
+            onClick = onProfile, modifier = Modifier.size(38.dp),
+            shape = ClickableSurfaceDefaults.shape(SquircleShape(10.dp)),
+            scale = ClickableSurfaceDefaults.scale(focusedScale = 1.1f),
+            colors = ClickableSurfaceDefaults.colors(containerColor = Color.Transparent, focusedContainerColor = Color.Transparent),
+            border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(2.dp, Color.White), shape = SquircleShape(10.dp))),
+        ) { Avatar(profile.name, profile.color, 38.dp, icon = profile.icon) }
+    }
+}
+
+private class GridTile(val label: String, val image: String?, val onClick: () -> Unit)
+
+/** Accueil « Grille » : affiche à la une à gauche (qui change toute seule), tuiles de rubriques à droite. */
+@Composable
+fun GridHome(nav: Nav, go: (Section) -> Unit) {
+    val scope = rememberCoroutineScope()
+    val library by Tvo.store.library.collectAsState()
+    val progress by Tvo.store.progress.collectAsState()
+    val epoch = Tvo.refreshEpoch.intValue
+    val top by produceState<List<MetaPreview>>(emptyList(), epoch) {
+        for (attempt in 0 until 6) {
+            val t = runCatching { app.tvo.tv.data.Tmdb.top10(null) }.getOrNull().orEmpty().filter { it.background != null || it.poster != null }
+            if (t.isNotEmpty()) { value = t; return@produceState }
+            delay(2000L + attempt * 2000L)
+        }
+    }
+    val movies by produceState<List<MetaPreview>>(emptyList(), epoch) { value = runCatching { app.tvo.tv.data.Tmdb.trending("movie") }.getOrDefault(emptyList()) }
+    val shows by produceState<List<MetaPreview>>(emptyList(), epoch) { value = runCatching { app.tvo.tv.data.Tmdb.trending("series") }.getOrDefault(emptyList()) }
+    val cont = remember(progress) { Tvo.store.continueWatching(progress) }
+
+    var idx by remember { mutableStateOf(0) }
+    LaunchedEffect(top.size) { while (top.size > 1) { delay(9000); idx = (idx + 1) % top.size } }
+    val hero = top.getOrNull(idx)
+
+    // Liste plein écran ouverte depuis une tuile (Retour la referme)
+    var page by remember { mutableStateOf<Pair<String, List<MetaPreview>>?>(null) }
+    BackHandler(enabled = page != null) { page = null }
+
+    fun img(m: MetaPreview?) = m?.let { heroImage(it.background ?: it.poster) }
+    val tiles = listOf(
+        GridTile("Les plus populaires", img(top.getOrNull(1))) { page = "Les plus populaires" to top },
+        GridTile("Films du moment", img(movies.firstOrNull())) { page = "Films du moment" to movies },
+        GridTile("Séries du moment", img(shows.firstOrNull())) { page = "Séries du moment" to shows },
+        GridTile("Films", img(top.firstOrNull { it.type == "movie" } ?: movies.getOrNull(1))) { go(Section.MOVIES) },
+        GridTile("Séries", img(top.firstOrNull { it.type == "series" } ?: shows.getOrNull(1))) { go(Section.SERIES) },
+        GridTile("Ma liste", library.firstOrNull()?.let { heroImage(it.background ?: it.poster) } ?: img(top.getOrNull(2))) { go(Section.LIST) },
+        GridTile("Reprendre", cont.firstOrNull()?.let { heroImage(it.background ?: it.poster) } ?: img(top.getOrNull(3))) {
+            page = "Reprendre" to cont.map { MetaPreview(it.metaId, it.type, it.name, it.poster, it.background) }
+        },
+        GridTile("Recherche", img(top.lastOrNull())) { go(Section.SEARCH) },
+    )
+
+    Box(Modifier.fillMaxSize()) {
+        // Affiche à la une : fondue vers la droite et vers le bas dans le fond indigo
+        Box(Modifier.fillMaxHeight().fillMaxWidth(0.66f).align(Alignment.TopStart)
+            .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+            .drawWithContent {
+                drawContent()
+                drawRect(Brush.horizontalGradient(0f to Color.Black, 0.55f to Color.Black.copy(alpha = 0.8f), 1f to Color.Transparent),
+                    blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+                drawRect(Brush.verticalGradient(0.5f to Color.Black, 1f to Color.Transparent), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+            }) {
+            val u = hero?.let { heroImage(it.background ?: it.poster) }
+            if (u != null) AsyncImage(u, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = Alignment.TopCenter)
+        }
+        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color(0x990D0A24), 0.45f to Color.Transparent)))
+
+        // Texte et boutons de l'affiche
+        Column(Modifier.align(Alignment.BottomStart).padding(start = 48.dp, bottom = 56.dp).width(330.dp)) {
+            if (hero != null) {
+                Text("TENDANCE", fontSize = 12.sp, letterSpacing = 2.sp, color = Color(0xFFB9A8FF), fontWeight = FontWeight.SemiBold)
+                Text(hero.name.uppercase(), Modifier.padding(top = 6.dp), fontSize = 32.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold,
+                    color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                val meta = listOfNotNull(hero.genres.take(3).takeIf { it.isNotEmpty() }?.joinToString(", ") { genreLabel(it) },
+                    hero.releaseInfo?.takeIf { it.isNotBlank() }, hero.imdbRating?.takeIf { it.isNotBlank() }?.let { "★ $it" }).joinToString("  ·  ")
+                if (meta.isNotBlank()) Text(meta.uppercase(), Modifier.padding(top = 8.dp), fontSize = 11.sp, letterSpacing = 1.sp, color = Color(0xFFC9C3EE), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    GridButton("REGARDER", true) { if (hero.type == "movie") nav.openStreams("movie", hero.id, hero.id) else nav.openMeta(hero) }
+                    GridButton("PLUS D'INFOS", false) { nav.openMeta(hero) }
+                }
+            }
+        }
+
+        // Tuiles : 3 colonnes
+        Column(Modifier.align(Alignment.CenterEnd).padding(end = 44.dp).width(552.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            tiles.chunked(3).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { row.forEach { t -> GridTileView(t, Modifier.width(176.dp)) } }
+            }
+        }
+
+        val p = page
+        if (p != null) Column(Modifier.fillMaxSize().background(Color(0xFF0D0A24)).padding(top = 18.dp)) {
+            Text(p.first.uppercase(), Modifier.padding(start = 48.dp, bottom = 10.dp), fontSize = 20.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold, color = Color.White)
+            if (p.second.isEmpty()) Text("Rien à afficher pour l'instant.", Modifier.padding(start = 48.dp), fontSize = 15.sp, color = Color(0xFF9A93C8))
+            else LazyVerticalGrid(GridCells.Adaptive(140.dp), contentPadding = PaddingValues(horizontal = 48.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                items(p.second, key = { it.type + it.id }) { m -> PosterCard(m, onClick = { nav.openMeta(m) }, width = 140.dp) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GridButton(text: String, primary: Boolean, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = ClickableSurfaceDefaults.shape(SquircleShape(6.dp)),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.06f),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = if (primary) Color(UiStyle.PURPLE) else Color(0xFF3A3560), contentColor = Color.White,
+            focusedContainerColor = Color.White, focusedContentColor = Color(0xFF1B1546),
+        ),
+    ) { Text(text, Modifier.padding(horizontal = 20.dp, vertical = 11.dp), fontSize = 12.sp, letterSpacing = 1.2.sp, fontWeight = FontWeight.Bold) }
+}
+
+@Composable
+private fun GridTileView(t: GridTile, modifier: Modifier) {
+    Surface(
+        onClick = t.onClick,
+        modifier = modifier.aspectRatio(16f / 9f),
+        shape = ClickableSurfaceDefaults.shape(SquircleShape(6.dp)),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.07f),
+        colors = ClickableSurfaceDefaults.colors(containerColor = Color(0xFF1A1542), focusedContainerColor = Color(0xFF1A1542)),
+        border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(2.dp, Color(UiStyle.PURPLE)), shape = SquircleShape(6.dp))),
+    ) {
+        Box(Modifier.fillMaxSize()) {
+            if (t.image != null) AsyncImage(t.image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.35f to Color.Transparent, 1f to Color(0xCC0B0820))))
+            Text(t.label.uppercase(), Modifier.align(Alignment.BottomStart).padding(start = 10.dp, end = 8.dp, bottom = 8.dp),
+                fontSize = 11.sp, letterSpacing = 0.8.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 2, lineHeight = 13.sp)
+        }
+    }
+}

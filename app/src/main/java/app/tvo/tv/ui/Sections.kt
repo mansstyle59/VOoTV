@@ -571,7 +571,7 @@ fun SettingsSection(nav: Nav) {
                         "profil" -> "Le profil utilisé sur cette télé."
                         "compte" -> "Retrouve ta liste et ta progression sur tous tes appareils."
                         "lecture" -> "Comment les films et les séries sont lus."
-                        "apparence" -> "L'ambiance de TVO sur ta télé."
+                        "apparence" -> "L'interface et l'ambiance de TVO sur ta télé."
                         "soustitres" -> "Comment s'affichent les sous-titres pendant un film."
                         "addons" -> "Les sources de tes films et séries. Le premier de la liste est prioritaire."
                         else -> "Version, mises à jour et titres en français."
@@ -617,6 +617,12 @@ fun SettingsSection(nav: Nav) {
                     }
                 }
                 "apparence" -> {
+                    item {
+                        SettingRow("Interface", "Classique : menu à gauche. Grille : barre en haut, grande affiche et tuiles, en violet.",
+                            listOf("classic" to "Classique", "grid" to "Grille violette"), if (UiStyle.grid) "grid" else "classic") { k ->
+                            UiStyle.grid = k == "grid"; ctx.getSharedPreferences("tvo_ui", android.content.Context.MODE_PRIVATE).edit().putString("ui_style", k).apply()
+                        }
+                    }
                     item {
                         SettingRow("Fond de l'appli", "Couleur du profil : le fond suit la couleur de chaque profil, comme sur le téléphone.",
                             listOf("profil" to "Couleur du profil", "nuit" to "Bleu nuit", "aurore" to "Aurore", "oled" to "Noir OLED"), TvoColors.amb) { k ->

@@ -25,11 +25,11 @@ object TvoColors {
     /** Ambiance (même choix que sur le téléphone) : « oled », « nuit », « aurore » ou « profil ». */
     var amb by androidx.compose.runtime.mutableStateOf("profil")
     private fun tint(k: Float, over: Long): Color = androidx.compose.ui.graphics.lerp(Color(over), base, k)
-    val Bg: Color get() = when (amb) { "nuit" -> Color(0xFF02060F); "profil" -> tint(0.09f, 0xFF000000); else -> Color(0xFF000000) }
-    val Panel: Color get() = when (amb) { "nuit" -> Color(0xFF050C1C); "profil" -> tint(0.11f, 0xFF040406); else -> Color(0xFF07080B) }
-    val Surface: Color get() = when (amb) { "nuit" -> Color(0xFF0E1830); "profil" -> tint(0.14f, 0xFF15171C); else -> Color(0xFF17191F) }
-    val Surface2: Color get() = when (amb) { "nuit" -> Color(0xFF15223F); "profil" -> tint(0.16f, 0xFF1E2128); else -> Color(0xFF20232A) }
-    val Line: Color get() = when (amb) { "nuit" -> Color(0xFF1E2E50); "profil" -> tint(0.2f, 0xFF2A2E36); else -> Color(0xFF2C3038) }
+    val Bg: Color get() = if (UiStyle.grid) Color(0xFF0D0A24) else when (amb) { "nuit" -> Color(0xFF02060F); "profil" -> tint(0.09f, 0xFF000000); else -> Color(0xFF000000) }
+    val Panel: Color get() = if (UiStyle.grid) Color(0xFF120E30) else when (amb) { "nuit" -> Color(0xFF050C1C); "profil" -> tint(0.11f, 0xFF040406); else -> Color(0xFF07080B) }
+    val Surface: Color get() = if (UiStyle.grid) Color(0xFF1A1542) else when (amb) { "nuit" -> Color(0xFF0E1830); "profil" -> tint(0.14f, 0xFF15171C); else -> Color(0xFF17191F) }
+    val Surface2: Color get() = if (UiStyle.grid) Color(0xFF241D58) else when (amb) { "nuit" -> Color(0xFF15223F); "profil" -> tint(0.16f, 0xFF1E2128); else -> Color(0xFF20232A) }
+    val Line: Color get() = if (UiStyle.grid) Color(0xFF2E2766) else when (amb) { "nuit" -> Color(0xFF1E2E50); "profil" -> tint(0.2f, 0xFF2A2E36); else -> Color(0xFF2C3038) }
     /** Couleur brute du profil (pour les halos du fond). */
     val Glow: Color get() = base
     val Text = Color(0xFFF5F5F5)
@@ -38,8 +38,10 @@ object TvoColors {
     val Danger = Color(0xFFF87171)
 
     // Couleur d'accent = couleur du profil actif (boutons, focus, liens, barres). Bleu par défaut.
-    private var base by androidx.compose.runtime.mutableStateOf(Color(0xFF3D7CFF))
-    fun setAccent(c: Long?) { base = if (c == null) Color(0xFF3D7CFF) else Color(c.toInt()).copy(alpha = 1f) }
+    private var profileBase by androidx.compose.runtime.mutableStateOf(Color(0xFF3D7CFF))
+    /** Interface « Grille » : accent violet commun, quel que soit le profil. */
+    private val base: Color get() = if (UiStyle.grid) Color(UiStyle.PURPLE) else profileBase
+    fun setAccent(c: Long?) { profileBase = if (c == null) Color(0xFF3D7CFF) else Color(c.toInt()).copy(alpha = 1f) }
 
     private fun lin(v: Float) = if (v <= 0.03928f) v / 12.92f else Math.pow(((v + 0.055f) / 1.055f).toDouble(), 2.4).toFloat()
     private fun lum(c: Color) = 0.2126f * lin(c.red) + 0.7152f * lin(c.green) + 0.0722f * lin(c.blue)
