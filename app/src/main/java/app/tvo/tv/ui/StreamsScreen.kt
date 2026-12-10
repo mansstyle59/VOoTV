@@ -169,9 +169,10 @@ fun StreamsScreen(type: String, metaId: String, videoId: String) {
             Text(p?.name ?: "", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text, maxLines = 2)
             if (video?.season != null) Text("Saison ${video.season} · Épisode ${video.episode}", fontSize = 15.sp, color = TvoColors.Cyan)
             if (video != null && video.title.isNotBlank()) Text(video.title, fontSize = 15.sp, color = TvoColors.Muted, maxLines = 2)
+            Text("Appui long sur une source pour la signaler si elle ne marche pas", Modifier.padding(top = 14.dp), fontSize = 12.sp, color = TvoColors.Muted)
         }
         Column(Modifier.fillMaxSize().padding(top = 48.dp, end = 48.dp)) {
-            Text("Choisis une source", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
+            Text("Choisis une source", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
             val status = when {
                 total == 0 -> "Aucun add-on de sources installé."
                 done < total -> "Recherche en cours… ($done/$total add-ons)" +
@@ -183,16 +184,19 @@ fun StreamsScreen(type: String, metaId: String, videoId: String) {
             if (total > 0 && done < total) Box(Modifier.padding(bottom = 8.dp).width(320.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color(0x33FFFFFF))) {
                 Box(Modifier.fillMaxWidth(done.toFloat() / total).height(4.dp).background(TvoColors.Cyan))
             }
-            Text("Appui long sur une source pour la signaler si elle ne marche pas", Modifier.padding(bottom = 12.dp), fontSize = 12.sp, color = TvoColors.Muted)
             if (starting) Text("Préparation de la lecture…", fontSize = 16.sp, color = TvoColors.Cyan)
             if (all.isNotEmpty()) {
                 val pending = tests.values.count { it.ms < 0 }
-                Text(if (pending > 0) "Test des liens… ($pending en cours) · classés par langue, qualité et vitesse" else "Liens testés · classés par langue, qualité et vitesse",
-                    fontSize = 13.sp, color = TvoColors.Cyan, modifier = Modifier.padding(bottom = 8.dp))
-                androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 12.dp)) {
-                    item { Chip("Tout (${all.size})", qFilter == null, { qFilter = null }) }
-                    listOf(4, 3, 2, 1, 0).forEach { q -> val n = all.count { it.quality == q }
-                        if (n > 0) item { Chip("${if (q == 0) "Autres" else AddonClient.qualityLabel(q)} ($n)", qFilter == q, { qFilter = q }) } }
+                if (pending > 0) Text("Test des liens… ($pending en cours)", fontSize = 13.sp, color = TvoColors.Cyan, modifier = Modifier.padding(bottom = 8.dp))
+                Row(Modifier.padding(bottom = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    val b0 = all.first()
+                    TvoButton("Lecture rapide · ${AddonClient.qualityLabel(b0.quality)}${langOf(b0).let { if (it.isNotEmpty()) " $it" else "" }}", { start(b0) },
+                        Modifier.focusRequester(firstFr), androidx.compose.material.icons.Icons.Default.PlayArrow, primary = true)
+                    androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
+                        item { Chip("Tout (${all.size})", qFilter == null, { qFilter = null }) }
+                        listOf(4, 3, 2, 1, 0).forEach { q -> val n = all.count { it.quality == q }
+                            if (n > 0) item { Chip("${if (q == 0) "Autres" else AddonClient.qualityLabel(q)} ($n)", qFilter == q, { qFilter = q }) } }
+                    }
                 }
             }
             if (playable.isEmpty() && (done >= total) && hiddenLang > 0) {
@@ -205,11 +209,6 @@ fun StreamsScreen(type: String, metaId: String, videoId: String) {
                     else "Aucune source lisible pour ce titre. Essaie un autre add-on.",
                     fontSize = 16.sp, color = TvoColors.Text, modifier = Modifier.width(560.dp),
                 )
-            }
-            if (all.isNotEmpty()) {
-                val b = all.first()
-                TvoButton("Lecture rapide · ${AddonClient.qualityLabel(b.quality)}${langOf(b).let { if (it.isNotEmpty()) " $it" else "" }}", { start(b) },
-                    Modifier.focusRequester(firstFr).padding(bottom = 12.dp), androidx.compose.material.icons.Icons.Default.PlayArrow, primary = true)
             }
             LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 40.dp)) {
                 if (playable.isNotEmpty() && qFilter == null) item(key = "besthead") { BestHeader() }

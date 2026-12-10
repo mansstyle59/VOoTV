@@ -4200,3 +4200,15 @@ html:root #app:has(.pv-hero) .header:not(.scrolled) > .icon-btn svg { color: #ff
 .src-wait { display: flex; align-items: center; gap: 12px; padding: 22px 16px; color: var(--muted, #9aa3b2); }
 .src-spin { width: 18px; height: 18px; flex: none; border-radius: 50%; border: 2px solid rgba(255,255,255,.2); border-top-color: var(--acc, #3d7cff); animation: spin .9s linear infinite; }
 @media (prefers-reduced-motion: reduce) { .src-spin { animation-duration: 3s; } .src-bar > i { transition: none; } }
+
+/* Accueil mobile : tuiles de raccourcis (style de l'interface TV) */
+.hometiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 14px var(--pad) 0; }
+.htile { position: relative; aspect-ratio: 16 / 9; border-radius: 14px; overflow: hidden; border: 1px solid rgba(160,190,255,.14);
+  background: var(--surface); padding: 0; text-align: left; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.htile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.htile .hshade { position: absolute; inset: 0; background: linear-gradient(0deg, rgba(6,10,24,.92) 0%, rgba(6,10,24,.25) 60%, transparent 100%); }
+.htile .hlab { position: absolute; left: 12px; right: 10px; bottom: 10px; display: flex; align-items: center; gap: 7px;
+  font-size: 14px; font-weight: 800; letter-spacing: .02em; text-transform: uppercase; color: #fff; }
+.htile .hlab svg { width: 16px; height: 16px; fill: currentColor; flex: none; }
+.htile:active { transform: scale(.98); transition: transform 120ms ease-out; }
+.hometiles:empty { display: none; }
