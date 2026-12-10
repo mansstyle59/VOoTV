@@ -4611,7 +4611,7 @@ var qrcode = function() {
         <button class="icon-btn round mob-only" data-go="#/list" aria-label="Ma liste">${ICON.heart}</button>
         <button class="icon-btn round dsk-only" data-go="#/discover" aria-label="Rechercher">${ICON.search}</button>
         <button class="icon-btn round" data-go="#/settings" aria-label="Réglages">${ICON.settings}</button></header>`)
-      + `<div id="upd"></div>${!navigator.onLine && DLP() ? `<div class="pad"><button class="off-bn" id="offBn">${I_DL}<span><b>Pas de connexion Internet</b><small>Regarde tes films et séries téléchargés</small></span><i>›</i></button></div>` : ""}<div id="hero"></div>${!type && !(S.profile && S.profile.kids) ? `<div class="hometiles mob-only" id="htiles"></div>` : ""}<div id="rows"></div>`;
+      + `<div id="upd"></div>${!navigator.onLine && DLP() ? `<div class="pad"><button class="off-bn" id="offBn">${I_DL}<span><b>Pas de connexion Internet</b><small>Regarde tes films et séries téléchargés</small></span><i>›</i></button></div>` : ""}${type ? `<div id="hero"></div><div id="rows"></div>` : `<div id="rows"></div>${!(S.profile && S.profile.kids) ? `<div class="hometiles mob-only" id="htiles"></div>` : ""}<div id="hero"></div>`}`;
     const ob = $("#offBn"); if (ob) ob.addEventListener("click", () => { LS.set("listui", { ...LS.get("listui", {}), tab: "dl" }); go("#/list"); });
     const rowsEl = $("#rows");
 
@@ -4632,29 +4632,29 @@ var qrcode = function() {
       rowsEl.appendChild(sec);
     }
     const lib = S.lib.filter((x) => !type || x.type === type);
-    if (lib.length && !hidden.includes("library")) {
+    if (type && lib.length && !hidden.includes("library")) {
       const sec = document.createElement("section"); sec.className = "section";
       sec.innerHTML = `<h2 class="section-title"><span class="st">${ICON.heart}Ma liste</span><a href="#/list">Voir tout ›</a></h2><div class="row">${lib.map(portraitHTML).join("")}</div>`;
       rowsEl.appendChild(sec);
     }
     // Profil enfant : pas de Top 10 (titres pour adultes), comme sur la télé
-    if (type !== "none" && !hidden.includes("top10") && !(S.profile && S.profile.kids)) rowsEl.appendChild(top10Section(type));
-    if (!type && !hidden.includes("genres")) rowsEl.appendChild(categoriesSection());
+    if (type && type !== "none" && !hidden.includes("top10") && !(S.profile && S.profile.kids)) rowsEl.appendChild(top10Section(type));
+    if (false && !hidden.includes("genres")) rowsEl.appendChild(categoriesSection());
     // Plateformes (Netflix, Prime Video, Disney+…) : ouvre le catalogue de la plateforme ; pas pour les profils enfants
-    if (!type && tmdbOn() && !hidden.includes("platforms") && !(S.profile && S.profile.kids)) {
+    if (false && tmdbOn() && !hidden.includes("platforms") && !(S.profile && S.profile.kids)) {
       const ps = document.createElement("section"); ps.className = "section";
       ps.innerHTML = `<h2 class="section-title"><span class="st">${ICON.tv || ICON.play}Plateformes</span><a href="#/platforms" aria-label="Voir toutes les plateformes">Voir tout ›</a></h2><div class="ptiles">${PROVIDERS.map(([id, n, c]) => provTile(id, n, c)).join("")}</div>`;
       rowsEl.appendChild(ps); refreshProvTiles(); addExtraProvTiles(ps.querySelector(".ptiles"));
         setTimeout(() => PROVIDERS.forEach(([id]) => provPool(id)), 4000);
     }
-    if (!type && tmdbOn() && !hidden.includes("collections")) {
+    if (false && tmdbOn() && !hidden.includes("collections")) {
       const cs = document.createElement("section"); cs.className = "section";
       cs.innerHTML = `<h2 class="section-title"><span class="st">${ICON.layers}Sagas et collections</span><a href="#/collections" aria-label="Voir tout">Voir tout ›</a></h2><div class="row colrow" id="colrow"><div class="empty small">Chargement des sagas…</div></div>`;
       rowsEl.appendChild(cs);
       loadCollections((list) => { const r = $("#colrow"); if (r) r.innerHTML = list.slice(0, 24).map(colCard).join(""); }, S.profile && S.profile.kids);
     }
     const rows = applyHome(buildRows(type || null));
-    if (!rows.length) rowsEl.insertAdjacentHTML("beforeend", `<div class="empty"><h2>Aucun catalogue</h2>Ajoute un add-on de catalogue dans Réglages.</div>`);
+    if (type && !rows.length) rowsEl.insertAdjacentHTML("beforeend", `<div class="empty"><h2>Aucun catalogue</h2>Ajoute un add-on de catalogue dans Réglages.</div>`);
     let heroDone = false;
     // En revenant sur l'accueil : l'en-tête déjà connu s'affiche tout de suite, avant les rangées
     // Raccourcis en tuiles (comme sur la télé) : image d'un titre du moment + libellé
@@ -4664,7 +4664,9 @@ var qrcode = function() {
       t.innerHTML = defs.map(([h, n, ic, src]) => `<button class="htile" data-go="${h}">${src ? `<img src="${esc(src)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ""}<span class="hshade"></span><span class="hlab">${ic}${n}</span></button>`).join(""); };
     if (!type && HERO_CACHE.home) fillTiles(HERO_CACHE.home.list);
     if (!type && HERO_CACHE.home && $("#hero")) (isDesk() ? renderHero : renderCarousel)($("#hero"), HERO_CACHE.home.list);
-    lazyRows(rowsEl, rows, (list) => {
+    // Accueil : seulement « Continuer à regarder » + raccourcis (+ affiche) ; les rangées de catalogue n'y sont plus
+    if (!type && !HERO_CACHE.home) fillTiles([]);
+    const onRows = (list) => {
       if (heroDone) return; heroDone = true;
       // Films et Séries : pas d'affiche qui défile, la page commence par les rangées
       if (type) { const h = $("#hero"); if (h) h.remove(); return; }
@@ -4675,7 +4677,8 @@ var qrcode = function() {
         HERO_CACHE.home = { sig, list: l }; (isDesk() ? renderHero : renderCarousel)($("#hero"), l); fillTiles(l); };
       if (tmdbOn() && !(S.profile && S.profile.kids)) top10Items(null).then((t) => show(t && t.length >= 3 ? t.slice(0, 10) : list)).catch(() => show(list));
       else show(list);
-    });
+    };
+    if (type || !(tmdbOn() && !(S.profile && S.profile.kids))) lazyRows(type ? rowsEl : document.createElement("div"), rows, onRows); else onRows([]);
   }
 
 
