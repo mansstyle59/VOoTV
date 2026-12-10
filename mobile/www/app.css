@@ -4218,3 +4218,7 @@ html:root #app:has(.pv-hero) .header:not(.scrolled) > .icon-btn svg { color: #ff
   #app.is-home #hero:empty + #rows:empty + .hometiles { padding-top: calc(var(--header-h, 64px) + var(--safe-top, env(safe-area-inset-top, 0px)) + 4px); }
   #app.is-home #hero:empty + #rows:empty { padding-top: 0; }
 }
+
+/* Pastille de statut des catalogues (🟢 🟠 🔴) et contour fin des affiches */
+.section-title .sdot { flex: 0 0 auto; width: 10px; height: 10px; margin-right: 10px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 22%, transparent); }
+.pcard .pimg::after { box-shadow: inset 0 0 0 1px rgba(255,255,255,.07); border-radius: inherit; }

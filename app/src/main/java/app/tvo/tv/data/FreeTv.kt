@@ -100,6 +100,7 @@ object Suggestions {
         Item("m3u:http://mafreebox.freebox.fr/freeboxtv/playlist.m3u", "Freebox TV", "Toutes les chaînes de ta Freebox, avec leurs logos. Abonnés Free, connecté à la Freebox.", "Chaînes TV"),
         Item("https://opensubtitles-v3.strem.io/manifest.json", "OpenSubtitles (recommandé)", "Sous-titres français et toutes langues, ajoutés automatiquement au lecteur.", "Sous-titres"),
         Item("https://7a82163c306e-stremio-netflix-catalog-addon.baby-beamup.club/manifest.json", "Streaming Catalogs", "Rangées « Sur Netflix », « Sur Prime Video », « Sur Disney+ »…", "Catalogues"),
+        Item("https://amtvod.fr/addon/manifest.json", "amtVOD", "Radar des sorties : disponible en VOD, dates confirmées, au cinéma (VF, VOSTFR, 4K).", "Catalogues"),
         Item("https://anime-kitsu.strem.fun/manifest.json", "Anime Kitsu", "Catalogues et fiches d'animés (saisons, épisodes).", "Catalogues"),
         Item("https://94c8cb9f702d-tmdb-addon.baby-beamup.club/manifest.json", "TMDB Addon (facultatif)", "Catalogues TMDB supplémentaires. TVO intègre déjà TMDB en français.", "Catalogues"),
         Item("https://watchhub.strem.io/manifest.json", "WatchHub", "Sur chaque fiche, les plateformes officielles où regarder le titre.", "Où regarder"),

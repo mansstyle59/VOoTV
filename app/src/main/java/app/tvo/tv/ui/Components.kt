@@ -83,9 +83,25 @@ fun Modifier.onFocused(block: () -> Unit) = this.onFocusChanged { if (it.isFocus
 
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier) {
-    Text(text, modifier = modifier.padding(start = 32.dp, bottom = 2.dp), fontSize = 20.sp,
-        fontWeight = FontWeight.SemiBold, color = TvoColors.Text)
+    // Pastille de statut des catalogues (🟢 disponible, 🟠 bientôt, 🔴 au cinéma…) : point de couleur net au lieu de l'émoji
+    val t = text.trimStart()
+    val dot = STATUS_DOTS.entries.firstOrNull { t.startsWith(it.key) }
+    val label = if (dot != null) t.removePrefix(dot.key).trim() else text
+    androidx.compose.foundation.layout.Row(modifier.padding(start = 32.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (dot != null) {
+            Box(Modifier.size(18.dp).clip(CircleShape).background(dot.value.copy(alpha = 0.22f)), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(9.dp).clip(CircleShape).background(dot.value))
+            }
+            androidx.compose.foundation.layout.Spacer(Modifier.width(10.dp))
+        }
+        Text(label, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = TvoColors.Text)
+    }
 }
+
+private val STATUS_DOTS = linkedMapOf(
+    "🟢" to Color(0xFF34C759), "🟠" to Color(0xFFFF9F0A), "🔴" to Color(0xFFFF453A), "🟡" to Color(0xFFFFD60A),
+    "🔵" to Color(0xFF0A84FF), "🟣" to Color(0xFFBF5AF2), "⚪" to Color(0xFFE5E5EA),
+)
 
 @Composable
 fun PosterCard(
@@ -108,7 +124,9 @@ fun PosterCard(
         modifier = modifier.width(width).aspectRatio(2f / 3f).onFocused(onFocus),
         shape = CardDefaults.shape(shape),
         scale = CardDefaults.scale(focusedScale = 1.04f),
-        border = CardDefaults.border(focusedBorder = Border(BorderStroke(3.dp, Color.White), shape = shape)),
+        border = CardDefaults.border(
+            border = Border(BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)), shape = shape),
+            focusedBorder = Border(BorderStroke(3.dp, Color.White), shape = shape)),
         colors = CardDefaults.colors(containerColor = TvoColors.Surface),
     ) {
         Box(Modifier.fillMaxSize()) {
@@ -118,6 +136,10 @@ fun PosterCard(
             FbImage(item.poster, item.id, true, item.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, name = item.name, type = item.type, year = item.releaseInfo)
             if (seen) Text("✓ VU", Modifier.align(Alignment.TopStart).padding(6.dp).clip(RoundedCornerShape(50))
                 .background(TvoColors.Success).padding(horizontal = 7.dp, vertical = 2.dp), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+            // Note du titre, discrète, quand il n'y a pas d'autre badge
+            val rate = item.imdbRating?.takeIf { it.isNotBlank() && it != "0" && it != "0.0" }
+            if (badge == null && rate != null) Text("★ $rate", Modifier.align(Alignment.TopEnd).padding(6.dp).clip(RoundedCornerShape(50))
+                .background(Color(0xCC0A0E1C)).padding(horizontal = 7.dp, vertical = 2.dp), fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color(0xFFFFD60A))
             if (badge != null) Text(badge, Modifier.align(Alignment.TopEnd).padding(6.dp).clip(RoundedCornerShape(50))
                 .background(Color(0xCC0A0E1C)).padding(horizontal = 7.dp, vertical = 2.dp), fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.White)
             // Barre de progression : titre commencé et pas encore fini

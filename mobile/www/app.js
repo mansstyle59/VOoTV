@@ -3096,6 +3096,7 @@ var qrcode = function() {
   const SUGGESTIONS = [
     ["https://opensubtitles-v3.strem.io/manifest.json", "OpenSubtitles", "Sous-titres français et toutes langues, ajoutés automatiquement au lecteur.", "Sous-titres", "Recommandé"],
     ["https://7a82163c306e-stremio-netflix-catalog-addon.baby-beamup.club/manifest.json", "Streaming Catalogs", "Rangées « Sur Netflix », « Sur Prime Video », « Sur Disney+ »…", "Catalogues", "Configurable"],
+    ["https://amtvod.fr/addon/manifest.json", "amtVOD", "Radar des sorties : disponible en VOD, dates confirmées, au cinéma (VF, VOSTFR, 4K).", "Catalogues", "Sorties"],
     ["https://anime-kitsu.strem.fun/manifest.json", "Anime Kitsu", "Catalogues et fiches d'animés (saisons, épisodes).", "Catalogues", "Animés"],
     ["https://94c8cb9f702d-tmdb-addon.baby-beamup.club/manifest.json", "TMDB Addon", "Catalogues TMDB supplémentaires. Facultatif : TVO intègre déjà TMDB en français.", "Catalogues", "Facultatif"],
     ["https://watchhub.strem.io/manifest.json", "WatchHub", "Sur chaque fiche, les plateformes officielles où regarder le titre.", "Où regarder", "Liens officiels"],
@@ -4300,6 +4301,10 @@ var qrcode = function() {
       <span class="nshade"></span><span class="ninfo"><b>${esc(m.name)}</b><span>${[m.releaseInfo, m.imdbRating ? "★ " + m.imdbRating : "", (m.genres || []).slice(0, 2).map(genreLabel).join(" · ")].filter(Boolean).map(esc).join("  ·  ")}</span></span></button>`;
   const isLandRow = (title) => /^(Nouv|Dernier|Actuellement|Bientôt)/.test(title);
   const KIDS_EMO = [[/tout-petits/i, "🧸"], [/disney/i, "🏰"], [/netflix|prime/i, "🍿"], [/animation|dessins/i, "🎨"], [/aventure/i, "🧭"], [/com[eé]die/i, "😄"], [/nouveaux/i, "🎬"], [/s[eé]ries/i, "📺"], [/enfants|famille/i, "🌈"]];
+  /** Titre de rangée : pastille de couleur nette à la place des émojis de statut (🟢 🟠 🔴…), sinon l'icône habituelle. */
+  const ST_DOTS = { "🟢": "#34c759", "🟠": "#ff9f0a", "🔴": "#ff453a", "🟡": "#ffd60a", "🔵": "#0a84ff", "🟣": "#bf5af2", "⚪": "#e5e5ea" };
+  const stTitle = (t) => { const s = String(t || "").trim(); const k = Object.keys(ST_DOTS).find((e) => s.startsWith(e));
+    return k ? `<span class="sdot" style="--c:${ST_DOTS[k]}"></span>${esc(s.slice(k.length).trim())}` : `${rowIcon(s)}${esc(s)}`; };
   const rowIcon = (title) => (document.querySelector(".kidspage") && (KIDS_EMO.find(([r]) => r.test(title)) || [])[1]) ? `<span class="kemo">${KIDS_EMO.find(([r]) => r.test(title))[1]}</span>` : /top 10/i.test(title) ? ICON.trophy : /halloween/i.test(title) ? ICON.ghost : /no[eë]l|nouvel an|p[aâ]ques|valentin|vacances/i.test(title) ? ICON.gift
     : /saga|collection/i.test(title) ? ICON.layers : /cat[eé]gor/i.test(title) ? ICON.grid : /mini/i.test(title) ? ICON.list
     : /s[eé]ries?/i.test(title) ? ICON.series : /tendance|populaire|nouveaut/i.test(title) ? ICON.trend : /^(Nouv|Dernier|Actuellement|Bient)/.test(title) ? ICON.star
@@ -4411,7 +4416,7 @@ var qrcode = function() {
   function rowShell(row) {
     const sec = document.createElement("section");
     sec.className = "section"; sec.dataset.key = row.key;
-    sec.innerHTML = `<h2 class="section-title"><span class="st">${rowIcon(row.title)}${esc(row.title)}</span><a href="#/catalog/${enc(row.key)}" aria-label="Voir tout">Voir tout ›</a></h2>
+    sec.innerHTML = `<h2 class="section-title"><span class="st">${stTitle(row.title)}</span><a href="#/catalog/${enc(row.key)}" aria-label="Voir tout">Voir tout ›</a></h2>
       <div class="row">${Array.from({ length: 4 }, () => isLandRow(row.title) && !isDesk() ? '<div class="lcard"><span class="limg skeleton"></span></div>' : '<div class="pcard"><span class="pimg skeleton"></span></div>').join("")}</div>`;
     return sec;
   }
