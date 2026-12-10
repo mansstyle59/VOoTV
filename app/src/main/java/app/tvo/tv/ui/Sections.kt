@@ -525,7 +525,7 @@ fun SettingsSection(nav: Nav) {
         SetPage("apparence", "Apparence", Icons.Default.Star, "Fond, son"),
         SetPage("soustitres", "Sous-titres", Icons.Default.Info, "Taille, couleur, fond"),
         SetPage("addons", "Add-ons", Icons.Default.Build, "${addons.size} installé${if (addons.size > 1) "s" else ""}"),
-        SetPage("rangees", "Rangées", Icons.Default.List, "Films et séries : ajouter, retirer"),
+        SetPage("rangees", "Rangées", Icons.Default.List, "Sur téléphone ou ordinateur"),
         SetPage("app", "Application", Icons.Default.Info, "Version ${BuildConfig.VERSION_NAME}"),
     )
     var page by rememberSaveable { mutableStateOf("profil") }
@@ -581,7 +581,7 @@ fun SettingsSection(nav: Nav) {
                         "apparence" -> "L'interface et l'ambiance de TVO sur ta télé."
                         "soustitres" -> "Comment s'affichent les sous-titres pendant un film."
                         "addons" -> "Les sources de tes films et séries. Le premier de la liste est prioritaire."
-                        "rangees" -> "Les rangées des pages Films et Séries : affiche, retire, change l'ordre."
+                        "rangees" -> "Les rangées des pages Films et Séries."
                         else -> "Version, mises à jour et titres en français."
                     }, fontSize = 14.sp, color = TvoColors.Muted)
                   }
@@ -672,11 +672,34 @@ fun SettingsSection(nav: Nav) {
                             val subAddons = addons.filter { ad -> ad.manifest.resources.any { it.name == "subtitles" } }
                             SubHeading("Sources de sous-titres (add-ons)")
                             Text(if (subAddons.isEmpty()) "Aucun add-on de sous-titres. Ajoutes-en un dans Add-ons (OpenSubtitles est gratuit)."
-                                else "Utilisés automatiquement : " + subAddons.joinToString(", ") { it.manifest.name }, fontSize = 13.sp, color = TvoColors.Muted)
+                                else if (subAddons.size == 1) "Une seule source : ${subAddons[0].manifest.name}."
+                                else "Le n° 1 est proposé en premier dans le lecteur. Monte celui que tu préfères.", fontSize = 13.sp, color = TvoColors.Muted)
+                            subAddons.forEachIndexed { i, a ->
+                                Row(Modifier.fillMaxWidth().clip(SquircleShape(14.dp)).background(Color.White.copy(alpha = if (i == 0) 0.09f else 0.05f))
+                                    .padding(start = 14.dp, end = 10.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    Text("${i + 1}", Modifier.size(30.dp).clip(SquircleShape(9.dp)).background(if (i == 0) TvoColors.Blue else Color.White.copy(alpha = 0.10f)).padding(top = 5.dp),
+                                        fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                                    Column(Modifier.weight(1f)) {
+                                        Text(a.manifest.name, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = TvoColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(if (i == 0) "Prioritaire" else "Ensuite", fontSize = 12.sp, color = if (i == 0) TvoColors.Cyan else TvoColors.Muted)
+                                    }
+                                    // On échange sa place avec la source de sous-titres voisine
+                                    if (i > 0) AddonAction("Monter", Icons.Default.KeyboardArrowUp, {
+                                        store.moveAddon(a.url, addons.indexOf(subAddons[i - 1]) - addons.indexOf(a)) }, iconOnly = true)
+                                    if (i < subAddons.size - 1) AddonAction("Descendre", Icons.Default.KeyboardArrowDown, {
+                                        store.moveAddon(a.url, addons.indexOf(subAddons[i + 1]) - addons.indexOf(a)) }, iconOnly = true)
+                                }
+                            }
                         }
                     }
                 }
-                "rangees" -> { item { HomeEditor() } }
+                "rangees" -> { item {
+                    Column(Modifier.fillMaxWidth().clip(SquircleShape(18.dp)).background(Color.White.copy(alpha = 0.05f)).padding(22.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Se règle sur le téléphone ou l'ordinateur", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
+                        Text("Dans TVO sur ton téléphone ou ton ordinateur : Réglages › Rangées des pages. Tu choisis les rangées des pages Films et Séries, tu en ajoutes, tu en retires et tu changes leur ordre. La télé se met à jour toute seule.",
+                            fontSize = 15.sp, lineHeight = 21.sp, color = TvoColors.Muted)
+                    }
+                } }
                 "addons" -> {
                     item { TvoButton("Ajouter un add-on", nav.addAddon, icon = Icons.Default.Add, primary = true) }
                     // Liste à plat, sans titres de catégories : streaming d'abord, puis sous-titres, chaînes, catalogues

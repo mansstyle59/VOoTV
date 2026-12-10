@@ -6690,6 +6690,12 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
             + row("Fond noir", "box", [[0, "Sans fond"], [1, "Avec fond"]], sp.box ? 1 : 0)
             + row("Contour", "edge", [[0, "Ombre"], [1, "Contour"], [2, "Aucun"]], sp.edge || 0); })()}
         <p class="small muted">Ces réglages s'appliquent à tous tes films et séries, aussi sur le lecteur. Les sous-titres viennent du fichier ou de tes add-ons de sous-titres.</p>
+        ${(() => { const subs = S.addons.map((a, i) => [a, i]).filter(([a]) => (a.manifest.resources || []).some((r) => (r.name || r) === "subtitles"));
+          if (!subs.length) return `<div class="small" style="margin:16px 0 6px;font-weight:700">Sources de sous-titres</div><p class="small muted">Aucun add-on de sous-titres. Ajoutes-en un dans Add-ons (OpenSubtitles est gratuit).</p>`;
+          return `<div class="small" style="margin:16px 0 6px;font-weight:700">Sources de sous-titres</div>
+            <p class="small muted" style="margin:0 0 8px">${subs.length > 1 ? "Le n° 1 est proposé en premier dans le lecteur. Monte celui que tu préfères." : "Une seule source pour l'instant."}</p>
+            <div class="subprio">${subs.map(([a, i], k) => `<div class="sprow ${k === 0 ? "first" : ""}"><span class="spn">${k + 1}</span><span class="spt"><b>${esc(a.manifest.name)}</b><small>${k === 0 ? "Prioritaire" : "Ensuite"}</small></span>
+              ${isAdmin(p) && k > 0 ? `<button class="ab" data-sp="${i}|${subs[k - 1][1]}" aria-label="Monter">${ICON.up}</button>` : ""}${isAdmin(p) && k < subs.length - 1 ? `<button class="ab dn" data-sp="${i}|${subs[k + 1][1]}" aria-label="Descendre">${ICON.up}</button>` : ""}</div>`).join("")}</div>`; })()}
       </div>
       ${isAccountAdmin() || !isAdmin(p) ? "" : `      <h2 class="section-title section"><span>Titres et résumés (TMDB)</span></h2>
       <div class="list">
@@ -6962,6 +6968,9 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
         const a = S.addons[Number(b.dataset.share)]; if (!a) return;
         const l = shareUrls(); LS.set("share_urls", l.includes(a.url) ? l.filter((u) => u !== a.url) : [...l, a.url]);
         await publishShared(); toast(l.includes(a.url) ? "Add-on retiré du partage" : "Add-on partagé avec les comptes autorisés ✓"); draw();
+      }));
+      app.querySelectorAll("[data-sp]").forEach((b) => b.addEventListener("click", () => {
+        const [i, j] = b.dataset.sp.split("|").map(Number); [S.addons[i], S.addons[j]] = [S.addons[j], S.addons[i]]; saveAddons(); subCache.clear(); draw();
       }));
       app.querySelectorAll("[data-up]").forEach((b) => b.addEventListener("click", () => {
         const i = Number(b.dataset.up); const [x] = S.addons.splice(i, 1); S.addons.splice(i - 1, 0, x); saveAddons(); draw();
