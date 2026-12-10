@@ -4611,7 +4611,7 @@ var qrcode = function() {
         <button class="icon-btn round mob-only" data-go="#/list" aria-label="Ma liste">${ICON.heart}</button>
         <button class="icon-btn round dsk-only" data-go="#/discover" aria-label="Rechercher">${ICON.search}</button>
         <button class="icon-btn round" data-go="#/settings" aria-label="Réglages">${ICON.settings}</button></header>`)
-      + `<div id="upd"></div>${!navigator.onLine && DLP() ? `<div class="pad"><button class="off-bn" id="offBn">${I_DL}<span><b>Pas de connexion Internet</b><small>Regarde tes films et séries téléchargés</small></span><i>›</i></button></div>` : ""}${type ? `<div id="hero"></div><div id="rows"></div>` : `<div id="rows"></div>${!(S.profile && S.profile.kids) ? `<div class="hometiles mob-only" id="htiles"></div>` : ""}<div id="hero"></div>`}`;
+      + `<div id="upd"></div>${!navigator.onLine && DLP() ? `<div class="pad"><button class="off-bn" id="offBn">${I_DL}<span><b>Pas de connexion Internet</b><small>Regarde tes films et séries téléchargés</small></span><i>›</i></button></div>` : ""}${type ? `<div id="hero"></div><div id="rows"></div>` : `<div id="hero"></div><div id="rows"></div>${!(S.profile && S.profile.kids) ? `<div class="hometiles mob-only" id="htiles"></div>` : ""}`}`;
     const ob = $("#offBn"); if (ob) ob.addEventListener("click", () => { LS.set("listui", { ...LS.get("listui", {}), tab: "dl" }); go("#/list"); });
     const rowsEl = $("#rows");
 
@@ -4663,8 +4663,8 @@ var qrcode = function() {
       const defs = [["#/movies", "Films", ICON.clap, im(1)], ["#/series", "Séries", ICON.series, im(2)], ["#/list", "Ma liste", ICON.heart, (S.lib.find((x) => x.background || x.poster) || {}).background || im(3)], ["#/discover", "Découvrir", ICON.search, im(4)]];
       t.innerHTML = defs.map(([h, n, ic, src]) => `<button class="htile" data-go="${h}">${src ? `<img src="${esc(src)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ""}<span class="hshade"></span><span class="hlab">${ic}${n}</span></button>`).join(""); };
     if (!type && HERO_CACHE.home) fillTiles(HERO_CACHE.home.list);
-    // Accueil sur téléphone : plus d'affiche qui défile (Continuer à regarder puis les raccourcis) ; ordinateur : grande affiche
-    if (!type && HERO_CACHE.home && $("#hero") && isDesk()) renderHero($("#hero"), HERO_CACHE.home.list);
+    // Accueil : carrousel en haut, puis Continuer à regarder, puis les raccourcis
+    if (!type && HERO_CACHE.home && $("#hero")) (isDesk() ? renderHero : renderCarousel)($("#hero"), HERO_CACHE.home.list);
     // Accueil : seulement « Continuer à regarder » + raccourcis (+ affiche) ; les rangées de catalogue n'y sont plus
     if (!type && !HERO_CACHE.home) fillTiles([]);
     const onRows = (list) => {
@@ -4675,7 +4675,7 @@ var qrcode = function() {
       const show = (l) => { if (!l.length || !$("#hero")) return;
         const sig = l.slice(0, 10).map((m) => m.id).join(",");
         if (HERO_CACHE.home && HERO_CACHE.home.sig === sig && $("#hero").childElementCount) return; // même en-tête : on ne le refait pas (pas de clignotement)
-        HERO_CACHE.home = { sig, list: l }; if (isDesk()) renderHero($("#hero"), l); fillTiles(l); };
+        HERO_CACHE.home = { sig, list: l }; (isDesk() ? renderHero : renderCarousel)($("#hero"), l); fillTiles(l); };
       if (tmdbOn() && !(S.profile && S.profile.kids)) top10Items(null).then((t) => show(t && t.length >= 3 ? t.slice(0, 10) : list)).catch(() => show(list));
       else show(list);
     };

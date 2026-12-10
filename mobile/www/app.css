@@ -4212,9 +4212,9 @@ html:root #app:has(.pv-hero) .header:not(.scrolled) > .icon-btn svg { color: #ff
 .htile .hlab svg { width: 16px; height: 16px; fill: currentColor; flex: none; }
 .htile:active { transform: scale(.98); transition: transform 120ms ease-out; }
 .hometiles:empty { display: none; }
-/* Accueil téléphone sans affiche : le contenu commence sous l'en-tête (heure, avatar, boutons) */
+/* Accueil téléphone : tant que le carrousel n'est pas chargé (ou hors ligne), le contenu reste sous l'en-tête */
 @media (max-width: 1023px) {
-  #app.is-home #rows { padding-top: calc(var(--header-h, 64px) + var(--safe-top, env(safe-area-inset-top, 0px)) + 4px); }
-  #app.is-home #rows:empty { padding-top: 0; }
-  #app.is-home #rows:empty + .hometiles { padding-top: calc(var(--header-h, 64px) + var(--safe-top, env(safe-area-inset-top, 0px)) + 4px); }
+  #app.is-home #hero:empty + #rows { padding-top: calc(var(--header-h, 64px) + var(--safe-top, env(safe-area-inset-top, 0px)) + 4px); }
+  #app.is-home #hero:empty + #rows:empty + .hometiles { padding-top: calc(var(--header-h, 64px) + var(--safe-top, env(safe-area-inset-top, 0px)) + 4px); }
+  #app.is-home #hero:empty + #rows:empty { padding-top: 0; }
 }
