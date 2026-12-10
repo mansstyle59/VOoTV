@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
@@ -151,6 +152,7 @@ fun GridHome(nav: Nav, inset: androidx.compose.ui.unit.Dp = 0.dp, go: (Section) 
             delay(2000L + attempt * 2000L)
         }
     }
+    val popular by produceState<List<MetaPreview>>(emptyList(), epoch) { value = runCatching { app.tvo.tv.data.Tmdb.top10(null, 20) }.getOrDefault(emptyList()) }
     val movies by produceState<List<MetaPreview>>(emptyList(), epoch) { value = runCatching { app.tvo.tv.data.Tmdb.trending("movie") }.getOrDefault(emptyList()) }
     val shows by produceState<List<MetaPreview>>(emptyList(), epoch) { value = runCatching { app.tvo.tv.data.Tmdb.trending("series") }.getOrDefault(emptyList()) }
     val cont = remember(progress) { Tvo.store.continueWatching(progress) }
@@ -165,7 +167,7 @@ fun GridHome(nav: Nav, inset: androidx.compose.ui.unit.Dp = 0.dp, go: (Section) 
 
     fun img(m: MetaPreview?) = m?.let { heroImage(it.background ?: it.poster) }
     val tiles = listOf(
-        GridTile("Les plus populaires", img(top.getOrNull(1))) { page = "Les plus populaires" to top },
+        GridTile("Les plus populaires", img(top.getOrNull(1))) { page = "Les plus populaires" to popular.ifEmpty { top } },
         GridTile("Films du moment", img(movies.firstOrNull())) { page = "Films du moment" to movies },
         GridTile("Séries du moment", img(shows.firstOrNull())) { page = "Séries du moment" to shows },
         GridTile("Films", img(top.firstOrNull { it.type == "movie" } ?: movies.getOrNull(1))) { go(Section.MOVIES) },
@@ -194,8 +196,8 @@ fun GridHome(nav: Nav, inset: androidx.compose.ui.unit.Dp = 0.dp, go: (Section) 
         }
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to TvoColors.Bg.copy(alpha = 0.6f), 0.45f to Color.Transparent)))
 
-        // Texte et boutons de l'affiche
-        Column(Modifier.align(Alignment.BottomStart).padding(start = inset + 48.dp, bottom = 56.dp).width(330.dp)) {
+        // Texte et boutons de l'affiche (retirés quand une page est ouverte : sinon ils gardent le focus de la télécommande)
+        if (page == null) Column(Modifier.align(Alignment.BottomStart).padding(start = inset + 48.dp, bottom = 56.dp).width(330.dp)) {
             if (hero != null) {
                 Text("TENDANCE", fontSize = 12.sp, letterSpacing = 2.sp, color = if (UiStyle.grid) Color(0xFFB9A8FF) else TvoColors.Cyan, fontWeight = FontWeight.SemiBold)
                 Text(hero.name.uppercase(), Modifier.padding(top = 6.dp), fontSize = 32.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold,
@@ -211,7 +213,7 @@ fun GridHome(nav: Nav, inset: androidx.compose.ui.unit.Dp = 0.dp, go: (Section) 
         }
 
         // Tuiles : 3 colonnes
-        Column(Modifier.align(Alignment.CenterEnd).padding(end = 44.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (page == null) Column(Modifier.align(Alignment.CenterEnd).padding(end = 44.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             tiles.chunked(3).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { row.forEach { t -> GridTileView(t, Modifier.width(tileW)) } }
             }
@@ -230,9 +232,15 @@ fun GridHome(nav: Nav, inset: androidx.compose.ui.unit.Dp = 0.dp, go: (Section) 
                 Text("Retour pour revenir à l'accueil", fontSize = 13.sp, color = TvoColors.Muted)
             }
             if (p.second.isEmpty()) Text(if (p.first == "Reprendre") "Rien à reprendre pour l'instant : lance un film ou une série, il apparaîtra ici." else "Rien à afficher pour l'instant.", Modifier.padding(start = inset + 48.dp), fontSize = 15.sp, color = Color(0xFF9A93C8))
-            else LazyVerticalGrid(GridCells.Adaptive(150.dp), contentPadding = PaddingValues(start = inset + 48.dp, end = 48.dp, top = 8.dp, bottom = 48.dp),
-                horizontalArrangement = Arrangement.spacedBy(18.dp), verticalArrangement = Arrangement.spacedBy(22.dp)) {
-                items(p.second, key = { it.type + it.id }) { m -> PosterCard(m, onClick = { nav.openMeta(m) }, width = 150.dp) }
+            else {
+                val firstCard = remember(p.first) { androidx.compose.ui.focus.FocusRequester() }
+                LaunchedEffect(p.first) { delay(120); runCatching { firstCard.requestFocus() } }
+                LazyVerticalGrid(GridCells.Adaptive(112.dp), contentPadding = PaddingValues(start = inset + 48.dp, end = 48.dp, top = 8.dp, bottom = 48.dp),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                    itemsIndexed(p.second, key = { _, m -> m.type + m.id }) { i, m ->
+                        PosterCard(m, onClick = { nav.openMeta(m) }, modifier = if (i == 0) Modifier.focusRequester(firstCard) else Modifier, width = 112.dp)
+                    }
+                }
             }
         }
     }

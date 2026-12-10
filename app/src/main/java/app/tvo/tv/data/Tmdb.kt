@@ -363,13 +363,13 @@ object Tmdb {
     private fun saga(o: JsonObject, id: String) = Saga(id, o.s("name") ?: "", img(o.s("poster_path"), "w342"), img(o.s("backdrop_path"), "w1280"))
 
     /** Top 10 de la semaine : films, séries, ou les deux mélangés (accueil). */
-    suspend fun top10(type: String?): List<MetaPreview> = runCatching {
+    suspend fun top10(type: String?, limit: Int = 10): List<MetaPreview> = runCatching {
         // Vrai classement TMDB de la semaine ; accueil = films et séries mélangés selon leur popularité réelle
         val path = when (type) { "movie" -> "/trending/movie/week"; "series" -> "/trending/tv/week"; else -> "/trending/all/week" }
         get(path).arr("results").orEmpty().mapNotNull { it as? JsonObject }.mapNotNull { o ->
             val t = when { type != null -> type; o.s("media_type") == "tv" -> "series"; o.s("media_type") == "movie" -> "movie"; else -> null } ?: return@mapNotNull null
             preview(o, t)
-        }.filter { it.poster != null }.distinctBy { it.id }.take(10)
+        }.filter { it.poster != null }.distinctBy { it.id }.take(limit)
     }.getOrDefault(emptyList())
 
     /** Grandes sagas du cinéma (Harry Potter, Star Wars, James Bond…). */
