@@ -4704,7 +4704,6 @@ var qrcode = function() {
       <div class="hometiles kidtiles" id="ktl">${KTILES.map(([l, t, id]) => { const r = allRows.find((x) => x.c.type === t && String(x.c.id) === id);
         return r ? `<a class="htile" href="#/catalog/${enc(r.key)}" data-kt="${esc(r.key)}"><span class="hshade"></span><span class="hlab">${esc(l)}</span></a>` : ""; }).join("")}
         <a class="htile" href="#/list"><span class="hshade"></span><span class="hlab">Ma liste</span></a></div>
-      <div class="ktiles">${GROUPS.map(([k, t, , e, c]) => `<button class="ktile ${k === "all" ? "on" : ""}" data-k="${k}" style="--kc:${c}"><span class="ke">${e}</span><b>${t}</b><em class="kck">✓</em></button>`).join("")}</div>
       <div id="rows"></div></div>`;
     // Images des tuiles : la première image de chaque thème
     $("#ktl").querySelectorAll("[data-kt]").forEach((el) => { const r = allRows.find((x) => x.key === el.dataset.kt);
