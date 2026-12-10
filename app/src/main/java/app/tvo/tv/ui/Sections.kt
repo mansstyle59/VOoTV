@@ -31,6 +31,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Home
@@ -524,6 +527,7 @@ fun SettingsSection(nav: Nav) {
         SetPage("apparence", "Apparence", Icons.Default.Star, "Fond, son"),
         SetPage("soustitres", "Sous-titres", Icons.Default.Info, "Taille, couleur, fond"),
         SetPage("addons", "Add-ons", Icons.Default.Build, "${addons.size} installé${if (addons.size > 1) "s" else ""}"),
+        SetPage("rangees", "Rangées", Icons.Default.List, "Films et séries : ajouter, retirer"),
         SetPage("app", "Application", Icons.Default.Info, "Version ${BuildConfig.VERSION_NAME}"),
     )
     var page by rememberSaveable { mutableStateOf("profil") }
@@ -579,6 +583,7 @@ fun SettingsSection(nav: Nav) {
                         "apparence" -> "L'interface et l'ambiance de TVO sur ta télé."
                         "soustitres" -> "Comment s'affichent les sous-titres pendant un film."
                         "addons" -> "Les sources de tes films et séries. Le premier de la liste est prioritaire."
+                        "rangees" -> "Les rangées des pages Films et Séries : affiche, retire, change l'ordre."
                         else -> "Version, mises à jour et titres en français."
                     }, fontSize = 14.sp, color = TvoColors.Muted)
                   }
@@ -673,6 +678,7 @@ fun SettingsSection(nav: Nav) {
                         }
                     }
                 }
+                "rangees" -> { item { HomeEditor() } }
                 "addons" -> {
                     item { TvoButton("Ajouter un add-on", nav.addAddon, icon = Icons.Default.Add, primary = true) }
                     // Liste à plat, sans titres de catégories : streaming d'abord, puis sous-titres, chaînes, catalogues
@@ -858,11 +864,12 @@ private fun AddonRow(a: Addon, index: Int) {
                 prof?.let { pr -> AddonSwitch(enabled) { store.setAddonForProfile(pr.id, m.id, !enabled); Tvo.client.clearCaches() } }
                 Spacer(Modifier.weight(1f))
                 if (index > 0) AddonAction("Monter", Icons.Default.KeyboardArrowUp, { store.moveAddon(a.url, -1) })
+                if (index < store.addons.value.size - 1) AddonAction("Descendre", Icons.Default.KeyboardArrowDown, { store.moveAddon(a.url, 1) })
                 if (a.url.startsWith("http")) {
                     val scope = rememberCoroutineScope()
                     AddonAction("Actualiser", Icons.Default.Refresh, { scope.launch { runCatching { Tvo.client.install(a.url) }.onSuccess { store.addAddon(it); Tvo.client.clearCaches() } } })
                 }
-                AddonAction("Retirer", Icons.Default.Delete, { store.removeAddon(a.url) }, danger = true, iconOnly = true)
+                AddonAction("Retirer", Icons.Default.Delete, { store.removeAddon(a.url) }, danger = true)
             }
         }
     }
@@ -1092,42 +1099,59 @@ private fun HomeEditor() {
     val raw by store.addons.collectAsState()
     val key by store.tmdbKey.collectAsState()
     val home by store.home.collectAsState()
+    var tab by rememberSaveable { mutableStateOf("movie") }
     val all = remember(raw, key) { buildRows(app.tvo.tv.data.Tmdb.withTmdb(raw, key), null) }
-    val special = listOf("continue" to "Continuer à regarder", "library" to "Ma liste", "top10" to "Top 10 de la semaine", "genres" to "Catégories", "collections" to "Sagas et collections")
-    val rows = remember(all, home) {
-        val ordered = all.sortedBy { r -> home.order.indexOf(r.key).let { if (it < 0) Int.MAX_VALUE else it } }
-        special + ordered.map { it.key to it.title }
+    val ordered = remember(all, home) { all.sortedBy { r -> home.order.indexOf(r.key).let { if (it < 0) Int.MAX_VALUE else it } } }
+    val shown = ordered.filter { it.cat.type == tab && it.key !in home.hidden }
+    val off = ordered.filter { it.cat.type == tab && it.key in home.hidden }
+    // Échange deux rangées de la même page, en gardant l'ordre global des autres
+    fun move(k: String, d: Int) {
+        val sub = shown.map { it.key }; val si = sub.indexOf(k); val sj = si + d
+        if (si < 0 || sj !in sub.indices) return
+        val keys = ordered.map { it.key }.toMutableList()
+        val a1 = keys.indexOf(k); val a2 = keys.indexOf(sub[sj]); keys[a1] = sub[sj]; keys[a2] = k
+        store.setHome(home.copy(order = keys))
     }
-    // Déplacer : on choisit la rangée, puis l'emplacement où la mettre
-    var moving by remember { mutableStateOf<String?>(null) }
-    fun placeAt(k: String, target: String) {
-        val keys = rows.drop(special.size).map { it.first }.toMutableList()
-        val i = keys.indexOf(k); val j = keys.indexOf(target)
-        if (i < 0 || j < 0) return
-        keys.add(j, keys.removeAt(i)); store.setHome(home.copy(order = keys))
-    }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(if (moving != null) "Choisis l'emplacement : appuie sur « Mettre ici » à la place voulue." else "Choisis les rangées affichées. Pour changer l'ordre : « Déplacer » puis choisis l'emplacement.",
-            fontSize = 14.sp, color = TvoColors.Muted, modifier = Modifier.width(760.dp))
-        rows.forEachIndexed { idx, (k, title) ->
-            val visible = k !in home.hidden
-            Row(Modifier.fillMaxWidth().clip(SquircleShape(10.dp)).background(TvoColors.Surface).padding(horizontal = 14.dp, vertical = 8.dp),
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Chip("Page Films", tab == "movie", { tab = "movie" }, big = true)
+            Chip("Page Séries", tab == "series", { tab = "series" }, big = true)
+        }
+        Heading("Rangées affichées · ${shown.size}")
+        if (shown.isEmpty()) Text("Aucune rangée affichée sur cette page.", fontSize = 15.sp, color = TvoColors.Muted)
+        shown.forEachIndexed { i, r ->
+            Row(Modifier.fillMaxWidth().clip(SquircleShape(14.dp)).background(Color.White.copy(alpha = 0.05f)).padding(start = 16.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(title, Modifier.weight(1f), fontSize = 15.sp, color = if (visible) TvoColors.Text else TvoColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Chip(if (visible) "Affichée" else "Masquée", visible, {
-                    store.setHome(home.copy(hidden = if (visible) home.hidden + k else home.hidden - k))
-                })
-                if (idx >= special.size) {
-                    val m = moving
-                    when {
-                        m == null -> Chip("Déplacer", false, { moving = k })
-                        m == k -> Chip("Annuler", true, { moving = null })
-                        else -> Chip("Mettre ici (${idx - special.size + 1})", false, { placeAt(m, k); moving = null })
-                    }
+                Text("${i + 1}", Modifier.size(28.dp).clip(SquircleShape(8.dp)).background(Color.White.copy(alpha = 0.08f)).padding(top = 4.dp),
+                    fontSize = 13.sp, fontWeight = FontWeight.Bold, color = TvoColors.Muted, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                SectionTitleText(r.title, Modifier.weight(1f))
+                if (i > 0) AddonAction("Monter", Icons.Default.KeyboardArrowUp, { move(r.key, -1) }, iconOnly = true)
+                if (i < shown.size - 1) AddonAction("Descendre", Icons.Default.KeyboardArrowDown, { move(r.key, 1) }, iconOnly = true)
+                AddonAction("Retirer", Icons.Default.Close, { store.setHome(home.copy(hidden = home.hidden + r.key)) }, danger = true)
+            }
+        }
+        if (off.isNotEmpty()) {
+            Heading("À ajouter · ${off.size}")
+            off.forEach { r ->
+                Row(Modifier.fillMaxWidth().clip(SquircleShape(14.dp)).background(Color.White.copy(alpha = 0.03f)).padding(start = 16.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SectionTitleText(r.title, Modifier.weight(1f), muted = true)
+                    AddonAction("Ajouter", Icons.Default.Add, { store.setHome(home.copy(hidden = home.hidden - r.key)) })
                 }
             }
         }
+        Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            AddonAction("Tout afficher", Icons.Default.Refresh, { store.setHome(home.copy(hidden = emptyList())) })
+            AddonAction("Ordre par défaut", Icons.Default.Refresh, { store.setHome(home.copy(order = emptyList())) })
+        }
     }
+}
+
+@Composable
+private fun SectionTitleText(t: String, modifier: Modifier, muted: Boolean = false) {
+    // Pastilles 🟢 🟠 🔴 retirées du texte (la page des rangées reste sobre)
+    val clean = t.trimStart().let { s -> listOf("🟢", "🟠", "🔴", "🟡", "🔵", "🟣", "⚪").firstOrNull { s.startsWith(it) }?.let { s.removePrefix(it).trim() } ?: s }
+    Text(clean, modifier, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = if (muted) TvoColors.Muted else TvoColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
 
 

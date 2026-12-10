@@ -4360,7 +4360,7 @@ var qrcode = function() {
     const close = () => sh.remove();
     sh.addEventListener("click", (e) => {
       if (e.target === sh || e.target.closest("[data-x]")) return close();
-      if (e.target.closest("[data-hide]")) { const h = homeLayout(); setHome({ ...h, hidden: [...new Set([...h.hidden, keys[cur]])] }); close(); toast("Rangée masquée (Réglages › Page d'accueil pour la remettre)"); return route(); }
+      if (e.target.closest("[data-hide]")) { const h = homeLayout(); setHome({ ...h, hidden: [...new Set([...h.hidden, keys[cur]])] }); close(); toast("Rangée masquée (Réglages › Rangées des pageil pour la remettre)"); return route(); }
       const b = e.target.closest("[data-pos]"); if (!b) return;
       const to = Number(b.dataset.pos); if (to === cur) return close();
       const page = [...keys]; page.splice(to, 0, page.splice(cur, 1)[0]);
@@ -6510,17 +6510,17 @@ var qrcode = function() {
     if (!stop && document.body.contains(box)) { toast("Code expiré, recommence", 4000); drawAD(); }
   }
   const SECT_INFO = { "Compte": "Ton compte TVO et la synchronisation", "Gestion des profils": "Activer, désactiver et modifier les profils", "Inviter ma famille": "QR code ou code à 6 chiffres pour rejoindre ton compte", "Clés API": "TMDB et clé de synchronisation (masquées)", "Icône de l'appli": "Classique, turquoise, nuit, clair, Noël, or", "Installer sur la télé": "Code Downloader 7971420 et étapes", "Connecter une TV": "QR code ou code à 6 chiffres", "Lecteur": "Lecteur intégré ou appli externe",
-    "Titres et résumés (TMDB)": "Catalogues et fiches en français", "Sous-titres": "Taille, couleur, fond, contour", "Add-ons": "Sources, catalogues, chaînes, sous-titres, accès par profil", "Page d'accueil": "Rangées affichées et ordre", "Apparence": "Clair ou sombre, style et ambiance", "Application": "Version et mises à jour" };
+    "Titres et résumés (TMDB)": "Catalogues et fiches en français", "Sous-titres": "Taille, couleur, fond, contour", "Add-ons": "Sources, catalogues, chaînes, sous-titres, accès par profil", "Rangées des pages": "Films et séries : ajouter, retirer, ordre", "Apparence": "Clair ou sombre, style et ambiance", "Application": "Version et mises à jour" };
   const SECT_GROUPS = [
     ["Mon compte", ["Compte", "Inviter ma famille"]],
     ["Télévision", ["Installer sur la télé", "Connecter une TV"]],
-    ["Lecture et contenus", ["Lecteur", "Sous-titres", "Add-ons", "Page d'accueil", "Titres et résumés (TMDB)"]],
+    ["Lecture et contenus", ["Lecteur", "Sous-titres", "Add-ons", "Rangées des pages", "Titres et résumés (TMDB)"]],
     ["Apparence", ["Apparence", "Icône de l'appli"]],
     ["Administration", ["@accounts", "Gestion des profils", "Clés API"]],
     ["Application", ["Application"]],
   ];
   const SECT_ICON = { "Compte": ["check", "#3d7cff"], "Inviter ma famille": ["smile", "#22c55e"], "Connecter une TV": ["live", "#0ea5e9"], "Installer sur la télé": ["series", "#0d9488"], "Lecteur": ["play", "#22c55e"], "Sous-titres": ["doc", "#06b6d4"], "Add-ons": ["plus", "#8b5cf6"],
-    "Page d'accueil": ["home", "#f59e0b"], "Titres et résumés (TMDB)": ["doc", "#14b8a6"], "Apparence": ["bolt", "#ec4899"], "Icône de l'appli": ["grid", "#6366f1"],
+    "Rangées des pages": ["home", "#f59e0b"], "Titres et résumés (TMDB)": ["doc", "#14b8a6"], "Apparence": ["bolt", "#ec4899"], "Icône de l'appli": ["grid", "#6366f1"],
     "Gestion des profils": ["smile", "#f97316"], "Clés API": ["more", "#64748b"], "Application": ["settings", "#475569"] };
   function makeCollapsible(root, openByDefault) {
     const st = LS.get("setopen", {});
@@ -6666,13 +6666,13 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
           ${isAdmin(p) && S.profiles.length === 1 ? `<div class="ptog"><span class="small muted">Add-on</span><button class="chip pa ${((p.off || []).includes(a.manifest.id)) ? "" : "on"}" data-pa="${i}|${esc(p.id)}">${(p.off || []).includes(a.manifest.id) ? "Désactivé" : "Activé"}</button></div>` : ""}
           ${isAdmin(p) && S.profiles.length > 1 ? `<div class="ptog"><span class="small muted">Activé pour</span>${S.profiles.map((pp) => `<button class="chip ${((pp.off || []).includes(a.manifest.id)) ? "" : "on"}" data-pa="${i}|${esc(pp.id)}">${esc(pp.name)}</button>`).join("")}</div>` : ""}
           ${isAdmin(p) && isAccountAdmin() && /^https?:/.test(a.url) ? `<div class="ptog"><span class="small muted">Famille</span><button class="chip ${shareUrls().includes(a.url) ? "on" : ""}" data-share="${i}">${shareUrls().includes(a.url) ? "✓ Partagé avec les comptes autorisés" : "Non partagé"}</button></div>` : ""}
-          ${!isAdmin(p) ? "" : `<div class="actions">${i > 0 ? `<button class="btn" data-up="${i}">${ICON.up} Monter</button>` : ""}${a.manifest.configurable && /^https?:/.test(a.url) ? `<a class="btn" href="${esc(a.url)}/configure" target="_blank" rel="noopener">Configurer</a>` : ""}${/^https?:/.test(a.url) ? `<button class="btn" data-rf="${i}">Actualiser</button>` : ""}<button class="btn danger" data-rm="${i}" aria-label="Retirer" title="Retirer">${ICON.trash}</button></div>`}</div>`;
+          ${!isAdmin(p) ? "" : `<div class="actions"><span class="ad-move">${i > 0 ? `<button class="btn" data-up="${i}" aria-label="Monter">${ICON.up}<span>Monter</span></button>` : ""}${i < S.addons.length - 1 ? `<button class="btn dn" data-up="${i + 1}" aria-label="Descendre">${ICON.up}<span>Descendre</span></button>` : ""}</span>${a.manifest.configurable && /^https?:/.test(a.url) ? `<a class="btn" href="${esc(a.url)}/configure" target="_blank" rel="noopener">Configurer</a>` : ""}${/^https?:/.test(a.url) ? `<button class="btn" data-rf="${i}">Actualiser</button>` : ""}<button class="btn danger" data-rm="${i}" aria-label="Retirer" title="Retirer">${ICON.trash}<span>Retirer</span></button></div>`}</div>`;
       }).join("")).join("")}
         ${(SHARED.addons || []).length ? `<div class="ad-cat">Partagés par l'administrateur<span>${SHARED.addons.length}</span></div>${SHARED.addons.map((x) => `<div class="card addon shared-ad"><div class="top">${x.manifest.logo ? `<img src="${esc(x.manifest.logo)}" alt="" onerror="this.remove()">` : ""}<div style="min-width:0"><b>${esc(x.manifest.name)}</b> <span class="sh-tag">Partagé</span><div class="small muted">Ajouté par l'administrateur du compte TVO, toujours à jour.</div></div></div></div>`).join("")}` : ""}
         ${isAccountAdmin() && isAdmin(p) && S.addons.length ? `<div class="card small muted ad-note">« Famille » : les add-ons partagés sont donnés aux comptes à qui tu ouvres l'accès dans Gestion des comptes (téléphone et télé). Attention : si l'adresse d'un add-on contient ta clé AllDebrid, ces comptes utilisent ton abonnement.</div>` : ""}
         ${isAdmin(p) ? `<button class="btn accent block" id="addA">${ICON.plus} Ajouter un add-on</button>` : `<div class="card small muted ad-note">Seul le profil principal peut ajouter, retirer ou activer des add-ons pour chaque profil.</div>`}</div>
-      <h2 class="section-title section"><span>Page d'accueil</span></h2>
-      <p class="pad small muted" style="margin-top:-4px">Choisis les rangées affichées et leur ordre. Chaque catalogue d'add-on peut devenir une rangée.</p>
+      <h2 class="section-title section"><span>Rangées des pages</span></h2>
+      <p class="pad small muted" style="margin-top:-4px">Choisis les rangées des pages Films et Séries, et leur ordre. Chaque catalogue d'add-on peut devenir une rangée.</p>
       <div class="list" id="homeEd"></div>
       <h2 class="section-title section"><span>Apparence</span></h2>
       
@@ -6729,26 +6729,35 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
         const idx = (k) => { const i = h.order.indexOf(k); return i < 0 ? 1e9 : i; };
         const all = buildRows(null).sort((a, b) => idx(a.key) - idx(b.key)).map((r) => [r.key, r.title]);
         const shown = all.filter(([k]) => !h.hidden.includes(k)), off = all.filter(([k]) => h.hidden.includes(k));
+        const rt = window.__rowsTab || "movie";
+        const tOf = (k) => String(k).split("|")[1];
+        const vis = shown.filter(([k]) => tOf(k) === rt), offT = off.filter(([k]) => tOf(k) === rt);
         const sw = (k, on) => `<label class="sw mini"><input type="checkbox" data-hv="${esc(k)}" ${on ? "checked" : ""}><i></i></label>`;
         $("#homeEd").innerHTML = `
           <div class="hsub">Rangées spéciales</div>
           ${special.map(([k, t, d]) => `<div class="card hrow"><span class="ht"><b>${esc(t)}</b><small>${esc(d)}</small></span>${sw(k, !h.hidden.includes(k))}</div>`).join("")}
-          <div class="hsub">Catalogues affichés <span>${shown.length}</span></div>
-          <div class="card small muted">Pour changer l'ordre : sur Accueil, Films ou Séries, appuie longuement sur le titre d'une rangée puis choisis sa place.</div>
-          ${shown.map(([k, t], i) => `<div class="card hrow"><span class="ht"><b>${esc(t)}</b></span>
-${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucun catalogue affiché.</div>`}
-          ${off.length ? `<details class="card hoff"><summary><b>Catalogues masqués</b> <span class="small muted">${off.length}</span><i class="chev"></i></summary>
-            ${off.map(([k, t]) => `<div class="hrow"><span class="ht"><b style="color:var(--muted)">${esc(t)}</b></span>${sw(k, false)}</div>`).join("")}</details>` : ""}
+          <div class="seg rows-seg" id="rowsSeg"><button class="${rt === "movie" ? "on" : ""}" data-rt="movie">Page Films</button><button class="${rt === "series" ? "on" : ""}" data-rt="series">Page Séries</button></div>
+          <div class="hsub">Rangées affichées <span>${vis.length}</span></div>
+          ${vis.map(([k, t], i) => `<div class="card hrow"><span class="hnum">${i + 1}</span><span class="ht"><b>${esc(t)}</b></span>
+            <span class="hmv"><button class="icon-btn" data-mv="${esc(k)}|-1" aria-label="Monter" ${i === 0 ? "disabled" : ""}>${ICON.up}</button><button class="icon-btn dn" data-mv="${esc(k)}|1" aria-label="Descendre" ${i === vis.length - 1 ? "disabled" : ""}>${ICON.up}</button></span>${sw(k, true)}</div>`).join("") || `<div class="card small muted">Aucune rangée affichée sur cette page.</div>`}
+          ${offT.length ? `<div class="hsub">À ajouter <span>${offT.length}</span></div>
+            ${offT.map(([k, t]) => `<div class="card hrow off"><span class="ht"><b>${esc(t)}</b></span><button class="btn sm hadd" data-add="${esc(k)}">+ Ajouter</button></div>`).join("")}` : ""}
           <div class="two-btn"><button class="btn" id="hAll">Tout afficher</button><button class="btn" id="hReset">Ordre par défaut</button></div>`;
         $("#homeEd").querySelectorAll("[data-hv]").forEach((b) => b.addEventListener("change", () => {
           const k = b.dataset.hv; const hh = homeLayout();
           setHome({ ...hh, hidden: b.checked ? hh.hidden.filter((x) => x !== k) : [...new Set([...hh.hidden, k])] }); drawHome();
         }));
         $("#homeEd").querySelectorAll("[data-mv]").forEach((b) => b.addEventListener("click", () => {
-          const [k, d] = b.dataset.mv.split("|"); const keys = shown.map((r) => r[0]);
-          const i = keys.indexOf(k), j = i + Number(d); if (j < 0 || j >= keys.length) return;
-          keys.splice(j, 0, keys.splice(i, 1)[0]); setHome({ ...homeLayout(), order: [...keys, ...off.map((r) => r[0])] }); drawHome();
+          const d = Number(b.dataset.mv.slice(b.dataset.mv.lastIndexOf("|") + 1)), k = b.dataset.mv.slice(0, b.dataset.mv.lastIndexOf("|"));
+          const keys = all.map((r) => r[0]), sub = vis.map((r) => r[0]);
+          const si = sub.indexOf(k), sj = si + d; if (si < 0 || sj < 0 || sj >= sub.length) return;
+          const a1 = keys.indexOf(k), a2 = keys.indexOf(sub[sj]); [keys[a1], keys[a2]] = [keys[a2], keys[a1]];
+          setHome({ ...homeLayout(), order: keys }); drawHome();
         }));
+        $("#homeEd").querySelectorAll("[data-add]").forEach((b) => b.addEventListener("click", () => {
+          const hh = homeLayout(); setHome({ ...hh, hidden: hh.hidden.filter((x) => x !== b.dataset.add) }); drawHome(); toast("Rangée ajoutée");
+        }));
+        $("#rowsSeg").addEventListener("click", (e) => { const b = e.target.closest("[data-rt]"); if (!b) return; window.__rowsTab = b.dataset.rt; drawHome(); });
         $("#hAll").addEventListener("click", () => { setHome({ ...homeLayout(), hidden: [] }); drawHome(); toast("Toutes les rangées sont affichées"); });
         $("#hReset").addEventListener("click", () => { setHome({ ...homeLayout(), order: [] }); drawHome(); toast("Ordre par défaut rétabli"); });
       };

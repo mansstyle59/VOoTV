@@ -697,7 +697,7 @@ fun BrowseSection(type: String?, nav: Nav) {
         if (kidsPage) buildRows(addons, null, true).filter { r ->
             r.cat.id.startsWith("kids") && (kidsFilter == "all" || KIDS_TILES.firstOrNull { it.key == kidsFilter }?.ids?.contains(r.cat.id) == true)
         }
-        else buildRows(addons, type).let { if (type == null) applyHome(it, home) else it }
+        else applyHome(buildRows(addons, type), home)
     }
     val epoch = Tvo.refreshEpoch.intValue
     val seen = remember(rows, epoch) { SeenRows() }

@@ -4237,3 +4237,46 @@ html:root #app:has(.pv-hero) .header:not(.scrolled) > .icon-btn svg { color: #ff
 @media (hover: hover) and (pointer: fine) {
   .sect-group .sect-head:hover, .sect-link:hover { background: rgba(255,255,255,.04); }
 }
+
+/* ---------- Add-ons : boutons adaptés à chaque écran ---------- */
+.addon .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.addon .actions .ad-move { display: contents; }
+.addon .actions .btn { min-height: 44px; padding: 0 14px; gap: 6px; font-size: 13.5px; font-weight: 700; border-radius: 12px; }
+.addon .actions .btn svg { width: 16px; height: 16px; flex: none; }
+.addon .actions .btn.dn svg, .hmv .dn svg { transform: rotate(180deg); }
+.addon .actions .btn.danger { background: rgba(255,77,94,.14); color: #ff8a94; border-color: rgba(255,77,94,.25); }
+/* iPhone et petits Android : grille de boutons égaux, cibles de 44 px */
+@media (max-width: 480px) {
+  .addon .actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); }
+  .addon .actions .btn { justify-content: center; padding: 0 8px; }
+}
+/* Tablettes (Samsung Tab, iPad) : boutons côte à côte, Retirer à droite */
+@media (min-width: 481px) {
+  .addon .actions .btn { flex: 0 0 auto; }
+  .addon .actions .btn.danger { margin-left: auto; }
+}
+/* Ordinateur et télé : add-ons sur deux colonnes, boutons compacts */
+@media (min-width: 1024px) {
+  .settings-wrap .list:has(> .card.addon) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
+  .settings-wrap .list:has(> .card.addon) > :not(.card.addon) { grid-column: 1 / -1; }
+  .addon .actions .btn { min-height: 38px; font-size: 13px; }
+}
+@media (hover: hover) and (pointer: fine) {
+  .addon .actions .btn:hover { filter: brightness(1.15); }
+}
+.addon .actions .btn:focus-visible, .hmv .icon-btn:focus-visible, .hadd:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+
+/* ---------- Rangées des pages : onglets Films / Séries, ordre, ajouter ---------- */
+.rows-seg { display: flex; gap: 6px; margin: 4px 0 6px; padding: 4px; border-radius: 14px; background: rgba(255,255,255,.06); }
+.rows-seg button { flex: 1; min-height: 40px; border: 0; border-radius: 10px; background: none; color: var(--muted); font: inherit; font-weight: 700; font-size: 14px; }
+.rows-seg button.on { background: var(--blue); color: #fff; }
+.hrow { gap: 10px; min-height: 56px; }
+.hrow .ht { flex: 1; min-width: 0; } .hrow .ht b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14.5px; }
+.hnum { flex: none; width: 24px; height: 24px; border-radius: 8px; display: grid; place-items: center; font-size: 12px; font-weight: 800; background: rgba(255,255,255,.08); color: var(--muted); }
+.hmv { display: flex; gap: 4px; flex: none; }
+.hmv .icon-btn { width: 40px; height: 40px; border-radius: 11px; background: rgba(255,255,255,.07); display: grid; place-items: center; }
+.hmv .icon-btn svg { width: 16px; height: 16px; }
+.hmv .icon-btn:disabled { opacity: .3; }
+.hrow.off .ht b { color: var(--muted); }
+.hadd { flex: none; min-height: 40px; padding: 0 14px; border-radius: 11px; background: color-mix(in srgb, var(--blue) 22%, transparent); color: #fff; font-weight: 700; }
+@media (min-width: 1024px) { .hmv .icon-btn { width: 34px; height: 34px; } .hrow { min-height: 50px; } }
