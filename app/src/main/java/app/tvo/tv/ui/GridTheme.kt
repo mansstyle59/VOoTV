@@ -232,6 +232,23 @@ fun GridHome(nav: Nav, inset: androidx.compose.ui.unit.Dp = 0.dp, go: (Section) 
                 Text("Retour pour revenir à l'accueil", fontSize = 13.sp, color = TvoColors.Muted)
             }
             if (p.second.isEmpty()) Text(if (p.first == "Reprendre") "Rien à reprendre pour l'instant : lance un film ou une série, il apparaîtra ici." else "Rien à afficher pour l'instant.", Modifier.padding(start = inset + 48.dp), fontSize = 15.sp, color = Color(0xFF9A93C8))
+            else if (p.first == "Reprendre") {
+                // Reprendre : cartes paysage avec la barre de progression, OK relance là où on s'était arrêté
+                val ctx = androidx.compose.ui.platform.LocalContext.current
+                val firstCard = remember(p.first) { androidx.compose.ui.focus.FocusRequester() }
+                LaunchedEffect(p.first) { delay(120); runCatching { firstCard.requestFocus() } }
+                LazyVerticalGrid(GridCells.Adaptive(250.dp), contentPadding = PaddingValues(start = inset + 48.dp, end = 48.dp, top = 8.dp, bottom = 48.dp),
+                    horizontalArrangement = Arrangement.spacedBy(18.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                    itemsIndexed(cont, key = { _, c -> c.metaId + c.videoId }) { i, c ->
+                        WideCard(
+                            image = c.background ?: c.poster, title = c.name,
+                            subtitle = (if (c.season != null) "S${c.season} : É${c.episode} · " else "") + "reste ${((c.duration - c.position) / 60000).coerceAtLeast(1)} min",
+                            progress = c.fraction, onClick = { resumeFast(ctx, scope, nav, c.type, c.metaId, c.videoId) },
+                            modifier = if (i == 0) Modifier.focusRequester(firstCard) else Modifier, width = 250.dp, showPlay = true,
+                        )
+                    }
+                }
+            }
             else {
                 val firstCard = remember(p.first) { androidx.compose.ui.focus.FocusRequester() }
                 LaunchedEffect(p.first) { delay(120); runCatching { firstCard.requestFocus() } }
