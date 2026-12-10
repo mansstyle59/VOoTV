@@ -219,11 +219,17 @@ fun GridHome(nav: Nav, inset: androidx.compose.ui.unit.Dp = 0.dp, go: (Section) 
 
         val p = page
         if (p != null) Column(Modifier.fillMaxSize().background(TvoColors.Bg).padding(top = 18.dp)) {
-            Text(p.first.uppercase(), Modifier.padding(start = inset + 48.dp, bottom = 10.dp), fontSize = 20.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold, color = Color.White)
+            // En-tête de la page : titre, nombre de titres et rappel du bouton Retour
+            Row(Modifier.padding(start = inset + 48.dp, end = 48.dp, top = 14.dp, bottom = 14.dp), verticalAlignment = Alignment.Bottom) {
+                Text(p.first, fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                if (p.second.isNotEmpty()) Text("  ${p.second.size} titre${if (p.second.size > 1) "s" else ""}", fontSize = 15.sp, color = TvoColors.Muted)
+                Spacer(Modifier.weight(1f))
+                Text("Retour pour revenir à l'accueil", fontSize = 13.sp, color = TvoColors.Muted)
+            }
             if (p.second.isEmpty()) Text(if (p.first == "Reprendre") "Rien à reprendre pour l'instant : lance un film ou une série, il apparaîtra ici." else "Rien à afficher pour l'instant.", Modifier.padding(start = inset + 48.dp), fontSize = 15.sp, color = Color(0xFF9A93C8))
-            else LazyVerticalGrid(GridCells.Adaptive(140.dp), contentPadding = PaddingValues(start = inset + 48.dp, end = 48.dp, top = 8.dp, bottom = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                items(p.second, key = { it.type + it.id }) { m -> PosterCard(m, onClick = { nav.openMeta(m) }, width = 140.dp) }
+            else LazyVerticalGrid(GridCells.Adaptive(150.dp), contentPadding = PaddingValues(start = inset + 48.dp, end = 48.dp, top = 8.dp, bottom = 48.dp),
+                horizontalArrangement = Arrangement.spacedBy(18.dp), verticalArrangement = Arrangement.spacedBy(22.dp)) {
+                items(p.second, key = { it.type + it.id }) { m -> PosterCard(m, onClick = { nav.openMeta(m) }, width = 150.dp) }
             }
         }
     }
