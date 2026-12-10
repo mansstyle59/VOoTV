@@ -62,6 +62,9 @@ import kotlinx.coroutines.launch
  * Interface « Grille » (réglage Apparence > Interface) : barre du haut, grande affiche à gauche, tuiles à droite.
  * Palette violette commune : fond indigo, accent violet (voir TvoColors, qui suit UiStyle.grid).
  */
+/** Accent : violet en interface Grille, sinon la couleur du profil. */
+private val gAccent: Color get() = if (UiStyle.grid) Color(UiStyle.PURPLE) else TvoColors.Blue
+
 object UiStyle {
     var grid by mutableStateOf(false)
     const val PURPLE = 0xFF7C5CFF
@@ -100,13 +103,13 @@ fun GridTopBar(current: Section, profile: Profile?, onSelect: (Section) -> Unit,
                     scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
                     colors = ClickableSurfaceDefaults.colors(
                         containerColor = Color.Transparent, contentColor = if (on) Color.White else Color(0xFF9A93C8),
-                        focusedContainerColor = Color(UiStyle.PURPLE), focusedContentColor = Color.White,
+                        focusedContainerColor = gAccent, focusedContentColor = Color.White,
                     ),
                 ) {
                     Column(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(s.label.uppercase(), fontSize = 14.sp, letterSpacing = 1.4.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium)
                         Box(Modifier.padding(top = 4.dp).size(width = 20.dp, height = 3.dp).clip(SquircleShape(2.dp))
-                            .background(if (on) Color(UiStyle.PURPLE) else Color.Transparent))
+                            .background(if (on) gAccent else Color.Transparent))
                     }
                 }
             }
@@ -136,7 +139,7 @@ private class GridTile(val label: String, val image: String?, val onClick: () ->
 
 /** Accueil « Grille » : affiche à la une à gauche (qui change toute seule), tuiles de rubriques à droite. */
 @Composable
-fun GridHome(nav: Nav, go: (Section) -> Unit) {
+fun GridHome(nav: Nav, inset: androidx.compose.ui.unit.Dp = 0.dp, go: (Section) -> Unit) {
     val scope = rememberCoroutineScope()
     val library by Tvo.store.library.collectAsState()
     val progress by Tvo.store.progress.collectAsState()
@@ -176,7 +179,7 @@ fun GridHome(nav: Nav, go: (Section) -> Unit) {
 
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
         // Les tuiles se resserrent si la place manque (menu à gauche en mode classique)
-        val tileW = ((maxWidth - 44.dp - 48.dp - 330.dp - 36.dp - 24.dp) / 3).coerceIn(104.dp, 176.dp)
+        val tileW = ((maxWidth - inset - 44.dp - 48.dp - 330.dp - 36.dp - 24.dp) / 3).coerceIn(104.dp, 176.dp)
         // Affiche à la une : fondue vers la droite et vers le bas dans le fond indigo
         Box(Modifier.fillMaxHeight().fillMaxWidth(0.66f).align(Alignment.TopStart)
             .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
@@ -189,12 +192,12 @@ fun GridHome(nav: Nav, go: (Section) -> Unit) {
             val u = hero?.let { heroImage(it.background ?: it.poster) }
             if (u != null) AsyncImage(u, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = Alignment.TopCenter)
         }
-        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color(0x990D0A24), 0.45f to Color.Transparent)))
+        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to TvoColors.Bg.copy(alpha = 0.6f), 0.45f to Color.Transparent)))
 
         // Texte et boutons de l'affiche
-        Column(Modifier.align(Alignment.BottomStart).padding(start = 48.dp, bottom = 56.dp).width(330.dp)) {
+        Column(Modifier.align(Alignment.BottomStart).padding(start = inset + 48.dp, bottom = 56.dp).width(330.dp)) {
             if (hero != null) {
-                Text("TENDANCE", fontSize = 12.sp, letterSpacing = 2.sp, color = Color(0xFFB9A8FF), fontWeight = FontWeight.SemiBold)
+                Text("TENDANCE", fontSize = 12.sp, letterSpacing = 2.sp, color = if (UiStyle.grid) Color(0xFFB9A8FF) else TvoColors.Cyan, fontWeight = FontWeight.SemiBold)
                 Text(hero.name.uppercase(), Modifier.padding(top = 6.dp), fontSize = 32.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold,
                     color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 val meta = listOfNotNull(hero.genres.take(3).takeIf { it.isNotEmpty() }?.joinToString(", ") { genreLabel(it) },
@@ -233,8 +236,8 @@ private fun GridButton(text: String, primary: Boolean, onClick: () -> Unit) {
         shape = ClickableSurfaceDefaults.shape(SquircleShape(6.dp)),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.06f),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = if (primary) Color(UiStyle.PURPLE) else Color(0xFF3A3560), contentColor = Color.White,
-            focusedContainerColor = Color.White, focusedContentColor = Color(0xFF1B1546),
+            containerColor = if (primary) gAccent else if (UiStyle.grid) Color(0xFF3A3560) else TvoColors.Surface2, contentColor = Color.White,
+            focusedContainerColor = Color.White, focusedContentColor = TvoColors.Bg,
         ),
     ) { Text(text, Modifier.padding(horizontal = 20.dp, vertical = 11.dp), fontSize = 12.sp, letterSpacing = 1.2.sp, fontWeight = FontWeight.Bold) }
 }
@@ -246,12 +249,12 @@ private fun GridTileView(t: GridTile, modifier: Modifier) {
         modifier = modifier.aspectRatio(16f / 9f),
         shape = ClickableSurfaceDefaults.shape(SquircleShape(6.dp)),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.07f),
-        colors = ClickableSurfaceDefaults.colors(containerColor = Color(0xFF1A1542), focusedContainerColor = Color(0xFF1A1542)),
-        border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(2.dp, Color(UiStyle.PURPLE)), shape = SquircleShape(6.dp))),
+        colors = ClickableSurfaceDefaults.colors(containerColor = TvoColors.Surface, focusedContainerColor = TvoColors.Surface),
+        border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(2.dp, gAccent), shape = SquircleShape(6.dp))),
     ) {
         Box(Modifier.fillMaxSize()) {
             if (t.image != null) AsyncImage(t.image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.35f to Color.Transparent, 1f to Color(0xCC0B0820))))
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.35f to Color.Transparent, 1f to TvoColors.Bg.copy(alpha = 0.8f))))
             Text(t.label.uppercase(), Modifier.align(Alignment.BottomStart).padding(start = 10.dp, end = 8.dp, bottom = 8.dp),
                 fontSize = 11.sp, letterSpacing = 0.8.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 2, lineHeight = 13.sp)
         }

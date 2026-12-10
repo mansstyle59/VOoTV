@@ -245,9 +245,9 @@ fun HomeScreen(nav: Nav) {
       androidx.compose.runtime.CompositionLocalProvider(LocalNavHidden provides navHidden, LocalRailOpen provides railOpen) {
         // En revenant du menu (flèche droite), on retrouve l'élément où l'on était, pas le plus proche à l'écran
         val grid = UiStyle.grid
-        Box(Modifier.fillMaxSize().padding(start = if (grid) 0.dp else railW, top = if (grid) GridBarHeight else if (immersive) 0.dp else NavBarHeight).focusRequester(contentFr)) {
+        Box(Modifier.fillMaxSize().padding(start = if (grid || (section == Section.HOME && !kidsOnly)) 0.dp else railW, top = if (grid) GridBarHeight else if (immersive) 0.dp else NavBarHeight).focusRequester(contentFr)) {
             when (section) {
-                Section.HOME -> if (!kidsOnly) GridHome(nav) { section = it } else BrowseSection(null, nav)
+                Section.HOME -> if (!kidsOnly) GridHome(nav, if (grid) 0.dp else RailWidth) { section = it } else BrowseSection(null, nav)
                 Section.MOVIES -> BrowseSection("movie", nav)
                 Section.SERIES -> BrowseSection("series", nav)
                 Section.KIDS -> BrowseSection("kids", nav)
@@ -303,6 +303,8 @@ private fun SideRail(current: Section, profile: Profile?, onSelect: (Section) ->
         // Fond translucide replié ; plus dense ouvert (la page est poussée à droite, rien n'est recouvert)
         Box(Modifier.fillMaxSize().background(if (open) Brush.horizontalGradient(0f to Color(0x3303050C), 1f to Color.Transparent)
             else Brush.horizontalGradient(0f to Color(0x1A03050C), 1f to Color.Transparent)))
+        // Sur l'accueil l'affiche passe sous le menu : le menu ouvert se pose dessus (fond plus dense pour rester lisible)
+        if (open && current == Section.HOME) Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color(0xB303050C), 1f to Color.Transparent)))
         Column(
             Modifier.fillMaxHeight().fillMaxWidth().padding(vertical = 26.dp)
                 .onFocusChanged { f ->
