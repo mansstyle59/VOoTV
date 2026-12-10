@@ -197,7 +197,7 @@ fun GridHome(nav: Nav, inset: androidx.compose.ui.unit.Dp = 0.dp, go: (Section) 
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to TvoColors.Bg.copy(alpha = 0.6f), 0.45f to Color.Transparent)))
 
         // Texte et boutons de l'affiche (retirés quand une page est ouverte : sinon ils gardent le focus de la télécommande)
-        if (page == null) Column(Modifier.align(Alignment.BottomStart).padding(start = inset + 48.dp, bottom = 56.dp).width(330.dp)) {
+        if (page == null) Column(Modifier.align(Alignment.BottomStart).enterFade("hero").padding(start = inset + 48.dp, bottom = 56.dp).width(330.dp)) {
             if (hero != null) {
                 Text("TENDANCE", fontSize = 12.sp, letterSpacing = 2.sp, color = if (UiStyle.grid) Color(0xFFB9A8FF) else TvoColors.Cyan, fontWeight = FontWeight.SemiBold)
                 Text(hero.name.uppercase(), Modifier.padding(top = 6.dp), fontSize = 32.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold,
@@ -213,7 +213,7 @@ fun GridHome(nav: Nav, inset: androidx.compose.ui.unit.Dp = 0.dp, go: (Section) 
         }
 
         // Tuiles : 3 colonnes
-        if (page == null) Column(Modifier.align(Alignment.CenterEnd).padding(end = 44.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (page == null) Column(Modifier.align(Alignment.CenterEnd).enterFade("tiles").padding(end = 44.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             tiles.chunked(3).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { row.forEach { t -> GridTileView(t, Modifier.width(tileW)) } }
             }
@@ -223,7 +223,7 @@ fun GridHome(nav: Nav, inset: androidx.compose.ui.unit.Dp = 0.dp, go: (Section) 
         if (!UiStyle.grid && page == null) TopClock(Modifier.align(Alignment.TopEnd).padding(top = 28.dp, end = 48.dp))
 
         val p = page
-        if (p != null) Column(Modifier.fillMaxSize().background(TvoColors.Bg).padding(top = 18.dp)) {
+        if (p != null) Column(Modifier.fillMaxSize().enterFade(p.first).imageBackdrop(TvoColors.Blue, p.second.firstOrNull()?.let { heroImage(it.background ?: it.poster) }).padding(top = 18.dp)) {
             // En-tête de la page : titre, nombre de titres et rappel du bouton Retour
             Row(Modifier.padding(start = inset + 48.dp, end = 48.dp, top = 14.dp, bottom = 14.dp), verticalAlignment = Alignment.Bottom) {
                 Text(p.first, fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Color.White)
@@ -365,7 +365,7 @@ fun KidsHome(nav: Nav, inset: androidx.compose.ui.unit.Dp = 0.dp, go: (Section) 
         }
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to TvoColors.Bg.copy(alpha = 0.6f), 0.45f to Color.Transparent)))
 
-        if (page == null) Column(Modifier.align(Alignment.BottomStart).padding(start = inset + 48.dp, bottom = 56.dp).width(330.dp)) {
+        if (page == null) Column(Modifier.align(Alignment.BottomStart).enterFade("hero").padding(start = inset + 48.dp, bottom = 56.dp).width(330.dp)) {
             if (hero != null) {
                 Text(if (hero.type == "series") "DESSIN ANIMÉ" else "FILM POUR ENFANTS", fontSize = 12.sp, letterSpacing = 2.sp, color = if (UiStyle.grid) Color(0xFFB9A8FF) else TvoColors.Cyan, fontWeight = FontWeight.SemiBold)
                 Text(hero.name.uppercase(), Modifier.padding(top = 6.dp), fontSize = 32.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold,
@@ -376,7 +376,7 @@ fun KidsHome(nav: Nav, inset: androidx.compose.ui.unit.Dp = 0.dp, go: (Section) 
                 }
             }
         }
-        if (page == null) Column(Modifier.align(Alignment.CenterEnd).padding(end = 44.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (page == null) Column(Modifier.align(Alignment.CenterEnd).enterFade("tiles").padding(end = 44.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             tiles.chunked(3).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { row.forEach { t -> GridTileView(t, Modifier.width(tileW)) } }
             }
@@ -394,7 +394,7 @@ fun KidsHome(nav: Nav, inset: androidx.compose.ui.unit.Dp = 0.dp, go: (Section) 
                 }
             }
             val items = (lists[p.type + p.id].orEmpty() + more).distinctBy { it.type + it.id }
-            Column(Modifier.fillMaxSize().background(TvoColors.Bg).padding(top = 18.dp)) {
+            Column(Modifier.fillMaxSize().enterFade(p.id).imageBackdrop(TvoColors.Blue, items.firstOrNull()?.let { heroImage(it.background ?: it.poster) }).padding(top = 18.dp)) {
                 Row(Modifier.padding(start = inset + 48.dp, end = 48.dp, top = 14.dp, bottom = 14.dp), verticalAlignment = Alignment.Bottom) {
                     Text(p.label, fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Color.White)
                     if (items.isNotEmpty()) Text("  ${items.size} titres", fontSize = 15.sp, color = TvoColors.Muted)
@@ -415,4 +415,13 @@ fun KidsHome(nav: Nav, inset: androidx.compose.ui.unit.Dp = 0.dp, go: (Section) 
             }
         }
     }
+}
+
+
+/** Apparition douce (fondu + légère montée, 280 ms) : pages de titres et retour à l'accueil, sans à-coup. */
+@Composable
+fun Modifier.enterFade(key: Any): Modifier {
+    val a = remember(key) { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(key) { a.animateTo(1f, androidx.compose.animation.core.tween(280, easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
+    return this.graphicsLayer { alpha = a.value; translationY = (1f - a.value) * 28f }
 }
