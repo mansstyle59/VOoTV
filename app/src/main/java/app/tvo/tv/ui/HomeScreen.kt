@@ -7,6 +7,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -246,15 +247,26 @@ fun HomeScreen(nav: Nav) {
         // En revenant du menu (flèche droite), on retrouve l'élément où l'on était, pas le plus proche à l'écran
         val grid = UiStyle.grid
         Box(Modifier.fillMaxSize().padding(start = if (grid || (section == Section.HOME && !kidsOnly)) 0.dp else railW, top = if (grid) GridBarHeight else if (immersive) 0.dp else NavBarHeight).focusRequester(contentFr)) {
-            when (section) {
-                Section.HOME -> if (!kidsOnly) GridHome(nav, if (grid) 0.dp else RailWidth) { section = it } else BrowseSection(null, nav)
-                Section.MOVIES -> BrowseSection("movie", nav)
-                Section.SERIES -> BrowseSection("series", nav)
-                Section.KIDS -> BrowseSection("kids", nav)
-                Section.LIVE -> LiveSection(nav)
-                Section.LIST -> LibrarySection(nav)
-                Section.SEARCH -> SearchSection(nav)
-                Section.SETTINGS -> SettingsSection(nav)
+            // Passage d'une page à l'autre : fondu court et léger zoom (rapide, sans saccade, l'ancienne page part tout de suite)
+            androidx.compose.animation.AnimatedContent(
+                targetState = section,
+                transitionSpec = {
+                    (fadeIn(androidx.compose.animation.core.tween(220, delayMillis = 40)) +
+                        androidx.compose.animation.scaleIn(androidx.compose.animation.core.tween(260), initialScale = 0.985f)) togetherWith
+                        fadeOut(androidx.compose.animation.core.tween(90))
+                },
+                label = "section",
+            ) { s ->
+                when (s) {
+                    Section.HOME -> if (!kidsOnly) GridHome(nav, if (grid) 0.dp else RailWidth) { section = it } else BrowseSection(null, nav)
+                    Section.MOVIES -> BrowseSection("movie", nav)
+                    Section.SERIES -> BrowseSection("series", nav)
+                    Section.KIDS -> BrowseSection("kids", nav)
+                    Section.LIVE -> LiveSection(nav)
+                    Section.LIST -> LibrarySection(nav)
+                    Section.SEARCH -> SearchSection(nav)
+                    Section.SETTINGS -> SettingsSection(nav)
+                }
             }
         }
         if (grid) GridTopBar(section, profile, onSelect = { section = it }, onProfile = nav.switchProfile, kidsOnly = kidsOnly, modifier = Modifier.align(Alignment.TopStart))

@@ -4222,3 +4222,18 @@ html:root #app:has(.pv-hero) .header:not(.scrolled) > .icon-btn svg { color: #ff
 /* Pastille de statut des catalogues (🟢 🟠 🔴) et contour fin des affiches */
 .section-title .sdot { flex: 0 0 auto; width: 10px; height: 10px; margin-right: 10px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 22%, transparent); }
 .pcard .pimg::after { box-shadow: inset 0 0 0 1px rgba(255,255,255,.07); border-radius: inherit; }
+
+/* ---------- Réglages 3.0 : même contenu, visuel plus premium (aucune fonction modifiée) ---------- */
+.set-hero { background: linear-gradient(150deg, rgba(var(--acc-rgb,61,124,255),.30), rgba(255,255,255,.03) 62%), var(--surface);
+  border-color: rgba(255,255,255,.10); box-shadow: 0 12px 32px rgba(0,0,0,.28); padding: 18px; }
+.set-hero > .avatar { box-shadow: 0 0 0 3px rgba(255,255,255,.14); }
+.set-who b { font-size: 20px; letter-spacing: -.01em; }
+.sect-block { margin-top: 22px; }
+.sect-label { margin-bottom: 8px; font-size: 12px; letter-spacing: .08em; color: color-mix(in srgb, var(--muted) 75%, #fff); }
+.sect-group { border-radius: 18px; border-color: rgba(255,255,255,.08); box-shadow: 0 6px 20px rgba(0,0,0,.18), inset 0 1px 0 rgba(255,255,255,.05); }
+.sect-group .sect-head { min-height: 56px; padding: 14px 16px; gap: 12px; }
+.sect-group .sect-head:active, .sect-link:active { background: rgba(255,255,255,.05); }
+.sect-ic { width: 34px; height: 34px; border-radius: 10px; }
+@media (hover: hover) and (pointer: fine) {
+  .sect-group .sect-head:hover, .sect-link:hover { background: rgba(255,255,255,.04); }
+}

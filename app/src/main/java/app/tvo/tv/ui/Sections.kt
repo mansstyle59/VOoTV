@@ -568,7 +568,7 @@ fun SettingsSection(nav: Nav) {
             val cur = pages.first { it.key == page }
             item(key = "title-$page") {
                 Row(Modifier.padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                  Box(Modifier.size(48.dp).clip(SquircleShape(14.dp)).background(TvoColors.Blue), contentAlignment = Alignment.Center) { Icon(cur.icon, null, Modifier.size(26.dp), tint = Color.White) }
+                  Box(Modifier.size(52.dp).clip(SquircleShape(16.dp)).background(Brush.linearGradient(listOf(TvoColors.Blue, TvoColors.Blue.copy(alpha = 0.55f)))), contentAlignment = Alignment.Center) { Icon(cur.icon, null, Modifier.size(28.dp), tint = Color.White) }
                   Spacer(Modifier.width(14.dp))
                   Column {
                     Text(cur.title, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
@@ -730,22 +730,33 @@ private fun SettingRow(title: String, desc: String, options: List<Pair<String, S
         colors = ClickableSurfaceDefaults.colors(containerColor = Color.White.copy(alpha = 0.06f), contentColor = TvoColors.Text,
             focusedContainerColor = Color.White, focusedContentColor = Color.Black),
     ) {
-        Row(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(horizontal = 22.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(title, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                Text(desc, fontSize = 13.sp, maxLines = 2, color = androidx.tv.material3.LocalContentColor.current.copy(alpha = 0.62f))
+                Text(desc, Modifier.padding(top = 2.dp), fontSize = 13.sp, lineHeight = 17.sp, maxLines = 2, color = androidx.tv.material3.LocalContentColor.current.copy(alpha = 0.62f))
             }
-            Spacer(Modifier.width(16.dp))
-            Text("‹  " + options[i].second + "  ›", fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Spacer(Modifier.width(18.dp))
+            // Valeur actuelle dans une pastille, et un point par choix possible (OK passe au suivant)
+            val onLight = androidx.tv.material3.LocalContentColor.current == Color.Black
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(options[i].second, Modifier.clip(RoundedCornerShape(50)).background(if (onLight) TvoColors.Blue else Color.White.copy(alpha = 0.12f))
+                    .padding(horizontal = 14.dp, vertical = 6.dp), fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, color = Color.White)
+                if (options.size > 1) Row(Modifier.padding(top = 7.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    options.indices.forEach { k ->
+                        Box(Modifier.size(width = if (k == i) 14.dp else 5.dp, height = 5.dp).clip(RoundedCornerShape(50))
+                            .background(if (k == i) TvoColors.Blue else androidx.tv.material3.LocalContentColor.current.copy(alpha = 0.25f)))
+                    }
+                }
+            }
         }
     }
 }
 
 @Composable
 private fun Heading(t: String) = Row(Modifier.padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-    Box(Modifier.size(width = 4.dp, height = 18.dp).clip(RoundedCornerShape(2.dp)).background(TvoColors.Cyan))
+    Box(Modifier.size(width = 4.dp, height = 18.dp).clip(RoundedCornerShape(2.dp)).background(TvoColors.Blue))
     Spacer(Modifier.width(10.dp))
-    Text(t, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = TvoColors.Cyan)
+    Text(t.uppercase(), fontSize = 14.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.Bold, color = TvoColors.Muted)
 }
 
 /** Petit bouton d'action des add-ons : pilule compacte, toutes de la même hauteur, rouge pour « Retirer ». */
