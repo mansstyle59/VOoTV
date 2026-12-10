@@ -247,7 +247,7 @@ fun HomeScreen(nav: Nav) {
         val grid = UiStyle.grid
         Box(Modifier.fillMaxSize().padding(start = if (grid) 0.dp else railW, top = if (grid) GridBarHeight else if (immersive) 0.dp else NavBarHeight).focusRequester(contentFr)) {
             when (section) {
-                Section.HOME -> if (grid && !kidsOnly) GridHome(nav) { section = it } else BrowseSection(null, nav)
+                Section.HOME -> if (!kidsOnly) GridHome(nav) { section = it } else BrowseSection(null, nav)
                 Section.MOVIES -> BrowseSection("movie", nav)
                 Section.SERIES -> BrowseSection("series", nav)
                 Section.KIDS -> BrowseSection("kids", nav)

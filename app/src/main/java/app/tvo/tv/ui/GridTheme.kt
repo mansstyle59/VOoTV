@@ -174,7 +174,9 @@ fun GridHome(nav: Nav, go: (Section) -> Unit) {
         GridTile("Recherche", img(top.lastOrNull())) { go(Section.SEARCH) },
     )
 
-    Box(Modifier.fillMaxSize()) {
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+        // Les tuiles se resserrent si la place manque (menu à gauche en mode classique)
+        val tileW = ((maxWidth - 44.dp - 48.dp - 330.dp - 36.dp - 24.dp) / 3).coerceIn(104.dp, 176.dp)
         // Affiche à la une : fondue vers la droite et vers le bas dans le fond indigo
         Box(Modifier.fillMaxHeight().fillMaxWidth(0.66f).align(Alignment.TopStart)
             .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
@@ -206,14 +208,14 @@ fun GridHome(nav: Nav, go: (Section) -> Unit) {
         }
 
         // Tuiles : 3 colonnes
-        Column(Modifier.align(Alignment.CenterEnd).padding(end = 44.dp).width(552.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.align(Alignment.CenterEnd).padding(end = 44.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             tiles.chunked(3).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { row.forEach { t -> GridTileView(t, Modifier.width(176.dp)) } }
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { row.forEach { t -> GridTileView(t, Modifier.width(tileW)) } }
             }
         }
 
         val p = page
-        if (p != null) Column(Modifier.fillMaxSize().background(Color(0xFF0D0A24)).padding(top = 18.dp)) {
+        if (p != null) Column(Modifier.fillMaxSize().background(TvoColors.Bg).padding(top = 18.dp)) {
             Text(p.first.uppercase(), Modifier.padding(start = 48.dp, bottom = 10.dp), fontSize = 20.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold, color = Color.White)
             if (p.second.isEmpty()) Text("Rien à afficher pour l'instant.", Modifier.padding(start = 48.dp), fontSize = 15.sp, color = Color(0xFF9A93C8))
             else LazyVerticalGrid(GridCells.Adaptive(140.dp), contentPadding = PaddingValues(horizontal = 48.dp, vertical = 8.dp),
