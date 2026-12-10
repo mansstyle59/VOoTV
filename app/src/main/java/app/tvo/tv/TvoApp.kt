@@ -48,6 +48,12 @@ class TvoApp : Application(), ImageLoaderFactory {
         // Rapport de plantage : l'erreur est gardée et affichée au prochain lancement (voir MainActivity)
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { t, e ->
+            // Bug connu de certaines télés : le fil système des sorties audio (barre de son, HDMI) plante tout seul.
+            // Ce n'est pas l'appli : on laisse ce fil s'arrêter sans fermer TVO.
+            if (t.name == "AudioPortEventHandler" || (t !== android.os.Looper.getMainLooper().thread &&
+                    e.stackTrace.any { it.className.startsWith("android.media.AudioPortEventHandler") })) {
+                android.util.Log.w("TVO", "Erreur système audio ignorée", e); return@setDefaultUncaughtExceptionHandler
+            }
             runCatching {
                 val sw = java.io.StringWriter(); e.printStackTrace(java.io.PrintWriter(sw))
                 val all = sw.toString().lines()

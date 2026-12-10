@@ -823,7 +823,12 @@ private fun AddonIcon(a: Addon) {
         if (url == null) monogram() else coil.compose.SubcomposeAsyncImage(
             model = url, contentDescription = m.name, modifier = Modifier.fillMaxSize().background(Color(0xFF1B2238)).padding(7.dp),
             contentScale = androidx.compose.ui.layout.ContentScale.Fit,
-            loading = { monogram() }, error = { monogram() })
+            loading = { monogram() }, error = {
+                // Logo de l'add-on introuvable : icône officielle du site, sinon l'initiale
+                if (favicon != null && url != favicon) coil.compose.SubcomposeAsyncImage(model = favicon, contentDescription = m.name, modifier = Modifier.fillMaxSize(),
+                    contentScale = androidx.compose.ui.layout.ContentScale.Fit, loading = { monogram() }, error = { monogram() })
+                else monogram()
+            })
     }
 }
 
@@ -863,11 +868,11 @@ private fun AddonRow(a: Addon, index: Int) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 prof?.let { pr -> AddonSwitch(enabled) { store.setAddonForProfile(pr.id, m.id, !enabled); Tvo.client.clearCaches() } }
                 Spacer(Modifier.weight(1f))
-                if (index > 0) AddonAction("Monter", Icons.Default.KeyboardArrowUp, { store.moveAddon(a.url, -1) })
-                if (index < store.addons.value.size - 1) AddonAction("Descendre", Icons.Default.KeyboardArrowDown, { store.moveAddon(a.url, 1) })
+                if (index > 0) AddonAction("Monter", Icons.Default.KeyboardArrowUp, { store.moveAddon(a.url, -1) }, iconOnly = true)
+                if (index < store.addons.value.size - 1) AddonAction("Descendre", Icons.Default.KeyboardArrowDown, { store.moveAddon(a.url, 1) }, iconOnly = true)
                 if (a.url.startsWith("http")) {
                     val scope = rememberCoroutineScope()
-                    AddonAction("Actualiser", Icons.Default.Refresh, { scope.launch { runCatching { Tvo.client.install(a.url) }.onSuccess { store.addAddon(it); Tvo.client.clearCaches() } } })
+                    AddonAction("Actualiser", Icons.Default.Refresh, iconOnly = true, onClick = { scope.launch { runCatching { Tvo.client.install(a.url) }.onSuccess { store.addAddon(it); Tvo.client.clearCaches() } } })
                 }
                 AddonAction("Retirer", Icons.Default.Delete, { store.removeAddon(a.url) }, danger = true)
             }

@@ -4280,3 +4280,19 @@ html:root #app:has(.pv-hero) .header:not(.scrolled) > .icon-btn svg { color: #ff
 .hrow.off .ht b { color: var(--muted); }
 .hadd { flex: none; min-height: 40px; padding: 0 14px; border-radius: 11px; background: color-mix(in srgb, var(--blue) 22%, transparent); color: #fff; font-weight: 700; }
 @media (min-width: 1024px) { .hmv .icon-btn { width: 34px; height: 34px; } .hrow { min-height: 50px; } }
+
+/* ---------- Add-ons v3 : barre d'icônes compacte + logo officiel sur fond neutre ---------- */
+.addon .ad-acts { display: flex !important; align-items: center; gap: 8px; flex-wrap: nowrap; }
+.addon .ad-acts .ab { flex: none; width: 44px; height: 44px; border-radius: 12px; border: 1px solid rgba(255,255,255,.08); background: rgba(255,255,255,.07);
+  color: var(--text); display: grid; place-items: center; padding: 0; cursor: pointer; text-decoration: none; transition: background .15s, transform .1s; }
+.addon .ad-acts .ab svg { width: 19px; height: 19px; }
+.addon .ad-acts .ab.dn svg { transform: rotate(180deg); }
+.addon .ad-acts .ab:active { transform: scale(.94); background: rgba(255,255,255,.14); }
+.addon .ad-acts .ab.rm { width: auto; margin-left: auto; padding: 0 14px; display: flex; gap: 6px; font: inherit; font-size: 14px; font-weight: 700;
+  color: #ff8a94; background: rgba(255,77,94,.12); border-color: rgba(255,77,94,.22); }
+.addon .ad-acts .ab.rm svg { width: 16px; height: 16px; }
+.addon .ad-acts .ab:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) { .addon .ad-acts .ab:hover { background: rgba(255,255,255,.13); } .addon .ad-acts .ab.rm:hover { background: rgba(255,77,94,.2); } }
+@media (min-width: 1024px) { .addon .ad-acts .ab { width: 38px; height: 38px; } }
+.addon .ad-ic.logo { background: linear-gradient(160deg, #222a3d, #151a28); border: 1px solid rgba(255,255,255,.10); }
+.addon .ad-ic.logo img { padding: 7px; }
