@@ -217,6 +217,9 @@ fun GridHome(nav: Nav, inset: androidx.compose.ui.unit.Dp = 0.dp, go: (Section) 
             }
         }
 
+        // Heure en haut à droite, en interface classique (en Grille, elle est dans la barre du haut)
+        if (!UiStyle.grid && page == null) TopClock(Modifier.align(Alignment.TopEnd).padding(top = 28.dp, end = 48.dp))
+
         val p = page
         if (p != null) Column(Modifier.fillMaxSize().background(TvoColors.Bg).padding(top = 18.dp)) {
             // En-tête de la page : titre, nombre de titres et rappel du bouton Retour
@@ -253,16 +256,43 @@ private fun GridTileView(t: GridTile, modifier: Modifier) {
     Surface(
         onClick = t.onClick,
         modifier = modifier.aspectRatio(16f / 9f),
-        shape = ClickableSurfaceDefaults.shape(SquircleShape(6.dp)),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.07f),
+        shape = ClickableSurfaceDefaults.shape(SquircleShape(10.dp)),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.06f),
         colors = ClickableSurfaceDefaults.colors(containerColor = TvoColors.Surface, focusedContainerColor = TvoColors.Surface),
-        border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(2.dp, gAccent), shape = SquircleShape(6.dp))),
+        border = ClickableSurfaceDefaults.border(
+            border = Border(BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)), shape = SquircleShape(10.dp)),
+            focusedBorder = Border(BorderStroke(2.dp, gAccent), shape = SquircleShape(10.dp)),
+        ),
     ) {
         Box(Modifier.fillMaxSize()) {
+            // Sans image : dégradé de la couleur d'accent, pour que la tuile ne soit jamais vide
             if (t.image != null) AsyncImage(t.image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.35f to Color.Transparent, 1f to TvoColors.Bg.copy(alpha = 0.8f))))
-            Text(t.label.uppercase(), Modifier.align(Alignment.BottomStart).padding(start = 10.dp, end = 8.dp, bottom = 8.dp),
-                fontSize = 11.sp, letterSpacing = 0.8.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 2, lineHeight = 13.sp)
+            else Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(gAccent.copy(alpha = 0.35f), TvoColors.Surface2))))
+            // Dégradé de lecture : plus sombre en bas, là où se trouve le titre
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.3f to Color.Transparent, 0.7f to Color(0xCC05030D), 1f to Color(0xF205030D))))
+            Column(Modifier.align(Alignment.BottomStart).padding(start = 12.dp, end = 10.dp, bottom = 10.dp)) {
+                Box(Modifier.size(width = 18.dp, height = 3.dp).clip(SquircleShape(2.dp)).background(gAccent))
+                Text(t.label.uppercase(), Modifier.padding(top = 6.dp), fontSize = 13.sp, letterSpacing = 0.8.sp,
+                    fontWeight = FontWeight.Bold, color = Color.White, maxLines = 2, lineHeight = 15.sp)
+            }
         }
+    }
+}
+
+/** Heure et date en haut à droite (accueil classique : la barre du haut n'existe pas dans ce mode). */
+@Composable
+fun TopClock(modifier: Modifier = Modifier) {
+    val time by produceState("") {
+        while (true) {
+            val d = java.util.Date()
+            value = java.text.SimpleDateFormat("HH:mm", java.util.Locale.FRANCE).format(d) + "|" +
+                java.text.SimpleDateFormat("EEEE d MMMM", java.util.Locale.FRANCE).format(d).uppercase()
+            delay(20_000)
+        }
+    }
+    val parts = time.split("|")
+    if (parts.size == 2) Column(modifier, horizontalAlignment = Alignment.End) {
+        Text(parts[0], fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color.White)
+        Text(parts[1], fontSize = 11.sp, letterSpacing = 1.sp, color = Color(0xFFB9B3DD))
     }
 }

@@ -423,10 +423,10 @@ fun SearchSection(nav: Nav) {
             .background(Brush.verticalGradient(listOf(Color(0x99101014), Color(0xB30A0B0F)))).border(1.dp, Color.White.copy(alpha = 0.10f), SquircleShape(24.dp)).padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(Modifier.fillMaxWidth().clip(SquircleShape(16.dp)).background(Color.White.copy(alpha = 0.10f))
-                .border(1.dp, Color.White.copy(alpha = if (query.isEmpty()) 0.14f else 0.40f), SquircleShape(16.dp)).padding(horizontal = 16.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Search, null, Modifier.size(24.dp), tint = if (query.isEmpty()) TvoColors.Muted else Color.White)
+                .border(if (query.isEmpty()) 1.dp else 2.dp, if (query.isEmpty()) Color.White.copy(alpha = 0.14f) else TvoColors.Blue, SquircleShape(16.dp)).padding(horizontal = 16.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Search, null, Modifier.size(26.dp), tint = if (query.isEmpty()) TvoColors.Muted else Color.White)
                 Spacer(Modifier.width(12.dp))
-                Text(if (query.isEmpty()) "Film, série, saga, acteur…" else "$query▏", fontSize = 20.sp, fontWeight = if (query.isEmpty()) FontWeight.Normal else FontWeight.SemiBold,
+                Text(if (query.isEmpty()) "Film, série, saga, acteur…" else "$query▏", fontSize = 22.sp, fontWeight = if (query.isEmpty()) FontWeight.Normal else FontWeight.SemiBold,
                     color = if (query.isEmpty()) TvoColors.Muted else TvoColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             TvKeyboard(onKey = { query += it }, onBackspace = { query = query.dropLast(1) }, onClear = { query = "" }, firstKey = firstKey, fill = true, cols = 7, modifier = Modifier.fillMaxWidth())
@@ -435,7 +435,7 @@ fun SearchSection(nav: Nav) {
                 searching && total == 0 -> "Recherche…"
                 total == 0 -> "Aucun résultat"
                 else -> "$total résultat${if (total > 1) "s" else ""}${if (searching) " · recherche…" else ""}"
-            }, fontSize = 15.sp, color = TvoColors.Muted)
+            }, fontSize = 16.sp, color = TvoColors.Muted, modifier = Modifier.padding(start = 4.dp))
         }
         // ── Colonne de droite : filtres puis résultats (ils défilent seuls, le clavier ne bouge pas)
         Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -451,7 +451,12 @@ fun SearchSection(nav: Nav) {
             ) {
                 val full: androidx.compose.foundation.lazy.grid.LazyGridItemSpanScope.() -> androidx.compose.foundation.lazy.grid.GridItemSpan = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }
                 if (!active) {
-                    item(span = full, key = "ask") { Text("Que veux-tu regarder ?", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text) }
+                    item(span = full, key = "ask") {
+                        Column(Modifier.padding(start = 4.dp)) {
+                            Text("Que veux-tu regarder ?", fontSize = 30.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
+                            Text("Tape un titre, un acteur ou une saga, ou choisis dans les tendances.", Modifier.padding(top = 4.dp), fontSize = 16.sp, color = TvoColors.Muted)
+                        }
+                    }
                     if (popPeople.isNotEmpty()) item(span = full, key = "popPeople") {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             SectionTitle("Acteurs et actrices du moment")

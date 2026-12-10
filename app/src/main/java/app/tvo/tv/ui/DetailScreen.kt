@@ -573,7 +573,7 @@ private fun EpisodeCard(v: Video, fallback: String?, pr: Progress?, onClick: () 
 
 @Composable
 fun PersonBubble(person: app.tvo.tv.data.Person, onFocus: () -> Unit = {}, onClick: () -> Unit) {
-    Column(Modifier.width(108.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.width(120.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         androidx.tv.material3.Surface(
             onClick = onClick, modifier = Modifier.size(96.dp).onFocusChanged { if (it.isFocused) onFocus() },
             shape = androidx.tv.material3.ClickableSurfaceDefaults.shape(androidx.compose.foundation.shape.CircleShape),
@@ -586,7 +586,7 @@ fun PersonBubble(person: app.tvo.tv.data.Person, onFocus: () -> Unit = {}, onCli
             if (person.photo != null) AsyncImage(person.photo, person.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(person.name.take(1), fontSize = 28.sp, color = TvoColors.Text) }
         }
-        Text(person.name, Modifier.padding(top = 8.dp), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = TvoColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(person.name, Modifier.padding(top = 8.dp), fontSize = 14.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, color = TvoColors.Text, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         person.role?.let { Text(it, fontSize = 11.sp, color = TvoColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
     }
 }
