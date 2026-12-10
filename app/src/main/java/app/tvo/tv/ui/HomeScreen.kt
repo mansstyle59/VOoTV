@@ -204,7 +204,7 @@ fun HomeScreen(nav: Nav) {
     val kidsOnly = Tvo.store.currentProfile.value?.kids == true
     val start = if (kidsOnly) Section.KIDS else Section.HOME
     var section by rememberSaveable { mutableStateOf(start) }
-    LaunchedEffect(kidsOnly) { if (kidsOnly && section != Section.KIDS && section != Section.LIST) section = Section.KIDS }
+    LaunchedEffect(kidsOnly) { if (kidsOnly && section != Section.KIDS && section != Section.LIST && section != Section.SEARCH) section = Section.KIDS }
     val profile by Tvo.store.currentProfile.collectAsState()
     BackHandler(enabled = section != start) { section = start }
     // Accueil : Retour une fois = message, Retour une 2e fois (dans les 3 s) = quitter TVO. Jamais de sortie par erreur.
@@ -246,7 +246,7 @@ fun HomeScreen(nav: Nav) {
       androidx.compose.runtime.CompositionLocalProvider(LocalNavHidden provides navHidden, LocalRailOpen provides railOpen) {
         // En revenant du menu (flèche droite), on retrouve l'élément où l'on était, pas le plus proche à l'écran
         val grid = UiStyle.grid
-        Box(Modifier.fillMaxSize().padding(start = if (grid || (section == Section.HOME && !kidsOnly)) 0.dp else railW, top = if (grid) GridBarHeight else if (immersive) 0.dp else NavBarHeight).focusRequester(contentFr)) {
+        Box(Modifier.fillMaxSize().padding(start = if (grid || (section == Section.HOME && !kidsOnly) || section == Section.KIDS) 0.dp else railW, top = if (grid) GridBarHeight else if (immersive) 0.dp else NavBarHeight).focusRequester(contentFr)) {
             // Passage d'une page à l'autre : fondu court et léger zoom (rapide, sans saccade, l'ancienne page part tout de suite)
             androidx.compose.animation.AnimatedContent(
                 targetState = section,
@@ -261,7 +261,7 @@ fun HomeScreen(nav: Nav) {
                     Section.HOME -> if (!kidsOnly) GridHome(nav, if (grid) 0.dp else RailWidth) { section = it } else BrowseSection(null, nav)
                     Section.MOVIES -> BrowseSection("movie", nav)
                     Section.SERIES -> BrowseSection("series", nav)
-                    Section.KIDS -> BrowseSection("kids", nav)
+                    Section.KIDS -> KidsHome(nav, if (grid) 0.dp else RailWidth) { section = it }
                     Section.LIVE -> LiveSection(nav)
                     Section.LIST -> LibrarySection(nav)
                     Section.SEARCH -> SearchSection(nav)
@@ -295,7 +295,7 @@ private fun SideRail(current: Section, profile: Profile?, onSelect: (Section) ->
     val currentFr = remember { FocusRequester() }
     val scope = rememberCoroutineScope()
     val w by androidx.compose.animation.core.animateDpAsState(if (open) RailOpenWidth else RailWidth, androidx.compose.animation.core.tween(260, easing = androidx.compose.animation.core.FastOutSlowInEasing), label = "rail")
-    val items = if (kidsOnly) listOf(Section.KIDS, Section.LIST)
+    val items = if (kidsOnly) listOf(Section.SEARCH, Section.KIDS, Section.LIST)
         else listOf(Section.SEARCH) + Section.entries.filter { it.inRail && (it != Section.LIVE || showLive) }
     // On ne quitte le menu que volontairement : flèche droite, OK ou Retour. Si un écran « vole » la sélection
     // (en se chargeant), on la remet tout de suite sur l'élément du menu.
@@ -395,8 +395,7 @@ private fun TopNav(current: Section, profile: Profile?, onSelect: (Section) -> U
             .padding(horizontal = 48.dp).focusProperties { enter = { currentFr } },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (current == Section.KIDS) androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(app.tvo.tv.R.drawable.logo_kids), contentDescription = "Kids", modifier = Modifier.height(38.dp))
-        else app.tvo.tv.ui.TvoLogo(Modifier.height(30.dp))
+        app.tvo.tv.ui.TvoLogo(Modifier.height(30.dp))
         Spacer(Modifier.width(34.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             Section.entries.filter { it.inRail && (it != Section.LIVE || showLive) }.forEach { s ->

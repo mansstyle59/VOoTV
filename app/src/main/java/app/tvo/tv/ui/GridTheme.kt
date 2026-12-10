@@ -304,3 +304,115 @@ fun TopClock(modifier: Modifier = Modifier) {
         Text(parts[1], fontSize = 11.sp, letterSpacing = 1.sp, color = Color(0xFFB9B3DD))
     }
 }
+
+
+/** Un thème de la page Kids : un catalogue enfants (films ou séries). */
+private class KidsCat(val label: String, val type: String, val id: String)
+private val KIDS_CATS = listOf(
+    KidsCat("Nouveautés", "movie", "kids_new"), KidsCat("Animation", "movie", "kids_anim"), KidsCat("Dessins animés", "series", "kids_tv"),
+    KidsCat("Tout-petits", "series", "kids_tiny"), KidsCat("Comédies", "movie", "kids_fun"), KidsCat("Aventures", "movie", "kids_adv"),
+    KidsCat("Séries enfants", "series", "kids"), KidsCat("Disney+", "movie", "kids_disney"), KidsCat("Netflix", "movie", "kids_netflix"),
+    KidsCat("Prime Video", "movie", "kids_prime"),
+)
+
+/**
+ * Page Kids : même présentation que l'accueil (grande affiche à gauche, tuiles à droite), mais tout en catalogues enfants.
+ * Pensée pour un enfant : un thème = une tuile, un appui ouvre tous les titres du thème.
+ */
+@Composable
+fun KidsHome(nav: Nav, inset: androidx.compose.ui.unit.Dp = 0.dp, go: (Section) -> Unit) {
+    val library by Tvo.store.library.collectAsState()
+    val epoch = Tvo.refreshEpoch.intValue
+    // Premier lot de chaque thème, chargé en parallèle (images des tuiles et affiche à la une)
+    val lists by produceState<Map<String, List<MetaPreview>>>(emptyMap(), epoch) {
+        val acc = java.util.concurrent.ConcurrentHashMap<String, List<MetaPreview>>()
+        kotlinx.coroutines.coroutineScope {
+            KIDS_CATS.forEach { c -> launch {
+                val l = runCatching { app.tvo.tv.data.Tmdb.catalog(app.tvo.tv.data.CatalogDef(c.type, c.id, c.label), emptyMap()) }.getOrDefault(emptyList())
+                acc[c.type + c.id] = l; value = HashMap(acc)
+            } }
+        }
+    }
+    val top = remember(lists) {
+        (lists["moviekids_new"].orEmpty().take(4) + lists["serieskids_tv"].orEmpty().take(3) + lists["moviekids_anim"].orEmpty().take(3))
+            .filter { it.background != null }.distinctBy { it.id }
+    }
+    var idx by remember { mutableStateOf(0) }
+    LaunchedEffect(top.size) { while (top.size > 1) { delay(9000); idx = (idx + 1) % top.size } }
+    val hero = top.getOrNull(idx)
+
+    var page by remember { mutableStateOf<KidsCat?>(null) }
+    var all by remember { mutableStateOf(false) }
+    BackHandler(enabled = page != null || all) { page = null; all = false }
+    if (all) { BrowseSection("kids", nav); return }
+
+    fun img(c: KidsCat) = lists[c.type + c.id]?.firstOrNull { it.background != null }?.let { heroImage(it.background) }
+    val tiles = KIDS_CATS.map { c -> GridTile(c.label, img(c)) { page = c } } +
+        GridTile("Ma liste", library.firstOrNull()?.let { heroImage(it.background ?: it.poster) }) { go(Section.LIST) } +
+        GridTile("Tout le catalogue", top.lastOrNull()?.let { heroImage(it.background) }) { all = true }
+
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+        val tileW = ((maxWidth - inset - 44.dp - 48.dp - 330.dp - 36.dp - 24.dp) / 3).coerceIn(104.dp, 168.dp)
+        Box(Modifier.fillMaxHeight().fillMaxWidth(0.66f).align(Alignment.TopStart)
+            .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+            .drawWithContent {
+                drawContent()
+                drawRect(Brush.horizontalGradient(0f to Color.Black, 0.55f to Color.Black.copy(alpha = 0.8f), 1f to Color.Transparent), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+                drawRect(Brush.verticalGradient(0.5f to Color.Black, 1f to Color.Transparent), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+            }) {
+            val u = hero?.let { heroImage(it.background ?: it.poster) }
+            if (u != null) AsyncImage(u, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = Alignment.TopCenter)
+        }
+        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to TvoColors.Bg.copy(alpha = 0.6f), 0.45f to Color.Transparent)))
+
+        if (page == null) Column(Modifier.align(Alignment.BottomStart).padding(start = inset + 48.dp, bottom = 56.dp).width(330.dp)) {
+            if (hero != null) {
+                Text(if (hero.type == "series") "DESSIN ANIMÉ" else "FILM POUR ENFANTS", fontSize = 12.sp, letterSpacing = 2.sp, color = if (UiStyle.grid) Color(0xFFB9A8FF) else TvoColors.Cyan, fontWeight = FontWeight.SemiBold)
+                Text(hero.name.uppercase(), Modifier.padding(top = 6.dp), fontSize = 32.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold,
+                    color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    GridButton("REGARDER", true) { if (hero.type == "movie") nav.openStreams("movie", hero.id, hero.id) else nav.openMeta(hero) }
+                    GridButton("PLUS D'INFOS", false) { nav.openMeta(hero) }
+                }
+            }
+        }
+        if (page == null) Column(Modifier.align(Alignment.CenterEnd).padding(end = 44.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            tiles.chunked(3).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { row.forEach { t -> GridTileView(t, Modifier.width(tileW)) } }
+            }
+        }
+        if (!UiStyle.grid && page == null) TopClock(Modifier.align(Alignment.TopEnd).padding(top = 28.dp, end = 48.dp))
+
+        val p = page
+        if (p != null) {
+            // Page d'un thème : le premier lot tout de suite, puis 2 pages de plus (environ 60 titres)
+            val more by produceState<List<MetaPreview>>(emptyList(), p.id, p.type) {
+                val acc = mutableListOf<MetaPreview>()
+                for (skip in listOf(20, 40)) {
+                    acc += runCatching { app.tvo.tv.data.Tmdb.catalog(app.tvo.tv.data.CatalogDef(p.type, p.id, p.label), mapOf("skip" to "$skip")) }.getOrDefault(emptyList())
+                    value = acc.toList()
+                }
+            }
+            val items = (lists[p.type + p.id].orEmpty() + more).distinctBy { it.type + it.id }
+            Column(Modifier.fillMaxSize().background(TvoColors.Bg).padding(top = 18.dp)) {
+                Row(Modifier.padding(start = inset + 48.dp, end = 48.dp, top = 14.dp, bottom = 14.dp), verticalAlignment = Alignment.Bottom) {
+                    Text(p.label, fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    if (items.isNotEmpty()) Text("  ${items.size} titres", fontSize = 15.sp, color = TvoColors.Muted)
+                    Spacer(Modifier.weight(1f))
+                    Text("Retour pour revenir", fontSize = 13.sp, color = TvoColors.Muted)
+                }
+                if (items.isEmpty()) Text("Chargement…", Modifier.padding(start = inset + 48.dp), fontSize = 15.sp, color = TvoColors.Muted)
+                else {
+                    val firstCard = remember(p.id) { androidx.compose.ui.focus.FocusRequester() }
+                    LaunchedEffect(p.id) { delay(120); runCatching { firstCard.requestFocus() } }
+                    LazyVerticalGrid(GridCells.Adaptive(112.dp), contentPadding = PaddingValues(start = inset + 48.dp, end = 48.dp, top = 8.dp, bottom = 48.dp),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                        itemsIndexed(items, key = { _, m -> m.type + m.id }) { i, m ->
+                            PosterCard(m, onClick = { nav.openMeta(m) }, modifier = if (i == 0) Modifier.focusRequester(firstCard) else Modifier, width = 112.dp)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -372,6 +372,17 @@ object Tmdb {
         }.filter { it.poster != null }.distinctBy { it.id }.take(limit)
     }.getOrDefault(emptyList())
 
+    /** Recherche pour profil enfant : films et séries d'animation, famille ou jeunesse seulement (genres adultes exclus). */
+    suspend fun searchKids(q: String): List<MetaPreview> = coroutineScope {
+        val ok = setOf(16, 10751, 10762); val no = setOf(27, 53, 80, 10749, 10752, 10768)
+        listOf("movie", "series").map { t -> async { runCatching {
+            get("/search/${kind(t)}", mapOf("query" to q, "include_adult" to "false")).arr("results").orEmpty().mapNotNull { it as? JsonObject }
+                .filter { o -> val g = o.arr("genre_ids").orEmpty().mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.content?.toIntOrNull() }
+                    g.any { it in ok } && g.none { it in no } }
+                .mapNotNull { preview(it, t) }
+        }.getOrDefault(emptyList()) } }.awaitAll().flatten()
+    }
+
     /** Grandes sagas du cinéma (Harry Potter, Star Wars, James Bond…). */
     suspend fun sagas(): List<Saga> = coroutineScope {
         SAGA_IDS.take(14).map { cid -> async { runCatching {

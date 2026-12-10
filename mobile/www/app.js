@@ -4331,7 +4331,7 @@ var qrcode = function() {
     if (!active) { tabs.hidden = true; document.body.classList.add("no-tabs"); return; }
     document.body.classList.remove("no-tabs");
     tabs.hidden = false;
-    const items = (S.profile && S.profile.kids) ? [["kids", "Kids", ICON.smile], ["list", "Ma liste", ICON.heart]] : [["home", "Accueil", ICON.home], ["movies", "Films", ICON.movie], ["series", "Séries", ICON.series], ["kids", "Kids", ICON.smile], ["discover", "Découvrir", ICON.search, 1], ["live", "Live TV", ICON.live, 1], ["search", "Recherche", ICON.search, 2], ["list", "Ma liste", ICON.heart, 1], ["settings", "Profil", ICON.settings, 1]].filter(([k]) => k !== "live" || hasLive());
+    const items = (S.profile && S.profile.kids) ? [["kids", "Accueil", ICON.home], ["search", "Recherche", ICON.search], ["list", "Ma liste", ICON.heart]] : [["home", "Accueil", ICON.home], ["movies", "Films", ICON.movie], ["series", "Séries", ICON.series], ["kids", "Kids", ICON.smile], ["discover", "Découvrir", ICON.search, 1], ["live", "Live TV", ICON.live, 1], ["search", "Recherche", ICON.search, 2], ["list", "Ma liste", ICON.heart, 1], ["settings", "Profil", ICON.settings, 1]].filter(([k]) => k !== "live" || hasLive());
     tabs.classList.toggle("many", items.filter((x) => x[3] !== 1).length > 6);
     tabs.innerHTML = `<span class="tlogo" data-tab="home">${LOGO_SVG}</span>` + items.map(([k, l, i, desk]) => `<button class="tab ${desk === 2 ? "mob-only" : desk ? "desk-only" : ""} ${k === active || (k === "search" && active === "discover") ? "active" : ""}" data-tab="${k}"><span class="ico">${i}</span><span>${l}</span></button>`).join("")
       + (S.profile ? `<span class="tright"><button class="icon-btn" data-tab="search" aria-label="Rechercher">${ICON.search}</button><button class="tav" data-tab="profiles" aria-label="Changer de profil">${avatar(S.profile, "sm")}</button></span>` : "");
@@ -4387,7 +4387,7 @@ var qrcode = function() {
     const p = S.profile;
     // Même en-tête que l'accueil : profil à gauche, recherche et réglages ronds à droite
     return `<header class="header topbar hb-like">
-      <button class="hb-av" data-go="#/profiles" aria-label="Changer de profil">${avatar(p, "sm")}</button><span class="hb-hi mob-only"><small>Bonjour</small><b>${esc(p.name || "")}</b></span>${title === "Kids" ? `<span class="logo kids-logo">${BIMG("logo-kids.png", "", "Kids")}</span>` : LOGO}<span class="spacer"></span>
+      <button class="hb-av" data-go="#/profiles" aria-label="Changer de profil">${avatar(p, "sm")}</button><span class="hb-hi mob-only"><small>Bonjour</small><b>${esc(p.name || "")}</b></span>${LOGO}<span class="spacer"></span>
       <button class="icon-btn round mob-only" data-go="#/list" aria-label="Ma liste">${ICON.heart}</button>
       <button class="icon-btn round dsk-only" data-go="#/search" aria-label="Rechercher">${ICON.search}</button>
       <button class="icon-btn round" data-go="#/settings" aria-label="Réglages">${ICON.settings}</button></header>
@@ -4694,12 +4694,23 @@ var qrcode = function() {
     const GROUPS = [["all", "Tout", null, "🌈", "#3d7cff"], ["new", "Nouveautés", ["kids_new"], "🎬", "#ef4444"], ["tiny", "Tout-petits", ["kids_tiny"], "🧸", "#f59e0b"],
       ["anim", "Animation", ["kids_anim", "kids_tv"], "🎨", "#a855f7"], ["fam", "En famille", ["kids", "kids_fun", "kids_adv"], "🏠", "#22c55e"],
       ["plat", "Disney · Netflix · Prime", ["kids_disney", "kids_netflix", "kids_prime"], "🏰", "#0ea5e9"], ["sagas", "Sagas", [], "⭐", "#ec4899"]];
+    const KTILES = [["Nouveautés", "movie", "kids_new"], ["Animation", "movie", "kids_anim"], ["Dessins animés", "series", "kids_tv"], ["Tout-petits", "series", "kids_tiny"],
+      ["Comédies", "movie", "kids_fun"], ["Aventures", "movie", "kids_adv"], ["Séries enfants", "series", "kids"], ["Disney+", "movie", "kids_disney"],
+      ["Netflix", "movie", "kids_netflix"], ["Prime Video", "movie", "kids_prime"], ["Tous les films", "movie", "kids"]];
     const st = { f: "all" };
     const allRows = buildRows(null, true).filter((r) => String(r.c.id).startsWith("kids"));
     app.innerHTML = topBar("Kids") + `<div class="kidspage"><div id="hero"></div>
       <div class="kidshello">${S.profile && S.profile.kids ? `<b>Salut ${esc(S.profile.name)} !</b>` : ""}<span>Que veux-tu regarder ?</span></div>
+      <div class="hometiles kidtiles" id="ktl">${KTILES.map(([l, t, id]) => { const r = allRows.find((x) => x.c.type === t && String(x.c.id) === id);
+        return r ? `<a class="htile" href="#/catalog/${enc(r.key)}" data-kt="${esc(r.key)}"><span class="hshade"></span><span class="hlab">${esc(l)}</span></a>` : ""; }).join("")}
+        <a class="htile" href="#/list"><span class="hshade"></span><span class="hlab">Ma liste</span></a></div>
       <div class="ktiles">${GROUPS.map(([k, t, , e, c]) => `<button class="ktile ${k === "all" ? "on" : ""}" data-k="${k}" style="--kc:${c}"><span class="ke">${e}</span><b>${t}</b><em class="kck">✓</em></button>`).join("")}</div>
       <div id="rows"></div></div>`;
+    // Images des tuiles : la première image de chaque thème
+    $("#ktl").querySelectorAll("[data-kt]").forEach((el) => { const r = allRows.find((x) => x.key === el.dataset.kt);
+      if (r) catalog(r.a, r.c, {}).then((l) => { const m = (l || []).find((x) => x.background || x.poster); if (m && el.isConnected) el.insertAdjacentHTML("afterbegin", `<img src="${esc(m.background || m.poster)}" alt="" loading="lazy" decoding="async">`); }).catch(() => {}); });
+    { const lib = S.lib || [], m = lib.find((x) => x.background || x.poster), el = $("#ktl").querySelector('[href="#/list"]');
+      if (m && el) el.insertAdjacentHTML("afterbegin", `<img src="${esc(m.background || m.poster)}" alt="" loading="lazy" decoding="async">`); }
     const rowsEl = $("#rows");
     let heroDone = false;
     const sagas = () => {
@@ -5716,7 +5727,45 @@ var qrcode = function() {
     return run;
   }
   /** « Recherche » et « Découvrir » ne font plus qu'une seule page. */
-  function screenSearch() { return screenDiscover(false); }
+  function screenSearch() { return (S.profile && S.profile.kids) ? screenKidsSearch() : screenDiscover(false); }
+  /** Recherche d'un profil enfant : seulement des films et séries d'animation, famille ou jeunesse. */
+  function screenKidsSearch() {
+    setTabs("search");
+    app.innerHTML = topBar("Recherche") + `<div class="pad"><div class="search-box">${ICON.search}
+      <input class="field" id="q" type="search" enterkeyhint="search" placeholder="Un dessin animé, un film…" autocomplete="off" autocorrect="off"></div></div>
+      <div id="kRes"></div>`;
+    const q = $("#q"), res = $("#kRes");
+    const OK = [16, 10751, 10762], NO = [27, 53, 80, 10749, 10752, 10768];
+    const safe = (o) => (o.genre_ids || []).some((g) => OK.includes(g)) && !(o.genre_ids || []).some((g) => NO.includes(g)) && !o.adult;
+    const row = (t, l) => l.length ? `<section class="section"><h2 class="section-title"><span class="st plain">${esc(t)}</span></h2><div class="row">${l.map(posterHTML).join("")}</div></section>` : "";
+    const home = async () => {
+      res.innerHTML = `<p class="pad small muted">Tape le nom d'un dessin animé ou d'un film.</p>`;
+      if (!tmdbOn()) return;
+      try {
+        const [mv, tv] = await Promise.all([tget("/discover/movie", { with_genres: "16", without_genres: NO.join(","), sort_by: "popularity.desc", "vote_count.gte": "50" }), tget("/discover/tv", { with_genres: "10762", sort_by: "popularity.desc" })]);
+        if (q.value.trim().length >= 2) return;
+        res.innerHTML += row("Films d'animation", (mv.results || []).map((o) => tpreview(o, "movie")).filter((m) => m && m.poster))
+          + row("Dessins animés", (tv.results || []).map((o) => tpreview(o, "series")).filter((m) => m && m.poster));
+      } catch { /* */ }
+    };
+    let timer, seq = 0;
+    const run = async () => {
+      const v = q.value.trim(), my = ++seq;
+      if (v.length < 2) return home();
+      res.innerHTML = `<div class="empty">Recherche…</div>`;
+      try {
+        const [mv, tv] = await Promise.all([tget("/search/movie", { query: v, include_adult: "false" }).catch(() => ({})), tget("/search/tv", { query: v, include_adult: "false" }).catch(() => ({}))]);
+        if (my !== seq) return;
+        const films = (mv.results || []).filter(safe).map((o) => tpreview(o, "movie")).filter((m) => m && m.poster);
+        const series = (tv.results || []).filter(safe).map((o) => tpreview(o, "series")).filter((m) => m && m.poster);
+        res.innerHTML = films.length || series.length ? row("Films", films) + row("Dessins animés et séries", series)
+          : `<div class="empty"><h2>Aucun résultat</h2>Essaie un autre nom.</div>`;
+      } catch { res.innerHTML = `<div class="empty"><h2>Recherche impossible</h2>Réessaie dans un instant.</div>`; }
+    };
+    q.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(run, 400); });
+    q.addEventListener("keydown", (e) => { if (e.key === "Enter") { q.blur(); run(); } });
+    home();
+  }
 
   async function screenGenre(type, genre) {
     setTabs(type === "series" ? "series" : "movies");
@@ -7903,7 +7952,7 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
     if (page === "profiles" || !S.profile) return screenProfiles();
     // Profil enfant : seulement Kids (son accueil), Ma liste, les fiches et la lecture ; tout le reste renvoie vers Kids
     document.body.classList.toggle("kidsprof", !!S.profile.kids);
-    if (S.profile.kids && !["kids", "list", "title", "sources", "collection", "person", "legal"].includes(page)) { setHash("#/kids"); return; }
+    if (S.profile.kids && !["kids", "list", "search", "catalog", "title", "sources", "collection", "person", "legal"].includes(page)) { setHash("#/kids"); return; }
     switch (page) {
       case "home": case "": case undefined: return screenBrowse(null);
       case "movies": return screenBrowse("movie");

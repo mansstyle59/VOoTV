@@ -77,6 +77,7 @@ import androidx.tv.material3.Icon
 import app.tvo.tv.BuildConfig
 import app.tvo.tv.Tvo
 import app.tvo.tv.data.Addon
+import app.tvo.tv.data.CatalogDef
 import app.tvo.tv.data.Defaults
 import app.tvo.tv.data.MetaPreview
 import app.tvo.tv.data.RemoteInputServer
@@ -382,10 +383,13 @@ fun SearchSection(nav: Nav) {
     val active = q.length >= 2
     var searching by remember { mutableStateOf(false) }
     // Films et séries : tous les catalogues interrogés en parallèle, classés par pertinence, sans doublons
+    val kidsProf = Tvo.store.currentProfile.value?.kids == true
     val titles by produceState<List<MetaPreview>>(emptyList(), q, addons) {
         if (!active) { value = emptyList(); searching = false; return@produceState }
         delay(300)
         searching = true
+        // Profil enfant : seulement des films et séries pour enfants
+        if (kidsProf) { value = app.tvo.tv.data.Tmdb.searchKids(query.trim()).sortedBy { relevance(it.name, q) }; searching = false; return@produceState }
         val acc = mutableListOf<MetaPreview>()
         kotlinx.coroutines.coroutineScope {
             addons.forEach { a ->
@@ -401,14 +405,17 @@ fun SearchSection(nav: Nav) {
         searching = false
     }
     val people by produceState<List<app.tvo.tv.data.Person>>(emptyList(), q) {
-        value = if (!active || !app.tvo.tv.data.Tmdb.enabled) emptyList() else { delay(300); app.tvo.tv.data.Tmdb.searchPeople(query.trim()).sortedBy { relevance(it.name, q) } }
+        value = if (!active || kidsProf || !app.tvo.tv.data.Tmdb.enabled) emptyList() else { delay(300); app.tvo.tv.data.Tmdb.searchPeople(query.trim()).sortedBy { relevance(it.name, q) } }
     }
     val sagas by produceState<List<app.tvo.tv.data.Tmdb.Saga>>(emptyList(), q) {
-        value = if (!active || !app.tvo.tv.data.Tmdb.enabled) emptyList() else { delay(300); app.tvo.tv.data.Tmdb.searchSagas(query.trim()).sortedBy { relevance(it.name, q) } }
+        value = if (!active || kidsProf || !app.tvo.tv.data.Tmdb.enabled) emptyList() else { delay(300); app.tvo.tv.data.Tmdb.searchSagas(query.trim()).sortedBy { relevance(it.name, q) } }
     }
-    val trendMovies by produceState<List<MetaPreview>>(emptyList()) { value = if (app.tvo.tv.data.Tmdb.enabled) app.tvo.tv.data.Tmdb.trending("movie") else emptyList() }
-    val popPeople by produceState<List<app.tvo.tv.data.Person>>(emptyList()) { value = if (app.tvo.tv.data.Tmdb.enabled) app.tvo.tv.data.Tmdb.popularPeople().take(20) else emptyList() }
-    val trendSeries by produceState<List<MetaPreview>>(emptyList()) { value = if (app.tvo.tv.data.Tmdb.enabled) app.tvo.tv.data.Tmdb.trending("series") else emptyList() }
+    // Suggestions avant de taper : pour un profil enfant, des films et dessins animés pour enfants (jamais de tendances adultes)
+    val trendMovies by produceState<List<MetaPreview>>(emptyList()) { value = if (!app.tvo.tv.data.Tmdb.enabled) emptyList()
+        else if (kidsProf) runCatching { app.tvo.tv.data.Tmdb.catalog(CatalogDef("movie", "kids_anim", ""), emptyMap()) }.getOrDefault(emptyList()) else app.tvo.tv.data.Tmdb.trending("movie") }
+    val popPeople by produceState<List<app.tvo.tv.data.Person>>(emptyList()) { value = if (app.tvo.tv.data.Tmdb.enabled && !kidsProf) app.tvo.tv.data.Tmdb.popularPeople().take(20) else emptyList() }
+    val trendSeries by produceState<List<MetaPreview>>(emptyList()) { value = if (!app.tvo.tv.data.Tmdb.enabled) emptyList()
+        else if (kidsProf) runCatching { app.tvo.tv.data.Tmdb.catalog(CatalogDef("series", "kids_tv", ""), emptyMap()) }.getOrDefault(emptyList()) else app.tvo.tv.data.Tmdb.trending("series") }
 
     val movies = titles.filter { it.type == "movie" }
     val series = titles.filter { it.type == "series" }
@@ -457,7 +464,7 @@ fun SearchSection(nav: Nav) {
                     item(span = full, key = "ask") {
                         Column(Modifier.padding(start = 4.dp)) {
                             Text("Que veux-tu regarder ?", fontSize = 30.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
-                            Text("Tape un titre, un acteur ou une saga, ou choisis dans les tendances.", Modifier.padding(top = 4.dp), fontSize = 16.sp, color = TvoColors.Muted)
+                            Text(if (kidsProf) "Tape le nom d'un dessin animé ou d'un film." else "Tape un titre, un acteur ou une saga, ou choisis dans les tendances.", Modifier.padding(top = 4.dp), fontSize = 16.sp, color = TvoColors.Muted)
                         }
                     }
                     if (popPeople.isNotEmpty()) item(span = full, key = "popPeople") {
@@ -468,8 +475,8 @@ fun SearchSection(nav: Nav) {
                             }
                         }
                     }
-                    if (trendMovies.isNotEmpty()) item(span = full, key = "tm") { PosterRow("Films tendance", trendMovies, nav.openMeta, {}) }
-                    if (trendSeries.isNotEmpty()) item(span = full, key = "ts") { PosterRow("Séries tendance", trendSeries, nav.openMeta, {}) }
+                    if (trendMovies.isNotEmpty()) item(span = full, key = "tm") { PosterRow(if (kidsProf) "Films d'animation" else "Films tendance", trendMovies, nav.openMeta, {}) }
+                    if (trendSeries.isNotEmpty()) item(span = full, key = "ts") { PosterRow(if (kidsProf) "Dessins animés" else "Séries tendance", trendSeries, nav.openMeta, {}) }
                 } else {
                     if (total == 0 && !searching) item(span = full, key = "none") {
                         Column { Text("Aucun résultat pour « $query »", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
