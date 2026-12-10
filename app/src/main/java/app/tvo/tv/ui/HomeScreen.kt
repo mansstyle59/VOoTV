@@ -308,7 +308,7 @@ private fun SideRail(current: Section, profile: Profile?, onSelect: (Section) ->
     var hover by remember { mutableStateOf<Section?>(null) }
     // Élément du menu qui a le focus : un seul est allumé à la fois (la page courante s'éteint quand on en survole une autre)
     var railFocus by remember { mutableStateOf<Section?>(null) }
-    LaunchedEffect(hover) { val h = hover ?: return@LaunchedEffect; delay(260); if (h != current && h != Section.SEARCH && h != Section.SETTINGS) onSelect(h) }
+    // Menu en icônes seules : passer sur une icône ne change pas de page, seul OK l'ouvre
     // Retour dans le menu ouvert : on le replie et on revient sur l'écran, là où l'on était
     BackHandler(enabled = open) { leave() }
     Box(Modifier.fillMaxHeight().width(w)) {
@@ -321,11 +321,15 @@ private fun SideRail(current: Section, profile: Profile?, onSelect: (Section) ->
             Modifier.fillMaxHeight().fillMaxWidth().padding(vertical = 26.dp)
                 .onFocusChanged { f ->
                     if (!f.hasFocus) railFocus = null
-                    if (f.hasFocus) { if (settled) railOpen.value = true; leaving = false }
+                    if (f.hasFocus) { leaving = false }
                     else if (railOpen.value && !leaving) scope.launch { delay(40); runCatching { currentFr.requestFocus() } }
                     else railOpen.value = false
                 }
-                .onPreviewKeyEvent { e -> if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown && e.key == androidx.compose.ui.input.key.Key.DirectionRight) leaving = true; false }
+                .onPreviewKeyEvent { e ->
+                    if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown && e.key == androidx.compose.ui.input.key.Key.DirectionRight) leaving = true
+                    // Flèche gauche dans le menu : affiche les noms (encore une fois : les cache)
+                    if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown && e.key == androidx.compose.ui.input.key.Key.DirectionLeft && settled) { railOpen.value = !railOpen.value; true } else false
+                }
                 .focusProperties {
                     // On n'entre dans le menu que par la flèche gauche (ou par code). Haut/Bas depuis la page ne doivent jamais
                     // « glisser » dans le menu quand il n'y a plus rien en dessous : le mouvement est simplement annulé.
