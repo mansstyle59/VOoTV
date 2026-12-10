@@ -6557,7 +6557,7 @@ var qrcode = function() {
     }
     if (!stop && document.body.contains(box)) { toast("Code expiré, recommence", 4000); drawAD(); }
   }
-  const SECT_INFO = { "Compte": "Ton compte TVO et la synchronisation", "Gestion des profils": "Activer, désactiver et modifier les profils", "Inviter ma famille": "QR code ou code à 6 chiffres pour rejoindre ton compte", "Clés API": "TMDB et clé de synchronisation (masquées)", "Icône de l'appli": "Classique, turquoise, nuit, clair, Noël, or", "Installer sur la télé": "Code Downloader 7971420 et étapes", "Connecter une TV": "QR code ou code à 6 chiffres", "Lecteur": "Lecteur intégré ou appli externe",
+  const SECT_INFO = { "Compte": "Ton compte TVO et la synchronisation", "Gestion des profils": "Activer, désactiver et modifier les profils", "Inviter ma famille": "QR code ou code à 6 chiffres pour rejoindre ton compte", "Clés API": "TMDB et clé de synchronisation (masquées)", "Icône de l'appli": "Classique, turquoise, nuit, clair, Noël, or", "Installer sur la télé": "Code Downloader 8626101 et étapes", "Connecter une TV": "QR code ou code à 6 chiffres", "Lecteur": "Lecteur intégré ou appli externe",
     "Titres et résumés (TMDB)": "Catalogues et fiches en français", "Sous-titres": "Taille, couleur, fond, contour", "Add-ons": "Sources, catalogues, chaînes, sous-titres, accès par profil", "Rangées des pages": "Films et séries : ajouter, retirer, ordre", "Apparence": "Clair ou sombre, style et ambiance", "Application": "Version et mises à jour" };
   const SECT_GROUPS = [
     ["Mon compte", ["Compte", "Inviter ma famille"]],
@@ -6650,14 +6650,14 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
       </div>
       <h2 class="section-title section"><span>Installer sur la télé</span></h2>
       <div class="list"><div class="card tv-install">
-        <div class="tvi-code"><small>Code Downloader</small><b>7971420</b><button class="btn" id="dlCopy">Copier</button></div>
+        <div class="tvi-code"><small>Code Downloader</small><b>8626101</b><button class="btn" id="dlCopy">Copier</button></div>
         <ol class="tvi-steps">
           <li>Sur la télé (Android TV, box, Fire TV), installe l'appli gratuite <b>Downloader</b> depuis le store.</li>
           <li>Dans les réglages de la télé, autorise Downloader à installer des applis («&nbsp;Sources inconnues&nbsp;»).</li>
-          <li>Ouvre Downloader, tape le code <b>7971420</b> puis «&nbsp;Go&nbsp;»&nbsp;: TVO se télécharge et s'installe.</li>
+          <li>Ouvre Downloader, tape le code <b>8626101</b> puis «&nbsp;Go&nbsp;»&nbsp;: TVO se télécharge et s'installe.</li>
           <li>Ouvre TVO sur la télé, puis connecte-la à ton compte avec «&nbsp;Connecter une TV&nbsp;» juste en dessous.</li>
         </ol>
-        <div class="small muted">Adresse directe : aftv.news/7971420</div></div></div>
+        <div class="small muted">Adresse directe : aftv.news/8626101</div></div></div>
       <h2 class="section-title section"><span>Connecter une TV</span></h2>
       <div class="list">
         <div class="card small muted">Sur la télé : scanne le QR code avec l'appareil photo, ou saisis ici le code affiché sur la télé. Tu peux aussi afficher un code ici et le taper sur la télé avec la télécommande (« J'ai un code »).</div>
@@ -6866,7 +6866,7 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
             if (iconTint()) toast("Les couleurs de TVO suivent maintenant l'icône ✓", 3000); }
           catch (err) { toast("Cette icône arrivera avec la prochaine installation de l'appli.", 4500); } });
       }
-      const dc = $("#dlCopy"); if (dc) dc.addEventListener("click", async () => { try { await navigator.clipboard.writeText("7971420"); toast("Code copié ✓"); } catch { toast("Code : 7971420"); } });
+      const dc = $("#dlCopy"); if (dc) dc.addEventListener("click", async () => { try { await navigator.clipboard.writeText("8626101"); toast("Code copié ✓"); } catch { toast("Code : 8626101"); } });
       const ga = $("#goAcc"); if (ga) ga.addEventListener("click", () => go("#/accounts"));
       const isn = $("#introSnd"); if (isn) isn.addEventListener("change", () => { LS.set("intro_sound", isn.checked); if (isn.checked) { introWhoosh(); setTimeout(introBoom, 600); } });
       const dG = $("#dGo"); if (dG) dG.addEventListener("click", async () => {
