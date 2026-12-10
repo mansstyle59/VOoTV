@@ -431,7 +431,7 @@ fun SearchSection(nav: Nav) {
     val shown = when (f) { "movie" -> movies; "series" -> series; "people", "saga" -> emptyList(); else -> titles }
     val total = titles.size + people.size + sagas.size
 
-    Column(Modifier.fillMaxSize().imageBackdrop(TvoColors.Blue).padding(start = 48.dp, end = 48.dp, top = 24.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(Modifier.fillMaxSize().padding(start = 48.dp, end = 48.dp, top = 24.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         // ── Barre de recherche (comme Nuvio) : OK ouvre le clavier de la télé, avec son micro
         TvSearchBar(query, { query = it }, firstKey, status = when {
             !active -> null
@@ -1180,62 +1180,54 @@ private fun HomeEditor() {
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 private fun TvSearchBar(query: String, onChange: (String) -> Unit, focus: FocusRequester, status: String?) {
-    var editing by remember { mutableStateOf(false) }
-    val field = remember { FocusRequester() }
+    // Champ toujours présent : la télécommande s'y pose, OK ouvre le clavier de la télé (Gboard, avec micro)
+    var tf by remember { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(query, androidx.compose.ui.text.TextRange(query.length))) }
+    LaunchedEffect(query) { if (query != tf.text) tf = androidx.compose.ui.text.input.TextFieldValue(query, androidx.compose.ui.text.TextRange(query.length)) }
+    var focused by remember { mutableStateOf(false) }
     val kb = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    val view = androidx.compose.ui.platform.LocalView.current
+    val fm = androidx.compose.ui.platform.LocalFocusManager.current
+    fun openKeyboard() {
+        kb?.show()
+        // Certaines télés ignorent la demande Compose : on passe aussi par le service clavier d'Android
+        view.postDelayed({ (view.context.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager)
+            ?.showSoftInput(view, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT) }, 80)
+    }
     val shape = SquircleShape(18.dp)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        Box(Modifier.weight(1f)) {
-            if (editing) {
-                var tf by remember { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(query, androidx.compose.ui.text.TextRange(query.length))) }
-                androidx.compose.foundation.text.BasicTextField(
-                    value = tf, onValueChange = { tf = it; onChange(it.text) }, singleLine = true,
-                    textStyle = androidx.compose.ui.text.TextStyle(fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = Color.White),
-                    cursorBrush = androidx.compose.ui.graphics.SolidColor(Color.White),
-                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
-                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { kb?.hide(); editing = false }),
-                    modifier = Modifier.fillMaxWidth().focusRequester(field)
-                        .onFocusChanged { if (!it.isFocused && editing) editing = false }
-                        .onPreviewKeyEvent { e ->
-                            // Bas : on quitte le champ pour aller aux résultats
-                            if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown && e.key == androidx.compose.ui.input.key.Key.DirectionDown) { kb?.hide(); editing = false; true } else false
-                        },
-                    decorationBox = { inner ->
-                        Row(Modifier.fillMaxWidth().clip(shape).background(Color.White.copy(alpha = 0.14f)).border(2.dp, TvoColors.Blue, shape)
-                            .padding(horizontal = 20.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Search, null, Modifier.size(26.dp), tint = Color.White)
-                            Spacer(Modifier.width(14.dp))
-                            Box(Modifier.weight(1f)) {
-                                if (tf.text.isEmpty()) Text("Rechercher des films et des séries", fontSize = 22.sp, color = TvoColors.Muted)
-                                inner()
-                            }
-                        }
-                    },
-                )
-                LaunchedEffect(Unit) { delay(60); runCatching { field.requestFocus() }; kb?.show() }
-                BackHandler { kb?.hide(); editing = false }
-            } else Surface(
-                onClick = { editing = true },
-                modifier = Modifier.fillMaxWidth().focusRequester(focus),
-                shape = ClickableSurfaceDefaults.shape(shape),
-                scale = ClickableSurfaceDefaults.scale(focusedScale = 1.01f),
-                border = ClickableSurfaceDefaults.border(
-                    border = androidx.tv.material3.Border(androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)), shape = shape),
-                    focusedBorder = androidx.tv.material3.Border(androidx.compose.foundation.BorderStroke(2.dp, Color.White), shape = shape)),
-                colors = ClickableSurfaceDefaults.colors(containerColor = Color.White.copy(alpha = 0.10f), contentColor = TvoColors.Text,
-                    focusedContainerColor = Color.White.copy(alpha = 0.18f), focusedContentColor = Color.White),
-            ) {
-                Row(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Search, null, Modifier.size(26.dp))
+        androidx.compose.foundation.text.BasicTextField(
+            value = tf, onValueChange = { tf = it; onChange(it.text) }, singleLine = true,
+            textStyle = androidx.compose.ui.text.TextStyle(fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = Color.White),
+            cursorBrush = androidx.compose.ui.graphics.SolidColor(if (focused) Color.White else Color.Transparent),
+            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
+            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { kb?.hide(); fm.moveFocus(androidx.compose.ui.focus.FocusDirection.Down) }),
+            modifier = Modifier.weight(1f).focusRequester(focus)
+                .onFocusChanged { focused = it.isFocused }
+                .onPreviewKeyEvent { e ->
+                    val k = e.key
+                    val ok = k == androidx.compose.ui.input.key.Key.DirectionCenter || k == androidx.compose.ui.input.key.Key.Enter || k == androidx.compose.ui.input.key.Key.NumPadEnter
+                    when {
+                        ok && e.type == androidx.compose.ui.input.key.KeyEventType.KeyUp -> { openKeyboard(); true }
+                        ok -> true
+                        k == androidx.compose.ui.input.key.Key.DirectionDown && e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown -> { kb?.hide(); fm.moveFocus(androidx.compose.ui.focus.FocusDirection.Down) }
+                        else -> false
+                    }
+                },
+            decorationBox = { inner ->
+                Row(Modifier.fillMaxWidth().clip(shape).background(Color.White.copy(alpha = if (focused) 0.18f else 0.10f))
+                    .border(if (focused) 2.dp else 1.dp, if (focused) Color.White else Color.White.copy(alpha = 0.16f), shape)
+                    .padding(horizontal = 20.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Search, null, Modifier.size(26.dp), tint = if (focused) Color.White else TvoColors.Muted)
                     Spacer(Modifier.width(14.dp))
-                    Text(query.ifEmpty { "Rechercher des films et des séries" }, Modifier.weight(1f), fontSize = 22.sp,
-                        fontWeight = if (query.isEmpty()) FontWeight.Normal else FontWeight.SemiBold,
-                        color = if (query.isEmpty()) TvoColors.Muted else Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("OK pour écrire", fontSize = 13.sp, color = TvoColors.Muted)
+                    Box(Modifier.weight(1f)) {
+                        if (tf.text.isEmpty()) Text("Rechercher des films et des séries", fontSize = 22.sp, color = TvoColors.Muted, maxLines = 1)
+                        inner()
+                    }
+                    if (focused) Text("OK pour écrire", fontSize = 13.sp, color = TvoColors.Muted)
                 }
-            }
-        }
-        if (query.isNotEmpty() && !editing) AddonAction("Effacer", Icons.Default.Close, { onChange("") }, iconOnly = true)
+            },
+        )
+        if (query.isNotEmpty()) AddonAction("Effacer", Icons.Default.Close, { onChange("") }, iconOnly = true)
     }
     if (status != null) Text(status, Modifier.padding(start = 6.dp), fontSize = 15.sp, color = TvoColors.Muted)
 }

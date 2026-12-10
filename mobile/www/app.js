@@ -7960,6 +7960,9 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
     if (page === "profiles" || !S.profile) return screenProfiles();
     // Profil enfant : seulement Kids (son accueil), Ma liste, les fiches et la lecture ; tout le reste renvoie vers Kids
     document.body.classList.toggle("kidsprof", !!S.profile.kids);
+    // Réglages : réservés au profil administrateur
+    document.body.classList.toggle("noadmin", !isAdmin(S.profile));
+    if (page === "settings" && !isAdmin(S.profile)) { setHash(S.profile.kids ? "#/kids" : "#/"); return; }
     if (S.profile.kids && !["kids", "list", "search", "catalog", "title", "sources", "collection", "person", "legal"].includes(page)) { setHash("#/kids"); return; }
     switch (page) {
       case "home": case "": case undefined: return screenBrowse(null);

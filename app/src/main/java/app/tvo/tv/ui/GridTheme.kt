@@ -124,7 +124,7 @@ fun GridTopBar(current: Section, profile: Profile?, onSelect: (Section) -> Unit,
         Spacer(Modifier.width(20.dp))
         RoundIconButton(Icons.Default.Search, "Recherche", if (current == Section.SEARCH) Modifier.focusRequester(currentFr) else Modifier) { onSelect(Section.SEARCH) }
         Spacer(Modifier.width(8.dp))
-        RoundIconButton(Icons.Default.Settings, "Réglages", if (current == Section.SETTINGS) Modifier.focusRequester(currentFr) else Modifier) { onSelect(Section.SETTINGS) }
+        if (Tvo.store.isAdmin(profile)) RoundIconButton(Icons.Default.Settings, "Réglages", if (current == Section.SETTINGS) Modifier.focusRequester(currentFr) else Modifier) { onSelect(Section.SETTINGS) }
         Spacer(Modifier.width(12.dp))
         if (profile != null) Surface(
             onClick = onProfile, modifier = Modifier.size(38.dp),

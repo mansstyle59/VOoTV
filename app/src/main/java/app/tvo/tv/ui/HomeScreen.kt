@@ -204,6 +204,8 @@ fun HomeScreen(nav: Nav) {
     val kidsOnly = Tvo.store.currentProfile.value?.kids == true
     val start = if (kidsOnly) Section.KIDS else Section.HOME
     var section by rememberSaveable { mutableStateOf(start) }
+    // Réglages : réservés au profil administrateur
+    LaunchedEffect(section, Tvo.store.currentProfile.value?.id) { if (section == Section.SETTINGS && !Tvo.store.isAdmin(Tvo.store.currentProfile.value)) section = if (kidsOnly) Section.KIDS else Section.HOME }
     LaunchedEffect(kidsOnly) { if (kidsOnly && section != Section.KIDS && section != Section.LIST && section != Section.SEARCH) section = Section.KIDS }
     val profile by Tvo.store.currentProfile.collectAsState()
     BackHandler(enabled = section != start) { section = start }
@@ -358,7 +360,7 @@ private fun SideRail(current: Section, profile: Profile?, onSelect: (Section) ->
             app.tvo.tv.PendingUpdate.release.value?.let { r ->
                 if (r.versionCode > app.tvo.tv.BuildConfig.VERSION_CODE) RailItem(null, false, open, Modifier, label = app.tvo.tv.PendingUpdate.progress.value?.let { "Téléchargement ${(it * 100).toInt()} %" } ?: "Mise à jour", icon = UpdateIcon, accent = true) { app.tvo.tv.PendingUpdate.go(ctxUp) }
             }
-            if (!kidsOnly) RailItem(Section.SETTINGS, current == Section.SETTINGS && (railFocus == null || railFocus == Section.SETTINGS), open, (if (current == Section.SETTINGS) Modifier.focusRequester(currentFr) else Modifier).onFocusChanged { if (it.hasFocus) railFocus = Section.SETTINGS }) { onSelect(Section.SETTINGS); scope.launch { delay(80); leave() } }
+            if (!kidsOnly && Tvo.store.isAdmin(profile)) RailItem(Section.SETTINGS, current == Section.SETTINGS && (railFocus == null || railFocus == Section.SETTINGS), open, (if (current == Section.SETTINGS) Modifier.focusRequester(currentFr) else Modifier).onFocusChanged { if (it.hasFocus) railFocus = Section.SETTINGS }) { onSelect(Section.SETTINGS); scope.launch { delay(80); leave() } }
         }
     }
 }

@@ -4316,3 +4316,6 @@ html:root #app:has(.pv-hero) .header:not(.scrolled) > .icon-btn svg { color: #ff
 .sprow .ab svg { width: 18px; height: 18px; } .sprow .ab.dn svg { transform: rotate(180deg); }
 .sprow .ab:active { transform: scale(.94); }
 @media (min-width: 1024px) { .sprow .ab { width: 38px; height: 38px; } .subprio { max-width: 640px; } }
+
+/* Réglages réservés au profil administrateur */
+body.noadmin [data-go="#/settings"], body.noadmin [data-tab="settings"], body.noadmin a[href="#/settings"] { display: none !important; }
