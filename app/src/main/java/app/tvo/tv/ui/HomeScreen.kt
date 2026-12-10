@@ -246,7 +246,7 @@ fun HomeScreen(nav: Nav) {
       androidx.compose.runtime.CompositionLocalProvider(LocalNavHidden provides navHidden, LocalRailOpen provides railOpen) {
         // En revenant du menu (flèche droite), on retrouve l'élément où l'on était, pas le plus proche à l'écran
         val grid = UiStyle.grid
-        Box(Modifier.fillMaxSize().padding(start = if (grid || (section == Section.HOME && !kidsOnly) || section == Section.KIDS) 0.dp else railW, top = if (grid) GridBarHeight else if (immersive) 0.dp else NavBarHeight).focusRequester(contentFr)) {
+        Box(Modifier.fillMaxSize().padding(start = if (grid || (section == Section.HOME && !kidsOnly)) 0.dp else railW, top = if (grid) GridBarHeight else if (immersive) 0.dp else NavBarHeight).focusRequester(contentFr)) {
             // Passage d'une page à l'autre : fondu court et léger zoom (rapide, sans saccade, l'ancienne page part tout de suite)
             androidx.compose.animation.AnimatedContent(
                 targetState = section,
@@ -261,7 +261,7 @@ fun HomeScreen(nav: Nav) {
                     Section.HOME -> if (!kidsOnly) GridHome(nav, if (grid) 0.dp else RailWidth) { section = it } else BrowseSection(null, nav)
                     Section.MOVIES -> BrowseSection("movie", nav)
                     Section.SERIES -> BrowseSection("series", nav)
-                    Section.KIDS -> KidsHome(nav, if (grid) 0.dp else RailWidth) { section = it }
+                    Section.KIDS -> BrowseSection("kids", nav)
                     Section.LIVE -> LiveSection(nav)
                     Section.LIST -> LibrarySection(nav)
                     Section.SEARCH -> SearchSection(nav)
@@ -748,6 +748,7 @@ fun BrowseSection(type: String?, nav: Nav) {
             }
         }
         if (lib.isNotEmpty() && "library" !in hidden) item(key = "library") { PortraitPanel("Ma liste", lib.map { it.toPreview() }, nav) }
+        if (kidsPage) item(key = "kidstiles") { KidsTiles(kidsFilter) { kidsFilter = it } }
         if (kidsPage && (kidsFilter == "all" || kidsFilter == "sagas")) item(key = "sagas") { SagaTiles(nav, kids = true) }
         // Profil enfant : pas de Top 10 ni de plateformes (titres pour adultes) ; sagas pour enfants seulement
         val kidsProf = prof?.kids == true
