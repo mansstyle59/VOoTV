@@ -356,7 +356,7 @@ private fun SideRail(current: Section, profile: Profile?, onSelect: (Section) ->
             Spacer(Modifier.weight(1f))
             // Mise à jour pas encore installée : toujours accessible ici, même après « Plus tard »
             app.tvo.tv.PendingUpdate.release.value?.let { r ->
-                if (r.versionCode > app.tvo.tv.BuildConfig.VERSION_CODE) RailItem(null, false, open, Modifier, label = app.tvo.tv.PendingUpdate.progress.value?.let { "Téléchargement ${(it * 100).toInt()} %" } ?: "Mise à jour", icon = Icons.Default.KeyboardArrowUp, accent = true) { app.tvo.tv.PendingUpdate.go(ctxUp) }
+                if (r.versionCode > app.tvo.tv.BuildConfig.VERSION_CODE) RailItem(null, false, open, Modifier, label = app.tvo.tv.PendingUpdate.progress.value?.let { "Téléchargement ${(it * 100).toInt()} %" } ?: "Mise à jour", icon = UpdateIcon, accent = true) { app.tvo.tv.PendingUpdate.go(ctxUp) }
             }
             if (!kidsOnly) RailItem(Section.SETTINGS, current == Section.SETTINGS && (railFocus == null || railFocus == Section.SETTINGS), open, (if (current == Section.SETTINGS) Modifier.focusRequester(currentFr) else Modifier).onFocusChanged { if (it.hasFocus) railFocus = Section.SETTINGS }) { onSelect(Section.SETTINGS); scope.launch { delay(80); leave() } }
         }
@@ -1214,4 +1214,13 @@ private fun Top10Row(type: String?, nav: Nav) {
             } }
         }
     }
+}
+
+
+/** Icône « Mise à jour » : flèche vers le bas dans un rond (comme un téléchargement). */
+val UpdateIcon: ImageVector by lazy {
+    ImageVector.Builder("update", 24.dp, 24.dp, 24f, 24f).addPath(
+        androidx.compose.ui.graphics.vector.addPathNodes("M12,4c4.41,0 8,3.59 8,8s-3.59,8 -8,8s-8,-3.59 -8,-8S7.59,4 12,4M12,2C6.48,2 2,6.48 2,12c0,5.52 4.48,10 10,10c5.52,0 10,-4.48 10,-10C22,6.48 17.52,2 12,2L12,2zM13,12l0,-4h-2l0,4H8l4,4l4,-4H13z"),
+        fill = androidx.compose.ui.graphics.SolidColor(Color.Black),
+    ).build()
 }
