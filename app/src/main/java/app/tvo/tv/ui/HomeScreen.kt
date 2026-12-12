@@ -939,15 +939,15 @@ private fun GenreTiles(nav: Nav, type: String = "movie", all: Boolean = false, o
     }
 }
 
-private class KidsTile(val key: String, val label: String, val emoji: String, val color: Long, val ids: List<String>)
+private class KidsTile(val key: String, val label: String, val emoji: String, val color: Long, val ids: List<String>, val hint: String = "")
 private val KIDS_TILES = listOf(
-    KidsTile("all", "Tout", "🌈", 0L, emptyList()),
-    KidsTile("new", "Nouveautés", "🎬", 0xFFEF4444, listOf("kids_new")),
-    KidsTile("tiny", "Tout-petits", "🧸", 0xFFF59E0B, listOf("kids_tiny")),
-    KidsTile("anim", "Animation", "🎨", 0xFFA855F7, listOf("kids_anim", "kids_tv")),
-    KidsTile("fam", "En famille", "🏠", 0xFF22C55E, listOf("kids", "kids_fun", "kids_adv")),
-    KidsTile("plat", "Disney · Netflix · Prime", "🏰", 0xFF0EA5E9, listOf("kids_disney", "kids_netflix", "kids_prime")),
-    KidsTile("sagas", "Sagas", "⭐", 0xFFEC4899, listOf("none")),
+    KidsTile("all", "Tout", "🌈", 0L, emptyList(), "Tous les univers"),
+    KidsTile("new", "Nouveautés", "🎬", 0xFFEF4444, listOf("kids_new"), "Fraîchement arrivés"),
+    KidsTile("tiny", "Tout-petits", "🧸", 0xFFF59E0B, listOf("kids_tiny"), "Dès 2 ans"),
+    KidsTile("anim", "Animation", "🎨", 0xFFA855F7, listOf("kids_anim", "kids_tv"), "Films et dessins animés"),
+    KidsTile("fam", "En famille", "🏠", 0xFF22C55E, listOf("kids", "kids_fun", "kids_adv"), "À regarder ensemble"),
+    KidsTile("plat", "Disney · Netflix · Prime", "🏰", 0xFF0EA5E9, listOf("kids_disney", "kids_netflix", "kids_prime"), "Par plateforme"),
+    KidsTile("sagas", "Sagas", "⭐", 0xFFEC4899, listOf("none"), "Tous les épisodes"),
 )
 
 /** Tuiles thématiques de la page Kids : grosses bulles colorées, un appui filtre les rangées par thème. */
@@ -962,7 +962,7 @@ private fun KidsTiles(selected: String, onPick: (String) -> Unit) {
                 val on = t.key == selected
                 Surface(
                     onClick = { onPick(t.key) },
-                    modifier = Modifier.width(196.dp).height(128.dp),
+                    modifier = Modifier.width(216.dp).height(152.dp),
                     shape = ClickableSurfaceDefaults.shape(shape),
                     scale = ClickableSurfaceDefaults.scale(focusedScale = 1.06f),
                     border = ClickableSurfaceDefaults.border(
@@ -975,8 +975,10 @@ private fun KidsTiles(selected: String, onPick: (String) -> Unit) {
                         // Grosse bulle claire en décor, en haut à droite
                         Box(Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 10.dp).size(64.dp).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.20f)),
                             contentAlignment = Alignment.Center) { Text(t.emoji, fontSize = 36.sp) }
-                        Text(t.label, Modifier.align(Alignment.BottomStart).padding(start = 16.dp, bottom = 14.dp, end = 12.dp), fontSize = 19.sp,
-                            fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 22.sp)
+                        Column(Modifier.align(Alignment.BottomStart).padding(start = 16.dp, bottom = 14.dp, end = 12.dp)) {
+                            Text(t.label, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 25.sp)
+                            if (t.hint.isNotEmpty()) Text(t.hint, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color.White.copy(alpha = 0.85f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
                         if (on) Text("✓", Modifier.align(Alignment.TopStart).padding(start = 14.dp, top = 10.dp).clip(RoundedCornerShape(50)).background(Color.White)
                             .padding(horizontal = 9.dp, vertical = 2.dp), fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = c)
                     }
