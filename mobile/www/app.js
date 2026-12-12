@@ -7147,7 +7147,7 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
 
   async function playStream(m, s, videoId) {
     if (!s.url && s.externalUrl) { window.open(s.externalUrl, "_blank"); return; }
-    if (WEB_ONLY() && s.url) { openExternalOnWeb(s.url); return; }
+    // WebTVO ordinateur : lecteur vidéo intégré compatible navigateur (HLS + MP4/MKV H.264), pas de lecteur externe.
     const ext = externalUrl(s.url);
     if (ext || (s.needsHeaders && !MPV())) {
       if (!ext) toast("Cette source demande un lecteur externe (VLC).");
