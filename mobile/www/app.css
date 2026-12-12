@@ -4363,3 +4363,13 @@ body.noadmin [data-go="#/settings"], body.noadmin [data-tab="settings"], body.no
   .actor-head, .person-head { max-width: 980px; margin: 0 auto; }
   .bio, .actor-bio { max-width: 900px; line-height: 1.55; }
 }
+
+/* WebTVO : thème exactement comme la télé (bleu nuit, sans dégradé rose) */
+@media (min-width: 700px) {
+  :root { --bg: #060a18; --surface: #0d1428; --surface-2: #141d38; }
+  body, #app { background: #060a18 !important; }
+  #amb { display: none !important; }
+  .tabs { background: linear-gradient(180deg, rgba(6,10,24,.96), rgba(6,10,24,.82)) !important; }
+  .chip, .genre-chip, .idea-chip { background: #141d38 !important; color: #dbe4ff !important; border: 1px solid #26335c !important; }
+  .section-title, h1, h2 { color: #fff !important; }
+}
