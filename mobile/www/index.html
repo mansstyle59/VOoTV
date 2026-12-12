@@ -26,12 +26,24 @@
       }
       var webTVO = location.pathname.indexOf("/webtvo") !== -1;
       if (!nativeApp && webTVO) {
-        // WebTVO : accès ordinateur protégé par le code admin choisi par Denis.
+        // WebTVO : écran de code admin aux couleurs TVO (pas de boîte navigateur).
         if (sessionStorage.getItem("webtvo") !== "1") {
-          var code = prompt("WebTVO — code admin");
-          var h = 0; for (var i = 0; i < String(code || "").length; i++) h = (h * 31 + String(code).charCodeAt(i)) >>> 0;
-          if (h === 1604525673) sessionStorage.setItem("webtvo", "1");
-          else window.location.replace("https://mansstyle59.github.io/VOoTV/");
+          document.addEventListener("DOMContentLoaded", function () {
+            var g = document.createElement("div");
+            g.id = "webtvo-gate";
+            g.style.cssText = "position:fixed;inset:0;z-index:9999;background:radial-gradient(120% 100% at 50% 0%,#1b2a52,#0a0f1e);display:grid;place-items:center;font-family:system-ui;color:#fff";
+            g.innerHTML = '<div style="text-align:center;padding:32px;max-width:420px;width:92%"><img src="logo-tvo.png" alt="TVO" style="max-width:220px"><h1 style="margin:18px 0 6px">WebTVO</h1><p style="color:#b9c2d8">Entrez le code admin pour regarder sur cet ordinateur.</p><input id="wt-code" type="password" inputmode="numeric" autocomplete="off" placeholder="Code admin" style="width:100%;box-sizing:border-box;padding:15px;border-radius:14px;border:1px solid #33415e;background:#0d1428;color:#fff;font-size:20px;text-align:center;letter-spacing:.3em"><button id="wt-go" style="width:100%;margin-top:12px;padding:15px;border:0;border-radius:14px;background:#2563eb;color:#fff;font-size:17px;font-weight:700;cursor:pointer">Entrer</button><p id="wt-err" style="color:#f87171;min-height:22px"></p></div>';
+            document.body.appendChild(g);
+            var input = document.getElementById("wt-code"); input.focus();
+            function check() {
+              var code = input.value, h = 0;
+              for (var i = 0; i < code.length; i++) h = (h * 31 + code.charCodeAt(i)) >>> 0;
+              if (h === 1604525673) { sessionStorage.setItem("webtvo", "1"); g.remove(); }
+              else document.getElementById("wt-err").textContent = "Code incorrect.";
+            }
+            document.getElementById("wt-go").onclick = check;
+            input.onkeydown = function (e) { if (e.key === "Enter") check(); };
+          });
         }
       } else if (!nativeApp) {
         window.location.replace("https://mansstyle59.github.io/VOoTV/");
