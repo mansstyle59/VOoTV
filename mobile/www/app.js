@@ -6103,7 +6103,9 @@ var qrcode = function() {
   const webBad = (s) => {
     if (!s || !WEB_ONLY() || isIOS) return false;
     const t = `${s.name || ""} ${s.title || ""} ${s.url || ""}`;
-    if (/\.(avi|wmv|flv|ts|iso)(\?|$)|\bavi\b|\bdts\b|dts-hd|truehd|\batmos\b/i.test(t)) return true;
+    if (/\.(avi|wmv|flv|ts|iso)(\?|$)|\bavi\b|\bdts\b|dts-hd|truehd|\batmos\b|\beac3\b|\bddp\b|dolby/i.test(t)) return true;
+    // Navigateur : une seule piste audio lue, pas de choix de langue. MULTI = souvent anglais ou sans son, on le range après les VFF/VF AAC.
+    if (/\bmulti\b/i.test(t) && !/\baac\b/i.test(t)) return true;
     if (/\.mkv(\?|$)|\bmkv\b|\bremux\b/i.test(t) && BROWSER !== "chromium") return true; // Chrome, Edge, Opera lisent le MKV (H.264 + AAC) ; Firefox et Safari non
     if (/hevc|x265|h\.?265|hvc1/i.test(t)) { try { return !document.createElement("video").canPlayType('video/mp4; codecs="hvc1.1.6.L93.B0"'); } catch { return true; } }
     return false;
@@ -6214,7 +6216,7 @@ var qrcode = function() {
     };
     let raf = 0; const schedule = () => { if (raf) return; raf = setTimeout(() => { raf = 0; if (document.body.contains($("#list") || document.body)) draw(st.total); }, 400); };
     const badge = (s) => { if (!s.url) return `<span class="sp ext">Lien externe</span>`;
-      if (iosBad(s)) return `<span class="sp bad">${isIOS ? "Pas lisible sur iPhone (VLC)" : "Peut ne pas se lire dans ce navigateur"}</span>`;
+      if (iosBad(s)) return `<span class="sp bad">${isIOS ? "Pas lisible sur iPhone (VLC)" : "Son ou langue incertains dans ce navigateur"}</span>`;
       const r = test.get(s.url); if (!r) return `<span class="sp wait">Test…</span>`;
       if (!r.ok) return `<span class="sp bad">Hors ligne</span>`;
       return `<span class="sp ${r.ms < 400 ? "fast" : r.ms < 1200 ? "mid" : "slow"}">⚡ ${r.ms < 1000 ? r.ms + " ms" : (r.ms / 1000).toFixed(1) + " s"}</span>`; };
