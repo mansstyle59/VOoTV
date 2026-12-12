@@ -40,6 +40,7 @@ jobs:
           MOVIE: tt0099785
           SERIES: tt0903747
           TMDB: ${{ secrets.TVO_TEST_TMDB }}
+          ANDROID_I_WANT_MY_TCG: "yes"
         with:
           api-level: 30
           target: android-tv
