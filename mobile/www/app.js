@@ -6643,7 +6643,7 @@ var qrcode = function() {
     ["Mon compte", ["Compte", "Inviter ma famille"]],
     ["Télévision", ["Installer sur la télé", "Connecter une TV"]],
     ["Lecture et contenus", ["Lecteur", "Sous-titres", "Add-ons", "Rangées des pages", "Titres et résumés (TMDB)"]],
-    ["Apparence", ["Apparence", "Icône de l'appli"]],
+    ["Apparence", ["Apparence"]],
     ["Administration", ["@accounts", "Gestion des profils", "Clés API"]],
     ["Application", ["Application"]],
   ];
@@ -6818,8 +6818,6 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
       <div class="ap-l">Ambiance <small>${document.documentElement.dataset.mode === "light" ? "thème clair" : "thème sombre"} · suit la couleur du profil</small></div>
       ${iconTint() ? `<p class="small muted mode-note">Les couleurs suivent l'icône de l'appli choisie plus bas. Pour utiliser une ambiance, reprends l'icône « Classique ».</p>` : ""}
       <div class="amb-pick ap-pick" id="ambPick">${AMBS.map(([k, l, d]) => (document.documentElement.dataset.mode === "light" ? [k, ...AMBS_LIGHT[k]] : [k, l, d])).map(([k, l, d]) => `<button class="ap-t amb-t amb-${k} ${amb() === k ? "on" : ""}" data-amb="${k}"><span class="ap-prev am-${k}"><i class="h1"></i><i class="h2"></i><i class="h3"></i><span class="mk"><u></u><u></u><u></u></span></span><em class="ck">✓</em><b>${l}</b><small>${d}</small></button>`).join("")}</div></div>
-      ${APPICON() ? `<h2 class="section-title section"><span>Icône de l'appli</span></h2>
-      <div class="list">${SHELL < ICONS_SINCE ? `<div class="card ntc-old"><b>Ton appli installée est ancienne (1.0.${SHELL})</b><div class="small">Elle contient encore les anciennes icônes. Installe le dernier fichier TVO-iOS.ipa avec ESign, par-dessus l'appli, pour avoir les nouvelles.</div></div>` : ""}<div class="card small muted">Change l'icône de TVO sur l'écran d'accueil, sans réinstaller.</div><div class="aicons" id="aicons">${APP_ICONS.map(iconTile).join("")}</div></div>` : ""}
       ${isAccountAdmin() && isAdmin(p) ? `<button class="sect-head sect-link" id="goAcc"><span class="sect-ic" style="--ic:#3d7cff">${ICON.doc}</span><span class="sect-t"><b>Comptes et activité</b><small>Créer et gérer les comptes · voir ce que chaque profil regarde</small></span><i class="chev r"></i></button>` : ""}
       ${isAdmin(p) ? `<h2 class="section-title section"><span>Gestion des profils</span></h2>
       <div class="list" id="pman"></div>
