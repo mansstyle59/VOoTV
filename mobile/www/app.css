@@ -4378,3 +4378,8 @@ body.noadmin [data-go="#/settings"], body.noadmin [data-tab="settings"], body.no
 @media (min-width: 700px) {
   .back-btn, [data-back], .src-back { position: fixed !important; top: 84px !important; left: 24px !important; z-index: 60 !important; display: flex !important; }
 }
+
+/* Mobile : en-tête accueil stable dès l'ouverture, sans descente */
+@media (max-width: 699px) {
+  #app.is-home .header.homebar { padding-top: calc(max(var(--safe-top, 0px), 47px) + 6px) !important; transition: none !important; animation: none !important; transform: none !important; }
+}
