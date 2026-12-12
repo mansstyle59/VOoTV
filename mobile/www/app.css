@@ -4383,3 +4383,8 @@ body.noadmin [data-go="#/settings"], body.noadmin [data-tab="settings"], body.no
 @media (max-width: 699px) {
   #app.is-home .header.homebar { padding-top: calc(max(var(--safe-top, 0px), 47px) + 6px) !important; transition: none !important; animation: none !important; transform: none !important; }
 }
+
+/* Sources : aucun texte ne chevauche les cartes */
+.src-card, .source-card { overflow: hidden !important; }
+.src-card *, .source-card * { min-width: 0; }
+.src-name, .source-name, .file-line { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; position: static !important; }
