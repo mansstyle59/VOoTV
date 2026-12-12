@@ -18,8 +18,6 @@ public class TvoMpvPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "pause", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "seek", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setSpeed", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "setVolume", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "setBrightness", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setFit", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setAudio", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setSub", returnType: CAPPluginReturnPromise),
@@ -149,8 +147,6 @@ public class TvoMpvPlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func pause(_ call: CAPPluginCall) { player?.setPause(true); call.resolve() }
     @objc func seek(_ call: CAPPluginCall) { player?.seek(call.getDouble("position") ?? 0); call.resolve() }
     @objc func setSpeed(_ call: CAPPluginCall) { player?.setSpeed(call.getDouble("rate") ?? 1); call.resolve() }
-    @objc func setVolume(_ call: CAPPluginCall) { let v = call.getDouble("value") ?? 1; player?.setVolume(v); DispatchQueue.main.async { let mv = MPVolumeView(); if let slider = mv.subviews.first(where: { $0 is UISlider }) as? UISlider { slider.value = Float(min(1, max(0, v))) } }; call.resolve() }
-    @objc func setBrightness(_ call: CAPPluginCall) { let v = call.getDouble("value") ?? 1; player?.setBrightness(v); DispatchQueue.main.async { UIScreen.main.brightness = CGFloat(min(1, max(0.05, v))) }; call.resolve() }
     @objc func setFit(_ call: CAPPluginCall) { player?.setFit(cover: call.getString("mode") == "cover"); call.resolve() }
     @objc func setAudio(_ call: CAPPluginCall) { player?.setAudio(call.getString("id") ?? "auto"); call.resolve() }
     @objc func setSub(_ call: CAPPluginCall) { player?.setSub(call.getString("id") ?? "no"); call.resolve() }
