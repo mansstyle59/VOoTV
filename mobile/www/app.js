@@ -6106,7 +6106,7 @@ var qrcode = function() {
     if (/\.(avi|wmv|flv|ts|iso)(\?|$)|\bavi\b|\bdts\b|dts-hd|truehd|\batmos\b|\beac3\b|\bddp\b|dolby/i.test(t)) return true;
     // Navigateur : une seule piste audio lue, pas de choix de langue. MULTI = souvent anglais ou sans son, on le range après les VFF/VF AAC.
     if (/\bmulti\b/i.test(t) && !/\baac\b/i.test(t)) return true;
-    if (/\.mkv(\?|$)|\bmkv\b|\bremux\b/i.test(t) && BROWSER !== "chromium") return true; // Chrome, Edge, Opera lisent le MKV (H.264 + AAC) ; Firefox et Safari non
+    if (/\.mkv(\?|$)|\bmkv\b|\bremux\b/i.test(t) && BROWSER !== "chromium") return true; // Firefox : MKV non lu, on privilégie MP4/HLS français AAC // Chrome, Edge, Opera lisent le MKV (H.264 + AAC) ; Firefox et Safari non
     if (/hevc|x265|h\.?265|hvc1/i.test(t)) { try { return !document.createElement("video").canPlayType('video/mp4; codecs="hvc1.1.6.L93.B0"'); } catch { return true; } }
     return false;
   };
