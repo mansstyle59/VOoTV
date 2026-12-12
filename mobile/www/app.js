@@ -7194,7 +7194,7 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
     constructor() {
       super();
       this.P = Capacitor.Plugins.TvoMpv; this.paused = false; this._t = 0; this._d = NaN; this._rate = 1; this.readyState = 0;
-      this._tracks = []; this.alive = true; this._fit = "contain"; this._playing = false; this._buf = true;
+      this._tracks = []; this.alive = true; this._vol = 1; this._bright = 1; this._fit = "contain"; this._playing = false; this._buf = true;
       const me = this;
       this.style = { get objectFit() { return me._fit; }, set objectFit(v) { me._fit = v; me.P.setFit({ mode: v }); } };
     }
@@ -7204,6 +7204,8 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
     get duration() { return this._d; }
     get playbackRate() { return this._rate; }
     set playbackRate(v) { this._rate = v; this.P.setSpeed({ rate: v }); }
+    get volume() { return this._vol; } set volume(v) { this._vol = v; if (this.P.setVolume) this.P.setVolume({ value: v }).catch(()=>{}); }
+    get brightness() { return this._bright; } set brightness(v) { this._bright = v; if (this.P.setBrightness) this.P.setBrightness({ value: v }).catch(()=>{}); }
     play() { this.P.play(); this.paused = false; this._emit("play"); return Promise.resolve(); }
     pause() { this.P.pause(); this.paused = true; this._emit("pause"); }
     get textTracks() {
@@ -7563,7 +7565,7 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
     // Gestes façon Nuvio : glisser à gauche = luminosité, à droite = volume
     let gest=null, bright=1;
     el.addEventListener("touchstart",(e)=>{const t=e.touches[0]; if(t.clientX<innerWidth*.35||t.clientX>innerWidth*.65) gest={y:t.clientY,left:t.clientX<innerWidth*.5,vol:video.volume??1,bright};},{passive:true});
-    el.addEventListener("touchmove",(e)=>{if(!gest)return; const dy=(gest.y-e.touches[0].clientY)/220; if(gest.left){bright=Math.min(1.6,Math.max(.25,gest.bright+dy)); video.style.filter=`brightness(${bright})`;} else if("volume" in video){video.volume=Math.min(1,Math.max(0,gest.vol+dy));}},{passive:true});
+    el.addEventListener("touchmove",(e)=>{if(!gest)return; const dy=(gest.y-e.touches[0].clientY)/220; if(gest.left){bright=Math.min(1.6,Math.max(.25,gest.bright+dy)); if(video.brightness!==undefined&&mpvVid)video.brightness=bright; else video.style.filter=`brightness(${bright})`; flash("☀️ "+Math.round(bright*100)+" %");} else if("volume" in video){video.volume=Math.min(1,Math.max(0,gest.vol+dy)); flash("🔊 "+Math.round(video.volume*100)+" %");}},{passive:true});
     el.addEventListener("touchend",()=>{gest=null;},{passive:true});
     // Commandes qui apparaissent / disparaissent ; double appui à gauche / à droite = −10 s / +10 s
     let idle;
