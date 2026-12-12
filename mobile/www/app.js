@@ -4770,14 +4770,28 @@ var qrcode = function() {
   };
   const VID_LANGS = { language: "fr-FR", include_video_language: "fr,en,null" };
   /** Meilleure bande-annonce : en français, sinon québécoise, sinon la version originale (anglais, sous-titrée en français par le lecteur YouTube). */
+  /** Recherche YouTube d'une bande-annonce VF/VOSTFR via le relais TVO (TMDB n'a souvent que la VO). */
+  async function ytTrailerVF(m) {
+    if (!m.name) return null;
+    try {
+      const year = String(m.releaseInfo || "").slice(0, 4);
+      const q = `${m.name} ${year} bande annonce VF`;
+      const r = await (await fetch("https://tvo-relais.tvo-relais-dn.workers.dev/yt?q=" + encodeURIComponent(q))).json();
+      const hit = (r.results || []).find((v) => /vf|vostfr|version française|sous-titr/i.test(v.name)) || (r.results || [])[0];
+      return hit ? { key: hit.key, name: hit.name, type: "Trailer", iso_639_1: "fr", published_at: year } : null;
+    } catch { return null; }
+  }
   async function trailerVF(m) {
     if (!m.tmdbId) return null;
     const kind = m.tmdbKind || (m.type === "series" ? "tv" : "movie");
     let vids = [];
     try { vids = vidList(await tget(`/${kind}/${m.tmdbId}/videos`, VID_LANGS)); } catch { return null; }
     if (!vids.length) { try { vids = vidList(await tget(`/${kind}/${m.tmdbId}/videos`, { language: "fr-FR" })); } catch {} }
-    const best = (type) => { const l = vids.filter((v) => v.type === type); const r = l.length ? vidRank(l[0]) : 9; return l.find((v) => vidRank(v) === r && v.official) || l.find((v) => vidRank(v) === r) || null; };
-    return best("Trailer") || best("Teaser") || null;
+    const best = (type) => { const l = vids.filter((v) => v.type === type); return l[0] || null; };
+    const pick = best("Trailer") || best("Teaser") || null;
+    // Aucune VF/VOSTFR chez TMDB : chercher une bande-annonce VF sur YouTube via le relais TVO
+    if (!pick || vidRank(pick) > 1) { const vf = await ytTrailerVF(m); if (vf) return vf; }
+    return pick;
   }
   /** Adresse de lecture YouTube. Dans l'appli (iPhone, Android, Mac), on passe par une page relais https,
    *  sinon YouTube refuse la lecture (erreur 153 : adresse d'origine manquante). */
@@ -4785,7 +4799,7 @@ var qrcode = function() {
     const k = encodeURIComponent(key);
     if (bg) return `https://mansstyle59.github.io/VOoTV/trailer/?v=${k}&bg=1&mute=1`;
     if (location.protocol === "https:" && !window.Capacitor?.isNativePlatform?.()) {
-      return `https://www.youtube-nocookie.com/embed/${k}?autoplay=1&playsinline=1&rel=0&modestbranding=1&hl=fr&cc_lang_pref=fr` + (bg ? `&controls=0&loop=1&playlist=${k}` : "");
+      return `https://www.youtube-nocookie.com/embed/${k}?autoplay=1&playsinline=1&rel=0&modestbranding=1&hl=fr&cc_lang_pref=fr&cc_load_policy=1` + (bg ? `&controls=0&loop=1&playlist=${k}` : "");
     }
     return `https://mansstyle59.github.io/VOoTV/trailer/?v=${k}${bg ? "&bg=1" : ""}`;
   }
@@ -5948,9 +5962,10 @@ var qrcode = function() {
     window.addEventListener("tvo-dl", dlRefresh);
 
     // Vidéos (bandes-annonces, teasers, extraits…) en français, avec un sélecteur de type
-    if (m.tmdbId && tmdbOn()) tget(`/${m.tmdbKind}/${m.tmdbId}/videos`, VID_LANGS).then((r) => {
+    if (m.tmdbId && tmdbOn()) tget(`/${m.tmdbKind}/${m.tmdbId}/videos`, VID_LANGS).then(async (r) => {
       const box = $("#nvVids"); if (!box) return;
       const vids = vidList(r);
+      if (!vids.some((v) => vidRank(v) <= 1)) { const vf = await ytTrailerVF(m); if (vf && !vids.some((v) => v.key === vf.key)) vids.unshift(vf); }
       if (!vids.length) return;
       const types = Object.keys(VTYPE).filter((t) => vids.some((v) => v.type === t));
       let cur = types[0];

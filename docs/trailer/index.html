@@ -18,6 +18,7 @@ body.bg iframe{top:50%;left:50%;inset:auto;width:100vw;height:56.25vw;min-height
   var p = new URLSearchParams({ autoplay: "1", playsinline: "1", rel: "0", modestbranding: "1", hl: "fr", cc_lang_pref: "fr", iv_load_policy: "3" });
   if (bg) { p.set("controls", "0"); p.set("loop", "1"); p.set("playlist", v); p.set("disablekb", "1"); p.set("fs", "0"); }
   if (q.get("mute") === "1") p.set("mute", "1");
+  if (!bg) p.set("cc_load_policy", "1"); // sous-titres français forcés
   var f = document.createElement("iframe");
   f.src = "https://www.youtube-nocookie.com/embed/" + v + "?" + p.toString();
   f.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";

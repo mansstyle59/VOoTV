@@ -20,7 +20,27 @@ export default {
     if (!ok) return new Response("Accès refusé", { status: 403 });
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(origin) });
     if (req.method !== "GET" && req.method !== "HEAD") return new Response("Méthode refusée", { status: 405, headers: cors(origin) });
-    const u = new URL(req.url).searchParams.get("u") || "";
+    const url = new URL(req.url);
+    // Recherche de bande-annonce VF/VOSTFR sur YouTube (TMDB n'a souvent que la VO pour les vieux films)
+    if (url.pathname === "/yt") {
+      const q = (url.searchParams.get("q") || "").slice(0, 120);
+      if (!q) return new Response(JSON.stringify({ results: [] }), { headers: { ...cors(origin), "Content-Type": "application/json" } });
+      try {
+        const r = await fetch("https://www.youtube.com/results?search_query=" + encodeURIComponent(q) + "&hl=fr&gl=FR",
+          { headers: { "User-Agent": "Mozilla/5.0", "Accept-Language": "fr-FR,fr;q=0.9" } });
+        const html = await r.text();
+        const seen = new Set(), results = [];
+        const re = /"videoRenderer":\{"videoId":"([A-Za-z0-9_-]{6,20})","thumbnail":.*?,"title":\{"runs":\[\{"text":"((?:[^"\\]|\\.)*)"/g;
+        let m;
+        while ((m = re.exec(html)) && results.length < 8) {
+          if (seen.has(m[1])) continue; seen.add(m[1]);
+          let title = m[2]; try { title = JSON.parse('"' + title + '"'); } catch {}
+          results.push({ key: m[1], name: title });
+        }
+        return new Response(JSON.stringify({ results }), { headers: { ...cors(origin), "Content-Type": "application/json", "Cache-Control": "public, max-age=86400" } });
+      } catch { return new Response(JSON.stringify({ results: [] }), { headers: { ...cors(origin), "Content-Type": "application/json" } }); }
+    }
+    const u = url.searchParams.get("u") || "";
     if (!/^https?:\/\//i.test(u)) return new Response("Lien manquant", { status: 400, headers: cors(origin) });
     const h = new Headers();
     const range = req.headers.get("Range");
