@@ -640,7 +640,10 @@ fun PersonScreen(id: String, nav: Nav) {
                         InfoPill("${p.works.size} films et séries", strong = true)
                         p.born?.let { InfoPill(it) }
                     }
-                    if (!p.bio.isNullOrBlank()) Text(p.bio, Modifier.padding(top = 12.dp), fontSize = 15.sp, lineHeight = 22.sp, color = Color.White.copy(alpha = 0.82f), maxLines = 4, overflow = TextOverflow.Ellipsis)
+                    if (!p.bio.isNullOrBlank()) {
+                        if (p.bioEnAnglais) Text("Biographie en anglais, pas de version française sur TMDB", Modifier.padding(top = 12.dp), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = TvoColors.Muted)
+                        Text(p.bio, Modifier.padding(top = if (p.bioEnAnglais) 6.dp else 12.dp), fontSize = 15.sp, lineHeight = 22.sp, color = Color.White.copy(alpha = 0.82f), maxLines = 4, overflow = TextOverflow.Ellipsis)
+                    }
                 }
             }
         }
@@ -666,12 +669,14 @@ fun PersonScreen(id: String, nav: Nav) {
                     Text("Filmographie", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
                     Text("  ${works.size} titre${if (works.size > 1) "s" else ""}", fontSize = 15.sp, color = TvoColors.Muted)
                 }
-                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Chip("Tout (${p.works.size})", kind == "all", { kind = "all" }, Modifier.focusRequester(first), big = true)
                     Chip("Films (${p.works.count { it.type == "movie" }})", kind == "movie", { kind = "movie" }, big = true)
                     Chip("Séries (${p.works.count { it.type == "series" }})", kind == "series", { kind = "series" }, big = true)
                     if (p.directed.isNotEmpty()) Chip("Réalisation (${p.works.count { it.id in p.directed }})", kind == "dir", { kind = "dir" }, big = true)
-                    Spacer(Modifier.width(6.dp))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Trier", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = TvoColors.Muted)
                     Chip("Plus récents", sort == "new", { sort = "new" }, big = true)
                     Chip("Plus anciens", sort == "old", { sort = "old" }, big = true)
                     Chip("Populaires", sort == "pop", { sort = "pop" }, big = true)

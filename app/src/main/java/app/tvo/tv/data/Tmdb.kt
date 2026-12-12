@@ -639,7 +639,7 @@ object Tmdb {
     }.getOrElse { base }
 
     data class PersonPage(val name: String, val photo: String?, val bio: String?, val known: String?, val works: List<MetaPreview>,
-        val born: String? = null, val knownFor: List<MetaPreview> = emptyList(), val directed: Set<String> = emptySet())
+        val born: String? = null, val knownFor: List<MetaPreview> = emptyList(), val directed: Set<String> = emptySet(), val bioEnAnglais: Boolean = false)
 
     private val MONTHS = listOf("janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre")
     private fun frDate(d: String?): String? {
@@ -675,11 +675,15 @@ object Tmdb {
         val knownFor = cast.mapNotNull { conv(it) }.filter { it.first.poster != null && (it.first.imdbRating?.toDoubleOrNull() ?: 0.0) > 0 }
             .distinctBy { it.first.id }.sortedByDescending { it.second }.take(12).map { it.first }
         var bio = d.s("biography")
-        if (bio.isNullOrBlank()) bio = runCatching { get("/person/$id", mapOf("language" to "en-US")).s("biography") }.getOrNull()
+        var bioEnAnglais = false
+        if (bio.isNullOrBlank()) {
+            bio = runCatching { get("/person/$id", mapOf("language" to "en-US")).s("biography") }.getOrNull()
+            bioEnAnglais = !bio.isNullOrBlank()
+        }
         val death = frDate(d.s("deathday")); val birth = frDate(d.s("birthday"))
         val year = d.s("birthday")?.take(4)?.toIntOrNull()
         val age = if (birth != null && year != null) (java.time.LocalDate.now().year - year).let { if (death != null) null else "$it ans" } else null
         val born = listOfNotNull(birth?.let { "Né(e) le $it" }, age, death?.let { "décédé(e) le $it" }, d.s("place_of_birth")).joinToString(" · ").ifBlank { null }
-        PersonPage(d.s("name") ?: "", img(d.s("profile_path"), "w342"), bio, d.s("known_for_department"), works, born, knownFor, directed)
+        PersonPage(d.s("name") ?: "", img(d.s("profile_path"), "w342"), bio, d.s("known_for_department"), works, born, knownFor, directed, bioEnAnglais)
     }.getOrNull()
 }
