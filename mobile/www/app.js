@@ -7194,7 +7194,7 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
     constructor() {
       super();
       this.P = Capacitor.Plugins.TvoMpv; this.paused = false; this._t = 0; this._d = NaN; this._rate = 1; this.readyState = 0;
-      this._tracks = []; this.alive = true; this._vol = 1; this._bright = 1; this._fit = "contain"; this._playing = false; this._buf = true;
+      this._tracks = []; this.alive = true; this._fit = "contain"; this._playing = false; this._buf = true;
       const me = this;
       this.style = { get objectFit() { return me._fit; }, set objectFit(v) { me._fit = v; me.P.setFit({ mode: v }); } };
     }
@@ -7204,8 +7204,6 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
     get duration() { return this._d; }
     get playbackRate() { return this._rate; }
     set playbackRate(v) { this._rate = v; this.P.setSpeed({ rate: v }); }
-    get volume() { return this._vol; } set volume(v) { this._vol = v; if (this.P.setVolume) this.P.setVolume({ value: v }).catch(()=>{}); }
-    get brightness() { return this._bright; } set brightness(v) { this._bright = v; if (this.P.setBrightness) this.P.setBrightness({ value: v }).catch(()=>{}); }
     play() { this.P.play(); this.paused = false; this._emit("play"); return Promise.resolve(); }
     pause() { this.P.pause(); this.paused = true; this._emit("pause"); }
     get textTracks() {
@@ -7562,16 +7560,6 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
     const load = $("#pLoad");
     ["waiting", "stalled", "loadstart"].forEach((ev) => video.addEventListener(ev, () => (load.hidden = false)));
     ["playing", "canplay", "pause"].forEach((ev) => video.addEventListener(ev, () => (load.hidden = true)));
-    // Gestes façon Nuvio : glisser à gauche = luminosité, à droite = volume
-    let gest=null, bright=1;
-    el.addEventListener("touchstart",(e)=>{const t=e.touches[0]; if(t.clientX<innerWidth*.35||t.clientX>innerWidth*.65) gest={y:t.clientY,left:t.clientX<innerWidth*.5,vol:video.volume??1,bright};},{passive:true});
-    const bar=document.createElement("div"); bar.style.cssText="position:fixed;top:50%;transform:translateY(-50%);width:44px;padding:10px 0;border-radius:22px;background:rgba(10,14,28,.75);color:#fff;text-align:center;z-index:99;display:none;font-size:18px"; el.appendChild(bar);
-    const showBar=(left,pct)=>{bar.style.left=left?"18px":"auto";bar.style.right=left?"auto":"18px";bar.innerHTML=(left?"☀️":"🔊")+'<div style="height:130px;width:6px;margin:8px auto;background:rgba(255,255,255,.25);border-radius:3px;display:flex;align-items:flex-end"><div style="width:100%;border-radius:3px;background:#fff;height:'+pct+'%"></div></div>'+pct+" %";bar.style.display="block";clearTimeout(bar._t);bar._t=setTimeout(()=>bar.style.display="none",900);};
-    el.addEventListener("touchmove",(e)=>{if(!gest)return; const dy=(gest.y-e.touches[0].clientY)/220; if(gest.left){bright=Math.min(1,Math.max(.05,gest.bright+dy)); if(mpvVid)video.brightness=bright; else {video.style.filter=`brightness(${0.4+bright})`; const P=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.TvoMpv; if(P&&P.setBrightness)P.setBrightness({value:bright}).catch(()=>{});} showBar(true,Math.round(bright*100));} else {video.volume=Math.min(1,Math.max(0,gest.vol+dy)); const P=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.TvoMpv; if(P&&P.setVolume)P.setVolume({value:video.volume}).catch(()=>{}); showBar(false,Math.round(video.volume*100));}},{passive:true});
-    // PiP automatique quand on quitte le lecteur ou l'application, tous lecteurs
-    const autoPip=async()=>{ if(video.paused) return; const pipBtn=$("#pPip"); if(pipBtn) pipBtn.click(); };
-    document.addEventListener("visibilitychange",()=>{ if(document.hidden) autoPip(); });
-    el.addEventListener("touchend",()=>{gest=null;},{passive:true});
     // Commandes qui apparaissent / disparaissent ; double appui à gauche / à droite = −10 s / +10 s
     let idle;
     const wake = () => { el.classList.remove("idle"); clearTimeout(idle); idle = setTimeout(() => !video.paused && $("#pSheet").hidden && el.classList.add("idle"), 3500); };
