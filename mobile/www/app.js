@@ -4717,7 +4717,7 @@ var qrcode = function() {
     { const cont = continueWatching(); const kc = $("#kidscont");
       if (kc && cont.length) {
         kc.innerHTML = `<section class="section"><h2 class="section-title"><span class="st">${ICON.play}Continuer à regarder</span></h2><div class="row">${cont.map((x) => `
-          <button class="ccard" data-resume="${esc(x.type)}|${esc(x.metaId)}|${esc(x.videoId)}">
+          <button class="ccard" data-resume="${esc(x.type)}|${esc(x.metaId)}|${esc(x.videoId)}" data-menu="cont|${esc(x.videoId)}">
             <span class="cimg">${contArt(x) ? `<img src="${esc(contArt(x))}" alt="" loading="lazy" decoding="async">` : ""}</span><span class="cshade"></span>
             <span class="cplay">${ICON.play}</span>
             <span class="cinfo"><b>${esc(x.name || "")}</b><span>${x.season != null ? `S${x.season} · É${x.episode} · ` : ""}Reprendre à ${fmtClock(x.position / 1000)} · reste ${fmtMin(Math.max(1, (x.duration - x.position) / 60000))}</span></span>
@@ -5623,7 +5623,7 @@ var qrcode = function() {
     const seenItem = (x) => x.type === "movie" ? seenMovie(x.id) : false;
     const lastProg = (x) => S.prog.filter((p) => p.metaId === x.id && !finished(p) && fraction(p) > 0.02).sort((a, b) => (b.t || 0) - (a.t || 0))[0];
     const contCard = (x) => `
-        <button class="ccard" data-resume="${esc(x.type)}|${esc(x.metaId)}|${esc(x.videoId)}">
+        <button class="ccard" data-resume="${esc(x.type)}|${esc(x.metaId)}|${esc(x.videoId)}" data-menu="cont|${esc(x.videoId)}">
           <span class="cimg">${contArt(x) ? `<img src="${esc(contArt(x))}" alt="" loading="lazy" decoding="async" onerror="if(this.dataset.p!=1&&'${esc(x.poster || "")}'){this.dataset.p=1;this.src='${esc(x.poster || "")}'}else this.remove()">` : ""}</span><span class="cshade"></span>
           <span class="cplay">${ICON.play}</span>
           <span class="cinfo"><b>${esc(x.name || (S.lib.find((y) => y.id === x.metaId) || {}).name || "")}</b><span>${x.season != null ? `S${x.season} · É${x.episode} · ` : ""}reste ${fmtMin(Math.max(1, (x.duration - x.position) / 60000))}</span></span>
