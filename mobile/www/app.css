@@ -4373,3 +4373,8 @@ body.noadmin [data-go="#/settings"], body.noadmin [data-tab="settings"], body.no
   .chip, .genre-chip, .idea-chip { background: #141d38 !important; color: #dbe4ff !important; border: 1px solid #26335c !important; }
   .section-title, h1, h2 { color: #fff !important; }
 }
+
+/* WebTVO : bouton retour toujours visible sur Sources et fiche */
+@media (min-width: 700px) {
+  .back-btn, [data-back], .src-back { position: fixed !important; top: 84px !important; left: 24px !important; z-index: 60 !important; display: flex !important; }
+}
