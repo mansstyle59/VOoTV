@@ -7506,7 +7506,7 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
       const row = ([k, n, on]) => `<button data-k="${k}" class="sd-opt${on ? " cur" : ""}"><span class="ck">${on ? "✓" : ""}</span><b>${esc(n.name)}</b>${n.tags.map((g) => `<i>${esc(g)}</i>`).join("")}</button>`;
       const tabs = `<div class="sd-seasons"><button class="${mode === "audio" ? "on" : ""}" data-tab="audio">Audio</button><button class="${mode === "subs" ? "on" : ""}" data-tab="subs">Sous-titres</button></div>`;
       const body = mode === "audio"
-        ? (audioItems.length ? audioItems.map(row).join("") : '<div class="sd-note">Cette vidéo n\'a qu\'une seule langue.</div>')
+        ? (audioItems.length ? audioItems.map(row).join("") : '<div class="sd-note">Le navigateur ne donne accès qu’à une seule piste audio sur ce fichier. Choisis une source VFF/VF AAC pour le français.</div>')
         : `<button data-k="off" class="sd-opt${off ? " cur" : ""}"><span class="ck">${off ? "✓" : ""}</span><b>Désactivés</b></button>${subItems.map(row).join("")}
           <h3 class="sd-sub">Taille</h3><div class="sd-pills">${[["Petite", 0.8], ["Normale", 1], ["Grande", 1.25], ["Très grande", 1.5]].map(([l, k]) => `<button data-size="${k}" class="${subPref.size === k ? "on" : ""}">${l}</button>`).join("")}</div>
           <h3 class="sd-sub">Style</h3><div class="sd-pills"><button data-box="0" class="${!subPref.box ? "on" : ""}">Ombre</button><button data-box="1" class="${subPref.box ? "on" : ""}">Fond noir</button></div>
