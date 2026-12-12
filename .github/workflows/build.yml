@@ -1,4 +1,4 @@
-name: Build TVO (TV, Android, iPhone, Mac)
+name: Build TVO (TV, Android, iPhone, Mac, Windows)
 
 on:
   push:
@@ -126,8 +126,39 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: macos, path: desktop/dist/*.dmg }
 
+  windows:
+    name: Application Windows
+    needs: [tv, mobile]
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - name: Préparer le code de l'appli (identique au téléphone)
+        working-directory: mobile
+        shell: bash
+        run: |
+          npm ci
+          printf 'window.TVO_VERSION = { code: %s, name: "1.0.%s", repo: "%s" };\n' "$BUILD_NUMBER" "$BUILD_NUMBER" "$UPDATE_REPO" > www/version.js
+          cp node_modules/hls.js/dist/hls.min.js www/vendor/hls.min.js
+          rm -rf ../desktop/www && cp -R www ../desktop/www
+      - name: Compiler l'app Windows
+        working-directory: desktop
+        shell: bash
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: |
+          npm install --no-audit --no-fund
+          npm pkg set version="1.0.${BUILD_NUMBER}"
+          npx electron-builder --win nsis portable --x64 --publish never
+          cp dist/TVO-Windows-Setup-*.exe dist/TVO-Windows-Setup.exe
+          cp dist/TVO-Windows-Portable-*.exe dist/TVO-Windows-Portable.exe
+          ls -la dist
+      - uses: actions/upload-artifact@v4
+        with: { name: windows, path: desktop/dist/*.exe }
+
   # La version (APK télé + téléphone) est publiée dès que les deux APK sont prêts :
-  # un retard ou un échec de l'iPhone ou du Mac ne bloque plus la mise à jour de la télé.
+  # un retard ou un échec de l'iPhone, du Mac ou de Windows ne bloque plus la mise à jour de la télé.
   release:
     name: Publier la version
     needs: [tv, mobile]
@@ -150,12 +181,14 @@ jobs:
             - Android-Mobile : téléphone Android
             - TVO-iOS : iPhone (à installer avec ESign ou KSign), ajouté dès qu'il est prêt
             - TVO-macOS : application Mac, ajoutée dès qu'elle est prête
+            - TVO-Windows-Setup : application Windows (installateur), ajoutée dès qu'elle est prête
+            - TVO-Windows-Portable : application Windows portable (sans installation), ajoutée dès qu'elle est prête
           files: dist/*.apk
           make_latest: true
 
   release-extra:
-    name: Ajouter iPhone et Mac à la version
-    needs: [release, ios, macos]
+    name: Ajouter iPhone, Mac et Windows à la version
+    needs: [release, ios, macos, windows]
     if: ${{ always() && needs.release.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
@@ -167,4 +200,5 @@ jobs:
           files: |
             dist/*.ipa
             dist/*.dmg
+            dist/*.exe
           make_latest: false
