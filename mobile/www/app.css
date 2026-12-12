@@ -4341,3 +4341,15 @@ body.noadmin [data-go="#/settings"], body.noadmin [data-tab="settings"], body.no
   .plgrid { grid-template-columns: repeat(auto-fit, minmax(120px, 150px)) !important; justify-content: center; }
   .plcard .avatar, .plcard .pav { width: 120px !important; height: 120px !important; font-size: 44px !important; }
 }
+
+/* WebTVO : un seul menu, tailles façon télé, aucun chevauchement */
+@media (min-width: 700px) {
+  .header, .homebar, .topbar { display: none !important; }
+  #rows { margin-top: 0 !important; }
+  .section { margin-top: 28px !important; }
+  .section-title { margin: 0 48px 12px !important; font-size: 22px !important; }
+  .hero3 { height: 72vh !important; min-height: 460px !important; }
+  .hero3 .info h2 { font-size: 44px !important; }
+  .t10, .top10 .t10.h { width: 280px !important; }
+  .catgrid, .tiles { gap: 14px !important; }
+}
