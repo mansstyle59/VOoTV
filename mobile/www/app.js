@@ -6201,7 +6201,7 @@ var qrcode = function() {
       return [line.slice(0, 90), tags.join(" · ")].filter(Boolean).join("  |  ");
     };
     const score = (s) => { const r = test.get(s.url); const alive = !r ? 1 : r.ok ? 2 : 0;
-      return alive * 1e8 - (is3D(s) ? 1.5e8 : 0) + (iosBad(s) ? 0 : 3e7) + langRank(lang(s)) * 1e6 + s.quality * 1e5 - (r && r.ok ? Math.min(r.ms, 99999) : 50000); };
+      return alive * 1e8 - (is3D(s) ? 1.5e8 : 0) + (iosBad(s) ? -2e8 : 3e7) /* WebTVO: audio français obligatoire, sources incertaines en dernier */ + langRank(lang(s)) * 1e6 + s.quality * 1e5 - (r && r.ok ? Math.min(r.ms, 99999) : 50000); };
     // Test rapide : on mesure le temps de réponse de chaque lien (sans télécharger la vidéo)
     const queue = []; let running = 0;
     const pump = () => {
