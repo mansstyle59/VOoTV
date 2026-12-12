@@ -18,6 +18,8 @@ public class TvoMpvPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "pause", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "seek", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setSpeed", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "setVolume", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "setBrightness", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setFit", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setAudio", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setSub", returnType: CAPPluginReturnPromise),
@@ -147,6 +149,8 @@ public class TvoMpvPlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func pause(_ call: CAPPluginCall) { player?.setPause(true); call.resolve() }
     @objc func seek(_ call: CAPPluginCall) { player?.seek(call.getDouble("position") ?? 0); call.resolve() }
     @objc func setSpeed(_ call: CAPPluginCall) { player?.setSpeed(call.getDouble("rate") ?? 1); call.resolve() }
+    @objc func setVolume(_ call: CAPPluginCall) { player?.setVolume(call.getDouble("value") ?? 1); call.resolve() }
+    @objc func setBrightness(_ call: CAPPluginCall) { player?.setBrightness(call.getDouble("value") ?? 1); call.resolve() }
     @objc func setFit(_ call: CAPPluginCall) { player?.setFit(cover: call.getString("mode") == "cover"); call.resolve() }
     @objc func setAudio(_ call: CAPPluginCall) { player?.setAudio(call.getString("id") ?? "auto"); call.resolve() }
     @objc func setSub(_ call: CAPPluginCall) { player?.setSub(call.getString("id") ?? "no"); call.resolve() }

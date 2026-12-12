@@ -151,6 +151,8 @@ public class TvoMpvAndroid extends Plugin {
         double r = call.getDouble("rate", 1.0);
         ui(() -> { if (player != null) player.setPlaybackParameters(new PlaybackParameters((float) r)); call.resolve(); });
     }
+    @PluginMethod public void setVolume(PluginCall call) { double v = call.getDouble("value", 1.0); ui(() -> { if (player != null) player.setVolume((float) v); call.resolve(); }); }
+    @PluginMethod public void setBrightness(PluginCall call) { call.resolve(); }
     @PluginMethod public void setFit(PluginCall call) {
         boolean cover = "cover".equals(call.getString("mode"));
         ui(() -> { if (view != null) view.setResizeMode(cover ? AspectRatioFrameLayout.RESIZE_MODE_ZOOM : AspectRatioFrameLayout.RESIZE_MODE_FIT); call.resolve(); });

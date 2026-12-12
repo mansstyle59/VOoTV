@@ -96,6 +96,8 @@ final class TvoMpvPlayer {
     var isPaused: Bool { getFlag("pause") }
     func seek(_ pos: Double) { command(["seek", String(format: "%.2f", max(0, pos)), "absolute"]) }
     func setSpeed(_ r: Double) { setDouble("speed", r) }
+    func setVolume(_ v: Double) { setDouble("volume", min(100, max(0, v * 100))) }
+    func setBrightness(_ b: Double) { setDouble("brightness", min(100, max(-100, (b - 1) * 60))) }
     func setFit(cover: Bool) { setDouble("panscan", cover ? 1.0 : 0.0) }
     func setSubScale(_ s: Double) { setDouble("sub-scale", s) }
     func addSubDelay(_ d: Double) { setDouble("sub-delay", (getDouble("sub-delay") ?? 0) + d) }
