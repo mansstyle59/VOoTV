@@ -1,0 +1,17 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TVO Windows</title><style>body{margin:0;font-family:system-ui;background:#0a0f1e;color:#fff;display:grid;place-items:center;min-height:100vh}.card{background:#141b31;padding:32px;border-radius:20px;max-width:520px;width:92%;box-shadow:0 20px 60px #0008}h1{margin:0 0 8px}p{color:#b9c2d8;line-height:1.5}input{width:100%;box-sizing:border-box;padding:14px;border-radius:12px;border:1px solid #334;font-size:18px;background:#0d1428;color:#fff}button,a.btn{display:block;width:100%;box-sizing:border-box;text-align:center;margin-top:12px;padding:14px;border:0;border-radius:12px;background:#2563eb;color:#fff;font-weight:700;text-decoration:none;cursor:pointer}a.alt{background:#26324f}.err{color:#f87171;min-height:20px}</style></head>
+<body><div class="card"><h1>TVO pour Windows</h1><p id="intro">Entrez le code admin pour accéder aux téléchargements.</p>
+<div id="gate"><input id="code" type="password" inputmode="numeric" autocomplete="off" placeholder="Code admin"><button id="go">Entrer</button><p class="err" id="err"></p></div>
+<div id="dl" hidden><p>1. Téléchargez les trois fichiers dans le même dossier.<br>2. Double-cliquez <b>Installer-TVO-Windows.bat</b> et acceptez les droits administrateur.<br>3. TVO s’installe sans blocage Windows.</p>
+<a class="btn" href="https://github.com/mansstyle59/VOoTV/releases/latest/download/TVO-Windows-Setup.exe">Télécharger TVO-Windows-Setup.exe</a>
+<a class="btn alt" href="tvo-cert.cer" download>Télécharger le certificat TVO</a>
+<a class="btn alt" href="Installer-TVO-Windows.bat" download>Télécharger le script d’installation</a>
+<a class="btn alt" href="https://github.com/mansstyle59/VOoTV/releases/latest/download/TVO-Windows-Portable.exe">Version portable</a></div></div>
+<script>
+const H="76d096f527dde8cb118e3e7ef78b7708d12c90dd76b8273384ed1efb26554796";
+async function sha(s){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}
+async function check(){if(await sha(document.getElementById("code").value)===H){sessionStorage.tvoWin=1;show()}else document.getElementById("err").textContent="Code incorrect."}
+function show(){document.getElementById("gate").hidden=true;document.getElementById("dl").hidden=false;document.getElementById("intro").textContent="Téléchargements TVO Windows"}
+document.getElementById("go").onclick=check;document.getElementById("code").onkeydown=e=>{if(e.key==="Enter")check()};
+if(sessionStorage.tvoWin)show();
+</script></body></html>
