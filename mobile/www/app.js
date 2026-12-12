@@ -2871,11 +2871,11 @@ var qrcode = function() {
     const kseen = new Set();
     const knownFor = (cc.cast || []).filter((o) => ok(o) && o.vote_average > 0).sort((x, y) => (y.popularity || 0) - (x.popularity || 0))
       .map((o) => tpreview(o, kind(o))).filter((m) => m && m.poster && !kseen.has(m.id) && kseen.add(m.id)).slice(0, 12);
-    let bio = d.biography || "";
-    if (!bio) { try { bio = (await tget(`/person/${id}`, { language: "en-US" })).biography || ""; } catch {} }
+    let bio = d.biography || ""; let bioEn = false;
+    if (!bio) { try { bio = (await tget(`/person/${id}`, { language: "en-US" })).biography || ""; bioEn = !!bio; } catch {} }
     const birth = frDate(d.birthday), death = frDate(d.deathday), y = Number(String(d.birthday || "").slice(0, 4));
     const born = [birth && `Né(e) le ${birth}`, birth && y && !death && `${new Date().getFullYear() - y} ans`, death && `décédé(e) le ${death}`, d.place_of_birth].filter(Boolean).join(" · ");
-    return { name: d.name, photo: timg(d.profile_path, "w342"), bio, works, born, knownFor, directed };
+    return { name: d.name, photo: timg(d.profile_path, "w342"), bio, bioEn, works, born, knownFor, directed };
   }
   async function tmdbImdb(id) {
     const [, type, tid] = id.split(":");
@@ -5055,7 +5055,7 @@ var qrcode = function() {
     app.innerHTML = header("", `<button class="icon-btn" onclick="history.back()" aria-label="Retour">${ICON.back}</button>`) + `
       <div class="person-head pad"><span class="ph big">${p.photo ? `<img src="${esc(p.photo)}" alt="">` : ""}</span>
         <div><h1>${esc(p.name)}</h1><div class="small" style="color:var(--cyan)">${p.works.length} films et séries</div>${p.born ? `<div class="small" style="margin-top:2px">${esc(p.born)}</div>` : ""}</div></div>
-      ${p.bio ? `<p class="pad desc clamp" id="bio" style="margin-top:12px">${esc(p.bio)}</p><button class="pad nv-moretxt" id="bioMore" aria-expanded="false">Lire la suite ▾</button>` : ""}
+      ${p.bio ? `${p.bioEn ? `<p class="pad" style="margin-top:12px;color:var(--muted);font-size:13px">Biographie en anglais (pas de version française)</p>` : ""}<p class="pad desc clamp" id="bio" style="margin-top:12px">${esc(p.bio)}</p><button class="pad nv-moretxt" id="bioMore" aria-expanded="false">Lire la suite ▾</button>` : ""}
       ${p.knownFor.length >= 3 ? `<h2 class="section-title section"><span class="st">Connu pour</span></h2><div class="row">${p.knownFor.map(portraitHTML).join("")}</div>` : ""}
       <h2 class="section-title section"><span class="st">${ICON.movie}Filmographie</span></h2>
       <div class="chips" id="fkind">${[["all", `Tout (${p.works.length})`], ["movie", `Films (${p.works.filter((w) => w.type === "movie").length})`], ["series", `Séries (${p.works.filter((w) => w.type === "series").length})`], ...(p.directed.size ? [["dir", `Réalisation (${p.works.filter((w) => p.directed.has(w.id)).length})`]] : [])].map(([k, l]) => `<button class="chip ${k === "all" ? "on" : ""}" data-k="${k}">${l}</button>`).join("")}</div>
@@ -5954,7 +5954,7 @@ var qrcode = function() {
     }).catch(() => {});
     if (m.tmdbId && tmdbOn()) tget(`/${m.tmdbKind}/${m.tmdbId}/recommendations`).then((r) => {
       const box = $("#dtSim"); if (!box) return;
-      const list = (r.results || []).map((o) => tpreview(o, series ? "series" : "movie")).filter((p) => p && p.poster);
+      const list = (r.results || []).filter((o) => String(o.id) !== String(m.tmdbId)).map((o) => tpreview(o, series ? "series" : "movie")).filter((p) => p && p.poster && p.id !== m.id);
       if (list.length) box.innerHTML = `<section class="nv-sec"><h2 class="nv-h">À voir aussi</h2><div class="nv-row nv-posters">${list.slice(0, 20).map(portraitHTML).join("")}</div></section>`;
     }).catch(() => {});
 
