@@ -2871,7 +2871,16 @@ var qrcode = function() {
     const kseen = new Set();
     const knownFor = (cc.cast || []).filter((o) => ok(o) && o.vote_average > 0).sort((x, y) => (y.popularity || 0) - (x.popularity || 0))
       .map((o) => tpreview(o, kind(o))).filter((m) => m && m.poster && !kseen.has(m.id) && kseen.add(m.id)).slice(0, 12);
-    const bio = d.biography || ""; // français uniquement, pas de repli en anglais
+    let bio = d.biography || ""; // français uniquement : TMDB, sinon Wikipédia FR, jamais d'anglais
+    if (!bio && d.name) { try {
+      const os = await (await fetch("https://fr.wikipedia.org/w/api.php?action=opensearch&limit=1&namespace=0&format=json&origin=*&search=" + encodeURIComponent(d.name))).json();
+      const title = os && os[1] && os[1][0];
+      const norm = (x) => new Set(String(x).toLowerCase().replace(/[^a-zà-ÿ ]/g, "").split(" ").filter((w) => w.length > 2));
+      if (title && [...norm(title)].some((w) => norm(d.name).has(w))) {
+        const sum = await (await fetch("https://fr.wikipedia.org/api/rest_v1/page/summary/" + encodeURIComponent(title.replace(/ /g, "_")))).json();
+        if (sum && sum.type !== "disambiguation" && sum.extract) bio = sum.extract;
+      }
+    } catch {} }
     const birth = frDate(d.birthday), death = frDate(d.deathday), y = Number(String(d.birthday || "").slice(0, 4));
     const born = [birth && `Né(e) le ${birth}`, birth && y && !death && `${new Date().getFullYear() - y} ans`, death && `décédé(e) le ${death}`, d.place_of_birth].filter(Boolean).join(" · ");
     return { name: d.name, photo: timg(d.profile_path, "w342"), bio, works, born, knownFor, directed };
