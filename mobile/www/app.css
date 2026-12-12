@@ -4353,3 +4353,13 @@ body.noadmin [data-go="#/settings"], body.noadmin [data-tab="settings"], body.no
   .t10, .top10 .t10.h { width: 280px !important; }
   .catgrid, .tiles { gap: 14px !important; }
 }
+
+/* WebTVO : pages sources, fiche et acteur aux tailles ordinateur */
+@media (min-width: 700px) {
+  #app { padding-top: 84px !important; }
+  #app.is-home { padding-top: 0 !important; }
+  .src-wrap, .sources, .srcpage { max-width: 980px; margin: 0 auto; }
+  .detail-hero, .dhero, .fiche-hero { height: 56vh !important; min-height: 380px !important; max-height: 560px !important; }
+  .actor-head, .person-head { max-width: 980px; margin: 0 auto; }
+  .bio, .actor-bio { max-width: 900px; line-height: 1.55; }
+}
