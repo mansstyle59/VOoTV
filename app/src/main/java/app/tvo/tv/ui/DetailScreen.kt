@@ -641,8 +641,7 @@ fun PersonScreen(id: String, nav: Nav) {
                         p.born?.let { InfoPill(it) }
                     }
                     if (!p.bio.isNullOrBlank()) {
-                        if (p.bioEnAnglais) Text("Biographie en anglais, pas de version française sur TMDB", Modifier.padding(top = 12.dp), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = TvoColors.Muted)
-                        Text(p.bio, Modifier.padding(top = if (p.bioEnAnglais) 6.dp else 12.dp), fontSize = 15.sp, lineHeight = 22.sp, color = Color.White.copy(alpha = 0.82f), maxLines = 4, overflow = TextOverflow.Ellipsis)
+                        Text(p.bio, Modifier.padding(top = 12.dp), fontSize = 15.sp, lineHeight = 22.sp, color = Color.White.copy(alpha = 0.82f), maxLines = 4, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
