@@ -7560,6 +7560,11 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
     const load = $("#pLoad");
     ["waiting", "stalled", "loadstart"].forEach((ev) => video.addEventListener(ev, () => (load.hidden = false)));
     ["playing", "canplay", "pause"].forEach((ev) => video.addEventListener(ev, () => (load.hidden = true)));
+    // Gestes façon Nuvio : glisser à gauche = luminosité, à droite = volume
+    let gest=null, bright=1;
+    el.addEventListener("touchstart",(e)=>{const t=e.touches[0]; if(t.clientX<innerWidth*.35||t.clientX>innerWidth*.65) gest={y:t.clientY,left:t.clientX<innerWidth*.5,vol:video.volume??1,bright};},{passive:true});
+    el.addEventListener("touchmove",(e)=>{if(!gest)return; const dy=(gest.y-e.touches[0].clientY)/220; if(gest.left){bright=Math.min(1.6,Math.max(.25,gest.bright+dy)); video.style.filter=`brightness(${bright})`;} else if("volume" in video){video.volume=Math.min(1,Math.max(0,gest.vol+dy));}},{passive:true});
+    el.addEventListener("touchend",()=>{gest=null;},{passive:true});
     // Commandes qui apparaissent / disparaissent ; double appui à gauche / à droite = −10 s / +10 s
     let idle;
     const wake = () => { el.classList.remove("idle"); clearTimeout(idle); idle = setTimeout(() => !video.paused && $("#pSheet").hidden && el.classList.add("idle"), 3500); };
