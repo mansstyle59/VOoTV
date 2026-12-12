@@ -540,10 +540,27 @@ object Tmdb {
 
     /** Rang d'une vidéo : français de France, québécois, anglais, autres langues (toutes acceptées). */
     private fun vidRank(o: JsonObject): Int = when (o.s("iso_639_1")) { "fr" -> if (o.s("iso_3166_1") == "CA") 1 else 0; "en" -> 2; else -> 3 }
-    private suspend fun ytVideos(k: String, tid: String): List<JsonObject> =
-        (get("/$k/$tid/videos", mapOf("language" to "fr-FR", "include_video_language" to "fr,en,null")).arr("results")?.mapNotNull { it as? JsonObject } ?: emptyList())
-            .filter { it.s("site") == "YouTube" && !it.s("key").isNullOrBlank() }
-            .withIndex().sortedWith(compareBy({ vidRank(it.value) }, { it.index })).map { it.value }
+    /** Score fin : VF annoncée dans le titre, officielle, haute définition d'abord ; red band en retrait. */
+    private fun vidScore(o: JsonObject): Int {
+        val n = (o.s("name") ?: "").lowercase()
+        var sc = vidRank(o) * 100
+        if (Regex("\\bvf\\b|version française|doublage|doublée").containsMatchIn(n)) sc -= 40
+        if ("vostfr" in n || "sous-titr" in n) sc -= 15
+        if (o.s("official") == "true") sc -= 20
+        val size = o.i("size") ?: 0
+        if (size >= 1080) sc -= 8 else if (size >= 720) sc -= 4
+        if ("red band" in n || "restricted" in n) sc += 25
+        return sc
+    }
+    private suspend fun ytVideos(k: String, tid: String): List<JsonObject> {
+        suspend fun fetch(params: Map<String, String>) =
+            (get("/$k/$tid/videos", params).arr("results")?.mapNotNull { it as? JsonObject } ?: emptyList())
+                .filter { it.s("site") == "YouTube" && !it.s("key").isNullOrBlank() }
+        var vids = fetch(mapOf("language" to "fr-FR", "include_video_language" to "fr,en,null"))
+        if (vids.isEmpty()) vids = fetch(mapOf("language" to "fr-FR")) // repli toutes langues
+        return vids.distinctBy { it.s("key") }
+            .withIndex().sortedWith(compareBy<IndexedValue<JsonObject>> { vidScore(it.value) }.thenByDescending { it.value.s("published_at") ?: "" }.thenBy { it.index }).map { it.value }
+    }
 
     data class TVideo(val key: String, val name: String, val type: String, val year: String?)
     /** Toutes les vidéos YouTube (bandes-annonces, teasers, extraits…), françaises d'abord, puis québécoises, puis les autres langues. */
