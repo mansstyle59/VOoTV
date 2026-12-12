@@ -4751,7 +4751,23 @@ var qrcode = function() {
   // ------------------------------------------------------------------ bandes-annonces (TMDB → YouTube), en français si possible
   /** Ordre des vidéos : français de France, puis québécois, puis anglais, puis les autres langues (toutes acceptées). */
   const vidRank = (v) => v.iso_639_1 === "fr" ? (v.iso_3166_1 === "CA" ? 1 : 0) : v.iso_639_1 === "en" ? 2 : 3;
-  const vidList = (r) => (r.results || []).filter((v) => v.site === "YouTube" && v.key).map((v, i) => [v, i]).sort((x, y) => vidRank(x[0]) - vidRank(y[0]) || x[1] - y[1]).map((x) => x[0]);
+  // Score fin : VF annoncée dans le titre, officielle, haute définition et récente d'abord
+  const vidScore = (v) => {
+    const n = String(v.name || "").toLowerCase();
+    let sc = vidRank(v) * 100;
+    if (/\bvf\b|version française|doublage|doublée/.test(n)) sc -= 40;
+    if (/vostfr|sous-titr/.test(n)) sc -= 15;
+    if (/\bvo\b|version originale/.test(n) && vidRank(v) > 1) sc += 10;
+    if (v.official) sc -= 20;
+    if ((v.size || 0) >= 1080) sc -= 8; else if ((v.size || 0) >= 720) sc -= 4;
+    if (/red band|restricted/.test(n)) sc += 25;
+    return sc;
+  };
+  const vidList = (r) => {
+    const seen = new Set();
+    return (r.results || []).filter((v) => v.site === "YouTube" && v.key && !seen.has(v.key) && seen.add(v.key))
+      .map((v, i) => [v, i]).sort((x, y) => vidScore(x[0]) - vidScore(y[0]) || String(y[0].published_at || "").localeCompare(String(x[0].published_at || "")) || x[1] - y[1]).map((x) => x[0]);
+  };
   const VID_LANGS = { language: "fr-FR", include_video_language: "fr,en,null" };
   /** Meilleure bande-annonce : en français, sinon québécoise, sinon la version originale (anglais, sous-titrée en français par le lecteur YouTube). */
   async function trailerVF(m) {
@@ -4759,6 +4775,7 @@ var qrcode = function() {
     const kind = m.tmdbKind || (m.type === "series" ? "tv" : "movie");
     let vids = [];
     try { vids = vidList(await tget(`/${kind}/${m.tmdbId}/videos`, VID_LANGS)); } catch { return null; }
+    if (!vids.length) { try { vids = vidList(await tget(`/${kind}/${m.tmdbId}/videos`, { language: "fr-FR" })); } catch {} }
     const best = (type) => { const l = vids.filter((v) => v.type === type); const r = l.length ? vidRank(l[0]) : 9; return l.find((v) => vidRank(v) === r && v.official) || l.find((v) => vidRank(v) === r) || null; };
     return best("Trailer") || best("Teaser") || null;
   }
