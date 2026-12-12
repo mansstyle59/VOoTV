@@ -4319,3 +4319,10 @@ html:root #app:has(.pv-hero) .header:not(.scrolled) > .icon-btn svg { color: #ff
 
 /* Réglages réservés au profil administrateur */
 body.noadmin [data-go="#/settings"], body.noadmin [data-tab="settings"], body.noadmin a[href="#/settings"] { display: none !important; }
+
+/* Accueil mobile : image du carrousel redescendue, le haut de l'affiche n'est plus coupé sous l'en-tête */
+@media (max-width: 1023px) {
+  #app.is-home #hero .car-wrap { margin-top: calc(-1 * (var(--header-h) + var(--safe-top) - 28px)); }
+  #app.is-home .car-bg img { object-position: 50% 18%; }
+  #app.is-home .car-wrap .carousel { padding-top: 34px; }
+}
