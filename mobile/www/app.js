@@ -2710,6 +2710,15 @@ var qrcode = function() {
       tcat("series", "on_the_air", "Séries en cours de diffusion"), tcat("series", "popular", "Séries populaires", TMDB.TV, true),
       tcat("series", "prov_8", "Nouvelles séries sur Netflix"), tcat("series", "prov_119", "Nouvelles séries sur Prime Video"),
       tcat("series", "prov_381", "Nouveautés Canal+"), tcat("series", "prov_350", "Nouveautés Apple TV+"),
+      // Catalogues par mood (films et séries)
+      tcat("movie", "mood_rires", "😂 Mood : envie de rire"), tcat("series", "mood_rires", "😂 Mood : séries pour rire"),
+      tcat("movie", "mood_frissons", "😱 Mood : frissons garantis"), tcat("series", "mood_frissons", "😱 Mood : séries à frissons"),
+      tcat("movie", "mood_emotion", "🥹 Mood : émotions"), tcat("series", "mood_emotion", "🥹 Mood : séries émouvantes"),
+      tcat("movie", "mood_action", "💥 Mood : adrénaline"), tcat("series", "mood_action", "💥 Mood : séries d'action"),
+      tcat("movie", "mood_detente", "🛋️ Mood : soirée détente"), tcat("series", "mood_detente", "🛋️ Mood : séries détente"),
+      tcat("movie", "mood_famille", "👨‍👩‍👧 Mood : en famille"), tcat("series", "mood_famille", "👨‍👩‍👧 Mood : séries en famille"),
+      tcat("movie", "mood_romance", "❤️ Mood : soirée romantique"), tcat("series", "mood_romance", "❤️ Mood : séries romantiques"),
+      tcat("movie", "mood_cerveau", "🧠 Mood : ça fait réfléchir"), tcat("series", "mood_cerveau", "🧠 Mood : séries qui font réfléchir"),
       // Page Kids (jamais mélangés au reste) : beaucoup de films récents, peu de séries
       tcat("movie", "kids_new", "Nouveaux films pour enfants"), tcat("movie", "kids", "Films pour enfants du moment"),
       tcat("movie", "kids_anim", "Films d'animation récents"), tcat("movie", "kids_fun", "Comédies en famille"),
@@ -2833,6 +2842,9 @@ var qrcode = function() {
       : c.id === "kids_tv" ? await tget("/discover/tv", { page, with_genres: "16|10762", without_genres: "18,10768", sort_by: "popularity.desc", "first_air_date.gte": monthsAgo(30), "first_air_date.lte": today(), "vote_count.gte": "10" })
       : c.id.startsWith("kids_") && ["disney", "netflix", "prime"].includes(c.id.slice(5)) ? await tget("/discover/movie", { page, watch_region: "FR", with_watch_providers: { disney: "337", netflix: "8", prime: "119" }[c.id.slice(5)], with_watch_monetization_types: "flatrate",
           with_genres: "10751|16", without_genres: "27,53,80,10749", sort_by: "popularity.desc", "primary_release_date.gte": monthsAgo(36), "primary_release_date.lte": today(), "vote_count.gte": "20" })
+      : c.id.startsWith("mood_") ? await tget(`/discover/${k}`, { page, sort_by: "popularity.desc", "vote_count.gte": "80",
+          with_genres: { mood_rires: "35", mood_frissons: k === "tv" ? "9648" : "27|53", mood_emotion: "18", mood_action: k === "tv" ? "10759" : "28|12", mood_detente: k === "tv" ? "35|10751" : "35|10751|16", mood_famille: k === "tv" ? "10751" : "10751", mood_romance: k === "tv" ? "18" : "10749", mood_cerveau: k === "tv" ? "9648|18" : "9648|878" }[c.id] || "18",
+          ...(c.id === "mood_detente" || c.id === "mood_famille" ? { without_genres: "27,53,80" } : {}) })
       : c.id === "recent_pop" ? await tget("/discover/movie", { page, region: "FR", sort_by: "popularity.desc", "primary_release_date.gte": monthsAgo(8), "primary_release_date.lte": today(), "vote_count.gte": "40" })
       : c.id === "latest_tv" ? await tget("/discover/tv", { page, sort_by: "popularity.desc", "first_air_date.gte": monthsAgo(8), "first_air_date.lte": today(), "vote_count.gte": "15" })
       : c.id.startsWith("ev_") ? await (async () => { const [, q, kind] = c.id.split("_"); const kw = await eventKeywords(q); if (!kw) return { results: [] };
