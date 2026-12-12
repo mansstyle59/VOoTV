@@ -24,7 +24,16 @@
       } catch (_) {
         nativeApp = false;
       }
-      if (!nativeApp) {
+      var webTVO = location.pathname.indexOf("/webtvo") !== -1;
+      if (!nativeApp && webTVO) {
+        // WebTVO : accès ordinateur protégé par le code admin choisi par Denis.
+        if (sessionStorage.getItem("webtvo") !== "1") {
+          var code = prompt("WebTVO — code admin");
+          var h = 0; for (var i = 0; i < String(code || "").length; i++) h = (h * 31 + String(code).charCodeAt(i)) >>> 0;
+          if (h === 1604525673) sessionStorage.setItem("webtvo", "1");
+          else window.location.replace("https://mansstyle59.github.io/VOoTV/");
+        }
+      } else if (!nativeApp) {
         window.location.replace("https://mansstyle59.github.io/VOoTV/");
       }
     })();
