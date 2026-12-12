@@ -4326,3 +4326,8 @@ body.noadmin [data-go="#/settings"], body.noadmin [data-tab="settings"], body.no
   #app.is-home .car-bg img { object-position: 50% 18%; }
   #app.is-home .car-wrap .carousel { padding-top: 34px; }
 }
+
+/* Accueil iPhone : en-tête sous l'encoche/Dynamic Island, plus de chevauchement avec l'heure */
+@media (max-width: 1023px) {
+  #app.is-home .header.homebar { padding-top: calc(max(var(--safe-top), 47px) + 6px) !important; }
+}
