@@ -659,6 +659,21 @@ object Tmdb {
             "Acting", works, "Né(e) le 28 novembre 1982 · 44 ans · Grand Forks", works.take(6), setOf("demo2", "demo5"))
     }
 
+    /** Résumé Wikipédia en français pour une personne, ou null. Jamais de texte anglais. */
+    private suspend fun wikiBioFr(name: String?): String? {
+        val n = name?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        return runCatching {
+            val arr = Tvo.client.getJsonArray("https://fr.wikipedia.org/w/api.php?action=opensearch&limit=1&namespace=0&format=json&search=" + enc(n))
+            val titles = arr.getOrNull(1) as? kotlinx.serialization.json.JsonArray ?: return null
+            val title = (titles.firstOrNull() as? kotlinx.serialization.json.JsonPrimitive)?.content ?: return null
+            val norm = { x: String -> x.lowercase().replace(Regex("[^a-zà-ÿ ]"), "").split(" ").filter { it.length > 2 }.toSet() }
+            if (norm(title).intersect(norm(n)).isEmpty()) return null
+            val sum = Tvo.client.getJson("https://fr.wikipedia.org/api/rest_v1/page/summary/" + enc(title.replace(" ", "_")))
+            if (sum.s("type") == "disambiguation") return null
+            sum.s("extract")?.takeIf { it.isNotBlank() }
+        }.getOrNull()
+    }
+
     suspend fun person(id: String): PersonPage? = if (id == "demo" && app.tvo.tv.BuildConfig.DEBUG) demoPerson() else runCatching {
         val d = get("/person/$id", mapOf("append_to_response" to "combined_credits"))
         val cc = d.obj("combined_credits")
@@ -675,7 +690,7 @@ object Tmdb {
         val knownFor = cast.mapNotNull { conv(it) }.filter { it.first.poster != null && (it.first.imdbRating?.toDoubleOrNull() ?: 0.0) > 0 }
             .distinctBy { it.first.id }.sortedByDescending { it.second }.take(12).map { it.first }
         // Biographie en français uniquement : pas de repli en anglais
-        val bio = d.s("biography")
+        val bio = d.s("biography")?.takeIf { it.isNotBlank() } ?: wikiBioFr(d.s("name")) // FR uniquement : TMDB sinon Wikipédia FR
         val death = frDate(d.s("deathday")); val birth = frDate(d.s("birthday"))
         val year = d.s("birthday")?.take(4)?.toIntOrNull()
         val age = if (birth != null && year != null) (java.time.LocalDate.now().year - year).let { if (death != null) null else "$it ans" } else null
