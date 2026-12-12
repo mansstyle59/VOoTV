@@ -4795,6 +4795,18 @@ var qrcode = function() {
       return hit ? { key: hit.key, name: hit.name, type: "Trailer", iso_639_1: "fr", published_at: year } : null;
     } catch { return null; }
   }
+  /** Secours Dailymotion : beaucoup de bandes-annonces VF anciennes y sont, API publique sans clé. */
+  async function dmTrailerVF(m) {
+    if (!m.name) return null;
+    try {
+      const year = String(m.releaseInfo || "").slice(0, 4);
+      const q = encodeURIComponent(`${m.name} ${year} bande annonce VF`);
+      const r = await (await fetch(`https://api.dailymotion.com/videos?search=${q}&fields=id,title,language&limit=8`)).json();
+      const hit = (r.list || []).find((v) => v.language === "fr" && /bande[- ]annonce/i.test(v.title) && /\bvf\b|vostfr/i.test(v.title))
+        || (r.list || []).find((v) => v.language === "fr" && /bande[- ]annonce/i.test(v.title));
+      return hit ? { key: "dm:" + hit.id, name: hit.title, type: "Trailer", iso_639_1: "fr", published_at: year } : null;
+    } catch { return null; }
+  }
   async function trailerVF(m) {
     if (!m.tmdbId) return null;
     const kind = m.tmdbKind || (m.type === "series" ? "tv" : "movie");
@@ -4804,7 +4816,7 @@ var qrcode = function() {
     const best = (type) => { const l = vids.filter((v) => v.type === type); return l[0] || null; };
     const pick = best("Trailer") || best("Teaser") || null;
     // Aucune VF/VOSTFR chez TMDB : chercher une bande-annonce VF sur YouTube via le relais TVO
-    if (!pick || vidRank(pick) > 1) { const vf = await ytTrailerVF(m); if (vf) return vf; }
+    if (!pick || vidRank(pick) > 1) { const vf = await ytTrailerVF(m); if (vf) return vf; const dm = await dmTrailerVF(m); if (dm) return dm; }
     return pick;
   }
   /** Adresse de lecture YouTube. Dans l'appli (iPhone, Android, Mac), on passe par une page relais https,
@@ -4824,9 +4836,9 @@ var qrcode = function() {
     const box = document.createElement("div"); box.className = "tr-sheet";
     box.innerHTML = `<button class="tr-close" data-x aria-label="Fermer la bande-annonce"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
       <div class="tr-card"><div class="tr-top"><b>${esc(pick.name || "Bande-annonce")}</b></div>
-      <div class="tr-frame"><iframe src="${esc(ytSrc(pick.key))}"
+      <div class="tr-frame"><iframe src="${esc(pick.key.startsWith("dm:") ? "https://www.dailymotion.com/embed/video/" + encodeURIComponent(pick.key.slice(3)) + "?autoplay=1" : ytSrc(pick.key))}"
         allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
-      <a class="tr-yt" href="https://www.youtube.com/watch?v=${encodeURIComponent(pick.key)}" target="_blank" rel="noopener">Ça ne se lance pas ? Ouvrir dans YouTube</a></div>`;
+      <a class="tr-yt" href="${pick.key.startsWith("dm:") ? "https://www.dailymotion.com/video/" + encodeURIComponent(pick.key.slice(3)) : "https://www.youtube.com/watch?v=" + encodeURIComponent(pick.key)}" target="_blank" rel="noopener">Ça ne se lance pas ? Ouvrir la vidéo</a></div>`;
     document.body.appendChild(box);
     const close = () => { box.remove(); window.removeEventListener("popstate", close); };
     box.addEventListener("click", (e) => { if (e.target === box || e.target.closest("[data-x]")) close(); });
