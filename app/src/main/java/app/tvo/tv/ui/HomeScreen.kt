@@ -707,7 +707,7 @@ fun BrowseSection(type: String?, nav: Nav) {
     val epoch = Tvo.refreshEpoch.intValue
     val seen = remember(rows, epoch) { SeenRows() }
     val hidden = if (type == null) home.hidden else emptyList()
-    val cont = remember(progress, type) { if (kidsPage) emptyList() else store.continueWatching(progress).filter { type == null || it.type == type } }
+    val cont = remember(progress, type) { store.continueWatching(progress).filter { kidsPage || type == null || it.type == type } } // page Kids aussi : l'enfant reprend son film ou sa série
     val lib = remember(library, type) { if (kidsPage) emptyList() else library.filter { type == null || it.type == type } }
     // En-tête : à l'allumage de la télé, la connexion n'est pas toujours prête. On réessaie (jusqu'à ~30 s)
     // et on passe aux rangées suivantes si la première ne répond pas, au lieu de laisser l'en-tête vide.

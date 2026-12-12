@@ -4712,7 +4712,21 @@ var qrcode = function() {
       <div class="hometiles kidtiles" id="ktl">${KTILES.map(([l, t, id]) => { const r = allRows.find((x) => x.c.type === t && String(x.c.id) === id);
         return r ? `<a class="htile" href="#/catalog/${enc(r.key)}" data-kt="${esc(r.key)}"><span class="hshade"></span><span class="hlab">${esc(l)}</span></a>` : ""; }).join("")}
         <a class="htile" href="#/list"><span class="hshade"></span><span class="hlab">Ma liste</span></a></div>
-      <div id="rows"></div></div>`;
+      <div id="kidscont"></div><div id="rows"></div></div>`;
+    // Profil enfant : « Continuer à regarder » aussi sur la page Kids, pour reprendre film ou série
+    { const cont = continueWatching(); const kc = $("#kidscont");
+      if (kc && cont.length) {
+        kc.innerHTML = `<section class="section"><h2 class="section-title"><span class="st">${ICON.play}Continuer à regarder</span></h2><div class="row">${cont.map((x) => `
+          <button class="ccard" data-resume="${esc(x.type)}|${esc(x.metaId)}|${esc(x.videoId)}">
+            <span class="cimg">${contArt(x) ? `<img src="${esc(contArt(x))}" alt="" loading="lazy" decoding="async">` : ""}</span><span class="cshade"></span>
+            <span class="cplay">${ICON.play}</span>
+            <span class="cinfo"><b>${esc(x.name || "")}</b><span>${x.season != null ? `S${x.season} · É${x.episode} · ` : ""}Reprendre à ${fmtClock(x.position / 1000)} · reste ${fmtMin(Math.max(1, (x.duration - x.position) / 60000))}</span></span>
+            <span class="cbar"><i style="width:${Math.round(fraction(x) * 100)}%"></i></span>
+          </button>`).join("")}</div></section>`;
+        kc.querySelectorAll("[data-resume]").forEach((b) => b.addEventListener("click", () => {
+          const [t, m, v] = b.dataset.resume.split("|"); go(`#/sources/${enc(t)}/${enc(m)}/${enc(v)}`);
+        }));
+      } }
     // Images des tuiles : la première image de chaque thème
     $("#ktl").querySelectorAll("[data-kt]").forEach((el) => { const r = allRows.find((x) => x.key === el.dataset.kt);
       if (r) catalog(r.a, r.c, {}).then((l) => { const m = (l || []).find((x) => x.background || x.poster); if (m && el.isConnected) el.insertAdjacentHTML("afterbegin", `<img src="${esc(m.background || m.poster)}" alt="" loading="lazy" decoding="async">`); }).catch(() => {}); });
