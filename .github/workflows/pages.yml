@@ -28,10 +28,13 @@ jobs:
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
 
+      - name: Assembler le site (docs + WebTVO)
+        run: mkdir -p site && cp -R docs/. site/ && mkdir -p site/webtvo && cp -R mobile/www/. site/webtvo/ && cp mobile/node_modules/hls.js/dist/hls.min.js site/webtvo/vendor/hls.min.js || true
+
       - name: Upload website
         uses: actions/upload-pages-artifact@v3
         with:
-          path: ./docs
+          path: ./site
 
       - name: Deploy to GitHub Pages
         id: deployment
