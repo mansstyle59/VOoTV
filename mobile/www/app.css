@@ -4331,3 +4331,13 @@ body.noadmin [data-go="#/settings"], body.noadmin [data-tab="settings"], body.no
 @media (max-width: 1023px) {
   #app.is-home .header.homebar { padding-top: calc(max(var(--safe-top), 47px) + 6px) !important; }
 }
+
+/* WebTVO ordinateur : visuel façon télé, même sur petit portable */
+@media (min-width: 700px) {
+  .header.homebar { display: none !important; }
+  #app { padding-top: 76px; }
+  #app.is-home { padding-top: 0; }
+  .section-title { position: relative; z-index: 3; clear: both; }
+  .plgrid { grid-template-columns: repeat(auto-fit, minmax(120px, 150px)) !important; justify-content: center; }
+  .plcard .avatar, .plcard .pav { width: 120px !important; height: 120px !important; font-size: 44px !important; }
+}
