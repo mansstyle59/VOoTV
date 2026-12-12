@@ -2,13 +2,14 @@
   "name": "tvo-desktop",
   "productName": "TVO",
   "version": "1.0.0",
-  "description": "TVO pour Mac : films, séries et TV en direct",
+  "description": "TVO pour Mac et Windows : films, séries et TV en direct",
   "main": "main.js",
   "private": true,
   "author": "TVO",
   "scripts": {
     "start": "electron .",
-    "dist": "electron-builder --mac --universal --publish never"
+    "dist": "electron-builder --mac --universal --publish never",
+    "dist:win": "electron-builder --win --x64 --publish never"
   },
   "devDependencies": {
     "electron": "^33.2.0",
@@ -18,17 +19,63 @@
     "appId": "app.tvo.desktop",
     "productName": "TVO",
     "copyright": "TVO",
-    "directories": { "output": "dist", "buildResources": "build" },
-    "files": ["main.js", "preload.js", "www/**/*"],
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "www/**/*"
+    ],
     "mac": {
       "category": "public.app-category.entertainment",
       "icon": "build/icon.png",
-      "target": [{ "target": "dmg" }],
+      "target": [
+        {
+          "target": "dmg"
+        }
+      ],
       "hardenedRuntime": false,
       "identity": null,
       "darkModeSupport": true,
-      "protocols": [{ "name": "TVO", "schemes": ["tvo"] }]
+      "protocols": [
+        {
+          "name": "TVO",
+          "schemes": [
+            "tvo"
+          ]
+        }
+      ]
     },
-    "dmg": { "title": "TVO", "artifactName": "TVO-macOS-${version}.dmg" }
+    "dmg": {
+      "title": "TVO",
+      "artifactName": "TVO-macOS-${version}.dmg"
+    },
+    "win": {
+      "icon": "build/icon.png",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "TVO-Windows-Setup-${version}.exe"
+    },
+    "portable": {
+      "artifactName": "TVO-Windows-Portable-${version}.exe"
+    }
   }
 }
