@@ -292,7 +292,7 @@ body.no-tabs #app { padding-bottom: calc(var(--safe-bottom) + 24px); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  * { transition: none !important; animation: none !important; }
+  * { transition: none; animation: none; }
 }
 
 /* ---------- Thème « verre gris » : cartes paysage, bannière, recherche ---------- */
@@ -353,7 +353,7 @@ html { overflow-x: hidden; overflow-x: clip; }
 .header { background: var(--bg); gap: 10px; }
 .header .mark { height: 34px; width: auto; flex: none; }
 .search-pill { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
-.header .icon-btn { border-radius: 14px; background: var(--surface) !important; }
+.header .icon-btn { border-radius: 14px; background: var(--surface); }
 .header .avatar.sm { width: 40px; height: 40px; border-radius: 14px; }
 
 /* Bannière */
@@ -414,8 +414,8 @@ html { overflow-x: hidden; overflow-x: clip; }
 .update-banner { border-color: var(--blue); }
 
 .hero2 .actions .btn { padding: 0 14px; font-size: 14px; }
-.genre { background: linear-gradient(135deg, color-mix(in srgb, var(--acc,#2f5bff) 40%, #0a0f1e), var(--acc,#2f5bff)) !important; }
-.genre:nth-child(even) { background: linear-gradient(135deg, #15151a, #24306e) !important; border: 1px solid #2f3a7a; }
+.genre { background: linear-gradient(135deg, color-mix(in srgb, var(--acc,#2f5bff) 40%, #0a0f1e), var(--acc,#2f5bff)); }
+.genre:nth-child(even) { background: linear-gradient(135deg, #15151a, #24306e); border: 1px solid #2f3a7a; }
 
 .player .pctl { position: absolute; z-index: 2; left: 0; right: 0; top: calc(var(--safe-top) + 64px); display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; padding: 0 12px; transition: opacity .25s ease; }
 .player.idle .pctl { opacity: 0; pointer-events: none; }
@@ -428,7 +428,7 @@ body { background: radial-gradient(120% 60% at 50% -10%, #0d1a4a 0%, var(--bg) 5
 .header.topbar { background: transparent; gap: 10px; }
 body.scrolled-bg .header.topbar { background: var(--bg); }
 .header.topbar .logo { height: 34px; }
-.header.topbar .icon-btn { width: 44px; height: 44px; border-radius: 14px; background: rgba(29,29,33,.9) !important; border: 1px solid var(--line); }
+.header.topbar .icon-btn { width: 44px; height: 44px; border-radius: 14px; background: rgba(29,29,33,.9); border: 1px solid var(--line); }
 .header.topbar .avatar.sm { width: 44px; height: 44px; border-radius: 14px; box-shadow: 0 0 18px rgba(var(--acc-rgb,47,91,255),.55); }
 
 .navchips { display: flex; gap: 8px; overflow-x: auto; padding: 2px var(--pad) 10px; scrollbar-width: none; }
@@ -558,7 +558,7 @@ img { -webkit-user-drag: none; }
 body { background: radial-gradient(120% 55% at 50% -10%, #2a2160 0%, var(--bg) 55%) fixed; }
 .btn.blue, .detail-actions .btn.primary, .btn.accent { background: var(--blue); box-shadow: 0 8px 26px rgba(var(--acc-rgb,61,124,255),.45); }
 .btn.pill { background: var(--blue); color: #fff; border-radius: 999px; min-height: 52px; font-size: 16px; box-shadow: 0 10px 30px rgba(var(--acc-rgb,61,124,255),.5); }
-.icon-btn.round { border-radius: 50%; background: rgba(34,31,58,.9) !important; border: 1px solid var(--line); }
+.icon-btn.round { border-radius: 50%; background: rgba(34,31,58,.9); border: 1px solid var(--line); }
 
 /* Accueil */
 .homebar { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; background: transparent; }
@@ -689,7 +689,7 @@ details.sect[open] .chev { transform: rotate(-135deg); }
 .car-bg img { width: 100%; height: 100%; object-fit: cover; filter: blur(28px) saturate(1.3); transform: scale(1.1); opacity: .55; }
 .car-bg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(19,17,31,.2), var(--bg) 92%); }
 .car-wrap .carousel { position: relative; z-index: 1; padding-top: 14px; padding-bottom: 16px; }
-.cslide { transition: none !important; transform-origin: center; will-change: transform, opacity; box-shadow: 0 10px 30px rgba(0,0,0,.35); }
+.cslide { transition: none; transform-origin: center; will-change: transform, opacity; box-shadow: 0 10px 30px rgba(0,0,0,.35); }
 .cslide.center { box-shadow: 0 24px 50px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.08); }
 .cslide .shine { position: absolute; inset: 0; background: linear-gradient(115deg, transparent 40%, rgba(255,255,255,.14) 50%, transparent 60%); opacity: 0; }
 .cslide.center .shine { opacity: 1; animation: shine 3.5s ease-in-out infinite; background-size: 250% 100%; }
@@ -845,7 +845,7 @@ details.qgroup .list { padding: 0 10px 10px; }
 .hrow { display: flex; align-items: center; gap: 8px; padding: 10px 12px; }
 .hoff .hrow { padding: 8px 0; border-top: 1px solid rgba(255,255,255,.06); }
 .ht { flex: 1; min-width: 0; display: grid; } .ht b { font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .ht small { color: var(--muted); font-size: 12px; }
-.hmv { width: 34px !important; height: 34px !important; background: var(--surface-2) !important; } .hmv.down { transform: rotate(180deg); } .hmv:disabled { opacity: .3; }
+.hmv { width: 34px; height: 34px; background: var(--surface-2); } .hmv.down { transform: rotate(180deg); } .hmv:disabled { opacity: .3; }
 .sw.mini { padding: 0; } .sw.mini i { width: 42px; height: 26px; } .sw.mini i::after { width: 20px; height: 20px; } .sw.mini input:checked + i::after { transform: translateX(16px); }
 details.hoff summary { display: flex; align-items: center; gap: 8px; list-style: none; cursor: pointer; padding: 2px 0 6px; } details.hoff summary::-webkit-details-marker { display: none; }
 details.hoff summary .small { flex: 1; } details.hoff[open] .chev { transform: rotate(-135deg); }
@@ -965,8 +965,8 @@ input.selectable, .field { -webkit-user-select: text; user-select: text; }
 .sect-body .list > .card + .card, .sect-body .list > .card + .hrow, .sect-body .hrow + .hrow { border-top: 1px solid rgba(160,190,255,.08) !important; }
 .sect-body .card.small.muted { padding: 4px 0 10px; }
 .sect-body .list > .btn, .sect-body .list > .two-btn, .sect-body .list > input, .sect-body .list > .keybox, .sect-body .list > div[style*="grid"], .sect-body .list > .seg { margin: 6px 0; }
-.sect-body .card.pm { border-top: 1px solid rgba(160,190,255,.08) !important; padding: 14px 0; }
-.sect-body .card.pm:first-child { border-top: 0 !important; }
+.sect-body .card.pm { border-top: 1px solid rgba(160,190,255,.08); padding: 14px 0; }
+.sect-body .card.pm:first-child { border-top: 0; }
 .sect-body details.card { padding: 12px 0; }
 .two-btn .btn.primary, .card .btn.primary, .wn-card .btn.primary, .as-card .btn.primary { background: var(--blue-grad); color: #fff; }
 
@@ -1002,7 +1002,7 @@ input.selectable, .field { -webkit-user-select: text; user-select: text; }
 .legal-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 16px; font-size: 13px; margin: 14px 0 8px; }
 .legal-links a { text-decoration: none; }
 .legal h3 { font-size: 16px; margin: 18px 0 6px; } .legal p { margin: 0 0 8px; line-height: 1.55; color: #dbe3fb; font-size: 14.5px; }
-.admin-link { display: flex; align-items: center; gap: 10px; margin: 12px var(--pad) 0; width: calc(100% - 2 * var(--pad)); text-align: left; border: 1px solid rgba(var(--acc-rgb,61,124,255),.35) !important; background: rgba(var(--acc-rgb,61,124,255),.12) !important; }
+.admin-link { display: flex; align-items: center; gap: 10px; margin: 12px var(--pad) 0; width: calc(100% - 2 * var(--pad)); text-align: left; border: 1px solid rgba(var(--acc-rgb,61,124,255),.35); background: rgba(var(--acc-rgb,61,124,255),.12); }
 .chev.r { transform: rotate(-45deg); }
 .card.acc { display: grid; gap: 8px; margin: 0 var(--pad) 10px; }
 .acc-av { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; font-weight: 800; background: var(--blue-grad); }
@@ -1187,7 +1187,7 @@ html.glass .header .icon-btn {
 }
 html.glass .btn.primary.block, html.glass .btn.blue, html.glass .btn.accent, html.glass .chip.on,
 html.glass .seg button.on, html.glass .detail-actions .btn.primary, html.glass .car-act .btn.primary {
-  background: linear-gradient(180deg, rgba(255,255,255,.28) 0%, rgba(255,255,255,0) 52%), var(--blue-grad) !important;
+  background: linear-gradient(180deg, rgba(255,255,255,.28) 0%, rgba(255,255,255,0) 52%), var(--blue-grad);
   border: 1px solid rgba(160,205,255,.55); color: #fff;
   box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 8px 22px rgba(var(--acc-rgb,61,124,255),.38);
 }
@@ -1268,9 +1268,9 @@ body::after { content: ""; position: fixed; top: 0; left: 0; right: 0; height: v
 .tvi-code .btn { grid-row: 1 / 3; grid-column: 2; margin: 0; }
 .tvi-steps { margin: 0; padding-left: 20px; display: grid; gap: 8px; font-size: 14.5px; line-height: 1.45; }
 
-.tv-hint { display: grid; gap: 8px; margin-bottom: 14px; border-color: rgba(143,194,255,.45) !important; }
+.tv-hint { display: grid; gap: 8px; margin-bottom: 14px; border-color: rgba(143,194,255,.45); }
 .tv-hint b.big { font-size: 22px; letter-spacing: .1em; color: var(--acc-hi,#8fc2ff); }
-.tv-code { text-align: center; font-size: 26px !important; letter-spacing: .3em; }
+.tv-code { text-align: center; font-size: 26px; letter-spacing: .3em; }
 
 /* Connexion de la télé (QR code / code) */
 .tvl { min-height: 100vh; min-height: 100dvh; display: grid; place-content: center; gap: 28px; padding: 40px; justify-items: center; }
@@ -1306,18 +1306,18 @@ body::after { content: ""; position: fixed; top: 0; left: 0; right: 0; height: v
 /* ---------- Accueil mobile : en-tête totalement transparent sur le carrousel ---------- */
 @media (max-width: 1023px) {
   /* Le carrousel remonte sous l'en-tête et sous l'heure : on voit l'image floutée derrière */
-  #app.is-home .header.homebar { position: sticky; background: transparent !important; border-bottom: 0; z-index: 30; }
+  #app.is-home .header.homebar { position: sticky; background: transparent; border-bottom: 0; z-index: 30; }
   #app.is-home #hero .car-wrap { margin-top: calc(-1 * (var(--header-h) + var(--safe-top) + 8px)); padding-top: calc(var(--header-h) + var(--safe-top) + 8px); }
   #app.is-home .car-bg { inset: 0 -40px 30%; }
   #app.is-home .car-bg img { opacity: .7; }
   #app.is-home .car-bg::after { background: linear-gradient(180deg, rgba(10,15,30,.25) 0%, rgba(10,15,30,.1) 30%, var(--bg) 94%); }
   /* En défilant : léger voile dégradé (pas de flou, texte toujours net) au lieu d'un bandeau opaque */
   /* En défilant : bandeau OPAQUE (plus d'affiches visibles derrière le logo et les boutons, ni sous l'heure) */
-  body.scrolled-bg #app.is-home .header.homebar { background: var(--bg, #0a0f1e) !important; border-bottom: 1px solid var(--line, rgba(255,255,255,.08)); }
+  body.scrolled-bg #app.is-home .header.homebar { background: var(--bg, #0a0f1e); border-bottom: 1px solid var(--line, rgba(255,255,255,.08)); }
   body:has(#app.is-home)::after { background: transparent; }
   body.scrolled-bg:has(#app.is-home)::after { background: var(--bg, #0a0f1e); }
   #app.is-home .homebar h1 { text-shadow: 0 1px 12px rgba(0,0,0,.45); }
-  #app.is-home .homebar .icon-btn { background: rgba(255,255,255,.12) !important; border: 1px solid rgba(255,255,255,.22); }
+  #app.is-home .homebar .icon-btn { background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.22); }
 }
 /* Un peu de transparence partout, avec mesure */
 html.glass .tabs { background: linear-gradient(180deg, rgba(40,62,130,.5), rgba(14,22,52,.66)); }
@@ -1334,11 +1334,11 @@ html.glass .card, html.glass .sect-group, html.glass .acc-group { background: li
 /* ---------- Haut de l'appli totalement transparent, partout (cohérent sur toutes les pages) ----------
    Les images passent sous l'heure et la batterie ; les boutons et textes restent sous la zone de sécurité.
    En défilant, un léger dégradé (sans flou) garde l'heure lisible. */
-body::after { background: transparent !important; height: calc(var(--safe-top) + 14px); transition: background .2s; }
-body.scrolled-bg::after { background: linear-gradient(180deg, rgba(10,15,30,.9) 0%, rgba(10,15,30,.6) 70%, rgba(10,15,30,0) 100%) !important; }
-.header, html.glass .header, html.glass .header.topbar, .header.topbar { background: transparent !important; border-bottom-color: transparent !important; }
+body::after { background: transparent; height: calc(var(--safe-top) + 14px); transition: background .2s; }
+body.scrolled-bg::after { background: linear-gradient(180deg, rgba(10,15,30,.9) 0%, rgba(10,15,30,.6) 70%, rgba(10,15,30,0) 100%); }
+.header, html.glass .header, html.glass .header.topbar, .header.topbar { background: transparent !important; border-bottom-color: transparent; }
 .header.scrolled, html.glass .header.scrolled, body.scrolled-bg .header.topbar, html.glass .header.topbar.scrolled {
-  background: linear-gradient(180deg, rgba(10,15,30,.94) 0%, rgba(10,15,30,.8) 65%, rgba(10,15,30,0) 100%) !important; }
+  background: linear-gradient(180deg, rgba(10,15,30,.94) 0%, rgba(10,15,30,.8) 65%, rgba(10,15,30,0) 100%); }
 .car-bg { -webkit-mask-image: linear-gradient(180deg, #000 70%, transparent 100%); mask-image: linear-gradient(180deg, #000 70%, transparent 100%); }
 
 .pl-clock { margin-left: auto; display: grid; justify-items: end; gap: 1px; padding: 2px 6px; text-shadow: 0 1px 6px rgba(0,0,0,.7); font-variant-numeric: tabular-nums; }
@@ -1379,7 +1379,7 @@ body.scrolled-bg::after { background: linear-gradient(180deg, rgba(10,15,30,.9) 
 /* ---------- Page plateforme : transparence totale en haut (l'image remonte sous l'heure et la batterie) ---------- */
 body:has(#app .pv2)::after { background: transparent; }
 #app:has(.pv2) { position: relative; }
-#app:has(.pv2) .header.topbar { position: absolute; top: 0; left: 0; right: 0; z-index: 30; background: transparent !important; border-bottom: 0; }
+#app:has(.pv2) .header.topbar { position: absolute; top: 0; left: 0; right: 0; z-index: 30; background: transparent; border-bottom: 0; }
 #app:has(.pv2) .pv-hero.pv2 { height: calc(44vh + var(--safe-top, 0px) + 72px); min-height: 0; max-height: none; padding-top: 0; }
 @media (min-width: 900px) { #app:has(.pv2) .pv-hero.pv2 { height: calc(52vh + var(--safe-top, 0px) + 72px); } }
 #app:has(.pv2) .pv-hero.pv2 .shade { background: linear-gradient(180deg, rgba(0,0,0,.45) 0%, rgba(0,0,0,0) 22%, rgba(19,17,31,0) 45%, rgba(19,17,31,.55) 72%, var(--bg) 100%); }
@@ -1450,10 +1450,10 @@ body:has(#app .pv2)::after { background: transparent; }
 details.qgroup .list { display: grid; gap: 8px; }
 
 /* ---------- Lecteur MPV (iPhone) : la vidéo native est dessinée sous la page ---------- */
-html.mpv-on, html.mpv-on body { background: transparent !important; }
-html.mpv-on body::before, html.mpv-on body::after { display: none !important; }
-html.mpv-on body > *:not(#player):not(#toast) { visibility: hidden !important; }
-html.mpv-on #player { background: transparent !important; }
+html.mpv-on, html.mpv-on body { background: transparent; }
+html.mpv-on body::before, html.mpv-on body::after { display: none; }
+html.mpv-on body > *:not(#player):not(#toast) { visibility: hidden; }
+html.mpv-on #player { background: transparent; }
 
 /* ---------- Connexion : mur d'affiches, carte lisible ---------- */
 .auth2 { position: relative; isolation: isolate; overflow: hidden; gap: 18px; align-content: center; grid-template-columns: minmax(0, 1fr); justify-items: center;
@@ -1473,7 +1473,7 @@ html.mpv-on #player { background: transparent !important; }
 .auth2 .auth-tag { margin: 0; font-size: 15px; line-height: 1.4; color: #d3ddf7; font-weight: 500; }
 .auth-pills { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 2px; }
 .auth-pills span { font-size: 12.5px; font-weight: 600; color: #e6edff; padding: 6px 11px; border-radius: 999px; background: rgba(20,30,62,.85); border: 1px solid rgba(160,190,255,.18); }
-.auth2 .auth-card { width: min(420px, 100%); gap: 12px; padding: 22px 18px 18px; border-radius: 24px; background: rgba(13,18,38,.94) !important;
+.auth2 .auth-card { width: min(420px, 100%); gap: 12px; padding: 22px 18px 18px; border-radius: 24px; background: rgba(13,18,38,.94);
   border: 1px solid rgba(160,190,255,.16); box-shadow: 0 24px 60px rgba(0,0,0,.55); -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 .auth-h { margin: 0; font-size: 20px; font-weight: 800; color: #fff; }
 .au-field { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 6px 0 14px; border-radius: 14px; background: #0a0f22; border: 1px solid rgba(160,190,255,.16); transition: border-color .15s, box-shadow .15s; }
@@ -1542,17 +1542,17 @@ html .btn:not(.primary):not(.danger):not(.blue):not(.accent):not(.pill):not(.sig
 html.glass .btn:not(.primary):not(.danger):not(.blue):not(.accent) { background: rgba(109,118,145,.38) !important; color: #fff; }
 html .btn.primary.block, html .btn.blue, html .btn.accent, html .btn.pill, html .detail-actions .btn.primary, html .car-act .btn.primary,
 html.glass .btn.primary.block, html.glass .btn.blue, html.glass .btn.accent, html.glass .detail-actions .btn.primary, html.glass .car-act .btn.primary {
-  background: var(--blue) !important; color: #fff; border: 0 !important; box-shadow: none !important; }
+  background: var(--blue); color: #fff; border: 0; box-shadow: none; }
 html .btn.danger, html.glass .btn.danger { background: rgba(229,72,72,.9) !important; color: #fff; }
 html .btn.sm { border-radius: 5px !important; min-height: 40px; padding: 0 16px; }
-html .btn.pill { border-radius: 6px !important; min-height: 50px; }
+html .btn.pill { border-radius: 6px; min-height: 50px; }
 html .btn:active { transform: none; opacity: .8; }
 @media (hover: hover) { html .btn:hover { filter: none; opacity: .88; } }
 html .btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 /* Puces et sélecteurs : plats également */
 html .chip.on, html.glass .chip.on, html .seg button.on, html.glass .seg button.on, html .seg.wide button.on {
-  background: var(--blue) !important; box-shadow: none !important; border: 0 !important; color: #fff; }
-html.glass .chip:not(.on), html.glass .icon-btn, html.glass .header .icon-btn { box-shadow: none !important; }
+  background: var(--blue) !important; box-shadow: none; border: 0 !important; color: #fff; }
+html.glass .chip:not(.on), html.glass .icon-btn, html.glass .header .icon-btn { box-shadow: none; }
 
 /* =====================  Barre de navigation cinématique (téléphone)  ===================== */
 @media (max-width: 1023px) {
@@ -1560,14 +1560,14 @@ html.glass .chip:not(.on), html.glass .icon-btn, html.glass .header .icon-btn { 
     left: 0; right: 0; bottom: 0; border-radius: 0; border: 0; box-shadow: none;
     padding: 8px calc(var(--safe-right) + 6px) calc(var(--safe-bottom) + 6px) calc(var(--safe-left) + 6px);
     display: grid; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 1fr;
-    background: linear-gradient(180deg, rgba(6,9,20,.9) 0%, #05070f 38%) !important;
+    background: linear-gradient(180deg, rgba(6,9,20,.9) 0%, #05070f 38%);
     -webkit-backdrop-filter: none; backdrop-filter: none;
   }
   html .tabs::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 1px;
     background: linear-gradient(90deg, transparent, rgba(106,168,255,.45) 50%, transparent); }
-  html .tab, html.glass .tab { position: relative; min-height: 50px; border-radius: 0; background: none !important; box-shadow: none !important;
+  html .tab, html.glass .tab { position: relative; min-height: 50px; border-radius: 0; background: none; box-shadow: none !important;
     color: #7d869f; gap: 4px; transition: color .25s ease; }
-  html .tab .ico { width: auto; height: 26px; background: none !important; box-shadow: none !important; transition: transform .25s cubic-bezier(.2,.7,.2,1); }
+  html .tab .ico { width: auto; height: 26px; background: none; box-shadow: none; transition: transform .25s cubic-bezier(.2,.7,.2,1); }
   html .tab svg { width: 24px; height: 24px; color: currentColor; filter: none; }
   html .tab span:last-child { font-size: 10.5px; font-weight: 600; letter-spacing: .02em; }
   html .tab.active, html.glass .tab.active { color: #fff; }
@@ -1661,16 +1661,16 @@ html.glass .chip:not(.on), html.glass .icon-btn, html.glass .header .icon-btn { 
 .tabs, html.glass .tabs { background: #1c1c1e !important; }
 .dt-actions button svg, .car-act .btn:not(.primary) { background: rgba(255,255,255,.16); }
 /* Fond de l'accueil : fondu simple, plus de zoom lent ni de filtre */
-#app .car-bg img.kb, #app .car-bg img.kb0, #app .car-bg img.kb1, #app .car-bg img.kb2 { animation: none !important; transform: none !important; filter: none !important; will-change: auto; transition: opacity .4s ease; }
+#app .car-bg img.kb, #app .car-bg img.kb0, #app .car-bg img.kb1, #app .car-bg img.kb2 { animation: none; transform: none; filter: none; will-change: auto; transition: opacity .4s ease; }
 #app .car-bg img.kb.in { opacity: .6; }
-.car-info.swap > *, .car-dots i.on::after { animation: none !important; }
-.cslide.center .shine, .shine { animation: none !important; }
-.skeleton { animation: none !important; background: var(--surface); }
-.aw-row { animation: none !important; }
-.splash, .splash * { filter: none !important; }
+.car-info.swap > *, .car-dots i.on::after { animation: none; }
+.cslide.center .shine, .shine { animation: none; }
+.skeleton { animation: none; background: var(--surface); }
+.aw-row { animation: none; }
+.splash, .splash * { filter: none; }
 /* Pas d'effets de zoom au toucher ni au survol sur les cartes, boutons et onglets */
-.card, .btn, .tab, .tab .ico, .dx img, .cslide { transition: none !important; }
-.card:active, .btn:active, .cslide:active { transform: none !important; }
+.card, .btn, .tab, .tab .ico, .dx img, .cslide { transition: none; }
+.card:active, .btn:active, .cslide:active { transform: none; }
 
 /* Rangées : hauteur exacte (plus de vides au-dessus/au-dessous des cartes), titres un peu plus compacts sur téléphone */
 #rows > .section { margin-top: 18px; }
@@ -1680,7 +1680,7 @@ html.glass .chip:not(.on), html.glass .icon-btn, html.glass .header .icon-btn { 
 /* ---------- Accueil sobre et premium (façon Netflix) ---------- */
 .homebar { background: var(--bg); padding-bottom: 6px; }
 .homebar h1.brandmark { margin: 0; flex: 1; font-size: 26px; font-weight: 900; letter-spacing: .14em; color: #e50914; line-height: 1; }
-.homebar .icon-btn.round { background: transparent !important; border: 0; width: 40px; height: 40px; }
+.homebar .icon-btn.round { background: transparent; border: 0; width: 40px; height: 40px; }
 #rows .section { margin-top: 20px; }
 #rows .section-title { margin-bottom: 8px; }
 #rows .section-title .st, #rows .section-title .st.plain { font-size: 17px; font-weight: 700; letter-spacing: .01em; }
@@ -1713,7 +1713,7 @@ html.glass .chip:not(.on), html.glass .icon-btn, html.glass .header .icon-btn { 
 .btn:focus-visible, .chip:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 
 /* Image dans l'image (Android) : on ne garde que la vidéo */
-html.in-pip .nf-top, html.in-pip .nf-bottom, html.in-pip .nf-ic, html.in-pip .tabs, html.in-pip .header, html.in-pip .toast { display: none !important; }
+html.in-pip .nf-top, html.in-pip .nf-bottom, html.in-pip .nf-ic, html.in-pip .tabs, html.in-pip .header, html.in-pip .toast { display: none; }
 html.in-pip, html.in-pip body { background: #000; }
 
 /* Lecteur : liste des épisodes */
@@ -1753,8 +1753,8 @@ html.in-pip, html.in-pip body { background: #000; }
 @media (min-width: 900px) { .mv-sheet { place-items: center; } }
 
 /* ===== Sources : même style que le reste de l'appli ===== */
-#info img { border-radius: var(--r-card) !important; width: 72px !important; }
-#info b { font-size: 18px !important; font-weight: 800; letter-spacing: -.2px; }
+#info img { border-radius: var(--r-card); width: 72px; }
+#info b { font-size: 18px; font-weight: 800; letter-spacing: -.2px; }
 #status { color: var(--muted); }
 .card.source, .best-src .card.source { border-radius: var(--r-card); background: var(--surface); border: 1px solid var(--line); }
 .best-src .card.source { border-color: var(--blue); background: color-mix(in srgb, var(--blue) 14%, var(--surface)); }
@@ -1883,7 +1883,7 @@ details.qgroup summary b { font-size: var(--title-size); font-weight: 700; }
 .castgrid .castsep { display: block; flex: none; }
 
 /* Zone de sécurité iPhone : une fois la page défilée, la barre de l'heure et de la batterie est pleine (rien ne passe dessous), avec un fondu léger sous elle */
-body.scrolled-bg::after { background: linear-gradient(180deg, var(--bg) 0, var(--bg) var(--safe-top), rgba(0,0,0,0) 100%) !important; }
+body.scrolled-bg::after { background: linear-gradient(180deg, var(--bg) 0, var(--bg) var(--safe-top), rgba(0,0,0,0) 100%); }
 
 /* >>> THEME-CLAIR (généré par mobile/tools/gen-light.py — ne pas modifier à la main) */
 
@@ -1909,13 +1909,13 @@ html[data-mode="light"]:root .toast{background:var(--text);color:#fff}
 html[data-mode="light"]:root .btn.outline{color:var(--text)}
 html[data-mode="light"]:root .tab.active svg{color:var(--text)}
 html[data-mode="light"]:root body{background:radial-gradient(120% 60% at 50% -10%, var(--panel) 0%, var(--bg) 55%) fixed}
-html[data-mode="light"]:root .header.topbar .icon-btn{background:rgba(255,255,255,0.9) !important}
+html[data-mode="light"]:root .header.topbar .icon-btn{background:rgba(255,255,255,0.9)}
 html[data-mode="light"]:root .nchip{background:rgba(255,255,255,0.9)}
 html[data-mode="light"]:root .section-title a{color:var(--text-2)}
 html[data-mode="light"]:root .lcard .limg{border:1px solid rgba(15,23,42,0.06)}
 html[data-mode="light"]:root .tabs{background:rgba(255,255,255,0.97)}
 html[data-mode="light"]:root body{background:radial-gradient(120% 55% at 50% -10%, var(--panel) 0%, var(--bg) 55%) fixed}
-html[data-mode="light"]:root .icon-btn.round{background:rgba(255,255,255,0.9) !important}
+html[data-mode="light"]:root .icon-btn.round{background:rgba(255,255,255,0.9)}
 html[data-mode="light"]:root .dt-body h1{text-shadow:0 2px 18px rgba(15,23,42,0.19)}
 html[data-mode="light"]:root .dt-meta{color:var(--text-2)}
 html[data-mode="light"]:root .dt-meta .sep{background:#c4c9d2}
@@ -1973,10 +1973,10 @@ html[data-mode="light"]:root .card.pm .btn.sm{background:rgba(15,23,42,0.028);bo
 html[data-mode="light"]:root .sect-group{border:1px solid rgba(70,90,140,0.15)}
 html[data-mode="light"]:root .sect-group details.sect + details.sect{border-top:1px solid rgba(70,90,140,0.135)}
 html[data-mode="light"]:root .sect-group details.sect[open]{background:rgba(15,23,42,0.01)}
-html[data-mode="light"]:root .sect-body .list > .card + .card{border-top:1px solid rgba(70,90,140,0.12) !important}
-html[data-mode="light"]:root .sect-body .list > .card + .hrow{border-top:1px solid rgba(70,90,140,0.12) !important}
-html[data-mode="light"]:root .sect-body .hrow + .hrow{border-top:1px solid rgba(70,90,140,0.12) !important}
-html[data-mode="light"]:root .sect-body .card.pm{border-top:1px solid rgba(70,90,140,0.12) !important}
+html[data-mode="light"]:root .sect-body .list > .card + .card{border-top:1px solid rgba(70,90,140,0.12)}
+html[data-mode="light"]:root .sect-body .list > .card + .hrow{border-top:1px solid rgba(70,90,140,0.12)}
+html[data-mode="light"]:root .sect-body .hrow + .hrow{border-top:1px solid rgba(70,90,140,0.12)}
+html[data-mode="light"]:root .sect-body .card.pm{border-top:1px solid rgba(70,90,140,0.12)}
 html[data-mode="light"]:root .pin-card{border:1px solid rgba(70,90,140,0.18)}
 html[data-mode="light"]:root .pin-msg.err{color:#960303}
 html[data-mode="light"]:root .pin-dots i{border-color:rgba(70,90,140,0.75)}
@@ -2026,26 +2026,26 @@ html[data-mode="light"]:root .header.homebar.scrolled{background:linear-gradient
 }
 html[data-mode="light"]:root .theme-pick button{background:rgba(15,23,42,0.02)}
 html[data-mode="light"]:root .set-hero{border:1px solid rgba(15,23,42,0.08)}
-html[data-mode="light"]:root .sect-group > * + *{border-top:1px solid rgba(15,23,42,0.08) !important}
+html[data-mode="light"]:root .sect-group > * + *{border-top:1px solid rgba(15,23,42,0.08)}
 html[data-mode="light"]:root .tvi-code{border:1px solid rgba(70,90,140,0.45)}
-html[data-mode="light"]:root .tv-hint{border-color:rgba(70,90,140,0.675) !important}
+html[data-mode="light"]:root .tv-hint{border-color:rgba(70,90,140,0.675)}
 html[data-mode="light"]:root .tvl-main{background:linear-gradient(160deg, rgba(15,23,42,0.04), rgba(15,23,42,0.012));border:1px solid rgba(15,23,42,0.14)}
 html[data-mode="light"]:root .tvl-txt ol{color:var(--text-2)}
 @media (max-width: 1023px) {
 html[data-mode="light"]:root #app.is-home .car-bg::after{background:linear-gradient(180deg, rgba(15,23,42,0.175) 0%, rgba(15,23,42,0.07) 30%, var(--bg) 94%)}
-html[data-mode="light"]:root body.scrolled-bg #app.is-home .header.homebar{background:linear-gradient(180deg, rgba(255,255,255,0.92) 0%, rgba(255,255,255,0.72) 70%, rgba(15,23,42,0) 100%) !important}
+html[data-mode="light"]:root body.scrolled-bg #app.is-home .header.homebar{background:linear-gradient(180deg, rgba(255,255,255,0.92) 0%, rgba(255,255,255,0.72) 70%, rgba(15,23,42,0) 100%)}
 html[data-mode="light"]:root body.scrolled-bg:has(#app.is-home)::after{background:rgba(255,255,255,0.92)}
 html[data-mode="light"]:root #app.is-home .homebar h1{text-shadow:0 1px 12px rgba(15,23,42,0.171)}
-html[data-mode="light"]:root #app.is-home .homebar .icon-btn{background:rgba(15,23,42,0.048) !important;border:1px solid rgba(15,23,42,0.22)}
+html[data-mode="light"]:root #app.is-home .homebar .icon-btn{background:rgba(15,23,42,0.048);border:1px solid rgba(15,23,42,0.22)}
 }
 html[data-mode="light"]:root .tabs{background:linear-gradient(180deg, rgba(255,255,255,0.5), rgba(255,255,255,0.66))}
 html[data-mode="light"]:root .card{background:linear-gradient(160deg, rgba(15,23,42,0.04) 0%, rgba(15,23,42,0.014) 55%, rgba(15,23,42,0.01) 100%)}
 html[data-mode="light"]:root .sect-group{background:linear-gradient(160deg, rgba(15,23,42,0.04) 0%, rgba(15,23,42,0.014) 55%, rgba(15,23,42,0.01) 100%)}
 html[data-mode="light"]:root .acc-group{background:linear-gradient(160deg, rgba(15,23,42,0.04) 0%, rgba(15,23,42,0.014) 55%, rgba(15,23,42,0.01) 100%)}
-html[data-mode="light"]:root body.scrolled-bg::after{background:linear-gradient(180deg, rgba(255,255,255,0.9) 0%, rgba(255,255,255,0.6) 70%, rgba(15,23,42,0) 100%) !important}
-html[data-mode="light"]:root .header.scrolled{background:linear-gradient(180deg, rgba(255,255,255,0.94) 0%, rgba(255,255,255,0.8) 65%, rgba(15,23,42,0) 100%) !important}
-html[data-mode="light"]:root body.scrolled-bg .header.topbar{background:linear-gradient(180deg, rgba(255,255,255,0.94) 0%, rgba(255,255,255,0.8) 65%, rgba(15,23,42,0) 100%) !important}
-html[data-mode="light"]:root .header.topbar.scrolled{background:linear-gradient(180deg, rgba(255,255,255,0.94) 0%, rgba(255,255,255,0.8) 65%, rgba(15,23,42,0) 100%) !important}
+html[data-mode="light"]:root body.scrolled-bg::after{background:linear-gradient(180deg, rgba(255,255,255,0.9) 0%, rgba(255,255,255,0.6) 70%, rgba(15,23,42,0) 100%)}
+html[data-mode="light"]:root .header.scrolled{background:linear-gradient(180deg, rgba(255,255,255,0.94) 0%, rgba(255,255,255,0.8) 65%, rgba(15,23,42,0) 100%)}
+html[data-mode="light"]:root body.scrolled-bg .header.topbar{background:linear-gradient(180deg, rgba(255,255,255,0.94) 0%, rgba(255,255,255,0.8) 65%, rgba(15,23,42,0) 100%)}
+html[data-mode="light"]:root .header.topbar.scrolled{background:linear-gradient(180deg, rgba(255,255,255,0.94) 0%, rgba(255,255,255,0.8) 65%, rgba(15,23,42,0) 100%)}
 html[data-mode="light"]:root .pv-seg button.on{background:var(--text);color:#fff}
 html[data-mode="light"]:root .dt-actions button{color:rgba(15,23,42,0.836)}
 html[data-mode="light"]:root .dt-actions button svg{background:rgba(15,23,42,0.04);border:1px solid rgba(15,23,42,0.16)}
@@ -2056,7 +2056,7 @@ html[data-mode="light"]:root .auth-shade{background:radial-gradient(90% 55% at 5
 html[data-mode="light"]:root .auth-title{color:var(--text);text-shadow:0 2px 18px rgba(15,23,42,0.228)}
 html[data-mode="light"]:root .auth2 .auth-tag{color:var(--text-2)}
 html[data-mode="light"]:root .auth-pills span{color:var(--text-2);background:rgba(255,255,255,0.85);border:1px solid rgba(70,90,140,0.27)}
-html[data-mode="light"]:root .auth2 .auth-card{background:rgba(255,255,255,0.94) !important;border:1px solid rgba(70,90,140,0.24);box-shadow:0 24px 60px rgba(15,23,42,0.209)}
+html[data-mode="light"]:root .auth2 .auth-card{background:rgba(255,255,255,0.94);border:1px solid rgba(70,90,140,0.24);box-shadow:0 24px 60px rgba(15,23,42,0.209)}
 html[data-mode="light"]:root .auth-h{color:var(--text)}
 html[data-mode="light"]:root .au-field{background:var(--panel);border:1px solid rgba(70,90,140,0.24)}
 html[data-mode="light"]:root .au-ic{color:var(--acc-lo,#2457c5)}
@@ -2071,9 +2071,9 @@ html[data-mode="light"]:root .auth-shade{background:linear-gradient(90deg, rgba(
 html[data-mode="light"]:root #app .car-bg::before{background:radial-gradient(120% 80% at 50% 35%, transparent 45%, rgba(255,255,255,0.65) 100%)}
 html[data-mode="light"]:root .car-info b{text-shadow:0 2px 16px rgba(15,23,42,0.228)}
 html[data-mode="light"]:root .car-dots i.on{background:rgba(15,23,42,0.168)}
-html[data-mode="light"]:root .btn:not(.primary):not(.danger):not(.blue):not(.accent){background:rgba(15,23,42,0.114) !important;color:var(--text)}
+html[data-mode="light"]:root .btn:not(.primary):not(.danger):not(.blue):not(.accent){background:rgba(15,23,42,0.114);color:var(--text)}
 @media (max-width: 1023px) {
-html[data-mode="light"]:root .tabs{background:linear-gradient(180deg, rgba(255,255,255,0.9) 0%, var(--panel) 38%) !important}
+html[data-mode="light"]:root .tabs{background:linear-gradient(180deg, rgba(255,255,255,0.9) 0%, var(--panel) 38%)}
 html[data-mode="light"]:root .tab{color:var(--muted)}
 html[data-mode="light"]:root .tab.active{color:var(--text)}
 html[data-mode="light"]:root .tab.active svg{color:var(--text)}
@@ -2081,7 +2081,7 @@ html[data-mode="light"]:root .tab.active svg{color:var(--text)}
 html[data-mode="light"]:root .t10 img{box-shadow:0 10px 24px rgba(15,23,42,0.19)}
 html[data-mode="light"]:root .qchip{background:rgba(15,23,42,0.066);color:var(--text-2)}
 html[data-mode="light"]:root .srep{color:#991500}
-html[data-mode="light"]:root .tabs{background:var(--panel) !important}
+html[data-mode="light"]:root .tabs{background:var(--panel)}
 html[data-mode="light"]:root .dt-actions button svg{background:rgba(15,23,42,0.064)}
 html[data-mode="light"]:root .car-act .btn:not(.primary){background:rgba(15,23,42,0.064)}
 html[data-mode="light"]:root #rows .section-title a{color:var(--muted)}
@@ -2138,10 +2138,10 @@ html[data-mode="light"]:root :is(#player, .player, .splash, .tr-sheet, .nf-sheet
 /* Bande de l'heure et de la batterie : si le mode de TVO est l'inverse de celui du téléphone, elle prend la couleur attendue par l'heure */
 html[data-sb="dark"] { --sb-bg: #141414; }
 html[data-sb="light"] { --sb-bg: #f2f3f6; }
-html[data-sb] body::after, html[data-sb] body.scrolled-bg::after, html[data-sb] body.scrolled-bg:has(#app.is-home)::after { background: var(--sb-bg) !important; height: var(--safe-top); }
+html[data-sb] body::after, html[data-sb] body.scrolled-bg::after, html[data-sb] body.scrolled-bg:has(#app.is-home)::after { background: var(--sb-bg); height: var(--safe-top); }
 
 /* Messages d'erreur écrits en rouge pâle dans le code : rouge plus foncé sur fond clair */
-html[data-mode="light"]:root [style*="#ff8a8a"] { color: #dc2626 !important; }
+html[data-mode="light"]:root [style*="#ff8a8a"] { color: #dc2626; }
 
 /* Liens et accents qui suivaient le bleu : en mode clair ils prennent la variante foncée de la couleur du profil */
 html[data-mode="light"]:root :is(.acc-link, .tvl-link, .tv-hint b.big, .acc-st.admin) { color: var(--acc-lo, #2457c5); }
@@ -2149,7 +2149,7 @@ html[data-mode="light"]:root :is(.acc-link, .tvl-link, .tv-hint b.big, .acc-st.a
 /* Flèche retour sur la photo des fiches : disque sombre opaque + flèche blanche, visible sur n'importe quelle image */
 html:root .floating-back, html[data-mode="light"]:root .floating-back {
   width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center;
-  background: #141414 !important; color: #fff !important; border: 1.5px solid rgba(255,255,255,.55) !important;
+  background: #141414; color: #fff; border: 1.5px solid rgba(255,255,255,.55);
   box-shadow: 0 2px 10px rgba(0,0,0,.6); backdrop-filter: none !important; -webkit-backdrop-filter: none !important; opacity: 1 !important;
 }
 html:root .floating-back svg, html[data-mode="light"]:root .floating-back svg { width: 24px; height: 24px; stroke: #fff; color: #fff; }
@@ -2335,7 +2335,7 @@ html[data-mode="light"]:root .nv-r.tmdb { color: #0284c7; }
 html[data-mode="light"]:root .nv-r.imdb { color: #b45309; }
 html[data-mode="light"]:root .nvm-t small { color: #475569; }
 /* Bouton retour sur le visuel : toujours un disque sombre, même en thème clair */
-html[data-mode="light"]:root .icon-btn.round.floating-back { background: #141414 !important; color: #fff !important; }
+html[data-mode="light"]:root .icon-btn.round.floating-back { background: #141414; color: #fff; }
 /* Barre du haut en thème clair : le logo reste dans sa couleur (fond clair), jamais passé en blanc */
 html[data-mode="light"]:root .nv-tlogo img.logo-white { filter: none; }
 
@@ -2349,8 +2349,8 @@ html[data-mode="light"]:root .nv-tlogo img.logo-white { filter: none; }
 /* Menu d'appui long : toujours sombre et opaque (comme Nuvio), quel que soit le thème ; image qui remplit sa carte */
 html:root .nvm-dim, html[data-mode="light"]:root .nvm-dim { background: rgba(10,10,14,.88); }
 html:root .nvm-bg { opacity: .7; }
-html:root .nvm-card, html[data-mode="light"]:root .nvm-card { padding: 0 !important; border: 0 !important; background: #111 !important; box-shadow: 0 24px 60px rgba(0,0,0,.65) !important; }
-html:root .nvm-card img, html[data-mode="light"]:root .nvm-card img { position: absolute; inset: 0; width: 100% !important; height: 100% !important; max-width: none; object-fit: cover; border-radius: 0; }
+html:root .nvm-card, html[data-mode="light"]:root .nvm-card { padding: 0; border: 0; background: #111; box-shadow: 0 24px 60px rgba(0,0,0,.65); }
+html:root .nvm-card img, html[data-mode="light"]:root .nvm-card img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; border-radius: 0; }
 html:root .nvm-t b, html[data-mode="light"]:root .nvm-t b { color: #fff; }
 html:root .nvm-t small, html[data-mode="light"]:root .nvm-t small { color: rgba(255,255,255,.62); }
 html:root .nvm-list, html[data-mode="light"]:root .nvm-list { background: #1c1c22; box-shadow: none; }
@@ -2466,7 +2466,7 @@ html[data-amb="aurore"] #amb .g3 { opacity: .08; animation: ambA 40s ease-in-out
 html[data-amb="profil"] #amb .g1 { opacity: .24; } html[data-amb="profil"] #amb .g2 { opacity: .14; } html[data-amb="profil"] #amb .wm { opacity: .06; }
 @keyframes ambA { to { transform: translate(14vw, 10vh) scale(1.12); } }
 @keyframes ambB { to { transform: translate(-12vw, -14vh) scale(.92); } }
-@media (prefers-reduced-motion: reduce) { #amb i { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { #amb i { animation: none; } }
 @media (min-width: 1024px) { #amb .wm { width: 520px; right: 4%; bottom: 6%; opacity: .04; } }
 /* Choix de l'ambiance */
 .amb-pick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
@@ -2588,10 +2588,10 @@ html[data-amb="profil"] #amb .g1 { opacity: .24; } html[data-amb="profil"] #amb 
 /* ===== Site web et thème clair : haut et bas cohérents avec le thème ===== */
 /* Voile du haut en défilant : couleur du fond du thème (avant : bleu nuit, même en thème clair) */
 body.scrolled-bg::after, body.scrolled-bg:has(#app.is-home)::after {
-  background: linear-gradient(180deg, color-mix(in srgb, var(--bg) 96%, transparent) 0%, color-mix(in srgb, var(--bg) 70%, transparent) 70%, transparent 100%) !important; }
+  background: linear-gradient(180deg, color-mix(in srgb, var(--bg) 96%, transparent) 0%, color-mix(in srgb, var(--bg) 70%, transparent) 70%, transparent 100%); }
 .header.scrolled, html.glass .header.scrolled, body.scrolled-bg .header.topbar, html.glass .header.topbar.scrolled,
 body.scrolled-bg #app.is-home .header.homebar {
-  background: linear-gradient(180deg, color-mix(in srgb, var(--bg) 96%, transparent) 0%, color-mix(in srgb, var(--bg) 82%, transparent) 65%, transparent 100%) !important; }
+  background: linear-gradient(180deg, color-mix(in srgb, var(--bg) 96%, transparent) 0%, color-mix(in srgb, var(--bg) 82%, transparent) 65%, transparent 100%); }
 html[data-mode="light"] #app.is-home .car-bg::after { background: linear-gradient(180deg, rgba(242,243,246,.35) 0%, rgba(242,243,246,.1) 30%, var(--bg) 94%); }
 html[data-mode="light"] #app.is-home .homebar h1 { text-shadow: none; }
 /* Dans Safari (site web, pas l'appli installée) : la barre d'adresse occupe déjà le bas, pas de grande marge vide sous les onglets */
@@ -2601,9 +2601,9 @@ html[data-mode="light"] #app.is-home .homebar h1 { text-shadow: none; }
   html.is-web[data-mode="light"] .tabs { border-left: 0; border-right: 0; }
 }
 /* « Prochainement » : bouton et bandeau sur l'affiche */
-.nv-play.soon { background: color-mix(in srgb, #f59e0b 22%, var(--surface)) !important; color: #fbbf24 !important; border: 1px solid rgba(245,158,11,.45); box-shadow: none !important; }
-.nv-play.soon svg { width: 20px; height: 20px; fill: none !important; }
-html[data-mode="light"] .nv-play.soon { color: #b45309 !important; background: #fef3c7 !important; border-color: #f59e0b; }
+.nv-play.soon { background: color-mix(in srgb, #f59e0b 22%, var(--surface)); color: #fbbf24; border: 1px solid rgba(245,158,11,.45); box-shadow: none; }
+.nv-play.soon svg { width: 20px; height: 20px; fill: none; }
+html[data-mode="light"] .nv-play.soon { color: #b45309; background: #fef3c7; border-color: #f59e0b; }
 .nv-hero .nv-soon { position: absolute; top: calc(var(--safe-top) + 64px); right: 16px; z-index: 3; display: grid; justify-items: center; gap: 1px; padding: 8px 14px; border-radius: 14px;
   background: linear-gradient(135deg, #f59e0b, #d97706); color: #111; font-weight: 900; font-size: 14px; letter-spacing: .04em; text-transform: uppercase; box-shadow: 0 6px 18px rgba(0,0,0,.35); }
 .nv-hero .nv-soon small { font-size: 11px; font-weight: 700; letter-spacing: 0; text-transform: none; }
@@ -2679,7 +2679,7 @@ html[data-mode="light"] .nv-play.soon { color: #b45309 !important; background: #
 #list .src2 .s2-l.l-multi { background: #7c3aed; }
 #list .src2 .s2-l.l-vostfr { background: #b45309; }
 #list .src2 .s2-c { background: color-mix(in srgb, var(--text, #fff) 10%, transparent); color: var(--text); }
-#list .src2 .s2-from { background: transparent !important; color: var(--muted); padding-left: 2px !important; }
+#list .src2 .s2-from { background: transparent; color: var(--muted); padding-left: 2px; }
 #list .src2 .playic { width: 42px; height: 42px; box-shadow: 0 4px 14px rgba(61,124,255,.35); }
 #list .src2 .srep { width: 30px; height: 30px; margin: 0; border-radius: 10px; font-size: 14px; box-shadow: none; background: transparent; color: var(--muted); }
 #list .best-src .src2.is-best { min-height: 92px; padding: 14px; border: 1.5px solid var(--blue); background: color-mix(in srgb, var(--blue) 16%, var(--surface)); box-shadow: 0 10px 30px rgba(61,124,255,.18); }
@@ -2699,19 +2699,19 @@ html[data-mode="light"] .src-hero .sh-t b { color: #fff; }
 
 /* ===== Harmonisation clair / sombre (mêmes formes, mêmes reliefs dans les deux thèmes) ===== */
 /* Boutons secondaires (Ma liste, Modifier, Changer…) : en clair, blancs avec un filet et une ombre douce, au lieu d'un gris plat */
-html[data-mode="light"]:root .btn:not(.primary):not(.danger):not(.blue):not(.accent):not(.ghost):not(.chip):not(.on) { background: #fff !important; border: 1px solid #dfe3ea; box-shadow: 0 1px 2px rgba(15,23,42,.06), 0 4px 12px rgba(15,23,42,.05); color: var(--text); }
+html[data-mode="light"]:root .btn:not(.primary):not(.danger):not(.blue):not(.accent):not(.ghost):not(.chip):not(.on) { background: #fff; border: 1px solid #dfe3ea; box-shadow: 0 1px 2px rgba(15,23,42,.06), 0 4px 12px rgba(15,23,42,.05); color: var(--text); }
 /* … sauf sur une image (en-têtes) : reste un verre clair lisible */
-html[data-mode="light"]:root :is(.hero, .hero2, .hero3, .dhero, .colcard, .lscard) .btn:not(.primary):not(.blue):not(.accent):not(.danger) { color: #fff; background: rgba(255,255,255,.2) !important; border-color: rgba(255,255,255,.32); box-shadow: none; }
+html[data-mode="light"]:root :is(.hero, .hero2, .hero3, .dhero, .colcard, .lscard) .btn:not(.primary):not(.blue):not(.accent):not(.danger) { color: #fff; background: rgba(255,255,255,.2); border-color: rgba(255,255,255,.32); box-shadow: none; }
 html[data-mode="dark"] .btn:not(.primary):not(.danger):not(.chip):not(.on) { border: 1px solid rgba(255,255,255,.08); }
 /* Boutons ronds de l'en-tête de l'accueil : blancs et nets en clair, comme sur les autres pages */
-html[data-mode="light"]:root #app.is-home .homebar .icon-btn { background: #fff !important; border: 1px solid #e3e6ec; box-shadow: 0 2px 8px rgba(15,23,42,.08); }
+html[data-mode="light"]:root #app.is-home .homebar .icon-btn { background: #fff; border: 1px solid #e3e6ec; box-shadow: 0 2px 8px rgba(15,23,42,.08); }
 /* Texte d'aide dans une rubrique des Réglages : sans cadre ni fond, aligné sur le reste (comme en sombre) */
-.sect-body > .list > .card.small.muted, .sect-body > .card.small.muted { background: transparent !important; border: 0 !important; box-shadow: none !important; padding: 4px 2px; }
+.sect-body > .list > .card.small.muted, .sect-body > .card.small.muted { background: transparent; border: 0 !important; box-shadow: none; padding: 4px 2px; }
 /* Cartes et rubriques : même rayon et même filet dans les deux thèmes */
 html[data-mode="light"] .sect, html[data-mode="light"] details.qgroup { border: 1px solid #e3e6ec; box-shadow: 0 1px 2px rgba(15,23,42,.04), 0 6px 18px rgba(15,23,42,.05); }
 html[data-mode="dark"] .sect, html[data-mode="dark"] details.qgroup { border: 1px solid rgba(255,255,255,.07); }
 /* Bouton secondaire posé sur une carte blanche (profil, rubriques) : gris très clair pour rester visible */
-html[data-mode="light"]:root :is(.set-hero, .card, .sect-body, .ntc) .btn:not(.primary):not(.danger):not(.blue):not(.accent):not(.ghost):not(.chip):not(.on) { background: #f1f3f7 !important; border: 1px solid #e1e5ec; box-shadow: none; }
+html[data-mode="light"]:root :is(.set-hero, .card, .sect-body, .ntc) .btn:not(.primary):not(.danger):not(.blue):not(.accent):not(.ghost):not(.chip):not(.on) { background: #f1f3f7; border: 1px solid #e1e5ec; box-shadow: none; }
 
 /* ===== Apparence : mode, style et ambiance avec de vrais aperçus ===== */
 .ap-l { margin: 14px 2px 8px; font-size: 13px; font-weight: 800; letter-spacing: .02em; color: var(--text); }
@@ -2739,8 +2739,8 @@ html[data-mode="light"]:root :is(.set-hero, .card, .sect-body, .ntc) .btn:not(.p
 .ap-prev .mk u:first-child { background: linear-gradient(160deg, var(--acc, #3d7cff), #1e293b); }
 /* Ambiances */
 .am-oled { background: #000; } .am-oled .h1 { opacity: .35 !important; }
-.am-nuit { background: linear-gradient(160deg, #0d1f45 0%, #060d1d 70%); } .am-nuit .h1 { opacity: .28 !important; background: #1e40af !important; }
-.am-aurore { background: #03040a; } .am-aurore .h1 { opacity: .6 !important; background: #14b8a6 !important; } .am-aurore .h2 { opacity: .55 !important; } .am-aurore .h3 { opacity: .35 !important; background: #ec4899 !important; left: 55%; top: -30%; }
+.am-nuit { background: linear-gradient(160deg, #0d1f45 0%, #060d1d 70%); } .am-nuit .h1 { opacity: .28 !important; background: #1e40af; }
+.am-aurore { background: #03040a; } .am-aurore .h1 { opacity: .6 !important; background: #14b8a6; } .am-aurore .h2 { opacity: .55 !important; } .am-aurore .h3 { opacity: .35 !important; background: #ec4899; left: 55%; top: -30%; }
 @media (prefers-reduced-motion: no-preference) { .am-aurore .h1 { animation: apA 9s ease-in-out infinite alternate; } .am-aurore .h2 { animation: apA 11s ease-in-out infinite alternate-reverse; } }
 @keyframes apA { to { transform: translate(30px, 18px) scale(1.15); } }
 .am-profil { background: linear-gradient(160deg, color-mix(in srgb, var(--acc, #3d7cff) 45%, #000) 0%, color-mix(in srgb, var(--acc, #3d7cff) 14%, #000) 75%); } .am-profil .h1 { opacity: .5 !important; }
@@ -2757,7 +2757,7 @@ html[data-mode="light"] #themePick .ap-t:not(.on), html[data-mode="light"] #ambP
 
 /* ===== Ambiances du thème clair (mêmes choix, version claire) ===== */
 html[data-mode="light"] #amb { display: block; }
-html[data-mode="light"][data-amb]:root body, html[data-mode="light"][data-amb].glass body::before { background: var(--bg) !important; }
+html[data-mode="light"][data-amb]:root body, html[data-mode="light"][data-amb].glass body::before { background: var(--bg); }
 html[data-mode="light"][data-amb="oled"]:root { --bg: #ffffff; --panel: #ffffff; --surface: #ffffff; --surface-2: #f1f3f7; }
 html[data-mode="light"][data-amb="nuit"]:root { --bg: #edf3fd; --panel: #f6f9ff; --surface: #ffffff; --surface-2: #e6eefb; --line: #d3def0; }
 html[data-mode="light"][data-amb="aurore"]:root { --bg: #f6f5fb; --panel: #fbfaff; --surface: #ffffff; --surface-2: #efedf7; }
@@ -2769,9 +2769,9 @@ html[data-mode="light"][data-amb="nuit"] #amb .g1 { background: #60a5fa; opacity
 html[data-mode="light"][data-amb="aurore"] #amb .g1 { background: #5eead4; opacity: .22; } html[data-mode="light"][data-amb="aurore"] #amb .g2 { background: #c4b5fd; opacity: .26; } html[data-mode="light"][data-amb="aurore"] #amb .g3 { background: #f9a8d4; opacity: .18; }
 html[data-mode="light"][data-amb="profil"] #amb .g1 { opacity: .16; } html[data-mode="light"][data-amb="profil"] #amb .g2 { opacity: .1; }
 /* Aperçus en thème clair */
-html[data-mode="light"] .am-oled { background: #fff; box-shadow: inset 0 0 0 1px #e3e6ec; } html[data-mode="light"] .am-oled .h1 { opacity: .18 !important; }
-html[data-mode="light"] .am-nuit { background: linear-gradient(160deg, #dbe8fd 0%, #f3f7ff 75%); } html[data-mode="light"] .am-nuit .h1 { background: #60a5fa !important; opacity: .35 !important; }
-html[data-mode="light"] .am-aurore { background: #f7f6fc; } html[data-mode="light"] .am-aurore .h1 { background: #5eead4 !important; opacity: .55 !important; } html[data-mode="light"] .am-aurore .h2 { background: #c4b5fd !important; opacity: .6 !important; } html[data-mode="light"] .am-aurore .h3 { background: #f9a8d4 !important; opacity: .45 !important; }
+html[data-mode="light"] .am-oled { background: #fff; box-shadow: inset 0 0 0 1px #e3e6ec; } html[data-mode="light"] .am-oled .h1 { opacity: .18; }
+html[data-mode="light"] .am-nuit { background: linear-gradient(160deg, #dbe8fd 0%, #f3f7ff 75%); } html[data-mode="light"] .am-nuit .h1 { background: #60a5fa; opacity: .35; }
+html[data-mode="light"] .am-aurore { background: #f7f6fc; } html[data-mode="light"] .am-aurore .h1 { background: #5eead4; opacity: .55; } html[data-mode="light"] .am-aurore .h2 { background: #c4b5fd; opacity: .6; } html[data-mode="light"] .am-aurore .h3 { background: #f9a8d4; opacity: .45; }
 html[data-mode="light"] .am-profil { background: linear-gradient(160deg, color-mix(in srgb, var(--acc,#3d7cff) 22%, #fff) 0%, color-mix(in srgb, var(--acc,#3d7cff) 6%, #fff) 75%); }
 html[data-mode="light"] :is(.am-oled, .am-nuit, .am-aurore, .am-profil) .mk u { background: #fff; box-shadow: 0 2px 6px rgba(15,23,42,.12), inset 0 0 0 1px rgba(15,23,42,.06); }
 html[data-mode="light"] :is(.am-oled, .am-nuit, .am-aurore, .am-profil) .mk u:first-child { background: linear-gradient(160deg, var(--acc, #3d7cff), #93c5fd); }
@@ -2790,11 +2790,11 @@ html[data-mode="dark"][data-amb="profil"]:root { --bg: color-mix(in srgb, var(--
 html[data-mode="dark"][data-amb="profil"] #amb .g1 { opacity: .32; } html[data-mode="dark"][data-amb="profil"] #amb .g2 { opacity: .2; }
 /* Le fond de l'ambiance est posé sur la page entière (html) et le corps reste transparent :
    sinon le fond du corps recouvre les halos, et l'ambiance ne se voit presque pas */
-html[data-amb]:root { background: var(--bg) !important; }
+html[data-amb]:root { background: var(--bg); }
 html[data-amb]:root body, html[data-amb].glass:root body, html[data-amb]:root body::before, html[data-amb]:root body::after { background: transparent !important; }
 /* « Prochainement » : bouton compact sur une ligne (date courte + compte à rebours), plus de texte sur 3 lignes */
-.nv-play.soon { display: flex !important; align-items: center; justify-content: flex-start; gap: 10px; padding: 0 12px 0 14px !important; min-height: 52px; text-align: left; white-space: nowrap; }
-.nv-play.soon > svg { flex: none; width: 22px !important; height: 22px !important; }
+.nv-play.soon { display: flex; align-items: center; justify-content: flex-start; gap: 10px; padding: 0 12px 0 14px; min-height: 52px; text-align: left; white-space: nowrap; }
+.nv-play.soon > svg { flex: none; width: 22px; height: 22px; }
 .nv-play.soon .sn-t { display: grid; gap: 1px; min-width: 0; line-height: 1.1; }
 .nv-play.soon .sn-t small { font-size: 10.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; opacity: .85; }
 .nv-play.soon .sn-t b { font-size: 15px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; }
@@ -2804,15 +2804,15 @@ html[data-mode="light"] .nv-play.soon .sn-d { background: #d97706; color: #fff; 
 /* ===== Barre du bas (téléphone) : translucide, le contenu se devine derrière, icônes et textes restent nets ===== */
 @media (max-width: 1023px) {
   html:root .tabs, html.glass:root .tabs {
-    background: color-mix(in srgb, var(--bg, #000) 72%, transparent) !important;
+    background: color-mix(in srgb, var(--bg, #000) 72%, transparent);
     
-    border-top: 1px solid color-mix(in srgb, var(--text, #fff) 10%, transparent) !important;
+    border-top: 1px solid color-mix(in srgb, var(--text, #fff) 10%, transparent);
   }
-  html[data-mode="light"]:root .tabs { background: rgba(255,255,255,.72) !important; border-top-color: rgba(15,23,42,.10) !important; }
+  html[data-mode="light"]:root .tabs { background: rgba(255,255,255,.72); border-top-color: rgba(15,23,42,.10); }
   /* Sans flou disponible : fond presque opaque pour rester lisible */
   @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-    html:root .tabs, html.glass:root .tabs { background: color-mix(in srgb, var(--bg, #000) 94%, transparent) !important; }
-    html[data-mode="light"]:root .tabs { background: rgba(255,255,255,.95) !important; }
+    html:root .tabs, html.glass:root .tabs { background: color-mix(in srgb, var(--bg, #000) 94%, transparent); }
+    html[data-mode="light"]:root .tabs { background: rgba(255,255,255,.95); }
   }
 }
 
@@ -2821,31 +2821,31 @@ html[data-mode="light"] .nv-play.soon .sn-d { background: #d97706; color: #fff; 
 .car-info .car-meta i { font-style: normal; font-size: 12.5px; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: rgba(255,255,255,.12); color: rgba(255,255,255,.92); border: 1px solid rgba(255,255,255,.14); }
 .car-info .car-rate { font-style: normal; font-size: 12.5px; font-weight: 800; padding: 3px 10px; border-radius: 999px; background: #f5c518; color: #111; }
 .car-act { margin-top: 14px; gap: 10px; }
-html:root .car-act .btn { min-height: 46px !important; padding: 0 22px !important; border-radius: 999px !important; font-size: 15.5px; font-weight: 800; }
-html:root .car-act .btn.primary { background: var(--acc, #3d7cff) !important; color: #fff !important; box-shadow: 0 8px 22px rgba(var(--acc-rgb, 61,124,255), .4) !important; }
-html:root .car-act .btn.car-list { background: rgba(255,255,255,.14) !important; color: #fff !important; border: 1px solid rgba(255,255,255,.24) !important; box-shadow: none !important; }
+html:root .car-act .btn { min-height: 46px; padding: 0 22px; border-radius: 999px; font-size: 15.5px; font-weight: 800; }
+html:root .car-act .btn.primary { background: var(--acc, #3d7cff); color: #fff; box-shadow: 0 8px 22px rgba(var(--acc-rgb, 61,124,255), .4); }
+html:root .car-act .btn.car-list { background: rgba(255,255,255,.14); color: #fff; border: 1px solid rgba(255,255,255,.24); box-shadow: none; }
 .car-dots { margin-top: 14px; }
 html[data-mode="light"] .car-info .car-meta i { background: rgba(15,23,42,.06); color: var(--text-2); border-color: rgba(15,23,42,.1); }
-html[data-mode="light"]:root .car-act .btn.car-list { background: #fff !important; color: var(--text) !important; border-color: #dfe3ea !important; }
+html[data-mode="light"]:root .car-act .btn.car-list { background: #fff; color: var(--text); border-color: #dfe3ea; }
 /* Barre du bas : le flou doit vraiment s'appliquer (une règle générale le désactivait partout) */
 @media (max-width: 1023px) { html:root .tabs, html.glass:root .tabs { } }
-html:root #app #carList.btn, html:root #app .car-act .btn { border-radius: 999px !important; }
+html:root #app #carList.btn, html:root #app .car-act .btn { border-radius: 999px; }
 
 /* ===== En-têtes harmonisés (Films, Séries, Kids, Découvrir… comme l'accueil) ===== */
 .header.topbar.hb-like { gap: 10px; }
 .header.topbar.hb-like .hb-av { flex: none; padding: 0; background: none; border: 0; }
-.header.topbar.hb-like .hb-av .avatar, .homebar > button:first-child .avatar { border-radius: 50% !important; }
+.header.topbar.hb-like .hb-av .avatar, .homebar > button:first-child .avatar { border-radius: 50%; }
 .header.topbar.hb-like .logo, .header.topbar.hb-like .tvo-logo { margin-left: 2px; }
-html:root .header.topbar.hb-like .icon-btn.round { width: 42px; height: 42px; border-radius: 50% !important; background: rgba(255,255,255,.12) !important; border: 1px solid rgba(255,255,255,.22); box-shadow: none; }
-html[data-mode="light"]:root .header.topbar.hb-like .icon-btn.round { background: #fff !important; border: 1px solid #e3e6ec; box-shadow: 0 2px 8px rgba(15,23,42,.08); }
+html:root .header.topbar.hb-like .icon-btn.round { width: 42px; height: 42px; border-radius: 50%; background: rgba(255,255,255,.12) !important; border: 1px solid rgba(255,255,255,.22); box-shadow: none; }
+html[data-mode="light"]:root .header.topbar.hb-like .icon-btn.round { background: #fff; border: 1px solid #e3e6ec; box-shadow: 0 2px 8px rgba(15,23,42,.08); }
 
 /* Fondu doux du fond du carrousel : plus de trait net en haut (sous le titre) ni en bas (sous l'affiche) */
 #app .car-bg {
   -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 22%, #000 40%, rgba(0,0,0,.55) 65%, transparent 100%);
   mask-image: linear-gradient(180deg, transparent 0, #000 22%, #000 40%, rgba(0,0,0,.55) 65%, transparent 100%);
 }
-#app .car-bg::after { background: linear-gradient(180deg, rgba(8,12,24,.25) 0%, rgba(8,12,24,.12) 45%, transparent 100%) !important; }
-html[data-mode="light"]:root #app .car-bg::after { background: linear-gradient(180deg, rgba(15,23,42,.12) 0%, rgba(15,23,42,.04) 45%, transparent 100%) !important; }
+#app .car-bg::after { background: linear-gradient(180deg, rgba(8,12,24,.25) 0%, rgba(8,12,24,.12) 45%, transparent 100%); }
+html[data-mode="light"]:root #app .car-bg::after { background: linear-gradient(180deg, rgba(15,23,42,.12) 0%, rgba(15,23,42,.04) 45%, transparent 100%); }
 @media (max-width: 1023px) {
   /* Accueil mobile : le fond passe sous l'en-tête, on garde le haut plein */
   #app.is-home .car-bg {
@@ -2857,7 +2857,7 @@ html[data-mode="light"]:root #app .car-bg::after { background: linear-gradient(1
 #app .car-wrap .carousel { padding-bottom: 72px; margin-bottom: -56px; }
 html[data-mode="light"]:root #app .cslide.center { box-shadow: 0 22px 44px rgba(15,23,42,.28), 0 0 0 1px rgba(15,23,42,.06); }
 /* Safari iPhone ignore le masque du conteneur quand les images sont animées : on masque chaque image directement */
-#app .car-bg { -webkit-mask-image: none !important; mask-image: none !important; }
+#app .car-bg { -webkit-mask-image: none; mask-image: none; }
 #app .car-bg img, #app .car-bg::before, #app .car-bg::after {
   -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 22%, #000 40%, rgba(0,0,0,.55) 65%, transparent 100%);
   mask-image: linear-gradient(180deg, transparent 0, #000 22%, #000 40%, rgba(0,0,0,.55) 65%, transparent 100%);
@@ -2869,7 +2869,7 @@ html[data-mode="light"]:root #app .cslide.center { box-shadow: 0 22px 44px rgba(
   }
 }
 /* Le fond commençait 40px au-dessus du bloc puis était coupé net : il démarre au bord du bloc, à zéro */
-#app .car-bg { top: 0 !important; }
+#app .car-bg { top: 0; }
 /* Fondu du haut plus long et progressif (pages Films, Séries, Kids…) */
 #app .car-bg img, #app .car-bg::before, #app .car-bg::after {
   -webkit-mask-image: linear-gradient(180deg, transparent 0, rgba(0,0,0,.12) 10%, rgba(0,0,0,.45) 22%, rgba(0,0,0,.85) 34%, #000 44%, rgba(0,0,0,.55) 68%, transparent 100%);
@@ -2904,7 +2904,7 @@ html[data-mode="light"]:root .lseg button:not(.on) { color: #475569; }
 .lempty-ic { display: inline-grid; place-items: center; width: 72px; height: 72px; border-radius: 50%; margin-bottom: 8px; background: rgba(61,124,255,.15); color: var(--blue); }
 .lempty-ic svg { width: 34px; height: 34px; }
 .lhead { align-items: center; }
-.lgrid .ltype { left: auto; right: 6px; top: 6px; bottom: auto !important; }
+.lgrid .ltype { left: auto; right: 6px; top: 6px; bottom: auto; }
 .lcont .ccard { width: 250px; }
 /* Fiche « Prochainement » : la rangée de boutons débordait à droite sur iPhone */
 .nv-play.soon { flex: 1 1 0; min-width: 0; overflow: hidden; }
@@ -2912,7 +2912,7 @@ html[data-mode="light"]:root .lseg button:not(.on) { color: #475569; }
 .nv-play.soon .sn-t b, .nv-play.soon .sn-t small { display: block; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 480px) {
   .nv-play.soon > svg { display: none; }
-  .nv-play.soon { gap: 8px; padding: 0 10px 0 14px !important; }
+  .nv-play.soon { gap: 8px; padding: 0 10px 0 14px; }
   .nv-play.soon .sn-t b { font-size: 14px; }
   .nv-play.soon ~ .nv-rb, .nv-play.soon ~ * .nv-rb { width: 46px; height: 46px; }
 }
@@ -2936,8 +2936,8 @@ html[data-mode="light"]:root #rows .pcard .pimg { box-shadow: 0 6px 14px rgba(15
 #rows .pcard { transition: transform .15s ease; }
 #rows .pcard:active { transform: scale(.96); }
 /* « Voir tout » en petite pastille */
-#rows .section-title a { padding: 5px 11px; border-radius: 999px; background: rgba(255,255,255,.08); color: var(--text) !important; font-weight: 700; }
-html[data-mode="light"]:root #rows .section-title a { background: #fff; border: 1px solid #e3e6ec; color: #0f172a !important; }
+#rows .section-title a { padding: 5px 11px; border-radius: 999px; background: rgba(255,255,255,.08); color: var(--text); font-weight: 700; }
+html[data-mode="light"]:root #rows .section-title a { background: #fff; border: 1px solid #e3e6ec; color: #0f172a; }
 /* Cartes « Reprendre » : relief et titre lisible */
 .ccard { box-shadow: 0 8px 22px rgba(0,0,0,.3); }
 .ccard .cinfo b { text-shadow: 0 1px 6px rgba(0,0,0,.5); }
@@ -2952,7 +2952,7 @@ html[data-mode="light"]:root .ccard { box-shadow: 0 8px 20px rgba(15,23,42,.18);
 .lh-act { display: flex; gap: 8px; margin-top: 2px; }
 .lh-act .btn { min-height: 38px; padding: 0 16px; border-radius: 999px; font-size: 14px; display: inline-flex; align-items: center; gap: 6px; }
 .lh-act .btn svg { width: 16px; height: 16px; fill: currentColor; }
-.lh-act .lh-rand { background: rgba(255,255,255,.18) !important; color: #fff !important; border: 1px solid rgba(255,255,255,.28) !important; }
+.lh-act .lh-rand { background: rgba(255,255,255,.18); color: #fff; border: 1px solid rgba(255,255,255,.28); }
 html[data-mode="light"]:root .lhero { box-shadow: 0 10px 24px rgba(15,23,42,.18); }
 .lsearch { position: relative; margin: 0 0 10px; }
 .lsearch svg { position: absolute; left: calc(var(--pad) + 14px); top: 50%; width: 18px; height: 18px; transform: translateY(-50%); opacity: .6; pointer-events: none; }
@@ -2968,9 +2968,9 @@ html[data-mode="light"]:root .lago { color: #64748b; }
 .usnack button { flex: none; min-height: 36px; padding: 0 14px; border: 0; border-radius: 10px; background: var(--blue); color: #fff; font: inherit; font-weight: 800; cursor: pointer; }
 @keyframes usIn { from { opacity: 0; transform: translate(-50%, 10px); } }
 .lhero { aspect-ratio: 2 / 1; max-height: 210px; }
-.lh-act .btn.primary { background: var(--blue) !important; color: #fff !important; border: 0 !important; }
-html[data-mode="light"]:root .lh-act .lh-rand { background: rgba(255,255,255,.2) !important; color: #fff !important; border: 1px solid rgba(255,255,255,.35) !important; box-shadow: none !important; }
-html:root #app #lRand, html[data-mode="light"]:root #app #lRand { background: rgba(255,255,255,.2) !important; color: #fff !important; border: 1px solid rgba(255,255,255,.35) !important; box-shadow: none !important; }
+.lh-act .btn.primary { background: var(--blue); color: #fff; border: 0; }
+html[data-mode="light"]:root .lh-act .lh-rand { background: rgba(255,255,255,.2); color: #fff; border: 1px solid rgba(255,255,255,.35); box-shadow: none; }
+html:root #app #lRand, html[data-mode="light"]:root #app #lRand { background: rgba(255,255,255,.2) !important; color: #fff; border: 1px solid rgba(255,255,255,.35) !important; box-shadow: none; }
 
 /* ---------- Téléchargements (téléphone) ---------- */
 .ltabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding-top: 4px; padding-bottom: 4px; margin: 0 var(--pad) 12px; border-radius: 14px; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.1); padding: 4px; }
@@ -3050,7 +3050,7 @@ html[data-mode="light"]:root .sdl { background: #eef1f6; color: #0f172a; }
 .dl-mode span { display: grid; gap: 2px; } .dl-mode small { font-size: 12.5px; opacity: .75; }
 .src2.no-dl { opacity: .4; }
 .ep:has(.ep-dl) { grid-template-columns: clamp(120px, 36vw, 190px) 1fr auto; }
-.dl-th img { width: 100% !important; height: 100% !important; max-width: none !important; object-fit: cover; }
+.dl-th img { width: 100%; height: 100%; max-width: none; object-fit: cover; }
 .dl-opts { padding-left: var(--pad); padding-right: var(--pad); }
 html[data-mode="light"]:root .dl-ring, html[data-mode="light"]:root .dlic.run { background: conic-gradient(var(--blue) calc(var(--p) * 1%), #cbd5e1 0); }
 .off-bn { display: flex; align-items: center; gap: 12px; width: 100%; margin: 6px 0 12px; padding: 12px 14px; border-radius: 16px; border: 1px solid rgba(245,158,11,.45); background: rgba(245,158,11,.14); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
@@ -3070,8 +3070,8 @@ html[data-mode="light"]:root .off-bn { background: #fff7e6; color: #0f172a; }
 }
 /* Lecteur TVO (iPhone/Android) : la vidéo est dessinée SOUS la page, qui doit rester transparente.
    La règle des ambiances (fond posé sur html) la recouvrait : image noire. */
-html.mpv-on:root, html.mpv-on[data-amb]:root, html.mpv-on[data-amb].glass:root, html.mpv-on[data-mode]:root { background: transparent !important; }
-html.mpv-on #amb { display: none !important; }
+html.mpv-on:root, html.mpv-on[data-amb]:root, html.mpv-on[data-amb].glass:root, html.mpv-on[data-mode]:root { background: transparent; }
+html.mpv-on #amb { display: none; }
 .dl-old { margin: 0 0 12px; border: 1px solid rgba(245,158,11,.45); background: rgba(245,158,11,.12); }
 /* Téléchargements : espace du téléphone, réglages */
 .dl-store { margin: 0 var(--pad) 14px; padding: 14px 16px; border-radius: 18px; display: grid; gap: 10px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.08); }
@@ -3086,7 +3086,7 @@ html[data-mode="light"]:root .dl-store { background: #fff; border-color: #e3e6ec
 .dl-leg i { width: 9px; height: 9px; border-radius: 50%; } .dl-leg i.u { background: var(--blue); } .dl-leg i.o { background: rgba(255,255,255,.4); } .dl-leg i.f { background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.3); }
 html[data-mode="light"]:root .dl-leg i.o { background: #94a3b8; } html[data-mode="light"]:root .dl-leg i.f { background: #e6e9f0; border-color: #cbd5e1; }
 .dl-opts { display: grid; gap: 10px; }
-.dl-opts .card { padding: 14px 16px !important; border-radius: 16px; margin: 0; }
+.dl-opts .card { padding: 14px 16px; border-radius: 16px; margin: 0; }
 .dl-opts .card.sw { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .dl-opts .card.sw > span { display: grid; gap: 3px; min-width: 0; }
 .dl-opts .card small { font-size: 13px; opacity: .75; }
@@ -3098,9 +3098,9 @@ html[data-mode="light"]:root .dl-leg i.o { background: #94a3b8; } html[data-mode
 .lempty p { max-width: 320px; margin-left: auto; margin-right: auto; }
 .dl-sh small b { display: inline; font-size: inherit; }
 /* Barre d'état iPhone : le fond sous l'heure et la batterie revient quand on fait défiler (il était devenu transparent avec les ambiances) */
-html[data-amb]:root body.scrolled-bg::after { background: linear-gradient(180deg, var(--bg) 0, var(--bg) var(--safe-top), rgba(0,0,0,0) 100%) !important; }
+html[data-amb]:root body.scrolled-bg::after { background: linear-gradient(180deg, var(--bg) 0, var(--bg) var(--safe-top), rgba(0,0,0,0) 100%); }
 html[data-amb][data-sb]:root body::after, html[data-amb][data-sb]:root body.scrolled-bg::after { background: var(--sb-bg) !important; }
-html.mpv-on body::after { display: none !important; }
+html.mpv-on body::after { display: none; }
 /* Partage des add-ons (administrateur) */
 .acc-share { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; margin: 10px 0 4px; padding: 12px 14px; border-radius: 14px; text-align: left; font: inherit; color: var(--text); cursor: pointer;
   background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12); }
@@ -3155,10 +3155,10 @@ html[data-mode="light"]:root .acc-x { background: #eef1f6; }
 html[data-mode="light"]:root .acc-form input { background: #f6f7fa; border-color: #e3e6ec; color: #0f172a; }
 .acc-form .acc-dur button.on { background: var(--acc, #3d7cff); color: #fff; border-color: transparent; }
 .acc-form .acc-share { margin: 0; }
-html:root #app .acc-new { background: var(--acc, #3d7cff) !important; color: #fff !important; border: 0 !important; }
+html:root #app .acc-new { background: var(--acc, #3d7cff); color: #fff; border: 0; }
 html[data-mode="light"]:root .acc-kpi span.warn { background: #fff7e6; border-color: #f5c46b; }
 html[data-mode="light"]:root .acc-kpi span.soon { background: #fdecec; border-color: #f3a5a5; }
-html:root .acc-form .acc-dur button.on, html[data-mode="light"]:root .acc-form .acc-dur button.on { background: var(--acc, #3d7cff) !important; color: #fff !important; }
+html:root .acc-form .acc-dur button.on, html[data-mode="light"]:root .acc-form .acc-dur button.on { background: var(--acc, #3d7cff); color: #fff; }
 
 /* ---------- Ouverture cinéma : zoom dans le rond + triangle du logo ---------- */
 /* Centre du rond « lecture » dans le logo : 80 % de la largeur, 50 % de la hauteur */
@@ -3178,7 +3178,7 @@ body.app-reveal #app { animation: appIn 1.15s cubic-bezier(.2,.7,.2,1) both; }
 body.app-reveal .tabs { animation: tabsIn .9s .45s cubic-bezier(.2,.7,.2,1) both; }
 @keyframes appIn { 0%, 45% { transform: scale(1.12); filter: blur(10px) brightness(1.3); opacity: 0; } 100% { transform: none; filter: none; opacity: 1; } }
 @keyframes tabsIn { from { transform: translateY(30px); opacity: 0; } to { transform: none; opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .splash.zoom, .splash.zoom * , body.app-reveal #app, body.app-reveal .tabs { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .splash.zoom, .splash.zoom * , body.app-reveal #app, body.app-reveal .tabs { animation: none; } }
 
 /* ---------- Ouverture cinéma, version longue ---------- */
 .splash { overflow: hidden; isolation: isolate; }
@@ -3222,7 +3222,7 @@ body.app-reveal .tabs { animation: tabsIn .9s .45s cubic-bezier(.2,.7,.2,1) both
 .splash.zoom .sp-dust { animation: spFade .3s ease-out forwards; }
 .splash.zoom .sp-o, .splash.zoom .sp-tv, .splash.zoom .sp-shine { animation: none; opacity: 1; }
 .splash.zoom .sp-tv { transition: opacity .35s; opacity: 0; }
-@media (prefers-reduced-motion: reduce) { .sp-rays, .sp-dust, .sp-tv, .sp-o, .sp-shine, .splash .stag, .splash .sbar, .splash p, .splash small { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .sp-rays, .sp-dust, .sp-tv, .sp-o, .sp-shine, .splash .stag, .splash .sbar, .splash p, .splash small { animation: none; } }
 /* Salutation du soir / du matin, avec le prénom du profil */
 .splash .sp-hello { font-size: 22px; font-weight: 800; letter-spacing: -.01em; color: #fff; margin-top: 6px; text-shadow: 0 2px 18px rgba(0,154,255,.45); animation: spFadeUp .7s .7s ease-out both; }
 .splash.zoom .sp-hello { animation: spFade .22s ease-out forwards; }
@@ -3242,7 +3242,7 @@ body.app-reveal #rows > :nth-child(1) { animation-delay: .7s; } body.app-reveal 
 body.app-reveal #rows > :nth-child(3) { animation-delay: .9s; } body.app-reveal #rows > :nth-child(n+4) { animation-delay: 1s; }
 @keyframes casc { from { opacity: 0; transform: translateY(26px); } to { opacity: 1; transform: none; } }
 .intro-sw { margin-top: 10px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-@media (prefers-reduced-motion: reduce) { .sp-flare, .splash .sp-hello, body.app-reveal #hero, body.app-reveal #rows > * { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .sp-flare, .splash .sp-hello, body.app-reveal #hero, body.app-reveal #rows > * { animation: none; } }
 .sp-logo .sp-flare { position: absolute; left: -60vw; right: -60vw; top: 50%; }
 .splash.zoom .sp-logo .sp-flare { animation: spFade .15s ease-out forwards; }
 /* Plongée v3 : pilotée par spDive (un seul mouvement fluide, sans flou ni effets en plus) */
@@ -3291,24 +3291,24 @@ html[data-vt="tab-l"]::view-transition-new(root) { animation: vtTabInL .3s cubic
 }
 @keyframes vtDeskIn { from { opacity: 0; transform: scale(.985); } }
 @keyframes vtDeskOut { to { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { ::view-transition-old(root), ::view-transition-new(root) { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { ::view-transition-old(root), ::view-transition-new(root) { animation: none; } }
 /* Changement de page sans « clignotement » : l'ancien fondu partait du noir complet ; maintenant on part de la page à demi visible */
 @keyframes pgIn2 { from { opacity: .55; } to { opacity: 1; } }
 #app.pg-in { animation: pgIn2 .2s ease-out both; }
 /* Les transitions iPhone gardent aussi le fond (ambiance) immobile : seul le contenu bouge */
 ::view-transition-old(root), ::view-transition-new(root) { background: transparent; }
 /* Anti-clignotement : plus de reflet animé derrière les affiches (il s'allumait sur toutes les affiches à chaque changement de page) */
-#rows .pcard .pimg, .lgrid .pcard .pimg, .ccard .cimg { animation: none !important; background: var(--surface) !important; }
-html[data-mode="light"]:root #rows .pcard .pimg, html[data-mode="light"]:root .lgrid .pcard .pimg, html[data-mode="light"]:root .ccard .cimg { background: #e6e9f0 !important; }
-#app.pg-in { animation: none !important; }
+#rows .pcard .pimg, .lgrid .pcard .pimg, .ccard .cimg { animation: none; background: var(--surface); }
+html[data-mode="light"]:root #rows .pcard .pimg, html[data-mode="light"]:root .lgrid .pcard .pimg, html[data-mode="light"]:root .ccard .cimg { background: #e6e9f0; }
+#app.pg-in { animation: none; }
 /* Sagas et collections : catégories */
 .colcats { padding-left: var(--pad); padding-right: var(--pad); margin: 2px 0 10px; }
 .colcats small { opacity: .65; font-weight: 700; margin-left: 2px; }
 #cg .section-title small { font-size: 13px; font-weight: 700; margin-left: 6px; }
 
 /* ---------- Page plateforme : plus de trait entre l'entête et l'image (l'entête n'a pas la classe topbar) ---------- */
-#app:has(.pv2) > .header { position: absolute !important; top: 0; left: 0; right: 0; z-index: 30; background: transparent !important; border-bottom: 0 !important; box-shadow: none !important; }
-#app:has(.pv2) > .header .icon-btn { background: rgba(0,0,0,.35) !important; border: 1px solid rgba(255,255,255,.2); color: #fff; }
+#app:has(.pv2) > .header { position: absolute; top: 0; left: 0; right: 0; z-index: 30; background: transparent; border-bottom: 0; box-shadow: none; }
+#app:has(.pv2) > .header .icon-btn { background: rgba(0,0,0,.35); border: 1px solid rgba(255,255,255,.2); color: #fff; }
 #app:has(.pv2) .pv-hero.pv2 { border-radius: 0; margin-top: 0; }
 #app:has(.pv2) .pv-hero.pv2 .shade { background: linear-gradient(180deg, rgba(0,0,0,.55) 0%, rgba(0,0,0,0) 26%, rgba(0,0,0,0) 45%, color-mix(in srgb, var(--bg) 60%, transparent) 74%, var(--bg) 100%); }
 #app:has(.pv2) .pv-hero.pv2::before { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; z-index: 2; background: var(--bg); }
@@ -3391,7 +3391,7 @@ html[data-mode="light"]:root #app:has(.pv2) .pv-brand p { color: rgba(255,255,25
 
 /* Thème clair, mobile : barre du bas plus opaque (les affiches qui défilent dessous ne gênent plus la lecture) et libellés plus foncés */
 @media (max-width: 1023px) {
-  html[data-mode="light"]:root .tabs, html[data-mode="light"]:root.glass .tabs { background: rgba(255,255,255,.94) !important; }
+  html[data-mode="light"]:root .tabs, html[data-mode="light"]:root.glass .tabs { background: rgba(255,255,255,.94); }
   html[data-mode="light"]:root .tabs .tab:not(.active) { color: #4b5563; }
 }
 
@@ -3476,18 +3476,18 @@ html[data-mode="light"]:root #app:has(.pv2) .pv-brand p { color: rgba(255,255,25
     display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 6px;
     color: #9aa3bd; background: none; box-shadow: none;
   }
-  .tabs .tab .ico { height: auto; width: auto; background: none !important; box-shadow: none !important; display: inline-flex; }
+  .tabs .tab .ico { height: auto; width: auto; background: none; box-shadow: none; display: inline-flex; }
   .tabs .tab span:last-child { display: none; font-size: 13px; font-weight: 700; white-space: nowrap; }
   .tabs .tab.active { background: var(--blue-grad); color: #fff; padding: 0 16px; box-shadow: 0 6px 18px rgba(var(--acc-rgb,61,124,255),.4); }
   .tabs .tab.active span:last-child { display: inline; }
   .tabs .tab.active svg { color: #fff; filter: none; }
-  .tabs .tlogo, .tabs .tright, .tabs .tab.desk-only { display: none !important; }
+  .tabs .tlogo, .tabs .tright, .tabs .tab.desk-only { display: none; }
   /* Accueil : bonjour + boutons ronds, puis pilules Films / Séries (style de la maquette) */
   .header.homebar { display: flex; align-items: center; gap: 10px; }
   .homebar .hb-hi { flex: 1; min-width: 0; display: grid; line-height: 1.2; }
   .homebar .hb-hi small { font-size: 12px; color: var(--muted); }
   .homebar .hb-hi b { font-size: 17px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .header .icon-btn.round, .homebar .icon-btn.round { width: 44px; height: 44px; border-radius: 50% !important; background: rgba(20,24,40,.82) !important; border: 1px solid rgba(255,255,255,.16); }
+  .header .icon-btn.round, .homebar .icon-btn.round { width: 44px; height: 44px; border-radius: 50%; background: rgba(20,24,40,.82); border: 1px solid rgba(255,255,255,.16); }
   .home-pills .navchips { padding-top: 4px; }
   .home-pills .nchip { min-height: 38px; border-radius: 999px; padding: 0 16px; font-size: 14px; }
   .home-pills .nchip svg { display: none; }
@@ -3522,7 +3522,7 @@ html[data-mode="light"]:root #app:has(.pv2) .pv-brand p { color: rgba(255,255,25
   .car-info > * { pointer-events: auto; }
   .car-info .car-act { order: -1; margin: -82px 0 0; position: relative; z-index: 3; gap: 10px; }
   .car-info .car-act .btn.primary { min-width: 168px; min-height: 50px; font-size: 16px; }
-  .car-info .car-act .car-list { background: rgba(14,18,32,.78) !important; border: 1px solid rgba(255,255,255,.2); color: #fff; }
+  .car-info .car-act .car-list { background: rgba(14,18,32,.78); border: 1px solid rgba(255,255,255,.2); color: #fff; }
   .car-info > b { margin-top: 18px; font-size: 19px; }
   .car-info > .car-meta { margin-top: 2px; }
   .car-dots { margin-top: 10px; }
@@ -3531,73 +3531,73 @@ html[data-mode="light"]:root #app:has(.pv2) .pv-brand p { color: rgba(255,255,25
 /* ===== Refonte téléphone (maquette) : couche finale, plus forte que les anciennes règles ===== */
 @media (max-width: 1023px) {
   html:root body #tabs.tabs, html.glass:root body #tabs.tabs {
-    left: 0 !important; right: 0 !important; margin: 0 auto !important; transform: none !important;
-    bottom: calc(var(--safe-bottom) + 12px) !important; width: fit-content !important;
-    max-width: calc(100% - 28px - var(--safe-left) - var(--safe-right)) !important;
-    display: flex !important; align-items: center; gap: 4px; padding: 6px !important;
-    border-radius: 999px !important; border: 1px solid rgba(255,255,255,.12) !important;
-    background: #161a26 !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+    left: 0; right: 0; margin: 0 auto; transform: none;
+    bottom: calc(var(--safe-bottom) + 12px); width: fit-content;
+    max-width: calc(100% - 28px - var(--safe-left) - var(--safe-right));
+    display: flex !important; align-items: center; gap: 4px; padding: 6px;
+    border-radius: 999px; border: 1px solid rgba(255,255,255,.12);
+    background: #161a26; -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
     box-shadow: 0 14px 34px rgba(0,0,0,.55) !important;
   }
-  html:root body #tabs.tabs::before, html:root body #tabs.tabs::after, html:root body #tabs .tab::before, html:root body #tabs .tab::after { display: none !important; }
+  html:root body #tabs.tabs::before, html:root body #tabs.tabs::after, html:root body #tabs .tab::before, html:root body #tabs .tab::after { display: none; }
   html:root body #tabs .tab {
-    flex: 0 0 auto; min-height: 46px !important; min-width: 46px; padding: 0 12px !important; border-radius: 999px !important;
-    flex-direction: row !important; gap: 6px !important; color: #8f98b3 !important; background: none !important;
+    flex: 0 0 auto; min-height: 46px; min-width: 46px; padding: 0 12px; border-radius: 999px;
+    flex-direction: row; gap: 6px; color: #8f98b3; background: none;
   }
-  html:root body #tabs .tab .ico { height: 24px !important; }
-  html:root body #tabs .tab span:last-child { display: none !important; }
-  html:root body #tabs .tab.active { background: var(--blue-grad) !important; color: #fff !important; padding: 0 18px !important; }
-  html:root body #tabs .tab.active span:last-child { display: inline !important; font-size: 14px !important; font-weight: 700 !important; }
-  html:root body #tabs .tab.desk-only, html:root body #tabs .tlogo, html:root body #tabs .tright { display: none !important; }
+  html:root body #tabs .tab .ico { height: 24px; }
+  html:root body #tabs .tab span:last-child { display: none; }
+  html:root body #tabs .tab.active { background: var(--blue-grad); color: #fff; padding: 0 18px; }
+  html:root body #tabs .tab.active span:last-child { display: inline; font-size: 14px; font-weight: 700; }
+  html:root body #tabs .tab.desk-only, html:root body #tabs .tlogo, html:root body #tabs .tright { display: none; }
 
   /* Pilules sous « Bonjour » : nettes et lisibles */
-  html:root .home-pills .nchip { opacity: 1 !important; background: #1a1f2e !important; color: #e8ecf8 !important;
-    border: 1px solid rgba(255,255,255,.12) !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
-  html:root .home-pills .nchip.on { background: var(--blue-grad) !important; color: #fff !important; border-color: transparent !important; }
+  html:root .home-pills .nchip { opacity: 1; background: #1a1f2e; color: #e8ecf8;
+    border: 1px solid rgba(255,255,255,.12); box-shadow: none; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  html:root .home-pills .nchip.on { background: var(--blue-grad); color: #fff; border-color: transparent; }
 
   /* Affiche et boutons posés dessus : tout tient dans l'affiche */
-  html:root .cslide { flex-basis: 70vw !important; max-width: 300px !important; }
-  html:root #app .car-info .car-act { gap: 8px !important; margin-top: -76px !important; }
-  html:root #app .car-act .btn { min-height: 46px !important; padding: 0 18px !important; font-size: 15px !important; white-space: nowrap; }
-  html:root #app .car-act .btn.primary { padding: 0 22px !important; }
+  html:root .cslide { flex-basis: 70vw; max-width: 300px; }
+  html:root #app .car-info .car-act { gap: 8px; margin-top: -76px; }
+  html:root #app .car-act .btn { min-height: 46px; padding: 0 18px; font-size: 15px; white-space: nowrap; }
+  html:root #app .car-act .btn.primary { padding: 0 22px; }
 }
 
 @media (max-width: 1023px) {
   html:root .home-pills { position: relative; z-index: 4; }
-  html:root #app .header.homebar { background: transparent !important; border-bottom: 0 !important; box-shadow: none !important; position: relative; z-index: 5; }
-  html:root #app .car-act .btn.car-list { width: 46px; min-width: 46px; padding: 0 !important; font-size: 22px !important; justify-content: center; }
+  html:root #app .header.homebar { background: transparent; border-bottom: 0; box-shadow: none; position: relative; z-index: 5; }
+  html:root #app .car-act .btn.car-list { width: 46px; min-width: 46px; padding: 0; font-size: 22px; justify-content: center; }
   html:root #app .car-act .btn.car-list span { display: none; }
 }
 @media (max-width: 1023px) {
-  html:root #app #carList.btn.car-list { width: 46px; height: 46px; min-height: 46px !important; border-radius: 50% !important; }
+  html:root #app #carList.btn.car-list { width: 46px; height: 46px; min-height: 46px; border-radius: 50%; }
   html:root #app .car-wrap { overflow-x: clip; overflow-y: visible; }
-  html:root #app .car-wrap .car-bg { top: calc(-200px - var(--safe-top, 0px)) !important; }
+  html:root #app .car-wrap .car-bg { top: calc(-200px - var(--safe-top, 0px)); }
 }
 
 /* Accueil téléphone : affiche plein écran en haut, sans en-tête ni boutons (3e maquette) */
 @media (max-width: 1023px) {
-  html:root #app .header.homebar { display: flex !important; position: absolute !important; top: 0; left: 0; right: 0; z-index: 7;
-    padding: calc(var(--safe-top) + 8px) var(--pad) 8px !important; background: transparent !important; }
+  html:root #app .header.homebar { display: flex; position: absolute; top: 0; left: 0; right: 0; z-index: 7;
+    padding: calc(var(--safe-top) + 8px) var(--pad) 8px !important; background: transparent; }
   html:root #app .homebar .hb-hi small, html:root #app .homebar .hb-hi b { text-shadow: 0 1px 10px rgba(0,0,0,.6); }
   html:root .home-pills { position: absolute; left: 0; right: 0; top: calc(var(--safe-top) + 70px); z-index: 6; }
   html:root #app .car-wrap { overflow: hidden; padding-top: 0; }
   html:root #app .car-wrap .car-bg { display: none; }
-  html:root #app .car-wrap .carousel { padding: 0 !important; gap: 0 !important; scroll-padding: 0 !important; }
-  html:root .cslide { flex: 0 0 100vw !important; max-width: none !important; border-radius: 0 !important; aspect-ratio: auto !important;
-    height: min(72vh, 150vw); box-shadow: none !important; transform: none !important; opacity: 1 !important; }
+  html:root #app .car-wrap .carousel { padding: 0; gap: 0; scroll-padding: 0; }
+  html:root .cslide { flex: 0 0 100vw; max-width: none; border-radius: 0; aspect-ratio: auto;
+    height: min(72vh, 150vw); box-shadow: none; transform: none; opacity: 1; }
   html:root .cslide .shine { display: none; }
   html:root .cslide::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 30%; z-index: 1; pointer-events: none;
     background: linear-gradient(180deg, rgba(6,8,18,.75), transparent); }
-  html:root .cslide::after { opacity: 1 !important; height: 45%; background: linear-gradient(180deg, transparent, var(--bg) 96%) !important; }
-  html:root #app .car-info .car-act { margin-top: -96px !important; }
-  html:root body #tabs.tabs.many .tab.active span:last-child { display: none !important; }
-  html:root body #tabs.tabs.many .tab { padding: 0 10px !important; min-width: 42px; }
+  html:root .cslide::after { opacity: 1; height: 45%; background: linear-gradient(180deg, transparent, var(--bg) 96%); }
+  html:root #app .car-info .car-act { margin-top: -96px; }
+  html:root body #tabs.tabs.many .tab.active span:last-child { display: none; }
+  html:root body #tabs.tabs.many .tab { padding: 0 10px; min-width: 42px; }
 }
 @media (max-width: 1023px) { html:root #app .car-info > b { max-width: calc(100% - 2 * var(--pad)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
 
 /* Pages catalogues (téléphone) : affiches sur 4 colonnes, nettes et compactes */
 @media (max-width: 1023px) {
-  html:root #app .grid { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 16px 10px !important; align-items: start !important; }
+  html:root #app .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 10px; align-items: start; }
   html:root #app .grid .pcard .pimg { aspect-ratio: 2/3; border-radius: 12px; }
   html:root #app .grid .pcard .pplay { display: none; }
   html:root #app .grid .pcard .pimg::after { background: linear-gradient(180deg, transparent 62%, rgba(0,0,0,.85)); }
@@ -3605,16 +3605,16 @@ html[data-mode="light"]:root #app:has(.pv2) .pv-brand p { color: rgba(255,255,25
   html:root #app .grid .pcard .pmeta { padding: 5px 1px 0; font-size: 10.5px; gap: 4px; }
 }
 @media (max-width: 1023px) {
-  html:root #app .grid .pcard .rate { font-size: 10px !important; padding: 2px 6px !important; bottom: 6px !important; left: 6px !important; right: auto !important; transform: none !important; border-radius: 999px !important; }
-  html:root #app .grid .pcard .pname { font-size: 11.5px !important; font-weight: 600; margin-top: 5px; padding: 0 1px; line-height: 1.25;
-    white-space: normal !important; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  html:root #app .grid .pcard .rate { font-size: 10px; padding: 2px 6px; bottom: 6px; left: 6px; right: auto; transform: none; border-radius: 999px; }
+  html:root #app .grid .pcard .pname { font-size: 11.5px; font-weight: 600; margin-top: 5px; padding: 0 1px; line-height: 1.25;
+    white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 }
 
 /* Kids, Films, Séries (téléphone) : même haut que l'accueil, affiche plein écran sous l'avatar et les boutons */
 @media (max-width: 1023px) {
   .header.topbar .hb-hi { display: none; }
-  html:root #app:has(.car-wrap) > .header.topbar { display: flex !important; align-items: center; gap: 10px; position: absolute !important; top: 0; left: 0; right: 0; z-index: 7;
-    padding: calc(var(--safe-top) + 8px) var(--pad) 8px !important; background: transparent !important; border: 0 !important; box-shadow: none !important; }
+  html:root #app:has(.car-wrap) > .header.topbar { display: flex; align-items: center; gap: 10px; position: absolute; top: 0; left: 0; right: 0; z-index: 7;
+    padding: calc(var(--safe-top) + 8px) var(--pad) 8px; background: transparent; border: 0; box-shadow: none; }
   html:root #app:has(.car-wrap) > .header.topbar .hb-hi { display: grid; flex: 1; min-width: 0; line-height: 1.2; }
   html:root #app:has(.car-wrap) > .header.topbar .hb-hi small { font-size: 12px; color: var(--muted); text-shadow: 0 1px 10px rgba(0,0,0,.6); }
   html:root #app:has(.car-wrap) > .header.topbar .hb-hi b { font-size: 17px; font-weight: 700; text-shadow: 0 1px 10px rgba(0,0,0,.6); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -3641,45 +3641,45 @@ html:root .top10 .t10.h:active .t10img { transform: scale(.97); }
 .header h1 .hico svg { width: .85em; height: .85em; }
 @media (max-width: 1023px) {
   html:root #app .grid .pcard { align-self: start; display: block; width: 100%; }
-  html:root #app .grid .pcard .pimg { width: 100%; aspect-ratio: 2/3 !important; height: auto !important; }
-  html:root #app .grid .pcard .rate { font-size: 11px !important; padding: 2px 7px !important; }
-  html:root #app .grid .pcard .pname { font-size: 12.5px !important; }
+  html:root #app .grid .pcard .pimg { width: 100%; aspect-ratio: 2/3; height: auto; }
+  html:root #app .grid .pcard .rate { font-size: 11px; padding: 2px 7px; }
+  html:root #app .grid .pcard .pname { font-size: 12.5px; }
 }
 
 /* Kids, Films, Séries : logo + titre de la page en haut à gauche (pas de profil, ce n'est pas l'accueil) */
 @media (max-width: 1023px) {
-  html:root #app:has(.car-wrap) > .header.topbar .hb-av, html:root #app:has(.car-wrap) > .header.topbar .hb-hi { display: none !important; }
-  html:root #app:has(.car-wrap) > .header.topbar .logo { display: inline-flex !important; height: 30px; filter: drop-shadow(0 2px 10px rgba(0,0,0,.6)); }
+  html:root #app:has(.car-wrap) > .header.topbar .hb-av, html:root #app:has(.car-wrap) > .header.topbar .hb-hi { display: none; }
+  html:root #app:has(.car-wrap) > .header.topbar .logo { display: inline-flex; height: 30px; filter: drop-shadow(0 2px 10px rgba(0,0,0,.6)); }
   html:root #app:has(.car-wrap) > .header.topbar .logo .tvo-logo, html:root #app:has(.car-wrap) > .header.topbar .logo svg { height: 100%; width: auto; }
-  html:root #app:has(.car-wrap) > .header.topbar .spacer { display: block !important; flex: 1; }
-  html:root #app:has(.car-wrap) > .page-title { display: block !important; position: absolute; z-index: 7; left: var(--pad); right: var(--pad);
+  html:root #app:has(.car-wrap) > .header.topbar .spacer { display: block; flex: 1; }
+  html:root #app:has(.car-wrap) > .page-title { display: block; position: absolute; z-index: 7; left: var(--pad); right: var(--pad);
     top: calc(var(--safe-top) + 66px); margin: 0; padding: 0; font-size: 32px; font-weight: 800; letter-spacing: -.02em; text-shadow: 0 2px 14px rgba(0,0,0,.65); background: none; }
 }
 /* Kids, Films, Séries : titre de la page à droite du logo, sur la même ligne */
 @media (max-width: 1023px) {
   html:root #app:has(.car-wrap) > .page-title { top: calc(var(--safe-top) + 8px); left: calc(var(--pad) + 88px); right: auto;
-    height: 44px; line-height: 44px; font-size: 26px; display: flex !important; align-items: center; }
+    height: 44px; line-height: 44px; font-size: 26px; display: flex; align-items: center; }
 }
 
 /* Profil enfant (téléphone) : avatar visible pour changer de profil, pas de réglages */
 @media (max-width: 1023px) {
-  html:root body.kidsprof #app:has(.car-wrap) > .header.topbar .hb-av { display: inline-flex !important; margin-right: 6px; }
-  html:root body.kidsprof #app:has(.car-wrap) > .page-title { left: calc(var(--pad) + 140px) !important; }
+  html:root body.kidsprof #app:has(.car-wrap) > .header.topbar .hb-av { display: inline-flex; margin-right: 6px; }
+  html:root body.kidsprof #app:has(.car-wrap) > .page-title { left: calc(var(--pad) + 140px); }
 }
-body.kidsprof [data-go="#/settings"] { display: none !important; }
+body.kidsprof [data-go="#/settings"] { display: none; }
 
 /* Cœur (Ma liste) et Réglages : même taille, même icône, alignés à droite avec l'avatar */
 @media (max-width: 1023px) {
   html:root #app .homebar, html:root #app > .header.topbar.hb-like { align-items: center; gap: 10px; }
   html:root #app .homebar .icon-btn.round, html:root #app > .header.topbar.hb-like .icon-btn.round {
     flex: none; width: 44px; height: 44px; min-width: 44px; min-height: 44px; padding: 0; margin: 0;
-    display: inline-flex; align-items: center; justify-content: center; border-radius: 50% !important;
+    display: inline-flex; align-items: center; justify-content: center; border-radius: 50%;
     background: rgba(14,20,40,.72) !important; border: 1px solid rgba(255,255,255,.18) !important; box-shadow: none; }
   html:root #app .homebar .icon-btn.round svg, html:root #app > .header.topbar.hb-like .icon-btn.round svg { width: 22px; height: 22px; display: block; }
   html:root #app .homebar .icon-btn.round + .icon-btn.round, html:root #app > .header.topbar.hb-like .icon-btn.round + .icon-btn.round { margin-left: 0; }
   html:root #app .homebar > button:first-child, html:root #app > .header.topbar.hb-like .hb-av { flex: none; width: 44px; height: 44px; padding: 0; }
 }
-html[data-mode="light"]:root #app .homebar .icon-btn.round, html[data-mode="light"]:root #app > .header.topbar.hb-like .icon-btn.round { background: #fff !important; border: 1px solid #e3e6ec !important; box-shadow: 0 2px 8px rgba(15,23,42,.08); }
+html[data-mode="light"]:root #app .homebar .icon-btn.round, html[data-mode="light"]:root #app > .header.topbar.hb-like .icon-btn.round { background: #fff; border: 1px solid #e3e6ec; box-shadow: 0 2px 8px rgba(15,23,42,.08); }
 
 /* Réglages › Sous-titres : aperçu */
 .subprev { height: 96px; border-radius: 16px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 12px; background: linear-gradient(#2a3350, #0e1426); }
@@ -3725,7 +3725,7 @@ html[data-mode="light"] .car-info .car-syn { color: var(--text-2); text-shadow: 
 
 /* Sagas : en-tête transparent en haut de page (le fond passe derrière), opaque dès qu'on fait défiler pour rester lisible */
 #app:has(.colamb) .header:not(.scrolled), #app:has(.pv-hero.sg) .header:not(.scrolled) { background: transparent; border-bottom-color: transparent; }
-#app:has(.colamb) .header:not(.scrolled) .icon-btn, #app:has(.pv-hero.sg) .header:not(.scrolled) .icon-btn { background: rgba(255,255,255,.12) !important; border: 1px solid rgba(255,255,255,.2); }
+#app:has(.colamb) .header:not(.scrolled) .icon-btn, #app:has(.pv-hero.sg) .header:not(.scrolled) .icon-btn { background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.2); }
 
 /* Le fond passe aussi derrière l'en-tête (hauteur mesurée dans --hh) */
 #app:has(.colamb) { position: relative; }
@@ -3747,10 +3747,10 @@ html[data-mode="light"] .car-info .car-syn { color: var(--text-2); text-shadow: 
 .addon .chip.pa.on { background: rgba(34,197,94,.18); color: #6ee79a; }
 .addon .chip.pa.on::before { background: #22c55e; }
 html:root body #app .card.addon .actions { padding-top: 12px; gap: 8px; }
-html:root body #app .card.addon .actions .btn { flex: 1 1 0; min-height: 42px; border-radius: 999px !important; font-size: 14px; font-weight: 700; background: rgba(255,255,255,.09) !important; border: 0 !important; color: var(--text, #fff); box-shadow: none !important; }
+html:root body #app .card.addon .actions .btn { flex: 1 1 0; min-height: 42px; border-radius: 999px; font-size: 14px; font-weight: 700; background: rgba(255,255,255,.09); border: 0; color: var(--text, #fff); box-shadow: none; }
 html:root body #app .card.addon .actions .btn:active { transform: scale(.97); }
-html:root body #app .card.addon .actions .btn.danger { background: rgba(255,77,94,.16) !important; color: #ff8a94; }
-html:root body #app .card.addon .ptog .chip.pa { background: rgba(255,255,255,.08) !important; color: var(--muted); box-shadow: none !important; border: 0 !important; }
+html:root body #app .card.addon .actions .btn.danger { background: rgba(255,77,94,.16); color: #ff8a94; }
+html:root body #app .card.addon .ptog .chip.pa { background: rgba(255,255,255,.08); color: var(--muted); box-shadow: none; border: 0; }
 html:root body #app .card.addon .ptog .chip.pa.on { background: rgba(34,197,94,.18) !important; color: #6ee79a; }
 
 /* ===== Page Kids : accueil chaleureux, grosses bulles colorées, rangées plus aérées ===== */
@@ -3791,17 +3791,17 @@ html:root body #app .card.addon .ptog .chip.pa.on { background: rgba(34,197,94,.
 /* Réglages : titre de section petit, puces compactes */
 .card.addon .ptog { margin: 0; padding: 12px 16px; border-top: 1px solid rgba(255,255,255,.08); display: flex; flex-wrap: wrap; align-items: center; gap: 8px; justify-content: flex-start; }
 .card.addon .ptog > .small { flex: 0 0 100%; font-size: 11.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 2px; }
-.card.addon .ptog .chip { flex: 0 0 auto; min-height: 36px; padding: 0 14px 0 32px; position: relative; font-size: 14px; font-weight: 700; border: 0 !important; box-shadow: none !important;
+.card.addon .ptog .chip { flex: 0 0 auto; min-height: 36px; padding: 0 14px 0 32px; position: relative; font-size: 14px; font-weight: 700; border: 0 !important; box-shadow: none;
   background: rgba(255,255,255,.07) !important; color: var(--muted); }
 .card.addon .ptog .chip::before { content: ""; position: absolute; left: 13px; top: 50%; width: 10px; height: 10px; margin-top: -5px; border-radius: 50%; background: #5b6480; }
-.card.addon .ptog .chip.on { background: rgba(34,197,94,.16) !important; color: #7ff0a8; }
+.card.addon .ptog .chip.on { background: rgba(34,197,94,.16); color: #7ff0a8; }
 .card.addon .ptog .chip.on::before { background: #22c55e; }
 /* Actions : une seule rangée, « Retirer » est un bouton icône rouge à droite */
 .card.addon .actions { display: flex; flex-wrap: nowrap; gap: 8px; padding: 12px 16px 16px; border-top: 1px solid rgba(255,255,255,.08); }
 .card.addon .actions .btn { flex: 1 1 0; min-width: 0; min-height: 44px; padding: 0 8px; border-radius: 14px; font-size: 14px; font-weight: 700; white-space: nowrap;
-  display: inline-flex; align-items: center; justify-content: center; gap: 6px; background: rgba(255,255,255,.09) !important; border: 0 !important; box-shadow: none !important; color: var(--text, #fff); }
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; background: rgba(255,255,255,.09); border: 0; box-shadow: none; color: var(--text, #fff); }
 .card.addon .actions .btn svg { width: 18px; height: 18px; flex: none; }
-.card.addon .actions .btn.danger { flex: 0 0 48px; padding: 0; background: rgba(255,77,94,.16) !important; color: #ff8a94; }
+.card.addon .actions .btn.danger { flex: 0 0 48px; padding: 0; background: rgba(255,77,94,.16); color: #ff8a94; }
 .card.addon .actions .btn:active { transform: scale(.97); }
 .card.addon.shared-ad .top { padding-bottom: 16px; }
 .ad-note { margin: 4px 0 0; padding: 14px 16px; border-left: 0; border-radius: 16px; font-size: 13px; }
@@ -3820,9 +3820,9 @@ html:root #app .header.homebar.scrolled,
 html:root #app .header.topbar,
 html:root #app .header.topbar.scrolled,
 html:root body.scrolled-bg #app.is-home .header.homebar {
-  border-bottom: 0 !important;
-  border-bottom-color: transparent !important;
-  box-shadow: none !important;
+  border-bottom: 0;
+  border-bottom-color: transparent;
+  box-shadow: none;
 }
 
 /* ===== Réglages : design premium (carte profil, rubriques, icônes, lisibilité) ===== */
@@ -3865,11 +3865,11 @@ html[data-mode="light"]:root .set-acts .btn { background: rgba(15,23,42,.05); bo
 @media (max-width: 1023px) {
   html:root body #tabs.tabs, html.glass:root body #tabs.tabs {
     background: linear-gradient(180deg, rgba(120,132,175,.54) 0%, rgba(34,38,58,.64) 55%, rgba(20,23,38,.72) 100%) !important;
-    border: 1px solid rgba(255,255,255,.26) !important;
-    border-top-color: rgba(255,255,255,.45) !important;
+    border: 1px solid rgba(255,255,255,.26);
+    border-top-color: rgba(255,255,255,.45);
     box-shadow: inset 0 1px 0 rgba(255,255,255,.28), inset 0 -1px 0 rgba(255,255,255,.06), 0 10px 26px rgba(0,0,0,.30) !important;
   }
-  html:root body #tabs .tab:not(.active) { color: #c4cbe0 !important; }
+  html:root body #tabs .tab:not(.active) { color: #c4cbe0; }
 }
 
 /* ---------- Activité d'un compte (administrateur, lecture seule) : opaque, sans flou, responsive ---------- */
@@ -3924,16 +3924,16 @@ html[data-mode="light"]:root .set-acts .btn { background: rgba(15,23,42,.05); bo
     position: fixed !important; top: 0; left: 0; right: 0; z-index: 40;
   }
   html:root body.scrolled-bg #app:has(.kidspage) > .header.topbar {
-    background: var(--bg, #0a0f1e) !important; border-bottom: 1px solid var(--line, rgba(255,255,255,.08)) !important;
+    background: var(--bg, #0a0f1e); border-bottom: 1px solid var(--line, rgba(255,255,255,.08));
   }
   html:root body.scrolled-bg #app .header.homebar, html:root body.scrolled-bg #app:has(.car-wrap) > .header.topbar {
-    background: var(--bg, #0a0f1e) !important; border-bottom: 1px solid var(--line, rgba(255,255,255,.08)) !important;
+    background: var(--bg, #0a0f1e); border-bottom: 1px solid var(--line, rgba(255,255,255,.08));
   }
 }
 
 /* ---------- Fiche personne (téléphone) : petit espace propre entre les boutons de tri et les affiches ---------- */
 #fkind { padding-bottom: 2px; }
-#fsort { margin-top: 10px !important; padding-bottom: 16px; }
+#fsort { margin-top: 10px; padding-bottom: 16px; }
 #fgrid { padding-top: 2px; }
 
 /* Réglages › Profils : deux boutons côte à côte (Modifier / Voir l'activité) */
@@ -3945,8 +3945,8 @@ html[data-mode="light"]:root .set-acts .btn { background: rgba(15,23,42,.05); bo
 @media (max-width: 1023px) {
   html:root #app .header .icon-btn, html:root #app .header.topbar .icon-btn, html:root #app .header.homebar .icon-btn {
     background: linear-gradient(180deg, rgba(120,132,175,.54) 0%, rgba(34,38,58,.64) 55%, rgba(20,23,38,.72) 100%) !important;
-    border: 1px solid rgba(255,255,255,.26) !important;
-    border-top-color: rgba(255,255,255,.45) !important;
+    border: 1px solid rgba(255,255,255,.26);
+    border-top-color: rgba(255,255,255,.45);
     box-shadow: inset 0 1px 0 rgba(255,255,255,.28), 0 6px 16px rgba(0,0,0,.28) !important;
   }
 }
@@ -3959,21 +3959,21 @@ html[data-mode="light"]:root .set-acts .btn { background: rgba(15,23,42,.05); bo
   html:root body.scrolled-bg #app .header.homebar,
   html:root #app .header.topbar.scrolled,
   html:root #app .header.homebar.scrolled {
-    background: var(--bg, #0a0f1e) !important; border-bottom: 1px solid var(--line, rgba(255,255,255,.08)) !important;
+    background: var(--bg, #0a0f1e); border-bottom: 1px solid var(--line, rgba(255,255,255,.08));
   }
-  html:root #app:has(.car-wrap) > .page-title { position: fixed !important; z-index: 41; pointer-events: none; }
+  html:root #app:has(.car-wrap) > .page-title { position: fixed; z-index: 41; pointer-events: none; }
 }
 
 /* Logo « KIDS » (image à fond transparent) à la place du mot Kids dans le titre de la page */
 .page-title.kids-title { display: flex; align-items: center; }
 .page-title.kids-title img { height: 24px; width: auto; display: block; filter: drop-shadow(0 2px 8px rgba(0,0,0,.55)); }
-.header.topbar .logo.kids-logo { display: inline-flex !important; align-items: center; height: 38px; }
+.header.topbar .logo.kids-logo { display: inline-flex; align-items: center; height: 38px; }
 .header.topbar .logo.kids-logo img { height: 100%; width: auto; display: block; }
 
 /* Fiche : bouton Ma liste — réponse immédiate au toucher et état « dans ma liste » bien visible */
 .nv-rb, .nv-tb { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .nv-tb:active { transform: scale(.94); }
-.nv-rb.in-list, .nv-tb.in-list { background: var(--acc, #2f5bff) !important; color: #fff !important; }
+.nv-rb.in-list, .nv-tb.in-list { background: var(--acc, #2f5bff); color: #fff; }
 
 /* Page saga : vrai espace entre les boutons de tri et la grille d'affiches */
 .chips.coll-sort { margin: 14px 0 18px; padding-bottom: 2px; flex-wrap: wrap; }
@@ -3981,8 +3981,8 @@ html[data-mode="light"]:root .set-acts .btn { background: rgba(15,23,42,.05); bo
 
 /* ── Thème clair : textes qui restaient blancs / pastel sur fond clair ── */
 html[data-mode="light"] .ad-kinds i { color: #2b3f9e; background: rgba(76,107,255,.14); }
-html[data-mode="light"] .addon .chip.pa, html[data-mode="light"]:root body #app .card.addon .ptog .chip.pa { background: rgba(15,23,42,.07) !important; color: #475069; }
-html[data-mode="light"] .addon .chip.pa.on, html[data-mode="light"]:root body #app .card.addon .ptog .chip.pa.on { background: rgba(22,163,74,.14) !important; color: #166534; }
+html[data-mode="light"] .addon .chip.pa, html[data-mode="light"]:root body #app .card.addon .ptog .chip.pa { background: rgba(15,23,42,.07); color: #475069; }
+html[data-mode="light"] .addon .chip.pa.on, html[data-mode="light"]:root body #app .card.addon .ptog .chip.pa.on { background: rgba(22,163,74,.14); color: #166534; }
 html[data-mode="light"] .disc { color: #0f172a; background: #fff; border-color: #e3e6ec; }
 html[data-mode="light"] .colcats .chip { background: rgba(15,23,42,.06); border-color: rgba(15,23,42,.16); color: #0f172a; }
 html[data-mode="light"] .colcats .chip.on { background: var(--blue, #3b82f6); color: #fff; }
@@ -3998,7 +3998,7 @@ html[data-mode="light"] .colcats .chip.on, html[data-mode="light"] .lchips .chip
   html[data-mode="light"]:root body:not(.scrolled-bg) #app:has(.car-wrap) > .header.topbar .hb-hi b { color: #fff; text-shadow: 0 1px 10px rgba(0,0,0,.6); }
   html[data-mode="light"]:root body.scrolled-bg #app:has(.car-wrap) > .header.topbar .hb-hi small { color: var(--muted); text-shadow: none; }
   html[data-mode="light"]:root body.scrolled-bg #app:has(.car-wrap) > .header.topbar .hb-hi b { color: var(--text); text-shadow: none; }
-  html[data-mode="light"]:root body:not(.scrolled-bg) #app:has(.car-wrap) > .header.topbar .icon-btn, html[data-mode="light"]:root body:not(.scrolled-bg) #app:has(.kidspage) > .header.topbar .icon-btn { background: rgba(10,15,30,.5) !important; color: #fff !important; border: 1px solid rgba(255,255,255,.3) !important; box-shadow: 0 4px 14px rgba(0,0,0,.3) !important; }
+  html[data-mode="light"]:root body:not(.scrolled-bg) #app:has(.car-wrap) > .header.topbar .icon-btn, html[data-mode="light"]:root body:not(.scrolled-bg) #app:has(.kidspage) > .header.topbar .icon-btn { background: rgba(10,15,30,.5); color: #fff; border: 1px solid rgba(255,255,255,.3); box-shadow: 0 4px 14px rgba(0,0,0,.3); }
 }
 /* Texte du bas de l'affiche : bandeau sombre pleine largeur derrière, texte blanc */
 html[data-mode="light"]:root #app .car-info { background: #0a0f1e; box-shadow: 0 0 0 100vmax #0a0f1e; clip-path: inset(0 -100vmax); }
@@ -4012,24 +4012,24 @@ html[data-mode="light"]:root #app .src-hero .sh-t, html[data-mode="light"]:root 
 html[data-mode="light"]:root #app .src-hero .sh-sub { color: rgba(255,255,255,.85); }
 html[data-mode="light"]:root #app .src-hero .sh-ep { color: #8fd0ff; }
 /* Bouton retour : verre clair, pas un bloc gris foncé */
-html[data-mode="light"]:root #app .header > .icon-btn { background: #fff !important; color: #0f172a !important; border: 1px solid #dfe3ea !important; box-shadow: 0 2px 8px rgba(15,23,42,.1) !important; }
+html[data-mode="light"]:root #app .header > .icon-btn { background: #fff; color: #0f172a; border: 1px solid #dfe3ea; box-shadow: 0 2px 8px rgba(15,23,42,.1); }
 /* Sur une grande image (hero) : bouton verre sombre, flèche blanche bien visible */
-html[data-mode="light"]:root #app:has(.pv-hero) .header:not(.scrolled) > .icon-btn { background: rgba(10,15,30,.55) !important; color: #fff !important; border: 1px solid rgba(255,255,255,.35) !important; box-shadow: 0 4px 14px rgba(0,0,0,.3) !important; }
+html[data-mode="light"]:root #app:has(.pv-hero) .header:not(.scrolled) > .icon-btn { background: rgba(10,15,30,.55); color: #fff; border: 1px solid rgba(255,255,255,.35); box-shadow: 0 4px 14px rgba(0,0,0,.3); }
 html:root #app:has(.pv-hero) .header:not(.scrolled) > .icon-btn svg { color: #fff; stroke: currentColor; }
 
 /* Accueil / Kids : cœur, roue crantée et retour = même pastille sombre unie, nette sur toutes les affiches */
 @media (max-width: 1023px) {
   html:root #app .header.homebar .icon-btn, html:root #app:has(.car-wrap) > .header.topbar .icon-btn, html:root #app:has(.kidspage) > .header.topbar .icon-btn {
-    background: rgba(14,20,40,.72) !important; border: 1px solid rgba(255,255,255,.2) !important; box-shadow: 0 2px 10px rgba(0,0,0,.25) !important; color: #fff !important;
+    background: rgba(14,20,40,.72); border: 1px solid rgba(255,255,255,.2) !important; box-shadow: 0 2px 10px rgba(0,0,0,.25) !important; color: #fff;
   }
-  html:root #app .header.homebar .hb-hi { background: none !important; }
-  html:root #app .header.homebar .hb-hi small, html:root #app .header.homebar .hb-hi b { background: none !important; }
+  html:root #app .header.homebar .hb-hi { background: none; }
+  html:root #app .header.homebar .hb-hi small, html:root #app .header.homebar .hb-hi b { background: none; }
 }
 
 /* Thème clair : fondu propre affiche → bandeau sombre → page (pas de coupure nette, pas de bords clairs autour de l'affiche) */
 @media (max-width: 1023px) {
   html[data-mode="light"]:root .cslide { background: #0a0f1e; }
-  html[data-mode="light"]:root .cslide::after { background: linear-gradient(180deg, transparent 0%, rgba(10,15,30,.7) 55%, #0a0f1e 100%) !important; height: 55%; }
+  html[data-mode="light"]:root .cslide::after { background: linear-gradient(180deg, transparent 0%, rgba(10,15,30,.7) 55%, #0a0f1e 100%); height: 55%; }
   html[data-mode="light"]:root #app .car-info { position: relative; box-shadow: none; clip-path: none; background: #0a0f1e; padding-bottom: 14px; }
   html[data-mode="light"]:root #app .car-info::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 56px; pointer-events: none;
     background: linear-gradient(180deg, #0a0f1e 0%, rgba(10,15,30,.55) 40%, rgba(10,15,30,0) 100%); }
@@ -4039,19 +4039,19 @@ html:root #app:has(.pv-hero) .header:not(.scrolled) > .icon-btn svg { color: #ff
 /* ---------- Carrousel « cartes superposées » (téléphone) : grande carte paysage, texte dedans, voisines empilées derrière ---------- */
 @media (max-width: 1023px) {
   html:root #app .car-wrap.layered { overflow: hidden; padding-top: 0; position: relative; }
-  html:root #app .car-wrap.layered .car-bg { display: block; top: 0 !important; bottom: 30%; inset-inline: -40px; }
+  html:root #app .car-wrap.layered .car-bg { display: block; top: 0; bottom: 30%; inset-inline: -40px; }
   html:root #app .car-wrap.layered .car-bg img { opacity: .35; }
-  html:root #app .car-wrap.layered .carousel { gap: 0 !important; padding: calc(var(--safe-top) + 76px) 8vw 22px !important; margin-bottom: 0 !important; scroll-padding: 0 !important; }
-  html:root #app .car-wrap.layered .cslide { flex: 0 0 84vw !important; max-width: none !important; height: auto !important; aspect-ratio: 4/3 !important;
-    border-radius: 26px !important; opacity: 1; background: #0b0f1c; border: 1.5px solid rgba(255,255,255,.14);
-    box-shadow: 0 18px 40px rgba(0,0,0,.55) !important; }
+  html:root #app .car-wrap.layered .carousel { gap: 0; padding: calc(var(--safe-top) + 76px) 8vw 22px; margin-bottom: 0; scroll-padding: 0; }
+  html:root #app .car-wrap.layered .cslide { flex: 0 0 84vw; max-width: none; height: auto; aspect-ratio: 4/3;
+    border-radius: 26px; opacity: 1; background: #0b0f1c; border: 1.5px solid rgba(255,255,255,.14);
+    box-shadow: 0 18px 40px rgba(0,0,0,.55); }
   html:root #app .car-wrap.layered .cslide.center { border-color: color-mix(in srgb, var(--accent, #7c5cff) 70%, #fff 10%);
-    box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent, #7c5cff) 40%, transparent), 0 0 34px color-mix(in srgb, var(--accent, #7c5cff) 45%, transparent), 0 18px 40px rgba(0,0,0,.55) !important; }
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent, #7c5cff) 40%, transparent), 0 0 34px color-mix(in srgb, var(--accent, #7c5cff) 45%, transparent), 0 18px 40px rgba(0,0,0,.55); }
   html:root #app .car-wrap.layered .cslide + .cslide { margin-left: 0; }
   html:root #app .car-wrap.layered .cslide img { object-position: 70% 20%; }
   html:root #app .car-wrap.layered .cslide::before { content: ""; position: absolute; inset: 0; z-index: 1; height: auto; pointer-events: none;
-    background: linear-gradient(0deg, rgba(4,6,14,.92) 0%, rgba(4,6,14,.55) 45%, rgba(4,6,14,0) 75%), linear-gradient(90deg, rgba(4,6,14,.6), rgba(4,6,14,0) 70%), rgba(4,6,14,var(--dim, 0)) !important; }
-  html:root #app .car-wrap.layered .cslide::after { display: none !important; }
+    background: linear-gradient(0deg, rgba(4,6,14,.92) 0%, rgba(4,6,14,.55) 45%, rgba(4,6,14,0) 75%), linear-gradient(90deg, rgba(4,6,14,.6), rgba(4,6,14,0) 70%), rgba(4,6,14,var(--dim, 0)); }
+  html:root #app .car-wrap.layered .cslide::after { display: none; }
   /* Texte du film posé dans la carte du centre, aligné à gauche */
   html:root #app .car-wrap.layered .car-info { position: absolute; z-index: 120; left: calc(8vw + 18px); right: calc(8vw + 18px); bottom: calc(22px + 16px + var(--dots-h, 30px));
     align-items: flex-start; text-align: left; padding: 0; min-height: 0; background: none; }
@@ -4060,10 +4060,10 @@ html:root #app:has(.pv-hero) .header:not(.scrolled) > .icon-btn svg { color: #ff
   html:root #app .car-wrap.layered .car-info > .car-meta { order: 2; justify-content: flex-start; margin-top: 8px; }
   html:root #app .car-wrap.layered .car-info .car-syn { order: 3; margin: 8px 0 0; font-size: 13.5px; line-height: 1.4; color: rgba(255,255,255,.86); text-align: left;
     display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  html:root #app .car-wrap.layered .car-info .car-act { order: 4; margin: 12px 0 0 !important; }
+  html:root #app .car-wrap.layered .car-info .car-act { order: 4; margin: 12px 0 0; }
   html:root #app .car-wrap.layered .car-info .car-act .btn.primary { min-width: 0; min-height: 44px; padding: 0 22px; font-size: 15px; }
   html:root #app .car-wrap.layered .car-info .car-act .car-list span { display: none; }
-  html:root #app .car-wrap.layered .car-info .car-act .car-list { width: 44px; min-height: 44px; padding: 0; border-radius: 50% !important; justify-content: center; }
+  html:root #app .car-wrap.layered .car-info .car-act .car-list { width: 44px; min-height: 44px; padding: 0; border-radius: 50%; justify-content: center; }
   html:root #app .car-wrap.layered .car-dots { height: var(--dots-h, 30px); margin: 0; display: flex; align-items: center; justify-content: center; }
 }
 /* Badge « Sélection de la semaine » : seulement dans la carte du carrousel (téléphone) */
@@ -4076,117 +4076,117 @@ html:root #app:has(.pv-hero) .header:not(.scrolled) > .icon-btn svg { color: #ff
 
 /* Carrousel cartes : ajustements d'après la maquette (carte plus basse, texte sur la moitié gauche, image visible à droite) */
 @media (max-width: 1023px) {
-  html:root #app .car-wrap.layered { padding-bottom: 0 !important; }
+  html:root #app .car-wrap.layered { padding-bottom: 0; }
   html:root #app .car-wrap.layered .car-bg { -webkit-mask-image: linear-gradient(180deg, #000 55%, transparent 100%); mask-image: linear-gradient(180deg, #000 55%, transparent 100%); }
-  html:root #app .car-wrap.layered .carousel { padding: calc(var(--safe-top) + 72px) 10vw 8px !important; }
-  html:root #app .car-wrap.layered .cslide { flex-basis: 80vw !important; aspect-ratio: 16/11 !important; }
+  html:root #app .car-wrap.layered .carousel { padding: calc(var(--safe-top) + 72px) 10vw 8px; }
+  html:root #app .car-wrap.layered .cslide { flex-basis: 80vw; aspect-ratio: 16/11; }
   html:root #app .car-wrap.layered .cslide img { object-position: 75% 25%; }
   html:root #app .car-wrap.layered .cslide::before { background: linear-gradient(90deg, rgba(4,6,14,.88) 0%, rgba(4,6,14,.55) 45%, rgba(4,6,14,0) 72%),
-    linear-gradient(0deg, rgba(4,6,14,.6) 0%, rgba(4,6,14,0) 45%), rgba(4,6,14,var(--dim, 0)) !important; }
+    linear-gradient(0deg, rgba(4,6,14,.6) 0%, rgba(4,6,14,0) 45%), rgba(4,6,14,var(--dim, 0)); }
   html:root #app .car-wrap.layered .car-info { left: calc(10vw + 16px); right: calc(10vw + 16px); bottom: calc(8px + 16px + var(--dots-h, 30px)); }
   html:root #app .car-wrap.layered .car-info > * { max-width: 68%; }
-  html:root #app .car-wrap.layered .car-info .car-badge { background: var(--accent, #7c5cff) !important; font-size: 11.5px; padding: 4px 10px; margin-bottom: 8px; }
+  html:root #app .car-wrap.layered .car-info .car-badge { background: var(--accent, #7c5cff); font-size: 11.5px; padding: 4px 10px; margin-bottom: 8px; }
   /* Petite ombre seulement : une grande ombre sur un texte coupé dessine un rectangle gris sur iPhone */
-  html:root #app .car-wrap.layered .car-info > b { font-size: 21px; text-shadow: 0 1px 3px rgba(0,0,0,.7) !important; background: none !important; }
+  html:root #app .car-wrap.layered .car-info > b { font-size: 21px; text-shadow: 0 1px 3px rgba(0,0,0,.7); background: none; }
   html:root #app .car-wrap.layered .car-info > .car-meta { gap: 0; margin-top: 6px; flex-wrap: wrap; }
-  html:root #app .car-wrap.layered .car-info > .car-meta i { background: none !important; border: 0 !important; padding: 0 !important; font-size: 12px; color: rgba(255,255,255,.92); }
+  html:root #app .car-wrap.layered .car-info > .car-meta i { background: none; border: 0; padding: 0; font-size: 12px; color: rgba(255,255,255,.92); }
   html:root #app .car-wrap.layered .car-info > .car-meta i + i::before { content: "•"; margin: 0 6px; opacity: .7; }
   html:root #app .car-wrap.layered .car-info > .car-meta .car-rate { margin-left: 8px; font-size: 11.5px; padding: 2px 8px; }
   html:root #app .car-wrap.layered .car-info .car-syn { font-size: 12px; line-height: 1.35; -webkit-line-clamp: 3; margin-top: 6px; }
-  html:root #app .car-wrap.layered .car-info .car-act { margin-top: 10px !important; }
+  html:root #app .car-wrap.layered .car-info .car-act { margin-top: 10px; }
   html:root #app .car-wrap.layered .car-info .car-act .btn.primary { min-height: 38px; padding: 0 18px; font-size: 14px; }
   html:root #app .car-wrap.layered .car-info .car-act .car-list { width: 38px; min-height: 38px; height: 38px; }
   html:root #app .header.homebar .hb-hi b, html:root #app .header.homebar .hb-hi small { text-shadow: 0 1px 3px rgba(0,0,0,.7) !important; }
 }
 @media (max-width: 1023px) {
-  html:root #app .car-wrap.layered .cslide { aspect-ratio: 16/12 !important; }
+  html:root #app .car-wrap.layered .cslide { aspect-ratio: 16/12; }
   html:root #app .car-wrap.layered .car-info > .car-meta { flex-wrap: nowrap; white-space: nowrap; }
   html:root #app .car-wrap.layered .car-info .car-syn { -webkit-line-clamp: 2; }
-  html:root #app .car-wrap.layered .car-info .car-act .btn.primary { min-height: 36px !important; height: 36px; min-width: 0 !important; padding: 0 16px !important; font-size: 14px !important; border-radius: 999px !important; }
-  html:root #app .car-wrap.layered .car-info .car-act .car-list { width: 36px !important; height: 36px !important; min-height: 36px !important; min-width: 36px !important; border-radius: 50% !important; }
+  html:root #app .car-wrap.layered .car-info .car-act .btn.primary { min-height: 36px; height: 36px; min-width: 0; padding: 0 16px; font-size: 14px; border-radius: 999px; }
+  html:root #app .car-wrap.layered .car-info .car-act .car-list { width: 36px; height: 36px; min-height: 36px; min-width: 36px; border-radius: 50%; }
   html:root #app .car-wrap.layered .car-info .car-act { gap: 8px; }
 }
 @media (max-width: 1023px) {
-  html:root body #app .car-wrap.layered .car-info .car-act .btn, html:root body #app .car-wrap.layered #carList.btn { border-radius: 999px !important; }
+  html:root body #app .car-wrap.layered .car-info .car-act .btn, html:root body #app .car-wrap.layered #carList.btn { border-radius: 999px; }
   html:root #app .car-wrap.layered .car-info > .car-meta { max-width: 100%; }
 }
 @media (max-width: 1023px) {
   /* Fond flou : s'efface en douceur jusqu'en bas, sans ligne de coupure */
-  html:root #app .car-wrap.layered .car-bg { bottom: 0 !important; -webkit-mask-image: linear-gradient(180deg, #000 30%, transparent 85%) !important; mask-image: linear-gradient(180deg, #000 30%, transparent 85%) !important; }
-  html:root #app .car-wrap.layered .car-bg::after { background: linear-gradient(180deg, rgba(0,0,0,.15), var(--bg) 85%) !important; }
+  html:root #app .car-wrap.layered .car-bg { bottom: 0; -webkit-mask-image: linear-gradient(180deg, #000 30%, transparent 85%); mask-image: linear-gradient(180deg, #000 30%, transparent 85%); }
+  html:root #app .car-wrap.layered .car-bg::after { background: linear-gradient(180deg, rgba(0,0,0,.15), var(--bg) 85%); }
   /* Bouton « + » : rond, centré, aligné sur Regarder */
-  html:root body #app .car-wrap.layered #carList.btn { display: inline-flex !important; align-items: center; justify-content: center; padding: 0 !important; margin: 0 !important;
-    width: 36px !important; height: 36px !important; min-height: 36px !important; line-height: 1; font-size: 20px !important; flex: none; align-self: center; }
+  html:root body #app .car-wrap.layered #carList.btn { display: inline-flex; align-items: center; justify-content: center; padding: 0; margin: 0;
+    width: 36px; height: 36px; min-height: 36px; line-height: 1; font-size: 20px; flex: none; align-self: center; }
   html:root #app .car-wrap.layered .car-info .car-act { display: flex; align-items: center; }
 }
 /* Carrousel v3 : carte paysage, badge en haut à gauche, texte en bas, contour discret */
 @media (max-width: 1023px) {
-  html:root #app .car-wrap.layered .cslide { aspect-ratio: 16/10 !important; border: 0 !important; }
-  html:root #app .car-wrap.layered .cslide.center { border: 0 !important;
-    box-shadow: 0 0 0 1px rgba(255,255,255,.08), 0 12px 30px rgba(0,0,0,.5), 0 0 26px color-mix(in srgb, var(--accent, #7c5cff) 30%, transparent) !important; }
+  html:root #app .car-wrap.layered .cslide { aspect-ratio: 16/10; border: 0; }
+  html:root #app .car-wrap.layered .cslide.center { border: 0;
+    box-shadow: 0 0 0 1px rgba(255,255,255,.08), 0 12px 30px rgba(0,0,0,.5), 0 0 26px color-mix(in srgb, var(--accent, #7c5cff) 30%, transparent); }
   html:root #app .car-wrap.layered .car-info { top: calc(var(--safe-top) + 72px + 12px); bottom: calc(8px + 14px + var(--dots-h, 30px)); left: calc(10vw + 14px); right: calc(10vw + 14px);
     display: flex; flex-direction: column; justify-content: flex-end; }
-  html:root #app .car-wrap.layered .car-info .car-badge { margin: 0 0 auto 0 !important; }
+  html:root #app .car-wrap.layered .car-info .car-badge { margin: 0 0 auto 0; }
   html:root #app .car-wrap.layered .car-info > b { font-size: 19px; }
   html:root #app .car-wrap.layered .car-info > .car-meta { margin-top: 4px; }
   html:root #app .car-wrap.layered .car-info > .car-meta i { font-size: 11.5px; }
   html:root #app .car-wrap.layered .car-info .car-syn { font-size: 11.5px; margin-top: 4px; -webkit-line-clamp: 2; }
-  html:root #app .car-wrap.layered .car-info .car-act { margin-top: 8px !important; gap: 8px; }
-  html:root body #app .car-wrap.layered .car-info .car-act .btn.primary { height: 36px !important; min-height: 36px !important; padding: 0 16px !important; font-size: 13.5px !important; line-height: 1; display: inline-flex; align-items: center; }
-  html:root body #app .car-wrap.layered #carList.btn { width: 36px !important; height: 36px !important; min-height: 36px !important; min-width: 36px !important; font-size: 18px !important;
-    box-sizing: border-box; border: 1px solid rgba(255,255,255,.22) !important; background: rgba(255,255,255,.14) !important; }
+  html:root #app .car-wrap.layered .car-info .car-act { margin-top: 8px; gap: 8px; }
+  html:root body #app .car-wrap.layered .car-info .car-act .btn.primary { height: 36px; min-height: 36px; padding: 0 16px; font-size: 13.5px; line-height: 1; display: inline-flex; align-items: center; }
+  html:root body #app .car-wrap.layered #carList.btn { width: 36px; height: 36px; min-height: 36px; min-width: 36px; font-size: 18px;
+    box-sizing: border-box; border: 1px solid rgba(255,255,255,.22); background: rgba(255,255,255,.14); }
 }
 
 /* ---------- Accueil téléphone : grand en-tête plein écran (façon plateformes de streaming) ---------- */
 @media (max-width: 1023px) {
-  html:root #app .car-wrap.fullhero { --hero-h: min(70vh, 640px); position: relative; overflow: hidden; padding: 0 !important; height: var(--hero-h); }
-  html:root #app .car-wrap.fullhero .car-bg { display: block !important; position: absolute; inset: 0 !important; height: auto; -webkit-mask-image: none !important; mask-image: none !important; z-index: 0; }
-  html:root #app .car-wrap.fullhero .car-bg img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 20%; filter: none !important; }
-  html:root #app .car-wrap.fullhero .car-bg img.in { opacity: 1 !important; }
+  html:root #app .car-wrap.fullhero { --hero-h: min(70vh, 640px); position: relative; overflow: hidden; padding: 0; height: var(--hero-h); }
+  html:root #app .car-wrap.fullhero .car-bg { display: block; position: absolute; inset: 0; height: auto; -webkit-mask-image: none; mask-image: none; z-index: 0; }
+  html:root #app .car-wrap.fullhero .car-bg img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 20%; filter: none; }
+  html:root #app .car-wrap.fullhero .car-bg img.in { opacity: 1; }
   html:root #app .car-wrap.fullhero .car-bg::after { display: block; content: ""; position: absolute; inset: 0; z-index: 2;
     background: linear-gradient(180deg, rgba(0,0,0,.55) 0%, rgba(0,0,0,0) 22%, rgba(0,0,0,0) 40%, rgba(0,0,0,.55) 68%, var(--bg) 100%),
-      linear-gradient(90deg, rgba(0,0,0,.5) 0%, rgba(0,0,0,0) 70%) !important; }
+      linear-gradient(90deg, rgba(0,0,0,.5) 0%, rgba(0,0,0,0) 70%); }
   /* Les diapositives restent là (balayage + toucher pour ouvrir la fiche) mais invisibles : l'image affichée est le fond */
-  html:root #app .car-wrap.fullhero .carousel { position: absolute; inset: 0; z-index: 3; padding: 0 !important; margin: 0 !important; gap: 0 !important; scroll-padding: 0 !important; }
-  html:root #app .car-wrap.fullhero .cslide { flex: 0 0 100vw !important; height: 100% !important; aspect-ratio: auto !important; max-width: none !important; border: 0 !important;
-    border-radius: 0 !important; background: transparent !important; box-shadow: none !important; transform: none !important; opacity: 1 !important; }
-  html:root #app .car-wrap.fullhero .cslide img, html:root #app .car-wrap.fullhero .cslide::before, html:root #app .car-wrap.fullhero .cslide::after, html:root #app .car-wrap.fullhero .cslide .shine { opacity: 0 !important; display: none !important; }
+  html:root #app .car-wrap.fullhero .carousel { position: absolute; inset: 0; z-index: 3; padding: 0; margin: 0; gap: 0; scroll-padding: 0; }
+  html:root #app .car-wrap.fullhero .cslide { flex: 0 0 100vw; height: 100%; aspect-ratio: auto; max-width: none; border: 0;
+    border-radius: 0; background: transparent; box-shadow: none; transform: none; opacity: 1; }
+  html:root #app .car-wrap.fullhero .cslide img, html:root #app .car-wrap.fullhero .cslide::before, html:root #app .car-wrap.fullhero .cslide::after, html:root #app .car-wrap.fullhero .cslide .shine { opacity: 0; display: none; }
   /* Texte du film en bas à gauche */
-  html:root #app .car-wrap.fullhero .car-info { position: absolute; z-index: 4; left: var(--pad); right: var(--pad); top: auto !important; bottom: 40px; display: flex; flex-direction: column;
+  html:root #app .car-wrap.fullhero .car-info { position: absolute; z-index: 4; left: var(--pad); right: var(--pad); top: auto; bottom: 40px; display: flex; flex-direction: column;
     align-items: flex-start; text-align: left; padding: 0; min-height: 0; background: none; pointer-events: none; }
   html:root #app .car-wrap.fullhero .car-info > * { pointer-events: auto; max-width: 100%; }
-  html:root #app .car-wrap.fullhero .car-info .car-badge { display: none !important; }
+  html:root #app .car-wrap.fullhero .car-info .car-badge { display: none; }
   html:root #app .car-wrap.fullhero .car-info > b { order: 1; margin: 0; font-size: 32px; font-weight: 900; line-height: 1.05; letter-spacing: -.02em; white-space: normal;
-    text-shadow: 0 1px 3px rgba(0,0,0,.6) !important; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    text-shadow: 0 1px 3px rgba(0,0,0,.6); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   html:root #app .car-wrap.fullhero .car-info > .car-meta { order: 2; display: flex; flex-wrap: nowrap; gap: 0; justify-content: flex-start; margin-top: 10px; white-space: nowrap; overflow: hidden; }
-  html:root #app .car-wrap.fullhero .car-info > .car-meta i { background: none !important; border: 0 !important; padding: 0 !important; font-size: 13px; font-weight: 600; color: rgba(255,255,255,.88); }
+  html:root #app .car-wrap.fullhero .car-info > .car-meta i { background: none; border: 0; padding: 0; font-size: 13px; font-weight: 600; color: rgba(255,255,255,.88); }
   html:root #app .car-wrap.fullhero .car-info > .car-meta i + i::before { content: "•"; margin: 0 7px; opacity: .6; }
   html:root #app .car-wrap.fullhero .car-info > .car-meta .car-rate { order: -1; margin: 0 10px 0 0; padding: 0; background: none; color: #f5c518; font-size: 13px; }
   html:root #app .car-wrap.fullhero .car-info .car-syn { order: 3; margin: 10px 0 0; font-size: 14px; line-height: 1.45; color: rgba(255,255,255,.85); text-align: left; text-shadow: 0 1px 2px rgba(0,0,0,.5);
     display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
-  html:root #app .car-wrap.fullhero .car-info .car-act { order: 4; display: flex; align-items: center; gap: 10px; margin: 16px 0 0 !important; }
-  html:root body #app .car-wrap.fullhero .car-info .car-act .btn { height: 40px !important; min-height: 40px !important; min-width: 0 !important; padding: 0 18px !important; border-radius: 999px !important;
-    font-size: 14px !important; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; line-height: 1; box-shadow: none !important; }
-  html:root body #app .car-wrap.fullhero .car-info .car-act .btn.primary { background: #fff !important; color: #0b0d14 !important; border: 0 !important; }
-  html:root body #app .car-wrap.fullhero #carList.btn { width: auto !important; background: rgba(255,255,255,.16) !important; color: #fff !important; border: 1px solid rgba(255,255,255,.22) !important; }
-  html:root body #app .car-wrap.fullhero #carList.btn span { display: inline !important; }
+  html:root #app .car-wrap.fullhero .car-info .car-act { order: 4; display: flex; align-items: center; gap: 10px; margin: 16px 0 0; }
+  html:root body #app .car-wrap.fullhero .car-info .car-act .btn { height: 40px; min-height: 40px; min-width: 0; padding: 0 18px; border-radius: 999px;
+    font-size: 14px; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; line-height: 1; box-shadow: none; }
+  html:root body #app .car-wrap.fullhero .car-info .car-act .btn.primary { background: #fff; color: #0b0d14; border: 0; }
+  html:root body #app .car-wrap.fullhero #carList.btn { width: auto; background: rgba(255,255,255,.16); color: #fff; border: 1px solid rgba(255,255,255,.22); }
+  html:root body #app .car-wrap.fullhero #carList.btn span { display: inline; }
   /* Barres de progression à la place des points : la barre active se remplit jusqu'à l'affiche suivante */
   html:root #app .car-wrap.fullhero .car-dots { position: absolute; z-index: 4; left: var(--pad); bottom: 16px; height: auto; margin: 0; display: flex; gap: 6px; justify-content: flex-start; }
-  html:root #app .car-wrap.fullhero .car-dots i { position: relative; width: 16px; height: 3px; border-radius: 2px; background: rgba(255,255,255,.3) !important; overflow: hidden; margin: 0; flex: none; }
+  html:root #app .car-wrap.fullhero .car-dots i { position: relative; width: 16px; height: 3px; border-radius: 2px; background: rgba(255,255,255,.3); overflow: hidden; margin: 0; flex: none; }
   html:root #app .car-wrap.fullhero .car-dots i.on { width: 30px; }
   html:root #app .car-wrap.fullhero .car-dots i.on::after { content: ""; position: absolute; inset: 0; background: #fff; transform-origin: left; animation: heroBar 7s linear both; }
 }
 @keyframes heroBar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @media (prefers-reduced-motion: reduce) { html:root #app .car-wrap.fullhero .car-dots i.on::after { animation: none; } }
 @media (max-width: 1023px) {
-  html:root body #app .car-wrap.fullhero #carList.btn { height: 40px !important; min-height: 40px !important; min-width: 0 !important; padding: 0 16px !important; border-radius: 999px !important; font-size: 14px !important; }
+  html:root body #app .car-wrap.fullhero #carList.btn { height: 40px; min-height: 40px; min-width: 0; padding: 0 16px; border-radius: 999px; font-size: 14px; }
 }
 /* Plein écran : l'image suit le doigt pendant le balayage (une affiche à la fois), dégradés posés par-dessus */
 @media (max-width: 1023px) {
-  html:root #app .car-wrap.fullhero .car-bg { display: none !important; }
+  html:root #app .car-wrap.fullhero .car-bg { display: none; }
   html:root #app .car-wrap.fullhero .carousel { z-index: 1; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; touch-action: pan-x pan-y; -webkit-overflow-scrolling: touch; }
-  html:root #app .car-wrap.fullhero .cslide { scroll-snap-align: center; scroll-snap-stop: always; background: #05070d !important; }
-  html:root #app .car-wrap.fullhero .cslide img { display: block !important; opacity: 1 !important; width: 100%; height: 100%; object-fit: cover; object-position: center 20%; }
+  html:root #app .car-wrap.fullhero .cslide { scroll-snap-align: center; scroll-snap-stop: always; background: #05070d; }
+  html:root #app .car-wrap.fullhero .cslide img { display: block; opacity: 1; width: 100%; height: 100%; object-fit: cover; object-position: center 20%; }
   html:root #app .car-wrap.fullhero::after { content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none;
     background: linear-gradient(180deg, rgba(0,0,0,.55) 0%, rgba(0,0,0,0) 22%, rgba(0,0,0,0) 40%, rgba(0,0,0,.55) 68%, var(--bg) 100%), linear-gradient(90deg, rgba(0,0,0,.5) 0%, rgba(0,0,0,0) 70%); }
   html:root #app .car-wrap.fullhero .car-info { transition: opacity .15s linear; }
@@ -4282,7 +4282,7 @@ html:root #app:has(.pv-hero) .header:not(.scrolled) > .icon-btn svg { color: #ff
 @media (min-width: 1024px) { .hmv .icon-btn { width: 34px; height: 34px; } .hrow { min-height: 50px; } }
 
 /* ---------- Add-ons v3 : barre d'icônes compacte + logo officiel sur fond neutre ---------- */
-.addon .ad-acts { display: flex !important; align-items: center; gap: 8px; flex-wrap: nowrap; }
+.addon .ad-acts { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; }
 .addon .ad-acts .ab { flex: none; width: 44px; height: 44px; border-radius: 12px; border: 1px solid rgba(255,255,255,.08); background: rgba(255,255,255,.07);
   color: var(--text); display: grid; place-items: center; padding: 0; cursor: pointer; text-decoration: none; transition: background .15s, transform .1s; }
 .addon .ad-acts .ab svg { width: 19px; height: 19px; }
@@ -4318,7 +4318,7 @@ html:root #app:has(.pv-hero) .header:not(.scrolled) > .icon-btn svg { color: #ff
 @media (min-width: 1024px) { .sprow .ab { width: 38px; height: 38px; } .subprio { max-width: 640px; } }
 
 /* Réglages réservés au profil administrateur */
-body.noadmin [data-go="#/settings"], body.noadmin [data-tab="settings"], body.noadmin a[href="#/settings"] { display: none !important; }
+body.noadmin [data-go="#/settings"], body.noadmin [data-tab="settings"], body.noadmin a[href="#/settings"] { display: none; }
 
 /* Accueil mobile : image du carrousel redescendue, le haut de l'affiche n'est plus coupé sous l'en-tête */
 @media (max-width: 1023px) {
@@ -4329,29 +4329,29 @@ body.noadmin [data-go="#/settings"], body.noadmin [data-tab="settings"], body.no
 
 /* Accueil iPhone : en-tête sous l'encoche/Dynamic Island, plus de chevauchement avec l'heure */
 @media (max-width: 1023px) {
-  #app.is-home .header.homebar { padding-top: calc(max(var(--safe-top), 47px) + 6px) !important; }
+  #app.is-home .header.homebar { padding-top: calc(max(var(--safe-top), 47px) + 6px); }
 }
 
 /* WebTVO ordinateur : visuel façon télé, même sur petit portable */
 @media (min-width: 700px) {
-  .header.homebar { display: none !important; }
+  .header.homebar { display: none; }
   #app { padding-top: 76px; }
   #app.is-home { padding-top: 0; }
   .section-title { position: relative; z-index: 3; clear: both; }
-  .plgrid { grid-template-columns: repeat(auto-fit, minmax(120px, 150px)) !important; justify-content: center; }
-  .plcard .avatar, .plcard .pav { width: 120px !important; height: 120px !important; font-size: 44px !important; }
+  .plgrid { grid-template-columns: repeat(auto-fit, minmax(120px, 150px)); justify-content: center; }
+  .plcard .avatar, .plcard .pav { width: 120px; height: 120px; font-size: 44px; }
 }
 
 /* WebTVO : un seul menu, tailles façon télé, aucun chevauchement */
 @media (min-width: 700px) {
-  .header, .homebar, .topbar { display: none !important; }
-  #rows { margin-top: 0 !important; }
+  .header, .homebar, .topbar { display: none; }
+  #rows { margin-top: 0; }
   .section { margin-top: 28px !important; }
-  .section-title { margin: 0 48px 12px !important; font-size: 22px !important; }
-  .hero3 { height: 72vh !important; min-height: 460px !important; }
-  .hero3 .info h2 { font-size: 44px !important; }
-  .t10, .top10 .t10.h { width: 280px !important; }
-  .catgrid, .tiles { gap: 14px !important; }
+  .section-title { margin: 0 48px 12px !important; font-size: 22px; }
+  .hero3 { height: 72vh; min-height: 460px; }
+  .hero3 .info h2 { font-size: 44px; }
+  .t10, .top10 .t10.h { width: 280px; }
+  .catgrid, .tiles { gap: 14px; }
 }
 
 /* WebTVO : pages sources, fiche et acteur aux tailles ordinateur */
@@ -4359,7 +4359,7 @@ body.noadmin [data-go="#/settings"], body.noadmin [data-tab="settings"], body.no
   #app { padding-top: 84px !important; }
   #app.is-home { padding-top: 0 !important; }
   .src-wrap, .sources, .srcpage { max-width: 980px; margin: 0 auto; }
-  .detail-hero, .dhero, .fiche-hero { height: 56vh !important; min-height: 380px !important; max-height: 560px !important; }
+  .detail-hero, .dhero, .fiche-hero { height: 56vh; min-height: 380px; max-height: 560px; }
   .actor-head, .person-head { max-width: 980px; margin: 0 auto; }
   .bio, .actor-bio { max-width: 900px; line-height: 1.55; }
 }
@@ -4367,32 +4367,32 @@ body.noadmin [data-go="#/settings"], body.noadmin [data-tab="settings"], body.no
 /* WebTVO : thème exactement comme la télé (bleu nuit, sans dégradé rose) */
 @media (min-width: 700px) {
   :root { --bg: #060a18; --surface: #0d1428; --surface-2: #141d38; }
-  body, #app { background: #060a18 !important; }
+  body, #app { background: #060a18; }
   #amb { display: none !important; }
   .tabs { background: linear-gradient(180deg, rgba(6,10,24,.96), rgba(6,10,24,.82)) !important; }
-  .chip, .genre-chip, .idea-chip { background: #141d38 !important; color: #dbe4ff !important; border: 1px solid #26335c !important; }
+  .chip, .genre-chip, .idea-chip { background: #141d38; color: #dbe4ff !important; border: 1px solid #26335c !important; }
   .section-title, h1, h2 { color: #fff !important; }
 }
 
 /* WebTVO : bouton retour toujours visible sur Sources et fiche */
 @media (min-width: 700px) {
-  .back-btn, [data-back], .src-back { position: fixed !important; top: 84px !important; left: 24px !important; z-index: 60 !important; display: flex !important; }
+  .back-btn, [data-back], .src-back { position: fixed; top: 84px; left: 24px; z-index: 60; display: flex; }
 }
 
 /* Mobile : en-tête accueil stable dès l'ouverture, sans descente */
 @media (max-width: 699px) {
-  #app.is-home .header.homebar { padding-top: calc(max(var(--safe-top, 0px), 47px) + 6px) !important; transition: none !important; animation: none !important; transform: none !important; }
+  #app.is-home .header.homebar { padding-top: calc(max(var(--safe-top, 0px), 47px) + 6px); transition: none; animation: none; transform: none; }
 }
 
 /* Sources : aucun texte ne chevauche les cartes */
-.src-card, .source-card { overflow: hidden !important; }
+.src-card, .source-card { overflow: hidden; }
 .src-card *, .source-card * { min-width: 0; }
-.src-name, .source-name, .file-line { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; position: static !important; }
+.src-name, .source-name, .file-line { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; position: static; }
 
 /* Mobile : haut accueil figé, aucune montée/descente à l'ouverture */
 @media (max-width: 699px) {
-  #app.is-home .header.homebar { position: relative !important; top: 0 !important; margin-top: 0 !important; padding-top: 53px !important; min-height: 97px !important; box-sizing: border-box !important; transition: none !important; animation: none !important; transform: none !important; }
-  #app.is-home .header.homebar * { transition: none !important; animation: none !important; transform: none !important; }
+  #app.is-home .header.homebar { position: relative; top: 0; margin-top: 0; padding-top: 53px; min-height: 97px; box-sizing: border-box; transition: none; animation: none; transform: none; }
+  #app.is-home .header.homebar * { transition: none; animation: none; transform: none; }
 }
 
 /* ---------- Accueil mobile : haut lisible à l'ouverture (heure, profil, boutons) ----------
