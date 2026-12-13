@@ -4388,3 +4388,9 @@ body.noadmin [data-go="#/settings"], body.noadmin [data-tab="settings"], body.no
 .src-card, .source-card { overflow: hidden !important; }
 .src-card *, .source-card * { min-width: 0; }
 .src-name, .source-name, .file-line { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; position: static !important; }
+
+/* Mobile : haut accueil figé, aucune montée/descente à l'ouverture */
+@media (max-width: 699px) {
+  #app.is-home .header.homebar { position: relative !important; top: 0 !important; margin-top: 0 !important; padding-top: 53px !important; min-height: 97px !important; box-sizing: border-box !important; transition: none !important; animation: none !important; transform: none !important; }
+  #app.is-home .header.homebar * { transition: none !important; animation: none !important; transform: none !important; }
+}
