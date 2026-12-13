@@ -4425,3 +4425,8 @@ html[data-mode="light"]:root .header.scrolled, html[data-mode="light"]:root body
 html:root #app .header, html:root #app .header.scrolled, html:root body.scrolled-bg #app .header, html.glass:root #app .header.scrolled,
 html[data-mode="light"]:root #app .header.scrolled, html[data-mode="light"]:root #app .header.topbar.scrolled, html[data-mode="light"]:root #app .header.homebar.scrolled {
   border-bottom: 0 !important; box-shadow: none !important; }
+
+/* Accueil mobile : même hauteur visible de carrousel que la page Kids (le héros remonte sous l'en-tête, on ajoute ce décalage) */
+@media (max-width: 1023px) {
+  html:root #app.is-home #hero .car-wrap.fullhero { height: calc(var(--hero-h) + var(--header-h) + var(--safe-top) - 28px); }
+}
