@@ -4420,3 +4420,8 @@ html[data-mode="light"]:root .header.scrolled, html[data-mode="light"]:root body
   html:root #app .homebar .hb-hi small { color: rgba(255,255,255,.9); text-shadow: 0 1px 8px rgba(0,0,0,.75); }
   html:root #app .homebar .hb-hi b { text-shadow: 0 1px 10px rgba(0,0,0,.8); }
 }
+
+/* Plus de trait sous le bandeau : le dégradé se fond seul dans la page (le trait fin coupait les affiches) */
+html:root #app .header, html:root #app .header.scrolled, html:root body.scrolled-bg #app .header, html.glass:root #app .header.scrolled,
+html[data-mode="light"]:root #app .header.scrolled, html[data-mode="light"]:root #app .header.topbar.scrolled, html[data-mode="light"]:root #app .header.homebar.scrolled {
+  border-bottom: 0 !important; box-shadow: none !important; }
