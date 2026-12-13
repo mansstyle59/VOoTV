@@ -4,6 +4,20 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#141414">
+  <script>
+    // iPhone natif : au lancement, la zone de sécurité (heure, batterie) peut valoir 0 un instant, puis le haut
+    // "descend" quand elle est connue. On fixe un plancher selon la taille d'écran ; la vraie valeur le remplace si elle est plus grande.
+    (function () {
+      try {
+        var ua = navigator.userAgent || "";
+        var native = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) || navigator.standalone === true;
+        if (!/iPhone/.test(ua) || !native) return;
+        var h = Math.max(screen.width, screen.height);
+        var min = (h === 852 || h === 932 || h === 874 || h === 956) ? 59 : (h >= 812 ? 47 : 20);
+        document.documentElement.style.setProperty("--safe-min", min + "px");
+      } catch (_) { /* sans effet */ }
+    })();
+  </script>
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="TVO">
