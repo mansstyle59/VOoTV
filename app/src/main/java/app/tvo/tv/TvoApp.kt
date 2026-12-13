@@ -68,5 +68,5 @@ class TvoApp : Application(), ImageLoaderFactory {
     }
 
     override fun newImageLoader(): ImageLoader =
-        ImageLoader.Builder(this).crossfade(true).crossfade(240).okHttpClient(Tvo.http).build()
+        ImageLoader.Builder(this).crossfade(false).okHttpClient(Tvo.http).build()
 }

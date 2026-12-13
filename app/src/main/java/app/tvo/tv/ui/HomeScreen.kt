@@ -261,9 +261,9 @@ fun HomeScreen(nav: Nav) {
             androidx.compose.animation.AnimatedContent(
                 targetState = section,
                 transitionSpec = {
-                    (fadeIn(androidx.compose.animation.core.tween(220, delayMillis = 40)) +
-                        androidx.compose.animation.scaleIn(androidx.compose.animation.core.tween(260), initialScale = 0.985f)) togetherWith
-                        fadeOut(androidx.compose.animation.core.tween(90))
+                    // L'ancienne page disparaît (90 ms) AVANT que la nouvelle apparaisse : plus de textes superposés
+                    fadeIn(androidx.compose.animation.core.tween(200, delayMillis = 90, easing = TvoEaseOut)) togetherWith
+                        fadeOut(androidx.compose.animation.core.tween(90, easing = androidx.compose.animation.core.LinearEasing))
                 },
                 label = "section",
             ) { s ->
@@ -531,7 +531,9 @@ fun Immersive(hero: List<MetaPreview>, nav: Nav, key: Any?, rows: androidx.compo
     }
     val navHidden = LocalNavHidden.current
     LaunchedEffect(inRows) { navHidden.value = inRows }
-    Box(Modifier.fillMaxSize()) {
+    // Quand l'affiche à la une arrive (changement de page), elle apparaît en fondu au lieu de surgir d'un coup
+    val heroAlpha by androidx.compose.animation.core.animateFloatAsState(if (m != null) 1f else 0f, androidx.compose.animation.core.tween(380, easing = TvoEaseOut), label = "heroIn")
+    Box(Modifier.fillMaxSize().graphicsLayer { alpha = heroAlpha }) {
         if (m != null) {
             val tv = m.type == "tv" || m.type == "channel"
             // Grande image à droite, fondue vers la gauche (façon Nuvio / Netflix)

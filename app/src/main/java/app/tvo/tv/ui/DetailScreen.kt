@@ -614,11 +614,11 @@ fun PersonScreen(id: String, nav: Nav) {
     var topFocus by remember { mutableStateOf(false) }
     val backToTop = Modifier.onFocusChanged { topFocus = it.hasFocus }
     // On attend la fin du défilement automatique de la télé, puis on remonte tout en haut (sinon les deux se battent et l'en-tête reste coupé)
-    LaunchedEffect(topFocus) { if (topFocus) { kotlinx.coroutines.delay(250); runCatching { gridState.animateScrollToItem(0) } } }
+    LaunchedEffect(topFocus) { if (topFocus) { kotlinx.coroutines.delay(16); runCatching { gridState.animateScrollToItem(0) } } }
     // Quand le focus arrive sur les filtres (en descendant de « Connu pour »), on cale les filtres en haut : « Connu pour » disparaît
     var chipFocus by remember { mutableStateOf(false) }
     val hasKnown = p.knownFor.size >= 3
-    LaunchedEffect(chipFocus) { if (chipFocus && hasKnown) { kotlinx.coroutines.delay(250); runCatching { gridState.animateScrollToItem(2) } } }
+    LaunchedEffect(chipFocus) { if (chipFocus && hasKnown) { kotlinx.coroutines.delay(16); runCatching { gridState.animateScrollToItem(2) } } }
     androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides GridCenterSpec) {
     androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
         state = gridState,
