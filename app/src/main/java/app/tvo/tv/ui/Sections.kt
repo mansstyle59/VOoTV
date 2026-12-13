@@ -434,14 +434,19 @@ fun SearchSection(nav: Nav) {
     val shown = when (f) { "movie" -> movies; "series" -> series; "people", "saga" -> emptyList(); else -> titles }
     val total = titles.size + people.size + sagas.size
 
-    Column(Modifier.fillMaxSize().padding(start = 48.dp, end = 48.dp, top = 24.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    // Retour en deux temps (comme Nuvio) : depuis les résultats on remonte d'abord sur le champ, puis seulement on quitte la page
+    var inSearch by remember { mutableStateOf(false) }
+    var barFocus by remember { mutableStateOf(false) }
+    val searchKb = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    BackHandler(enabled = inSearch && !barFocus) { searchKb?.hide(); runCatching { firstKey.requestFocus() } }
+    Column(Modifier.fillMaxSize().padding(start = 48.dp, end = 48.dp, top = 24.dp, bottom = 16.dp).onFocusChanged { inSearch = it.hasFocus }, verticalArrangement = Arrangement.spacedBy(16.dp)) {
         // ── Barre de recherche (comme Nuvio) : OK ouvre le clavier de la télé, avec son micro
-        TvSearchBar(query, { query = it }, firstKey, status = when {
+        Box(Modifier.onFocusChanged { barFocus = it.hasFocus }) { TvSearchBar(query, { query = it }, firstKey, status = when {
             !active -> null
             searching && total == 0 -> "Recherche…"
             total == 0 -> "Aucun résultat"
             else -> "$total résultat${if (total > 1) "s" else ""}${if (searching) " · recherche…" else ""}"
-        })
+        }) }
         Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (active && tabs.size > 1) androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 tabs.forEach { (k, label) -> Chip(label, f == k, { filter = k }, big = true) }

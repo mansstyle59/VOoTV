@@ -81,6 +81,33 @@ val RowPadding = PaddingValues(horizontal = 32.dp, vertical = 10.dp)
 
 fun Modifier.onFocused(block: () -> Unit) = this.onFocusChanged { if (it.isFocused) block() }
 
+/** Mémoire de focus entre les pages : la fiche ouverte est retenue, et au retour la même carte reprend la sélection
+ *  (au lieu de retomber sur la première). Valable quelques minutes ; ignorée tout de suite après le clic pour ne pas
+ *  se déclencher sur la fiche qui vient de s'ouvrir. */
+object FocusMemory {
+    private var key: String? = null
+    private var at = 0L
+    fun remember(type: String, id: String) { key = type + "|" + id; at = System.currentTimeMillis() }
+    /** Vrai (une seule fois) si cette carte est celle qu'on vient de quitter. */
+    fun take(type: String, id: String): Boolean {
+        val k = key ?: return false
+        val age = System.currentTimeMillis() - at
+        if (age > 5 * 60_000L) { key = null; return false }
+        if (age < 450L || k != type + "|" + id) return false
+        key = null; return true
+    }
+    val pending get() = key != null && System.currentTimeMillis() - at in 450L..(5 * 60_000L)
+}
+
+@Composable
+fun Modifier.restoreFocus(item: MetaPreview): Modifier {
+    val fr = remember { FocusRequester() }
+    LaunchedEffect(item.type, item.id) {
+        if (FocusMemory.take(item.type, item.id)) { delay(50); runCatching { fr.requestFocus() } }
+    }
+    return this.focusRequester(fr)
+}
+
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier) {
     // Pastille de statut des catalogues (🟢 disponible, 🟠 bientôt, 🔴 au cinéma…) : point de couleur net au lieu de l'émoji
@@ -121,7 +148,7 @@ fun PosterCard(
     Card(
         onClick = onClick,
         onLongClick = { menu = true },
-        modifier = modifier.width(width).aspectRatio(2f / 3f).onFocused(onFocus),
+        modifier = modifier.width(width).aspectRatio(2f / 3f).onFocused(onFocus).restoreFocus(item),
         shape = CardDefaults.shape(shape),
         scale = CardDefaults.scale(focusedScale = 1.04f),
         border = CardDefaults.border(
@@ -408,7 +435,7 @@ fun LandscapeCard(
     Card(
         onClick = onClick,
         onLongClick = { menu = true },
-        modifier = modifier.width(width).aspectRatio(16f / 9f).onFocused(onFocus),
+        modifier = modifier.width(width).aspectRatio(16f / 9f).onFocused(onFocus).restoreFocus(item),
         shape = CardDefaults.shape(shape),
         scale = CardDefaults.scale(focusedScale = 1.04f),
         border = CardDefaults.border(focusedBorder = Border(BorderStroke(3.dp, Color.White), shape = shape)),
@@ -436,7 +463,7 @@ fun Top10Card(item: MetaPreview, rank: Int, onClick: () -> Unit, modifier: Modif
     Card(
         onClick = onClick,
         onLongClick = { menu = true },
-        modifier = modifier.width(width).aspectRatio(16f / 9f).onFocused(onFocus),
+        modifier = modifier.width(width).aspectRatio(16f / 9f).onFocused(onFocus).restoreFocus(item),
         shape = CardDefaults.shape(shape),
         scale = CardDefaults.scale(focusedScale = 1.05f),
         border = CardDefaults.border(focusedBorder = Border(BorderStroke(3.dp, Color.White), shape = shape)),
@@ -490,7 +517,7 @@ fun PortraitCard(item: MetaPreview, onClick: () -> Unit, modifier: Modifier = Mo
         Card(
             onClick = onClick,
             onLongClick = { menu = true },
-            modifier = Modifier.fillMaxWidth().aspectRatio(0.667f).onFocused(onFocus),
+            modifier = Modifier.fillMaxWidth().aspectRatio(0.667f).onFocused(onFocus).restoreFocus(item),
             shape = CardDefaults.shape(shape),
             scale = CardDefaults.scale(focusedScale = 1.04f),
             border = CardDefaults.border(focusedBorder = Border(BorderStroke(3.dp, TvoColors.Blue), shape = shape)),

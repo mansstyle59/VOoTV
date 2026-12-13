@@ -79,6 +79,8 @@ object TvoKeys { @Volatile var last = 0L; @Volatile var pageStart = 0L; @Volatil
 class MainActivity : ComponentActivity() {
     override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
         if (event.action == android.view.KeyEvent.ACTION_DOWN) TvoKeys.last = android.os.SystemClock.uptimeMillis()
+        // Retour maintenu : seul le premier appui compte (sinon les répétitions enchaînent plusieurs retours, voire quittent l'appli)
+        if (event.keyCode == android.view.KeyEvent.KEYCODE_BACK && event.action == android.view.KeyEvent.ACTION_DOWN && event.repeatCount > 0) return true
         return super.dispatchKeyEvent(event)
     }
 
@@ -215,7 +217,7 @@ private fun AppNav(testTarget: Pair<String, String>? = null) {
 }
 
 private fun navFor(nc: NavHostController) = Nav(
-    openMeta = { nc.navigate("detail/${e(it.type)}/${e(it.id)}") },
+    openMeta = { app.tvo.tv.ui.FocusMemory.remember(it.type, it.id); nc.navigate("detail/${e(it.type)}/${e(it.id)}") },
     openGenre = { t, g -> nc.navigate("genre/${e(t)}/${e(g)}") },
     openStreams = { t, m, v -> nc.navigate("streams/${e(t)}/${e(m)}/${e(v)}") },
     switchProfile = { nc.navigate("profiles") { popUpTo(nc.graph.id) { inclusive = true } } },

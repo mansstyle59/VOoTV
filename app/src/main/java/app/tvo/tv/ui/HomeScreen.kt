@@ -640,7 +640,7 @@ fun Immersive(hero: List<MetaPreview>, nav: Nav, key: Any?, rows: androidx.compo
             if (railOpenState.value) return@LaunchedEffect
             delay(if (it == 0) 150 else 120)
             // Le Top 10 a déjà pris la sélection à l'ouverture : on ne la lui reprend pas (sinon elle sautait sans arrêt entre les deux)
-            if (inRows || heroOn || app.tvo.tv.TvoKeys.topClaimed == app.tvo.tv.TvoKeys.pageStart) return@LaunchedEffect
+            if (inRows || heroOn || FocusMemory.pending || app.tvo.tv.TvoKeys.topClaimed == app.tvo.tv.TvoKeys.pageStart) return@LaunchedEffect
             // Retour d'une fiche : si la sélection restaurée est déjà dans les rangées, ne pas la voler vers Regarder
             runCatching { watchFr.requestFocus() }
         }
