@@ -6061,9 +6061,9 @@ var qrcode = function() {
         const left = !future ? "" : days <= 1 ? "Demain" : days <= 60 ? `J-${days}` : "";
         pb.classList.add("soon");
         pb.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
-          <span class="sn-t"><small>${date ? "Sortie" : "Prochainement"}</small><b>${date ? esc(date) : "Bientôt"}</b></span>${left ? `<em class="sn-d">${left}</em>` : ""}`;
+          <span class="sn-t"><small>${future ? "Sortie" : "Indisponible"}</small><b>${future ? esc(date) : "Aucune source"}</b></span>${left ? `<em class="sn-d">${left}</em>` : ""}`;
         pb.dataset.msg = why;
-        const h = $(".nv-hero"); if (h && !h.querySelector(".nv-soon")) h.insertAdjacentHTML("beforeend", `<span class="nv-soon">Prochainement${left ? `<small>${left === "Demain" ? "Demain" : "Dans " + days + " jours"}</small>` : date ? `<small>${esc(date)}</small>` : ""}</span>`);
+        const h = $(".nv-hero"); if (future && h && !h.querySelector(".nv-soon")) h.insertAdjacentHTML("beforeend", `<span class="nv-soon">Prochainement${left ? `<small>${left === "Demain" ? "Demain" : "Dans " + days + " jours"}</small>` : date ? `<small>${esc(date)}</small>` : ""}</span>`);
       };
       if (future) { markSoon("Sortie prévue le " + rel.toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }) + "."); return; }
       // Film : sa source ; série : la source de l'épisode proposé (les autres épisodes se choisissent dans la liste)
@@ -6283,7 +6283,7 @@ var qrcode = function() {
         $("#status").textContent = total === 0 ? "Aucun add-on de sources installé." : (found.length ? "Aucune source lisible pour le moment" : "Aucune source pour le moment");
         $("#list").innerHTML = total === 0 ? `<div class="empty">Ajoute un add-on qui fournit des vidéos dans Réglages › Add-ons.</div>`
           : `<div class="src-soon"><span class="ss-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
-            <h3>Prochainement</h3><p>${ep ? "Cet épisode n'a pas encore de source." : "Ce titre n'a pas encore de source."} Elles arrivent souvent après la sortie : reviens un peu plus tard.${ep ? " Les autres épisodes peuvent déjà être disponibles." : ""}</p>
+            <h3>Aucune source pour l'instant</h3><p>${ep ? "Cet épisode n'a pas encore de source." : "Ce titre n'a pas encore de source."} Elles arrivent souvent après la sortie : reviens un peu plus tard.${ep ? " Les autres épisodes peuvent déjà être disponibles." : ""}</p>
             <button class="btn primary" id="srcRetry">Réessayer</button></div>`;
         const rb = $("#srcRetry"); if (rb) rb.addEventListener("click", () => { [...srcCache.keys()].forEach((k) => { if (k.endsWith("|" + type + "|" + videoId)) srcCache.delete(k); }); screenSources(type, metaId, videoId); });
         return;

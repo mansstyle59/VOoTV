@@ -4406,3 +4406,11 @@ body.noadmin [data-go="#/settings"], body.noadmin [data-tab="settings"], body.no
   html:not([data-mode="light"]) #app.is-home .homebar .hb-hi b { color: #fff; text-shadow: 0 1px 8px rgba(0,0,0,.6); }
   html:not([data-mode="light"]) #app.is-home .homebar .icon-btn.round { background: rgba(10,15,30,.72) !important; border: 1px solid rgba(255,255,255,.22); }
 }
+
+
+/* Fiche film/série : l'heure, le réseau et la batterie restent lisibles quand l'affiche défile sous la barre d'état (iPhone) */
+@media (max-width: 1023px) {
+  html:has(.nv-hero)::after { content: ""; position: fixed; top: 0; left: 0; right: 0; z-index: 4; pointer-events: none;
+    height: calc(var(--safe-top) + 12px); background: linear-gradient(180deg, rgba(8,12,26,.82) 0%, rgba(8,12,26,.55) 60%, rgba(8,12,26,0) 100%); }
+  html[data-mode="light"]:has(.nv-hero)::after { background: linear-gradient(180deg, rgba(255,255,255,.85) 0%, rgba(255,255,255,.55) 60%, rgba(255,255,255,0) 100%); }
+}
