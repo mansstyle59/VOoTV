@@ -268,7 +268,7 @@ fun HomeScreen(nav: Nav) {
                 label = "section",
             ) { s ->
                 when (s) {
-                    Section.HOME -> if (!kidsOnly) GridHome(nav, if (grid) 0.dp else RailWidth) { section = it } else BrowseSection(null, nav)
+                    Section.HOME -> if (!kidsOnly) GridHome(nav, if (grid) 0.dp else railW) { section = it } else BrowseSection(null, nav)
                     Section.MOVIES -> BrowseSection("movie", nav)
                     Section.SERIES -> BrowseSection("series", nav)
                     Section.KIDS -> BrowseSection("kids", nav)
