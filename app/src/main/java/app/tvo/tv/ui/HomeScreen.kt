@@ -1069,7 +1069,11 @@ private fun PlatformTiles(nav: Nav, type: String? = null) {
 @Composable
 fun Backdrop(url: String?) {
     Box(Modifier.fillMaxSize()) {
-        AsyncImage(url, null, Modifier.fillMaxWidth(0.78f).fillMaxHeight(0.72f).align(Alignment.TopEnd), contentScale = ContentScale.Crop)
+        // Changement d'affiche : fondu enchaîné au lieu d'un remplacement sec
+        androidx.compose.animation.Crossfade(url, Modifier.fillMaxWidth(0.78f).fillMaxHeight(0.72f).align(Alignment.TopEnd),
+            animationSpec = androidx.compose.animation.core.tween(500), label = "backdrop") { u ->
+            if (u != null) AsyncImage(u, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        }
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0.0f to TvoColors.Bg, 0.25f to TvoColors.Bg, 0.6f to Color(0x660B0B12), 1f to Color.Transparent)))
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.0f to Color.Transparent, 0.45f to Color(0x990B0B12), 0.7f to TvoColors.Bg)))
     }

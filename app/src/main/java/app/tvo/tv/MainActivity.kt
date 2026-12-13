@@ -165,10 +165,13 @@ private fun AppNav(testTarget: Pair<String, String>? = null) {
     LaunchedEffect(Unit) { refreshAddons() }
     // Transitions entre pages : fondu court et calme (par défaut, Android fait un fondu lent de 0,7 s)
     NavHost(nc, startDestination = if (testTarget != null) "test" else "splash",
-        enterTransition = { androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(180, easing = app.tvo.tv.ui.TvoEaseOut)) },
-        exitTransition = { androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(100, easing = androidx.compose.animation.core.LinearEasing)) },
-        popEnterTransition = { androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(180, easing = app.tvo.tv.ui.TvoEaseOut)) },
-        popExitTransition = { androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(100, easing = androidx.compose.animation.core.LinearEasing)) }) {
+        // Aller : la nouvelle page arrive en fondu avec un léger zoom ; retour : fondu simple, l'ancienne page part vite
+        enterTransition = { androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(240, delayMillis = 50, easing = app.tvo.tv.ui.TvoEaseOut)) +
+            androidx.compose.animation.scaleIn(androidx.compose.animation.core.tween(300, easing = app.tvo.tv.ui.TvoEaseOut), initialScale = 0.98f) },
+        exitTransition = { androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(110, easing = androidx.compose.animation.core.LinearEasing)) },
+        popEnterTransition = { androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(220, delayMillis = 40, easing = app.tvo.tv.ui.TvoEaseOut)) },
+        popExitTransition = { androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(110, easing = androidx.compose.animation.core.LinearEasing)) +
+            androidx.compose.animation.scaleOut(androidx.compose.animation.core.tween(160, easing = app.tvo.tv.ui.TvoEaseOut), targetScale = 0.985f) }) {
         composable("test") {
             LaunchedEffect(Unit) { testTarget?.let { (t, id) ->
                 // « home » : parcours client depuis l'accueil (premier profil choisi d'office)

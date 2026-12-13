@@ -650,8 +650,12 @@ fun rememberPageImage(): String? {
 @Composable
 fun Modifier.imageBackdrop(accent: Color, url: String? = rememberPageImage()): Modifier {
     val painter = coil.compose.rememberAsyncImagePainter(url)
+    // La photo apparaît en fondu une fois chargée (plus de « claquement » quand elle arrive)
+    val shown by androidx.compose.animation.core.animateFloatAsState(
+        if (painter.state is coil.compose.AsyncImagePainter.State.Success) 0.5f else 0f,
+        androidx.compose.animation.core.tween(450, easing = TvoEaseOut), label = "backdropFade")
     return this.background(tvoBrush(accent))
-        .paint(painter, contentScale = ContentScale.Crop, alpha = 0.5f)
+        .paint(painter, contentScale = ContentScale.Crop, alpha = shown)
         .background(Brush.horizontalGradient(0f to Color(0xE60A0F1E), 0.55f to Color(0xA60A0F1E), 1f to Color(0x4D0A0F1E)))
         .background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color(0xD90A0F1E)))
         .background(Brush.radialGradient(listOf(accent.copy(alpha = 0.28f), Color.Transparent), center = androidx.compose.ui.geometry.Offset(0f, 0f), radius = 1200f))

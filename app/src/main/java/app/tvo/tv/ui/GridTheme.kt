@@ -163,11 +163,22 @@ fun GridHome(nav: Nav, inset: androidx.compose.ui.unit.Dp = 0.dp, go: (Section) 
     var idx by remember { mutableStateOf(0) }
     LaunchedEffect(top.size) { while (top.size > 1) { delay(9000); idx = (idx + 1) % top.size } }
     val hero = top.getOrNull(idx)
+    // Charge d'avance l'affiche suivante : le fondu enchaîné est alors immédiat, sans trou
+    val hctx = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(idx, top) {
+        top.getOrNull((idx + 1) % top.size.coerceAtLeast(1))?.let { heroImage(it.background ?: it.poster) }?.let {
+            coil.Coil.imageLoader(hctx).enqueue(coil.request.ImageRequest.Builder(hctx).data(it).build())
+        }
+    }
 
     // Liste plein écran ouverte depuis une tuile (Retour la referme)
     var pageLabel by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
     var page by remember { mutableStateOf<Pair<String, List<MetaPreview>>?>(null) }
     BackHandler(enabled = page != null) { page = null; pageLabel = null }
+    // Au retour, le focus revient sur la tuile qui avait ouvert la page (et non au hasard)
+    var lastTile by remember { mutableStateOf(-1) }
+    val tileFr = remember { List(12) { FocusRequester() } }
+    LaunchedEffect(page) { if (page == null && lastTile >= 0) { delay(200); runCatching { tileFr[lastTile].requestFocus() } } }
 
     fun img(m: MetaPreview?) = m?.let { heroImage(it.background ?: it.poster) }
     val tiles = listOf(
@@ -198,7 +209,9 @@ fun GridHome(nav: Nav, inset: androidx.compose.ui.unit.Dp = 0.dp, go: (Section) 
                 drawRect(Brush.verticalGradient(0.5f to Color.Black, 1f to Color.Transparent), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
             }) {
             val u = hero?.let { heroImage(it.background ?: it.poster) }
-            if (u != null) AsyncImage(u, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = Alignment.TopCenter)
+            androidx.compose.animation.Crossfade(u, Modifier.fillMaxSize(), animationSpec = androidx.compose.animation.core.tween(700), label = "hero") { x ->
+                if (x != null) AsyncImage(x, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = Alignment.TopCenter)
+            }
         }
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to TvoColors.Bg.copy(alpha = 0.6f), 0.45f to Color.Transparent)))
 
@@ -220,8 +233,13 @@ fun GridHome(nav: Nav, inset: androidx.compose.ui.unit.Dp = 0.dp, go: (Section) 
 
         // Tuiles : 3 colonnes
         if (page == null) Column(Modifier.align(Alignment.CenterEnd).enterFade("tiles").padding(end = 44.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            tiles.chunked(3).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { row.forEach { t -> GridTileView(t, Modifier.width(tileW)) } }
+            tiles.chunked(3).forEachIndexed { r, row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    row.forEachIndexed { c, t ->
+                        val i = r * 3 + c
+                        GridTileView(GridTile(t.label, t.image) { lastTile = i; t.onClick() }, Modifier.width(tileW).focusRequester(tileFr[i]))
+                    }
+                }
             }
         }
 
@@ -445,6 +463,6 @@ fun KidsHome(nav: Nav, inset: androidx.compose.ui.unit.Dp = 0.dp, go: (Section) 
 @Composable
 fun Modifier.enterFade(key: Any): Modifier {
     val a = remember(key) { androidx.compose.animation.core.Animatable(0f) }
-    LaunchedEffect(key) { a.animateTo(1f, androidx.compose.animation.core.tween(280, easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
-    return this.graphicsLayer { alpha = a.value; translationY = (1f - a.value) * 28f }
+    LaunchedEffect(key) { a.animateTo(1f, androidx.compose.animation.core.tween(320, easing = TvoEaseOut)) }
+    return this.graphicsLayer { alpha = a.value; translationY = (1f - a.value) * 22f }
 }
