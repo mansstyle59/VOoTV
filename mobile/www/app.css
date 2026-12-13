@@ -4401,3 +4401,12 @@ body.noadmin [data-go="#/settings"], body.noadmin [data-tab="settings"], body.no
   .header.topbar.hb-like .hb-hi { display: none; }
   .header.topbar.hb-like .icon-btn { flex: none; width: 44px; height: 44px; }
 }
+
+/* Retour au toucher : un appui est confirmé tout de suite (100-160 ms, transform seul), sans effet sur la souris */
+@media (max-width: 1023px) {
+  .icon-btn, .chip, .nchip, .htile, .ccard, .hb-av, .acc-dur button { touch-action: manipulation; transition: transform .14s cubic-bezier(.23, 1, .32, 1), opacity .14s ease-out; }
+  .icon-btn:active, .chip:active, .nchip:active, .htile:active, .ccard:active, .hb-av:active { transform: scale(.96); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .icon-btn, .chip, .nchip, .htile, .ccard, .hb-av { transition: none; }
+}
