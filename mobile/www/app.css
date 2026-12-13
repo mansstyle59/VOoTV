@@ -855,7 +855,7 @@ details.hoff summary .small { flex: 1; } details.hoff[open] .chev { transform: r
   left: calc(var(--safe-left) + 12px); right: calc(var(--safe-right) + 12px); bottom: calc(var(--safe-bottom) + 8px);
   padding: 6px; border-radius: 26px; border: 1px solid rgba(255,255,255,.14); border-top: 1px solid rgba(255,255,255,.22);
   background: linear-gradient(180deg, rgba(52,46,92,.72), rgba(24,21,44,.78));
-  -webkit-backdrop-filter: blur(16px) saturate(150%); backdrop-filter: blur(16px) saturate(150%);
+  
   box-shadow: 0 12px 32px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.12), inset 0 -1px 0 rgba(0,0,0,.25);
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .tabs { background: rgba(30,27,56,.97); } }
@@ -1201,7 +1201,7 @@ html.glass .btn:active, html.glass .chip:active, html.glass .icon-btn:active, ht
 html.glass .tabs {
   background: linear-gradient(180deg, rgba(40,62,130,.62), rgba(14,22,52,.74));
   border: 1px solid rgba(255,255,255,.16); border-top-color: rgba(255,255,255,.32);
-  -webkit-backdrop-filter: blur(18px) saturate(170%); backdrop-filter: blur(18px) saturate(170%);
+  
   box-shadow: 0 14px 36px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.2), inset 0 -1px 0 rgba(0,0,0,.3);
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { html.glass .tabs { background: rgba(18,28,62,.97); } }
@@ -1369,12 +1369,12 @@ body.scrolled-bg::after { background: linear-gradient(180deg, rgba(10,15,30,.9) 
 .dt-actions button { gap: 7px; font-weight: 600; color: rgba(255,255,255,.88); min-width: 72px; }
 .dt-actions button svg { box-sizing: content-box; width: 22px; height: 22px; padding: 13px; border-radius: 999px;
   background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.16);
-  -webkit-backdrop-filter: blur(14px) saturate(160%); backdrop-filter: blur(14px) saturate(160%);
+  
   transition: background-color .2s ease, transform .14s ease; }
 .dt-actions button:active svg { transform: scale(.92); background: rgba(255,255,255,.22); }
 .car-act .btn.primary { background: linear-gradient(180deg, #fff, #e9e9f2); color: #0b0a12; box-shadow: 0 8px 24px rgba(0,0,0,.35); }
 .car-act .btn:not(.primary) { background: rgba(255,255,255,.14); color: #fff; border: 1px solid rgba(255,255,255,.2);
-  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+  }
 
 /* ---------- Page plateforme : transparence totale en haut (l'image remonte sous l'heure et la batterie) ---------- */
 body:has(#app .pv2)::after { background: transparent; }
@@ -2746,7 +2746,7 @@ html[data-mode="light"]:root :is(.set-hero, .card, .sect-body, .ntc) .btn:not(.p
 .am-profil { background: linear-gradient(160deg, color-mix(in srgb, var(--acc, #3d7cff) 45%, #000) 0%, color-mix(in srgb, var(--acc, #3d7cff) 14%, #000) 75%); } .am-profil .h1 { opacity: .5 !important; }
 /* Styles : verre (panneaux translucides) / classique (surfaces pleines) */
 .th-glass { background: radial-gradient(70% 90% at 15% 10%, rgba(52,228,216,.45), transparent), radial-gradient(70% 90% at 90% 30%, rgba(var(--acc-rgb,61,124,255),.55), transparent), #0a0f1e; }
-.th-glass .mk u { background: rgba(255,255,255,.14); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); box-shadow: inset 0 1px 0 rgba(255,255,255,.35), inset 0 0 0 1px rgba(255,255,255,.18); }
+.th-glass .mk u { background: rgba(255,255,255,.14); box-shadow: inset 0 1px 0 rgba(255,255,255,.35), inset 0 0 0 1px rgba(255,255,255,.18); }
 .th-glass .bar, .th-classic .bar { position: absolute; left: 8px; right: 8px; top: 8px; height: 14px; border-radius: 8px; }
 .th-glass .bar { background: rgba(255,255,255,.16); box-shadow: inset 0 1px 0 rgba(255,255,255,.35); }
 .th-classic { background: #0f1424; } .th-classic .bar { background: #1c2236; }
@@ -2805,7 +2805,7 @@ html[data-mode="light"] .nv-play.soon .sn-d { background: #d97706; color: #fff; 
 @media (max-width: 1023px) {
   html:root .tabs, html.glass:root .tabs {
     background: color-mix(in srgb, var(--bg, #000) 72%, transparent) !important;
-    -webkit-backdrop-filter: blur(22px) saturate(1.6); backdrop-filter: blur(22px) saturate(1.6);
+    
     border-top: 1px solid color-mix(in srgb, var(--text, #fff) 10%, transparent) !important;
   }
   html[data-mode="light"]:root .tabs { background: rgba(255,255,255,.72) !important; border-top-color: rgba(15,23,42,.10) !important; }
@@ -2828,7 +2828,7 @@ html:root .car-act .btn.car-list { background: rgba(255,255,255,.14) !important;
 html[data-mode="light"] .car-info .car-meta i { background: rgba(15,23,42,.06); color: var(--text-2); border-color: rgba(15,23,42,.1); }
 html[data-mode="light"]:root .car-act .btn.car-list { background: #fff !important; color: var(--text) !important; border-color: #dfe3ea !important; }
 /* Barre du bas : le flou doit vraiment s'appliquer (une règle générale le désactivait partout) */
-@media (max-width: 1023px) { html:root .tabs, html.glass:root .tabs { -webkit-backdrop-filter: blur(22px) saturate(1.6) !important; backdrop-filter: blur(22px) saturate(1.6) !important; } }
+@media (max-width: 1023px) { html:root .tabs, html.glass:root .tabs { } }
 html:root #app #carList.btn, html:root #app .car-act .btn { border-radius: 999px !important; }
 
 /* ===== En-têtes harmonisés (Films, Séries, Kids, Découvrir… comme l'accueil) ===== */
