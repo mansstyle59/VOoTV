@@ -386,6 +386,15 @@ fun SearchSection(nav: Nav) {
     val tmdbKey by Tvo.store.tmdbKey.collectAsState()
     val addons = remember(rawAddons, tmdbKey) { app.tvo.tv.data.Tmdb.withTmdb(Tvo.store.allowed(rawAddons), tmdbKey, Tvo.store.currentProfile.value?.kids == true) }
     val firstKey = remember { FocusRequester() }
+    val firstResult = remember { FocusRequester() }
+    val searchCtx = LocalContext.current
+    val searchScope = rememberCoroutineScope()
+    val searchFm = androidx.compose.ui.platform.LocalFocusManager.current
+    // Recherches récentes (les 8 dernières), gardées sur la télé
+    val recentPrefs = remember { searchCtx.getSharedPreferences("tvo_ui", android.content.Context.MODE_PRIVATE) }
+    var recents by remember { mutableStateOf(recentPrefs.getString("recent_search", "")!!.split('\n').filter { it.isNotBlank() }) }
+    fun saveRecents(l: List<String>) { recents = l; recentPrefs.edit().putString("recent_search", l.joinToString("\n")).apply() }
+    fun remember1(t: String) { val x = t.trim(); if (x.length >= 2) saveRecents((listOf(x) + recents.filter { !it.equals(x, true) }).take(8)) }
     val q = norm(query)
     val active = q.length >= 2
     var searching by remember { mutableStateOf(false) }
@@ -446,6 +455,13 @@ fun SearchSection(nav: Nav) {
             searching && total == 0 -> "Recherche…"
             total == 0 -> "Aucun résultat"
             else -> "$total résultat${if (total > 1) "s" else ""}${if (searching) " · recherche…" else ""}"
+        }, onSubmit = {
+            remember1(query)
+            // Après validation : la sélection va directement sur le premier résultat (sinon sur la suite des éléments)
+            searchScope.launch {
+                delay(150)
+                if (!runCatching { firstResult.requestFocus() }.isSuccess) searchFm.moveFocus(androidx.compose.ui.focus.FocusDirection.Down)
+            }
         }) }
         Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (active && tabs.size > 1) androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -464,6 +480,18 @@ fun SearchSection(nav: Nav) {
                         Column(Modifier.padding(start = 4.dp)) {
                             Text("Que veux-tu regarder ?", fontSize = 30.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
                             Text(if (kidsProf) "Tape le nom d'un dessin animé ou d'un film." else "Tape un titre, un acteur ou une saga, ou choisis dans les tendances.", Modifier.padding(top = 4.dp), fontSize = 16.sp, color = TvoColors.Muted)
+                        }
+                    }
+                    if (recents.isNotEmpty()) item(span = full, key = "recents") {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            SectionTitle("Recherches récentes")
+                            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                recents.forEach { r ->
+                                    Chip(r, false, { query = r }, big = true)
+                                    Chip("✕", false, { saveRecents(recents.filter { it != r }) }, big = true)
+                                }
+                                Chip("Effacer l'historique", false, { saveRecents(emptyList()); runCatching { firstKey.requestFocus() } }, big = true)
+                            }
                         }
                     }
                     if (popPeople.isNotEmpty()) item(span = full, key = "popPeople") {
@@ -498,7 +526,7 @@ fun SearchSection(nav: Nav) {
                         }
                     }
                     if (shown.isNotEmpty()) item(span = full, key = "titres") { SectionTitle(when (f) { "movie" -> "Films"; "series" -> "Séries"; else -> "Films et séries" }) }
-                    gridItems(shown, key = { it.type + it.id }) { m -> PortraitCard(m, { nav.openMeta(m) }, width = 128.dp) }
+                    gridItems(shown, key = { it.type + it.id }) { m -> PortraitCard(m, { remember1(query); nav.openMeta(m) }, if (m === shown.first()) Modifier.focusRequester(firstResult) else Modifier, width = 128.dp) }
                 }
             }
             }
@@ -1192,7 +1220,7 @@ private fun HomeEditor() {
  */
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
-private fun TvSearchBar(query: String, onChange: (String) -> Unit, focus: FocusRequester, status: String?) {
+private fun TvSearchBar(query: String, onChange: (String) -> Unit, focus: FocusRequester, status: String?, onSubmit: () -> Unit = {}) {
     // Champ toujours présent : la télécommande s'y pose, OK ouvre le clavier de la télé (Gboard, avec micro)
     var tf by remember { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(query, androidx.compose.ui.text.TextRange(query.length))) }
     LaunchedEffect(query) { if (query != tf.text) tf = androidx.compose.ui.text.input.TextFieldValue(query, androidx.compose.ui.text.TextRange(query.length)) }
@@ -1215,7 +1243,7 @@ private fun TvSearchBar(query: String, onChange: (String) -> Unit, focus: FocusR
             textStyle = androidx.compose.ui.text.TextStyle(fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = Color.White),
             cursorBrush = androidx.compose.ui.graphics.SolidColor(if (focused) Color.White else Color.Transparent),
             keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
-            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { kb?.hide(); fm.moveFocus(androidx.compose.ui.focus.FocusDirection.Down) }),
+            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { kb?.hide(); onSubmit() }),
             modifier = Modifier.weight(1f).focusRequester(focus)
                 .onFocusChanged { focused = it.isFocused }
                 .onPreviewKeyEvent { e ->

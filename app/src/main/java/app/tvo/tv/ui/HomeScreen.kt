@@ -220,9 +220,14 @@ fun HomeScreen(nav: Nav) {
     // Accueil : Retour une fois = message, Retour une 2e fois (dans les 3 s) = quitter TVO. Jamais de sortie par erreur.
     val act = androidx.compose.ui.platform.LocalContext.current as? android.app.Activity
     var exitAsk by remember { mutableStateOf(0L) }
-    BackHandler(enabled = section == start) {
+    fun rootBack() {
         if (System.currentTimeMillis() - exitAsk < 3000) act?.finish()
         else { exitAsk = System.currentTimeMillis(); act?.let { android.widget.Toast.makeText(it, "Appuie encore sur Retour pour quitter TVO", android.widget.Toast.LENGTH_SHORT).show() } }
+    }
+    // Retour depuis le contenu de l'accueil : d'abord vers le menu (comme Nuvio), puis, depuis le menu, quitter avec confirmation
+    val railFr = remember { FocusRequester() }
+    BackHandler(enabled = section == start) {
+        if (UiStyle.grid || !runCatching { railFr.requestFocus() }.isSuccess) rootBack()
     }
     LaunchedEffect(exitAsk) { if (exitAsk > 0) { delay(3000); exitAsk = 0L } }
     val immersive = section == Section.HOME || section == Section.MOVIES || section == Section.SERIES || section == Section.KIDS || section == Section.LIVE
@@ -280,7 +285,7 @@ fun HomeScreen(nav: Nav) {
             }
         }
         if (grid) GridTopBar(section, profile, onSelect = { section = it }, onProfile = nav.switchProfile, kidsOnly = kidsOnly, modifier = Modifier.align(Alignment.TopStart), contentFr = contentFr)
-        else SideRail(section, profile, onSelect = { section = it }, onProfile = nav.switchProfile, showLive = hasTv, contentFr = contentFr, railOpen = railOpen, kidsOnly = kidsOnly)
+        else SideRail(section, profile, onSelect = { section = it }, onProfile = nav.switchProfile, showLive = hasTv, contentFr = contentFr, railOpen = railOpen, kidsOnly = kidsOnly, exitAtRoot = if (section == start) ({ rootBack() }) else null, railFr = railFr)
         if (exitAsk > 0) Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 36.dp).clip(SquircleShape(28.dp))
             .background(Color(0xF0101626)).border(1.dp, Color.White.copy(alpha = 0.14f), SquircleShape(28.dp)).padding(horizontal = 22.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically) {
@@ -299,7 +304,7 @@ fun HomeScreen(nav: Nav) {
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun SideRail(current: Section, profile: Profile?, onSelect: (Section) -> Unit, onProfile: () -> Unit, showLive: Boolean = true, contentFr: FocusRequester? = null,
-                     railOpen: androidx.compose.runtime.MutableState<Boolean>, kidsOnly: Boolean = false) {
+                     railOpen: androidx.compose.runtime.MutableState<Boolean>, kidsOnly: Boolean = false, exitAtRoot: (() -> Unit)? = null, railFr: FocusRequester? = null) {
     val ctxUp = androidx.compose.ui.platform.LocalContext.current
     val open = railOpen.value
     val currentFr = remember { FocusRequester() }
@@ -321,7 +326,7 @@ private fun SideRail(current: Section, profile: Profile?, onSelect: (Section) ->
     // Menu en icônes seules : passer sur une icône ne change pas de page, seul OK l'ouvre
     var railHasFocus by remember { mutableStateOf(false) }
     // Retour dans le menu (ouvert ou replié) : on revient sur l'écran, jamais quitter section/app
-    BackHandler(enabled = open || railHasFocus) { leave() }
+    BackHandler(enabled = open || railHasFocus) { if (exitAtRoot != null) exitAtRoot() else leave() }
     Box(Modifier.fillMaxHeight().width(w)) {
         // Fond translucide replié ; plus dense ouvert (la page est poussée à droite, rien n'est recouvert)
         Box(Modifier.fillMaxSize().background(if (open) Brush.horizontalGradient(0f to Color(0x3303050C), 1f to Color.Transparent)
@@ -329,7 +334,7 @@ private fun SideRail(current: Section, profile: Profile?, onSelect: (Section) ->
         // Sur l'accueil l'affiche passe sous le menu : le menu ouvert se pose dessus (fond plus dense pour rester lisible)
         if (open && current == Section.HOME) Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color(0xB303050C), 1f to Color.Transparent)))
         Column(
-            Modifier.fillMaxHeight().fillMaxWidth().padding(vertical = 26.dp)
+            (if (railFr != null) Modifier.focusRequester(railFr) else Modifier).fillMaxHeight().fillMaxWidth().padding(vertical = 26.dp)
                 .onFocusChanged { f ->
                     railHasFocus = f.hasFocus
                     if (!f.hasFocus) railFocus = null
