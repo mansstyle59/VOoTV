@@ -262,8 +262,8 @@ fun HomeScreen(nav: Nav) {
                 targetState = section,
                 transitionSpec = {
                     // L'ancienne page disparaît (90 ms) AVANT que la nouvelle apparaisse : plus de textes superposés
-                    fadeIn(androidx.compose.animation.core.tween(200, delayMillis = 90, easing = TvoEaseOut)) togetherWith
-                        fadeOut(androidx.compose.animation.core.tween(90, easing = androidx.compose.animation.core.LinearEasing))
+                    fadeIn(androidx.compose.animation.core.tween(300, delayMillis = 110, easing = TvoEaseOut)) togetherWith
+                        fadeOut(androidx.compose.animation.core.tween(110, easing = androidx.compose.animation.core.LinearEasing))
                 },
                 label = "section",
             ) { s ->
@@ -532,7 +532,7 @@ fun Immersive(hero: List<MetaPreview>, nav: Nav, key: Any?, rows: androidx.compo
     val navHidden = LocalNavHidden.current
     LaunchedEffect(inRows) { navHidden.value = inRows }
     // Quand l'affiche à la une arrive (changement de page), elle apparaît en fondu au lieu de surgir d'un coup
-    val heroAlpha by androidx.compose.animation.core.animateFloatAsState(if (m != null) 1f else 0f, androidx.compose.animation.core.tween(380, easing = TvoEaseOut), label = "heroIn")
+    val heroAlpha by androidx.compose.animation.core.animateFloatAsState(if (m != null) 1f else 0f, androidx.compose.animation.core.tween(520, easing = TvoEaseOut), label = "heroIn")
     Box(Modifier.fillMaxSize().graphicsLayer { alpha = heroAlpha }) {
         if (m != null) {
             val tv = m.type == "tv" || m.type == "channel"

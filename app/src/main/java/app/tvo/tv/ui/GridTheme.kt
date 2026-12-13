@@ -217,13 +217,18 @@ fun GridHome(nav: Nav, inset: androidx.compose.ui.unit.Dp = 0.dp, go: (Section) 
 
         // Texte et boutons de l'affiche (retirés quand une page est ouverte : sinon ils gardent le focus de la télécommande)
         if (page == null) Column(Modifier.align(Alignment.BottomStart).enterFade("hero").padding(start = inset + 48.dp, bottom = 56.dp).width(330.dp)) {
+            // Le texte change en fondu avec l'affiche (plus de titres superposés) ; les boutons restent en place
+            androidx.compose.animation.Crossfade(hero, Modifier.fillMaxWidth(), animationSpec = androidx.compose.animation.core.tween(380), label = "heroText") { h ->
+                if (h != null) Column {
+                    Text("TENDANCE", fontSize = 12.sp, letterSpacing = 2.sp, color = if (UiStyle.grid) Color(0xFFB9A8FF) else TvoColors.Cyan, fontWeight = FontWeight.SemiBold)
+                    Text(h.name.uppercase(), Modifier.padding(top = 6.dp), fontSize = 32.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold,
+                        color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    val meta = listOfNotNull(h.genres.take(3).takeIf { it.isNotEmpty() }?.joinToString(", ") { genreLabel(it) },
+                        h.releaseInfo?.takeIf { it.isNotBlank() }, h.imdbRating?.takeIf { it.isNotBlank() }?.let { "★ $it" }).joinToString("  ·  ")
+                    if (meta.isNotBlank()) Text(meta.uppercase(), Modifier.padding(top = 8.dp), fontSize = 11.sp, letterSpacing = 1.sp, color = Color(0xFFC9C3EE), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
             if (hero != null) {
-                Text("TENDANCE", fontSize = 12.sp, letterSpacing = 2.sp, color = if (UiStyle.grid) Color(0xFFB9A8FF) else TvoColors.Cyan, fontWeight = FontWeight.SemiBold)
-                Text(hero.name.uppercase(), Modifier.padding(top = 6.dp), fontSize = 32.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold,
-                    color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                val meta = listOfNotNull(hero.genres.take(3).takeIf { it.isNotEmpty() }?.joinToString(", ") { genreLabel(it) },
-                    hero.releaseInfo?.takeIf { it.isNotBlank() }, hero.imdbRating?.takeIf { it.isNotBlank() }?.let { "★ $it" }).joinToString("  ·  ")
-                if (meta.isNotBlank()) Text(meta.uppercase(), Modifier.padding(top = 8.dp), fontSize = 11.sp, letterSpacing = 1.sp, color = Color(0xFFC9C3EE), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     GridButton("REGARDER", true) { if (hero.type == "movie") nav.openStreams("movie", hero.id, hero.id) else nav.openMeta(hero) }
                     GridButton("PLUS D'INFOS", false) { nav.openMeta(hero) }
