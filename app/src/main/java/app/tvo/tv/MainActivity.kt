@@ -408,6 +408,7 @@ private fun AccountGate(onOk: () -> Unit) {
         req = app.tvo.tv.data.Sync.loginStart()
     }
     val fr = remember { FocusRequester() }
+    androidx.activity.compose.BackHandler(enabled = entering) { entering = false; codeMsg = null; typed = "" }
     androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.radialGradient(listOf(androidx.compose.ui.graphics.Color(0xFF1F1F1F), TvoColors.Bg), radius = 1300f)),
         contentAlignment = androidx.compose.ui.Alignment.Center) {
         Row(horizontalArrangement = Arrangement.spacedBy(56.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {

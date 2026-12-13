@@ -132,6 +132,9 @@ fun LibrarySection(nav: Nav) {
 fun PosterGrid(title: String, items: List<MetaPreview>, nav: Nav, onNearEnd: () -> Unit = {}, subtitle: String? = null,
     progressOf: (MetaPreview) -> Float? = { null }, badgeOf: (MetaPreview) -> String? = { null }, header: @Composable () -> Unit = {}) {
     val first = remember { FocusRequester() }
+    var lastIdx by rememberSaveable(title) { mutableStateOf(0) }
+    val cardReqs = remember(title) { mutableMapOf<Int, FocusRequester>() }
+    var restored by remember(title) { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
         Text(title, Modifier.padding(start = 48.dp, top = 36.dp, bottom = if (subtitle != null) 2.dp else 8.dp), fontSize = 30.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
         if (subtitle != null) Text(subtitle, Modifier.padding(start = 48.dp, bottom = 12.dp), fontSize = 15.sp, color = TvoColors.Muted)
@@ -148,13 +151,13 @@ fun PosterGrid(title: String, items: List<MetaPreview>, nav: Nav, onNearEnd: () 
             verticalArrangement = Arrangement.spacedBy(GridRowGap),
         ) {
             itemsIndexed(items, key = { ki, it -> "${it.id}#$ki" }) { i, item ->
-                PosterCard(item, { nav.openMeta(item) }, if (i == 0) Modifier.focusRequester(first) else Modifier, width = GridCardWidth,
-                    onFocus = { if (i >= items.size - 14) onNearEnd() }, progress = progressOf(item), badge = badgeOf(item))
+                PosterCard(item, { nav.openMeta(item) }, Modifier.focusRequester(cardReqs.getOrPut(i) { if (i == 0) first else FocusRequester() }), width = GridCardWidth,
+                    onFocus = { lastIdx = i; if (i >= items.size - 14) onNearEnd() }, progress = progressOf(item), badge = badgeOf(item))
             }
         }
         }
     }
-    LaunchedEffect(items.isNotEmpty()) { if (items.isNotEmpty()) { delay(80); runCatching { first.requestFocus() } } }
+    LaunchedEffect(items.isNotEmpty()) { if (items.isNotEmpty() && !restored) { restored = true; delay(80); runCatching { (cardReqs[lastIdx.coerceIn(0, items.lastIndex)] ?: first).requestFocus() } } }
 }
 
 // ---------------------------------------------------------------- Genre
@@ -496,7 +499,7 @@ fun SearchSection(nav: Nav) {
             }
         }
     }
-    LaunchedEffect(Unit) { delay(80); runCatching { firstKey.requestFocus() } }
+    LaunchedEffect(Unit) { if (query.isEmpty()) { delay(80); runCatching { firstKey.requestFocus() } } }
 }
 
 // ---------------------------------------------------------------- Réglages
@@ -534,6 +537,10 @@ fun SettingsSection(nav: Nav) {
     Row(Modifier.fillMaxSize().padding(start = 36.dp, end = 40.dp, top = 28.dp, bottom = 20.dp)) {
         // Rubriques : on revient toujours sur la rubrique ouverte en revenant du contenu avec ◀
         val menuFr = remember { FocusRequester() }
+        var contentHasFocus by remember { mutableStateOf(false) }
+        val settingsScope = rememberCoroutineScope()
+        // Retour depuis le contenu : remonte d'un niveau (menu), jamais sortie directe des réglages
+        BackHandler(enabled = contentHasFocus) { settingsScope.launch { runCatching { menuFr.requestFocus() } } }
         LazyColumn(Modifier.width(250.dp).fillMaxHeight().focusProperties { enter = { menuFr } }, contentPadding = PaddingValues(bottom = 24.dp)) {
             item { Text("Réglages", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text, modifier = Modifier.padding(start = 8.dp, bottom = 12.dp)) }
             items(pages, key = { it.key }) { pg ->
@@ -565,6 +572,7 @@ fun SettingsSection(nav: Nav) {
         LazyColumn(Modifier.weight(1f).fillMaxHeight().clip(SquircleShape(24.dp)).background(Brush.verticalGradient(listOf(Color(0xB8141418), Color(0xD1090A0D))))
             .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.18f), Color.White.copy(alpha = 0.06f))), SquircleShape(24.dp)).padding(horizontal = 26.dp)
             // Le focus suit l'élément (clé stable) après une action ; ◀ seulement ramène au menu
+            .onFocusChanged { contentHasFocus = it.hasFocus }
             .focusProperties { exit = { dir -> if (dir == androidx.compose.ui.focus.FocusDirection.Left) menuFr else FocusRequester.Default } },
             contentPadding = PaddingValues(top = 22.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val cur = pages.first { it.key == page }
