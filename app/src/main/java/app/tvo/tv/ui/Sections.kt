@@ -1192,6 +1192,8 @@ private fun TvSearchBar(query: String, onChange: (String) -> Unit, focus: FocusR
     var tf by remember { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(query, androidx.compose.ui.text.TextRange(query.length))) }
     LaunchedEffect(query) { if (query != tf.text) tf = androidx.compose.ui.text.input.TextFieldValue(query, androidx.compose.ui.text.TextRange(query.length)) }
     var focused by remember { mutableStateOf(false) }
+    // Le relâchement de l'OK qui a ouvert la page ne doit pas ouvrir le clavier : il faut un appui complet dans le champ
+    var okPressed by remember { mutableStateOf(false) }
     val kb = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     val view = androidx.compose.ui.platform.LocalView.current
     val fm = androidx.compose.ui.platform.LocalFocusManager.current
@@ -1215,8 +1217,8 @@ private fun TvSearchBar(query: String, onChange: (String) -> Unit, focus: FocusR
                     val k = e.key
                     val ok = k == androidx.compose.ui.input.key.Key.DirectionCenter || k == androidx.compose.ui.input.key.Key.Enter || k == androidx.compose.ui.input.key.Key.NumPadEnter
                     when {
-                        ok && e.type == androidx.compose.ui.input.key.KeyEventType.KeyUp -> { openKeyboard(); true }
-                        ok -> true
+                        ok && e.type == androidx.compose.ui.input.key.KeyEventType.KeyUp -> { if (okPressed) { okPressed = false; openKeyboard() }; true }
+                        ok -> { if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown) okPressed = true; true }
                         k == androidx.compose.ui.input.key.Key.DirectionDown && e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown -> { kb?.hide(); fm.moveFocus(androidx.compose.ui.focus.FocusDirection.Down) }
                         else -> false
                     }
