@@ -3368,7 +3368,13 @@ var qrcode = function() {
     };
   }
   async function catalog(a, c, extra = {}) {
-    if (a.url === TMDB.URL) return tmdbCatalog(c, extra);
+    if (a.url === TMDB.URL) {
+      // 50 titres par catalogue : 3 pages TMDB fusionnées, dédoublonnées
+      const base = Number(extra.skip) || 0;
+      const pages = await Promise.all([0, 20, 40].map((o) => tmdbCatalog(c, { ...extra, skip: base + o }).catch(() => [])));
+      const seen = new Set();
+      return pages.flat().filter((m) => m && !seen.has(m.id) && seen.add(m.id)).slice(0, 50);
+    }
     if (a.url === FREETV.URL) return freeCatalog(c.id, extra);
     if (a.url.startsWith(M3U.P)) return m3uCatalog(a, c.id, extra);
     const keys = Object.keys(extra);
