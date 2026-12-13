@@ -4215,7 +4215,7 @@ html:root #app:has(.pv-hero) .header:not(.scrolled) > .icon-btn svg { color: #ff
 /* Accueil téléphone : tant que le carrousel n'est pas chargé (ou hors ligne), le contenu reste sous l'en-tête */
 @media (max-width: 1023px) {
   #app.is-home #hero:empty + #rows { padding-top: calc(var(--header-h, 64px) + var(--safe-top, env(safe-area-inset-top, 0px)) + 4px); }
-  #app.is-home #hero:empty + #rows:empty + .hometiles { padding-top: calc(var(--header-h, 64px) + var(--safe-top, env(safe-area-inset-top, 0px)) + 4px); }
+  #app.is-home #hero:empty + #rows:empty + .hometiles { padding-top: calc(var(--header-h, 64px) + var(--safe-top, env(safe-area-inset-top, 0px)) + 16px); }
   #app.is-home #hero:empty + #rows:empty { padding-top: 0; }
 }
 
@@ -4393,4 +4393,11 @@ body.noadmin [data-go="#/settings"], body.noadmin [data-tab="settings"], body.no
 @media (max-width: 699px) {
   #app.is-home .header.homebar { position: relative; top: 0; margin-top: 0; padding-top: 53px; min-height: 97px; box-sizing: border-box; transition: none; animation: none; transform: none; }
   #app.is-home .header.homebar * { transition: none; animation: none; transform: none; }
+}
+
+/* Haut de l'application (téléphone) : plus d'air sous l'en-tête ; sur Films/Séries/Ma liste le logo reste seul (le prénom y était coupé) */
+@media (max-width: 1023px) {
+  .header.topbar.hb-like { padding-bottom: 14px; align-items: center; }
+  .header.topbar.hb-like .hb-hi { display: none; }
+  .header.topbar.hb-like .icon-btn { flex: none; width: 44px; height: 44px; }
 }
