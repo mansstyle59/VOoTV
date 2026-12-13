@@ -40,6 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
@@ -63,6 +64,8 @@ fun ProfilesScreen(onSelected: () -> Unit, onEdit: (String) -> Unit) {
     val profiles by store.profiles.collectAsState()
     var manage by rememberSaveable { mutableStateOf(false) }
     val first = remember { FocusRequester() }
+    var lastProfileId by rememberSaveable { mutableStateOf<String?>(null) }
+    val profileReqs = remember { mutableMapOf<String, FocusRequester>() }
     // Mur d'affiches du catalogue en fond (décor seulement, non focusable)
     val posters by produceState<List<String>>(emptyList()) {
         value = if (app.tvo.tv.data.Tmdb.enabled)
@@ -101,7 +104,7 @@ fun ProfilesScreen(onSelected: () -> Unit, onEdit: (String) -> Unit) {
                         if (i < 0) AddTile(tile) { onEdit("new") }
                         else {
                             val p = profiles[i]
-                            ProfileTile(p, manage, tile, Modifier.let { if (i == 0) it.focusRequester(first) else it }) {
+                            ProfileTile(p, manage, tile, Modifier.focusRequester(profileReqs.getOrPut(p.id) { if (i == 0) first else FocusRequester() }).onFocusChanged { if (it.hasFocus) lastProfileId = p.id }) {
                                 val blocked = !store.isAdmin(p) && p.disabled
                                 if (blocked && !manage) android.widget.Toast.makeText(ctxP, "Ce profil est désactivé par l'administrateur.", android.widget.Toast.LENGTH_LONG).show()
                                 else if (p.pin != null) pinFor = p to manage
@@ -118,7 +121,8 @@ fun ProfilesScreen(onSelected: () -> Unit, onEdit: (String) -> Unit) {
                 icon = if (manage) Icons.Default.Check else Icons.Default.Edit)
         }
     }
-    LaunchedEffect(profiles.size) { delay(80); runCatching { first.requestFocus() } }
+    androidx.activity.compose.BackHandler(enabled = manage) { manage = false }
+    LaunchedEffect(profiles.size, lastProfileId) { delay(80); runCatching { (lastProfileId?.let { profileReqs[it] } ?: first).requestFocus() } }
 }
 
 /** Mur d'affiches façon Netflix : affiches nettes, inclinées, assombries, bords très noirs (décor seulement, non focusable). */
@@ -271,6 +275,7 @@ fun pinHash(pin: String): String =
 
 @Composable
 private fun PinDialog(title: String, onCancel: () -> Unit, onSubmit: (String) -> Boolean) {
+    androidx.activity.compose.BackHandler { onCancel() }
     var typed by remember { mutableStateOf("") }
     var wrong by remember { mutableStateOf(false) }
     val fr = remember { FocusRequester() }

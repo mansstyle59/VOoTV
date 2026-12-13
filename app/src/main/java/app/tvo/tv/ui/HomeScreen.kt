@@ -175,8 +175,16 @@ fun Modifier.rowEnter(rf: RowFocus) = this.focusProperties { enter = { rf.reqs[r
 @Composable
 fun RowItem(rf: RowFocus, i: Int, content: @Composable () -> Unit) {
     val r = remember(i) { FocusRequester() }
-    androidx.compose.runtime.DisposableEffect(i) { rf.reqs[i] = r; onDispose { if (rf.reqs[i] === r) rf.reqs.remove(i) } }
-    Box(Modifier.focusRequester(r).onFocusChanged { if (it.hasFocus) rf.last = i }) { content() }
+    var hadFocus by remember(i) { mutableStateOf(false) }
+    androidx.compose.runtime.DisposableEffect(i) { rf.reqs[i] = r; onDispose {
+        if (rf.reqs[i] === r) rf.reqs.remove(i)
+        // Carte supprimée alors qu'elle avait le focus : refocaliser le voisin survivant (même index, sinon précédent)
+        if (hadFocus) android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+            val target = rf.reqs[i] ?: rf.reqs[i - 1] ?: rf.reqs.entries.minByOrNull { it.key }?.value
+            if (target != null) { rf.last = rf.reqs.entries.firstOrNull { it.value === target }?.key ?: 0; runCatching { target.requestFocus() } }
+        }, 90)
+    } }
+    Box(Modifier.focusRequester(r).onFocusChanged { hadFocus = it.hasFocus; if (it.hasFocus) rf.last = i }) { content() }
 }
 
 /** Grande image de l'accueil : les listes donnent des images TMDB petites (w780) qui deviennent floues étirées sur une télé.
@@ -271,7 +279,7 @@ fun HomeScreen(nav: Nav) {
                 }
             }
         }
-        if (grid) GridTopBar(section, profile, onSelect = { section = it }, onProfile = nav.switchProfile, kidsOnly = kidsOnly, modifier = Modifier.align(Alignment.TopStart))
+        if (grid) GridTopBar(section, profile, onSelect = { section = it }, onProfile = nav.switchProfile, kidsOnly = kidsOnly, modifier = Modifier.align(Alignment.TopStart), contentFr = contentFr)
         else SideRail(section, profile, onSelect = { section = it }, onProfile = nav.switchProfile, showLive = hasTv, contentFr = contentFr, railOpen = railOpen, kidsOnly = kidsOnly)
         if (exitAsk > 0) Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 36.dp).clip(SquircleShape(28.dp))
             .background(Color(0xF0101626)).border(1.dp, Color.White.copy(alpha = 0.14f), SquircleShape(28.dp)).padding(horizontal = 22.dp, vertical = 12.dp),
@@ -311,8 +319,9 @@ private fun SideRail(current: Section, profile: Profile?, onSelect: (Section) ->
     // Élément du menu qui a le focus : un seul est allumé à la fois (la page courante s'éteint quand on en survole une autre)
     var railFocus by remember { mutableStateOf<Section?>(null) }
     // Menu en icônes seules : passer sur une icône ne change pas de page, seul OK l'ouvre
-    // Retour dans le menu ouvert : on le replie et on revient sur l'écran, là où l'on était
-    BackHandler(enabled = open) { leave() }
+    var railHasFocus by remember { mutableStateOf(false) }
+    // Retour dans le menu (ouvert ou replié) : on revient sur l'écran, jamais quitter section/app
+    BackHandler(enabled = open || railHasFocus) { leave() }
     Box(Modifier.fillMaxHeight().width(w)) {
         // Fond translucide replié ; plus dense ouvert (la page est poussée à droite, rien n'est recouvert)
         Box(Modifier.fillMaxSize().background(if (open) Brush.horizontalGradient(0f to Color(0x3303050C), 1f to Color.Transparent)
@@ -322,8 +331,9 @@ private fun SideRail(current: Section, profile: Profile?, onSelect: (Section) ->
         Column(
             Modifier.fillMaxHeight().fillMaxWidth().padding(vertical = 26.dp)
                 .onFocusChanged { f ->
+                    railHasFocus = f.hasFocus
                     if (!f.hasFocus) railFocus = null
-                    if (f.hasFocus) { leaving = false }
+                    if (f.hasFocus) { leaving = false; if (settled) railOpen.value = true }
                     else if (railOpen.value && !leaving) scope.launch { delay(40); runCatching { currentFr.requestFocus() } }
                     else railOpen.value = false
                 }
@@ -346,7 +356,7 @@ private fun SideRail(current: Section, profile: Profile?, onSelect: (Section) ->
             horizontalAlignment = Alignment.Start,
         ) {
             if (profile != null) Surface(
-                onClick = onProfile, modifier = Modifier.padding(start = 20.dp).size(44.dp),
+                onClick = onProfile, modifier = Modifier.padding(start = 20.dp).size(44.dp).onFocusChanged { if (it.hasFocus) railFocus = null },
                 shape = ClickableSurfaceDefaults.shape(SquircleShape(12.dp)),
                 scale = ClickableSurfaceDefaults.scale(focusedScale = 1.1f),
                 colors = ClickableSurfaceDefaults.colors(containerColor = Color.Transparent, focusedContainerColor = Color.Transparent),
@@ -358,7 +368,7 @@ private fun SideRail(current: Section, profile: Profile?, onSelect: (Section) ->
             Spacer(Modifier.weight(1f))
             // Mise à jour pas encore installée : toujours accessible ici, même après « Plus tard »
             app.tvo.tv.PendingUpdate.release.value?.let { r ->
-                if (r.versionCode > app.tvo.tv.BuildConfig.VERSION_CODE) RailItem(null, false, open, Modifier, label = app.tvo.tv.PendingUpdate.progress.value?.let { "Téléchargement ${(it * 100).toInt()} %" } ?: "Mise à jour", icon = UpdateIcon, accent = true) { app.tvo.tv.PendingUpdate.go(ctxUp) }
+                if (r.versionCode > app.tvo.tv.BuildConfig.VERSION_CODE) RailItem(null, false, open, Modifier.onFocusChanged { if (it.hasFocus) railFocus = null }, label = app.tvo.tv.PendingUpdate.progress.value?.let { "Téléchargement ${(it * 100).toInt()} %" } ?: "Mise à jour", icon = UpdateIcon, accent = true) { app.tvo.tv.PendingUpdate.go(ctxUp) }
             }
             if (!kidsOnly && Tvo.store.isAdmin(profile)) RailItem(Section.SETTINGS, current == Section.SETTINGS && (railFocus == null || railFocus == Section.SETTINGS), open, (if (current == Section.SETTINGS) Modifier.focusRequester(currentFr) else Modifier).onFocusChanged { if (it.hasFocus) railFocus = Section.SETTINGS }) { onSelect(Section.SETTINGS); scope.launch { delay(80); leave() } }
         }
@@ -629,6 +639,7 @@ fun Immersive(hero: List<MetaPreview>, nav: Nav, key: Any?, rows: androidx.compo
             delay(if (it == 0) 150 else 120)
             // Le Top 10 a déjà pris la sélection à l'ouverture : on ne la lui reprend pas (sinon elle sautait sans arrêt entre les deux)
             if (inRows || heroOn || app.tvo.tv.TvoKeys.topClaimed == app.tvo.tv.TvoKeys.pageStart) return@LaunchedEffect
+            // Retour d'une fiche : si la sélection restaurée est déjà dans les rangées, ne pas la voler vers Regarder
             runCatching { watchFr.requestFocus() }
         }
     }

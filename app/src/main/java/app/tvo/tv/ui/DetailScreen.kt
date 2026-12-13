@@ -128,7 +128,7 @@ private fun DetailContent(meta: MetaDetail, nav: Nav) {
         else -> "Lecture"
     }
     val seasons = remember(meta) { meta.episodes.mapNotNull { it.season }.distinct() }
-    var season by remember(meta) { mutableStateOf(targetVideo?.season ?: seasons.firstOrNull()) }
+    var season by androidx.compose.runtime.saveable.rememberSaveable(p.id) { mutableStateOf(targetVideo?.season ?: seasons.firstOrNull()) }
     val playFr = remember { FocusRequester() }
     // « Prochainement » : sortie à venir, ou aucune source dans les add-ons (une source bloquée pour la langue compte comme présente)
     var soon by remember(p.id) { mutableStateOf<String?>(null) }
@@ -159,7 +159,7 @@ private fun DetailContent(meta: MetaDetail, nav: Nav) {
     val trailer by produceState<String?>(null, p.id) { value = if (app.tvo.tv.data.Tmdb.enabled) app.tvo.tv.data.Tmdb.trailerVF(p.type, p.id) else null }
     var trailerMode by remember(p.id) { mutableStateOf(0) }
     var videoKey by remember(p.id) { mutableStateOf<String?>(null) }
-    var tab by remember(p.id) { mutableStateOf(0) }
+    var tab by androidx.compose.runtime.saveable.rememberSaveable(p.id) { mutableStateOf(0) }
     val videos by produceState(emptyList<app.tvo.tv.data.Tmdb.TVideo>(), p.id) { value = if (app.tvo.tv.data.Tmdb.enabled) app.tvo.tv.data.Tmdb.videosFr(p.type, p.id) else emptyList() }
     val trailerWin = trailerMode == 2
     // Fiche laissée tranquille 5 minutes : la bande-annonce démarre toute seule en plein écran (Retour = fermer)
@@ -196,7 +196,7 @@ private fun DetailContent(meta: MetaDetail, nav: Nav) {
     //    la fiche disparaît d'un coup ; ensuite on ne défile que du nécessaire ;
     //  - dans une rangée (défilement horizontal) : la carte se cale à gauche.
     val heroFocus = remember { java.util.concurrent.atomic.AtomicBoolean(true) }
-    var onHero by remember(p.id) { mutableStateOf(true) }
+    var onHero by androidx.compose.runtime.saveable.rememberSaveable(p.id) { mutableStateOf(true) }
     // Retour depuis les rangées du bas : on remonte d'abord sur « Regarder » ; un 2e Retour quitte la fiche
     androidx.activity.compose.BackHandler(enabled = !onHero && trailerMode == 0) {
         scope.launch { mainState.scrollToItem(0); delay(90); runCatching { playFr.requestFocus() } }
@@ -494,7 +494,7 @@ private fun DetailContent(meta: MetaDetail, nav: Nav) {
             .clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 18.dp, vertical = 8.dp), fontSize = 15.sp, color = Color.White)
     }
     }
-    LaunchedEffect(Unit) { delay(100); runCatching { playFr.requestFocus() } }
+    LaunchedEffect(Unit) { if (onHero) { delay(100); runCatching { playFr.requestFocus() } } }
 }
 
 /** Saison dans la liste de droite (fiche série) : choisir une saison au focus, sans clic. */

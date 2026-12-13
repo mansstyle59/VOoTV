@@ -40,6 +40,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -76,7 +77,9 @@ val GridBarHeight = 68.dp
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 /** Barre du haut : sections à gauche, heure et date, recherche, réglages et profil à droite. */
 @Composable
-fun GridTopBar(current: Section, profile: Profile?, onSelect: (Section) -> Unit, onProfile: () -> Unit, kidsOnly: Boolean, modifier: Modifier = Modifier) {
+fun GridTopBar(current: Section, profile: Profile?, onSelect: (Section) -> Unit, onProfile: () -> Unit, kidsOnly: Boolean, modifier: Modifier = Modifier, contentFr: androidx.compose.ui.focus.FocusRequester? = null) {
+    var barHasFocus by remember { mutableStateOf(false) }
+    BackHandler(enabled = barHasFocus) { runCatching { contentFr?.requestFocus() } }
     val currentFr = remember { FocusRequester() }
     val tabs = if (kidsOnly) listOf(Section.KIDS, Section.LIST) else Section.entries.filter { it.inRail && it != Section.LIVE }
     val time by produceState("") {
@@ -88,7 +91,7 @@ fun GridTopBar(current: Section, profile: Profile?, onSelect: (Section) -> Unit,
         }
     }
     Row(
-        modifier.fillMaxWidth().height(GridBarHeight).background(Color(0xFF0B0820))
+        modifier.fillMaxWidth().height(GridBarHeight).background(Color(0xFF0B0820)).onFocusChanged { barHasFocus = it.hasFocus }
             .padding(horizontal = 48.dp).focusProperties { enter = { currentFr } },
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -162,23 +165,26 @@ fun GridHome(nav: Nav, inset: androidx.compose.ui.unit.Dp = 0.dp, go: (Section) 
     val hero = top.getOrNull(idx)
 
     // Liste plein écran ouverte depuis une tuile (Retour la referme)
+    var pageLabel by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
     var page by remember { mutableStateOf<Pair<String, List<MetaPreview>>?>(null) }
-    BackHandler(enabled = page != null) { page = null }
+    BackHandler(enabled = page != null) { page = null; pageLabel = null }
 
     fun img(m: MetaPreview?) = m?.let { heroImage(it.background ?: it.poster) }
     val tiles = listOf(
-        GridTile("Les plus populaires", img(top.getOrNull(1))) { page = "Les plus populaires" to popular.ifEmpty { top } },
-        GridTile("Films du moment", img(movies.firstOrNull())) { page = "Films du moment" to movies },
-        GridTile("Séries du moment", img(shows.firstOrNull())) { page = "Séries du moment" to shows },
+        GridTile("Les plus populaires", img(top.getOrNull(1))) { pageLabel = "Les plus populaires"; page = "Les plus populaires" to popular.ifEmpty { top } },
+        GridTile("Films du moment", img(movies.firstOrNull())) { pageLabel = "Films du moment"; page = "Films du moment" to movies },
+        GridTile("Séries du moment", img(shows.firstOrNull())) { pageLabel = "Séries du moment"; page = "Séries du moment" to shows },
         GridTile("Films", img(top.firstOrNull { it.type == "movie" } ?: movies.getOrNull(1))) { go(Section.MOVIES) },
         GridTile("Séries", img(top.firstOrNull { it.type == "series" } ?: shows.getOrNull(1))) { go(Section.SERIES) },
         GridTile("Ma liste", library.firstOrNull()?.let { heroImage(it.background ?: it.poster) } ?: img(top.getOrNull(2))) { go(Section.LIST) },
         GridTile("Reprendre", cont.firstOrNull()?.let { heroImage(it.background ?: it.poster) } ?: img(top.getOrNull(3))) {
-            page = "Reprendre" to cont.map { MetaPreview(it.metaId, it.type, it.name, it.poster, it.background) }
+            pageLabel = "Reprendre"; page = "Reprendre" to cont.map { MetaPreview(it.metaId, it.type, it.name, it.poster, it.background) }
         },
         GridTile("Recherche", img(top.lastOrNull())) { go(Section.SEARCH) },
     )
 
+    // Retour d'une fiche : rouvrir la page de tuile quittée
+    LaunchedEffect(tiles.map { it.label }, pageLabel) { val l = pageLabel; if (page == null && l != null) tiles.firstOrNull { it.label == l }?.onClick?.invoke() }
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
         // Les tuiles se resserrent si la place manque (menu à gauche en mode classique)
         val tileW = ((maxWidth - inset - 44.dp - 48.dp - 330.dp - 36.dp - 24.dp) / 3).coerceIn(104.dp, 176.dp)
