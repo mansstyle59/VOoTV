@@ -4642,7 +4642,7 @@ var qrcode = function() {
         <button class="icon-btn round mob-only" data-go="#/list" aria-label="Ma liste">${ICON.heart}</button>
         <button class="icon-btn round dsk-only" data-go="#/discover" aria-label="Rechercher">${ICON.search}</button>
         <button class="icon-btn round" data-go="#/settings" aria-label="Réglages">${ICON.settings}</button></header>`)
-      + `<div id="upd"></div>${!navigator.onLine && DLP() ? `<div class="pad"><button class="off-bn" id="offBn">${I_DL}<span><b>Pas de connexion Internet</b><small>Regarde tes films et séries téléchargés</small></span><i>›</i></button></div>` : ""}${type ? `<div id="hero"></div><div id="rows"></div>` : `<div id="hero"></div><div id="rows"></div>${!(S.profile && S.profile.kids) ? `<div class="hometiles mob-only" id="htiles"></div>` : ""}`}`;
+      + `<div id="upd"></div>${!navigator.onLine && DLP() ? `<div class="pad off-wrap"><button class="off-bn" id="offBn" aria-label="Pas de connexion Internet, voir tes films et séries téléchargés">${I_DL}<span><b>Pas de connexion Internet</b><small>Regarde tes films et séries téléchargés</small></span><i>›</i></button></div>` : ""}${type ? `<div id="hero"></div><div id="rows"></div>` : `<div id="hero"></div><div id="rows"></div>${!(S.profile && S.profile.kids) ? `<div class="hometiles mob-only" id="htiles"></div>` : ""}`}`;
     const ob = $("#offBn"); if (ob) ob.addEventListener("click", () => { LS.set("listui", { ...LS.get("listui", {}), tab: "dl" }); go("#/list"); });
     const rowsEl = $("#rows");
 
@@ -8166,7 +8166,9 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
   setTimeout(fetchShared, 2500);
   document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - (fetchShared.t || 0) > 6e5) { fetchShared.t = Date.now(); fetchShared(); } });
   // Plus de connexion : on propose les téléchargements (comme Netflix)
-  window.addEventListener("offline", () => { if (DLP() && dlMine().some((d) => d.state === "done")) toast("Pas de connexion · tes téléchargements sont dans Ma liste › Téléchargements", 5000); });
+  const offRoute = () => { if ($("#player").hidden && ["", "#", "#/", "#/home", "#/movies", "#/series", "#/kids"].includes(curHash())) route(); };
+  window.addEventListener("offline", () => { offRoute(); if (DLP() && dlMine().some((d) => d.state === "done")) toast("Pas de connexion · tes téléchargements sont dans Ma liste › Téléchargements", 5000); });
+  window.addEventListener("online", offRoute);
   // Téléchargements : suivi, expiration et téléchargements intelligents à l'ouverture et au retour dans l'appli
   document.addEventListener("visibilitychange", () => { if (!document.hidden && DLP()) { dlPurge(); dlWatch(); dlSmart(); } });
   setTimeout(() => { if (DLP()) { dlPurge(); dlWatch(); dlSmart(); } }, 4000);
