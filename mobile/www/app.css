@@ -4430,3 +4430,18 @@ html[data-mode="light"]:root #app .header.scrolled, html[data-mode="light"]:root
 @media (max-width: 1023px) {
   html:root #app.is-home #hero .car-wrap.fullhero { height: calc(var(--hero-h) + var(--header-h) + var(--safe-top) - 28px); }
 }
+
+/* Hors ligne (téléphone) : la bannière « Pas de connexion » passe SOUS l'heure et sous
+   l'en-tête fixe (Bonjour / logo), jamais par-dessus. L'en-tête ne bouge pas. */
+.off-wrap { position: relative; z-index: 5; }
+.off-bn { min-height: 60px; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.off-bn:active { transform: scale(.985); }
+@media (max-width: 1023px) {
+  html:root #app .off-wrap { padding-top: calc(var(--safe-top, env(safe-area-inset-top, 0px)) + var(--header-h, 56px) + 18px); }
+  html:root #app .off-wrap .off-bn { margin: 0 0 4px; }
+  /* Avec la bannière, le carrousel ne remonte plus sous l'en-tête et les rangées
+     ne rajoutent pas une deuxième hauteur d'en-tête : aucun chevauchement, haut stable. */
+  html:root #app.is-home:has(.off-wrap) #hero .car-wrap { margin-top: 0; padding-top: 8px; }
+  html:root #app.is-home:has(.off-wrap) #hero:empty + #rows { padding-top: 4px; }
+  html:root #app.is-home:has(.off-wrap) #hero:empty + #rows:empty + .hometiles { padding-top: 16px; }
+}
