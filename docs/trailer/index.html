@@ -2,7 +2,7 @@
 <html lang="fr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src https://www.youtube-nocookie.com https://www.youtube.com; script-src 'self' 'unsafe-inline' https://www.youtube.com; style-src 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src https://www.youtube-nocookie.com https://www.youtube.com; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'">
 <title>Bande-annonce · TVO</title>
 <style>html,body{margin:0;height:100%;background:#000;overflow:hidden}
 iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
@@ -15,40 +15,16 @@ body.bg iframe{top:50%;left:50%;inset:auto;width:100vw;height:56.25vw;min-height
   if (!/^[A-Za-z0-9_-]{6,20}$/.test(v)) return;
   var bg = q.get("bg") === "1";
   if (bg) document.body.className = "bg";
-  function plain() {
-    var p = new URLSearchParams({ autoplay: "1", playsinline: "1", rel: "0", modestbranding: "1", hl: "fr", cc_lang_pref: "fr", iv_load_policy: "3" });
-    if (bg) { p.set("controls", "0"); p.set("loop", "1"); p.set("playlist", v); p.set("disablekb", "1"); p.set("fs", "0"); }
-    if (q.get("mute") === "1") p.set("mute", "1");
-    if (!bg) p.set("cc_load_policy", "1"); // sous-titres français forcés
-    var f = document.createElement("iframe");
-    f.src = "https://www.youtube-nocookie.com/embed/" + v + "?" + p.toString();
-    f.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
-    f.allowFullscreen = true;
-    f.referrerPolicy = "strict-origin-when-cross-origin";
-    document.body.appendChild(f);
-  }
-  // Mode « evt » (bandes-annonces automatiques) : lecteur via l'API YouTube, qui prévient la page parente
-  // quand la lecture démarre, quand elle finit et en cas d'erreur, pour enchaîner la bande-annonce suivante.
-  if (q.get("evt") === "1" && !bg) {
-    var done = false;
-    var holder = document.createElement("div"); holder.id = "pevt"; document.body.appendChild(holder);
-    window.onYouTubeIframeAPIReady = function () {
-      if (done) return; done = true;
-      new YT.Player("pevt", { videoId: v, host: "https://www.youtube-nocookie.com",
-        playerVars: { autoplay: 1, playsinline: 1, rel: 0, modestbranding: 1, hl: "fr", cc_lang_pref: "fr", cc_load_policy: 1, iv_load_policy: 3, controls: 0, disablekb: 1, fs: 0 },
-        events: {
-          onStateChange: function (e) {
-            if (e.data === 1) parent.postMessage({ tvoTrailer: "playing" }, "*");
-            if (e.data === 0) parent.postMessage({ tvoTrailer: "ended" }, "*");
-          },
-          onError: function () { parent.postMessage({ tvoTrailer: "error" }, "*"); }
-        } });
-    };
-    var tag = document.createElement("script"); tag.src = "https://www.youtube.com/iframe_api"; document.head.appendChild(tag);
-    setTimeout(function () { if (!done) { done = true; plain(); } }, 6000); // API injoignable : repli sur l'iframe simple
-    return;
-  }
-  plain();
+  var p = new URLSearchParams({ autoplay: "1", playsinline: "1", rel: "0", modestbranding: "1", hl: "fr", cc_lang_pref: "fr", iv_load_policy: "3" });
+  if (bg) { p.set("controls", "0"); p.set("loop", "1"); p.set("playlist", v); p.set("disablekb", "1"); p.set("fs", "0"); }
+  if (q.get("mute") === "1") p.set("mute", "1");
+  if (!bg) p.set("cc_load_policy", "1"); // sous-titres français forcés
+  var f = document.createElement("iframe");
+  f.src = "https://www.youtube-nocookie.com/embed/" + v + "?" + p.toString();
+  f.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
+  f.allowFullscreen = true;
+  f.referrerPolicy = "strict-origin-when-cross-origin";
+  document.body.appendChild(f);
 })();
 </script>
 </body></html>
