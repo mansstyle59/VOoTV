@@ -134,6 +134,9 @@ class PlayerActivity : ComponentActivity() {
     private var frPicked = false
     private var sourceList by mutableStateOf<List<StreamItem>?>(null)
     private var episodesMenu by mutableStateOf(false)
+    private var skipOffer by mutableStateOf<SkipIntro.Offer?>(null)
+    private var skipDismissed = false
+    private var skipChapters: List<ChapterSpan> = emptyList()
     private var seekFlash by mutableStateOf<String?>(null)
     private var seekFlashId by mutableIntStateOf(0)
     private var resizeIdx by mutableIntStateOf(0)
@@ -186,6 +189,7 @@ class PlayerActivity : ComponentActivity() {
             }
             override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
                 tracksVersion++
+                skipChapters = SkipIntro.chaptersFromTracks(tracks)
                 val audio = tracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
                 if (audio.isNotEmpty()) {
                     val hasFrench = audio.any { g -> (0 until g.length).any { i ->
@@ -281,6 +285,7 @@ class PlayerActivity : ComponentActivity() {
                     audioMenu || subsMenu || sourcesMenu -> closePanels()
                     episodesMenu -> closeEpisodes()
                     nextUp != null -> { nextUp = null; nextDismissed = true; playerView.requestFocus() }
+                    skipOffer != null && !controllerVisible -> { skipOffer = null; skipDismissed = true; playerView.requestFocus() }
                     // 1er appui : cacher les boutons ; 2e appui (boutons déjà cachés) : quitter
                     controllerVisible && error == null -> hideControls()
                     else -> { saveProgress(); app.tvo.tv.data.Sync.syncInBackground(); finish() }
@@ -304,6 +309,7 @@ class PlayerActivity : ComponentActivity() {
     private fun load(r: PlayRequest) {
         if (::req.isInitialized && r.videoId != req.videoId) sourceList = null
         req = r; netRetries = 0; frPicked = false
+        skipOffer = null; skipDismissed = false; skipChapters = emptyList()
         if (::player.isInitialized) player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().clearOverridesOfType(C.TRACK_TYPE_AUDIO).build()
         error = null; nextUp = null; nextDismissed = false
         watchdog.removeCallbacks(stuck); watchdog.postDelayed(stuck, 25_000)
@@ -448,6 +454,19 @@ class PlayerActivity : ComponentActivity() {
                 Box(Modifier.align(Alignment.Center).clip(RoundedCornerShape(16.dp)).background(Color(0xAA000000)).padding(horizontal = 26.dp, vertical = 14.dp)) {
                     Text(f, fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Color.White)
                 }
+            }
+            // « Passer le générique / le résumé » : proposition recalculée 2 fois par seconde, jamais d'avance automatique
+            LaunchedEffect(Unit) {
+                while (true) {
+                    delay(500)
+                    skipOffer = if (error == null && !anyPanel && nextUp == null)
+                        SkipIntro.offer(player.currentPosition, player.duration, req.type, skipChapters, Tvo.store.introSkipSec.value, skipDismissed)
+                    else null
+                }
+            }
+            if (!anyPanel && nextUp == null) SkipIntroButton(skipOffer) {
+                skipOffer?.let { o -> player.seekTo(o.targetMs) }
+                skipDismissed = true; skipOffer = null; playerView.requestFocus()
             }
             if (options) OptionsPanel()
             if (audioMenu) AudioPanel()
@@ -864,7 +883,7 @@ class PlayerActivity : ComponentActivity() {
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.action == KeyEvent.ACTION_DOWN) ctrlTick++
         // Commandes cachées : ◀ ▶ avancent/reculent directement, tout autre bouton affiche les commandes (comme Nuvio).
-        if (event.action == KeyEvent.ACTION_DOWN && !anyPanel && nextUp == null && error == null && !controllerVisible) {
+        if (event.action == KeyEvent.ACTION_DOWN && !anyPanel && nextUp == null && error == null && !controllerVisible && skipOffer == null) {
             val step = if (event.repeatCount > 2) 30_000L else 10_000L
             when (event.keyCode) {
                 KeyEvent.KEYCODE_DPAD_LEFT -> { seekBy(-step); return true }

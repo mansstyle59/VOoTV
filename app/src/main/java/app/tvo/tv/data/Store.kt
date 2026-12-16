@@ -66,6 +66,10 @@ class Store(ctx: Context) {
     /** Bandes-annonces automatiques : après 3 minutes sans télécommande, TVO enchaîne des bandes-annonces au hasard (jamais en profil enfant). */
     val idleTrailers = MutableStateFlow(prefs.getBoolean("idleTrailers", true))
     fun setIdleTrailers(v: Boolean) { idleTrailers.value = v; prefs.edit().putBoolean("idleTrailers", v).apply() }
+    /** « Passer le générique » : durée par défaut du générique de début, en secondes (0 = désactivé).
+     *  Utilisée seulement quand le fichier ne fournit pas de chapitres lisibles (voir SkipIntro). */
+    val introSkipSec = MutableStateFlow(prefs.getInt("introSkipSec", 90))
+    fun setIntroSkipSec(v: Int) { introSkipSec.value = v; prefs.edit().putInt("introSkipSec", v).apply() }
     val tmdbKey = MutableStateFlow(prefs.getString("tmdb_key", null))
     @Volatile var fanartKey: String? = prefs.getString("fanart_key", null)
     fun saveFanartKey(k: String?) { fanartKey = k?.trim()?.ifBlank { null }; prefs.edit().putString("fanart_key", fanartKey).putLong("fanart_t", now()).apply(); onChange() }
