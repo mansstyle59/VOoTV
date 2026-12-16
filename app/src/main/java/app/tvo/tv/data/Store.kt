@@ -63,6 +63,9 @@ class Store(ctx: Context) {
     /** Son d'ouverture (logo TVO) : activé par défaut. */
     val introSound = MutableStateFlow(prefs.getBoolean("introSound", true))
     fun setIntroSound(v: Boolean) { introSound.value = v; prefs.edit().putBoolean("introSound", v).apply() }
+    /** Bandes-annonces automatiques : après 3 minutes sans télécommande, TVO enchaîne des bandes-annonces au hasard (jamais en profil enfant). */
+    val idleTrailers = MutableStateFlow(prefs.getBoolean("idleTrailers", true))
+    fun setIdleTrailers(v: Boolean) { idleTrailers.value = v; prefs.edit().putBoolean("idleTrailers", v).apply() }
     val tmdbKey = MutableStateFlow(prefs.getString("tmdb_key", null))
     @Volatile var fanartKey: String? = prefs.getString("fanart_key", null)
     fun saveFanartKey(k: String?) { fanartKey = k?.trim()?.ifBlank { null }; prefs.edit().putString("fanart_key", fanartKey).putLong("fanart_t", now()).apply(); onChange() }

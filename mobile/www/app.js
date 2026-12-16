@@ -4863,6 +4863,128 @@ var qrcode = function() {
     window.addEventListener("popstate", close); // geste retour = fermer
   }
 
+  // ------------------------------------------------------------------ bandes-annonces automatiques après 3 minutes sans activité
+  // Demande de Denis : si personne ne touche l'écran pendant 3 minutes, sur les pages de navigation
+  // (accueil, films, séries, Ma liste, recherche, catalogues, fiche…), TVO enchaîne des bandes-annonces
+  // au hasard, en français d'abord (trailerVF : TMDB → YouTube VF via le relais → Dailymotion VF → VOSTFR).
+  // La moindre activité (toucher, clic, touche, défilement) arrête tout : l'écran ajouté est retiré et la
+  // page reste exactement comme avant (défilement et endroit inchangés, aucun historique ajouté).
+  // Jamais pendant une lecture (lecteur ouvert ou bande-annonce lancée à la main), jamais en profil enfant,
+  // jamais sur les écrans profils / code PIN / réglages / connexion. Réglage : Réglages › Apparence,
+  // « Bandes-annonces automatiques », activé par défaut (clé LS "idle_trailers").
+  // Web (navigateur) : si la lecture automatique avec son est refusée, aucun signal de lecture n'arrive
+  // sous 8 s → le mode s'arrête et ne réessaie pas avant 30 minutes. On ne force jamais.
+  const IDLE_PAGES = ["", "home", "movies", "series", "list", "search", "catalog", "title", "genre", "collection", "collections", "person", "provider", "discover", "platforms"];
+  const idleTr = { last: Date.now(), active: false, pool: null, poolAt: 0, tried: new Set(), snooze: 0, capTimer: 0, watchTimer: 0, got: false };
+  const idleTrOn = () => LS.get("idle_trailers", true) !== false;
+  const idleTrNative = () => !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
+  function idleTrPage() { return IDLE_PAGES.includes(curHash().replace(/^#\/?/, "").split("/")[0] || "home"); }
+  function idleTrBusy() {
+    const pl = $("#player"); if (pl && !pl.hidden) return true; // un film / épisode est en cours de lecture
+    return !!document.querySelector(".tr-sheet, .nvm, .qr-scan, .pin-sheet, #splash");
+  }
+  function idleTrStop() {
+    if (!idleTr.active) return;
+    idleTr.active = false; idleTr.last = Date.now(); // le compteur de 3 minutes repart de zéro
+    clearTimeout(idleTr.capTimer); clearTimeout(idleTr.watchTimer);
+    const box = $("#idleTr"); if (box) box.remove();
+    window.removeEventListener("message", idleTrMsg);
+  }
+  function idleTrActivity() { idleTr.last = Date.now(); if (idleTr.active) idleTrStop(); }
+  ["pointerdown", "touchstart", "keydown", "wheel"].forEach((ev) => window.addEventListener(ev, idleTrActivity, { passive: true }));
+  window.addEventListener("scroll", idleTrActivity, { passive: true });
+  let idleMouseAt = 0;
+  window.addEventListener("mousemove", () => { const n = Date.now(); if (n - idleMouseAt > 1000) { idleMouseAt = n; idleTrActivity(); } }, { passive: true });
+  window.addEventListener("hashchange", () => { if (idleTr.active) idleTrStop(); });
+  async function idleTrPool() {
+    if (idleTr.pool && Date.now() - idleTr.poolAt < 45 * 60000) return idleTr.pool;
+    const [mv, tv] = await Promise.all([tget("/trending/movie/week").catch(() => ({})), tget("/trending/tv/week").catch(() => ({}))]);
+    const out = [];
+    (mv.results || []).forEach((o) => { const m = tpreview(o, "movie"); if (m) out.push({ ...m, tmdbId: String(o.id), tmdbKind: "movie" }); });
+    (tv.results || []).forEach((o) => { const m = tpreview(o, "series"); if (m) out.push({ ...m, tmdbId: String(o.id), tmdbKind: "tv" }); });
+    idleTr.pool = out; idleTr.poolAt = Date.now();
+    return out;
+  }
+  async function idleTrNext() {
+    const pool = (await idleTrPool()).filter((m) => !idleTr.tried.has(m.id));
+    let attempts = 0;
+    for (const m of pool.slice().sort(() => Math.random() - .5)) {
+      if (!idleTr.active) return false;
+      if (attempts >= 6) break;
+      idleTr.tried.add(m.id); attempts++;
+      const pick = await trailerVF(m).catch(() => null);
+      if (!idleTr.active) return false;
+      if (!pick) continue; // pas de bande-annonce pour ce titre : on passe au suivant, pas d'écran noir
+      idleTrShow(m, pick);
+      return true;
+    }
+    return false;
+  }
+  async function idleTrChain() {
+    clearTimeout(idleTr.capTimer); clearTimeout(idleTr.watchTimer);
+    const box = $("#idleTr"); if (box) box.remove();
+    window.removeEventListener("message", idleTrMsg);
+    if (!idleTr.active) return;
+    const ok = await idleTrNext();
+    if (!ok && idleTr.active) { idleTrStop(); idleTr.snooze = Date.now() + 60000; }
+  }
+  function idleTrSrc(pick) {
+    if (pick.key.startsWith("dm:")) return "https://www.dailymotion.com/embed/video/" + encodeURIComponent(pick.key.slice(3)) + "?autoplay=1&api=1";
+    const k = encodeURIComponent(pick.key);
+    // Web : lecteur YouTube direct avec l'API activée, pour savoir quand la bande-annonce démarre et finit.
+    if (!idleTrNative() && location.protocol === "https:") return `https://www.youtube-nocookie.com/embed/${k}?autoplay=1&playsinline=1&rel=0&modestbranding=1&hl=fr&cc_lang_pref=fr&cc_load_policy=1&enablejsapi=1`;
+    // Applis : page relais TVO en mode « evt », elle prévient quand la lecture démarre et quand elle finit.
+    return `https://mansstyle59.github.io/VOoTV/trailer/?v=${k}&evt=1`;
+  }
+  function idleTrShow(m, pick) {
+    const old = $("#idleTr"); if (old) old.remove();
+    const box = document.createElement("div"); box.className = "idle-tr"; box.id = "idleTr";
+    box.innerHTML = `<iframe src="${esc(idleTrSrc(pick))}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+      <div class="idle-tr-lab"><b>${esc(m.name || "Bande-annonce")}</b><span>Bande-annonce · touchez l'écran pour revenir</span></div>`;
+    document.body.appendChild(box);
+    idleTr.got = false;
+    window.addEventListener("message", idleTrMsg);
+    const f = box.querySelector("iframe");
+    f.addEventListener("load", () => { try { f.contentWindow.postMessage(JSON.stringify({ event: "listening", id: "idleTr" }), "*"); } catch {} });
+    // Secours : au bout de 3 minutes sur la même bande-annonce, on passe à la suivante même sans signal de fin
+    clearTimeout(idleTr.capTimer); idleTr.capTimer = setTimeout(() => { if (idleTr.active) idleTrChain(); }, 180000);
+    // Aucun signal de lecture sous 8 s : lecture refusée (navigateur) ou vidéo morte → on n'insiste pas
+    clearTimeout(idleTr.watchTimer); idleTr.watchTimer = setTimeout(() => {
+      if (!idleTr.active || idleTr.got) return;
+      if (idleTrNative()) idleTrChain(); // dans l'appli, on essaie simplement le titre suivant
+      else { idleTrStop(); idleTr.snooze = Date.now() + 30 * 60000; } // sur le web, on laisse tranquille 30 minutes
+    }, 8000);
+  }
+  function idleTrMsg(e) {
+    if (!idleTr.active) return;
+    const d = e.data;
+    if (d && typeof d === "object" && d.tvoTrailer) { // page relais TVO (mode evt)
+      if (d.tvoTrailer === "playing") idleTr.got = true;
+      else if (d.tvoTrailer === "ended" || d.tvoTrailer === "error") idleTrChain();
+      return;
+    }
+    if (typeof d === "string") { // lecteurs YouTube / Dailymotion : messages JSON
+      let j = null; try { j = JSON.parse(d); } catch { return; }
+      if (!j) return;
+      if (j.event === "onStateChange") { if (j.info === 1) idleTr.got = true; else if (j.info === 0) idleTrChain(); }
+      else if (j.event === "play" || j.event === "playing") idleTr.got = true;
+      else if (j.event === "end" || j.event === "video_end") idleTrChain();
+    }
+  }
+  setInterval(async () => {
+    if (idleTr.active || !idleTrOn()) return;
+    if (!S.profile || S.profile.kids) return; // pas de profil choisi (écrans connexion / profils / PIN) ou profil enfant
+    if (document.visibilityState && document.visibilityState !== "visible") return;
+    if (idleTrBusy() || !idleTrPage()) { idleTr.last = Date.now(); return; }
+    const now = Date.now();
+    if (now - idleTr.last < 180000 || now < idleTr.snooze) return;
+    if (!tmdbOn()) return;
+    idleTr.tried.clear();
+    idleTr.active = true;
+    const ok = await idleTrNext();
+    if (!ok && idleTr.active) { idleTrStop(); idleTr.snooze = Date.now() + 60000; }
+  }, 5000);
+
   // ------------------------------------------------------------------ appui long : menu d'options sur les cartes
   /** Menu façon Nuvio : fond sombre (image floutée), aperçu de la carte, titre, puis liste d'actions (icône à droite). */
   function actionSheet(title, actions, o = {}) {
@@ -6817,6 +6939,7 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
       <h2 class="section-title section"><span>Apparence</span></h2>
       
       <label class="card sw intro-sw"><span><b>Son à l'ouverture</b><small>Petit générique sonore quand TVO s'ouvre (coupé si le téléphone est en silencieux)</small></span><input type="checkbox" id="introSnd" ${introOn() ? "checked" : ""}><i></i></label>
+      <label class="card sw intro-sw"><span><b>Bandes-annonces automatiques</b><small>Après 3 minutes sans rien toucher, TVO enchaîne des bandes-annonces au hasard. Un toucher arrête tout. Jamais en profil enfant.</small></span><input type="checkbox" id="idleTrSw" ${idleTrOn() ? "checked" : ""}><i></i></label>
       <div class="ap-l">Style</div>
       <div class="theme-pick ap-pick" id="themePick">
         ${[["glass", "Liquid Glass", "Effet verre, transparences"], ["classic", "Classique", "Surfaces pleines, sobres"]].map(([k, l, d]) => `<button class="ap-t t-${k === "glass" ? "glass" : "classic"} ${theme() === k ? "on" : ""}" data-theme="${k}">
@@ -6953,6 +7076,7 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
       const dc = $("#dlCopy"); if (dc) dc.addEventListener("click", async () => { try { await navigator.clipboard.writeText("8626101"); toast("Code copié ✓"); } catch { toast("Code : 8626101"); } });
       const ga = $("#goAcc"); if (ga) ga.addEventListener("click", () => go("#/accounts"));
       const isn = $("#introSnd"); if (isn) isn.addEventListener("change", () => { LS.set("intro_sound", isn.checked); if (isn.checked) { introWhoosh(); setTimeout(introBoom, 600); } });
+      const itr = $("#idleTrSw"); if (itr) itr.addEventListener("change", () => { LS.set("idle_trailers", itr.checked); if (!itr.checked) idleTrStop(); });
       const dG = $("#dGo"); if (dG) dG.addEventListener("click", async () => {
         if (!confirm("Supprimer définitivement ton compte et toutes tes données ?")) return;
         try { const ok = await rpc("tvo_delete_me", { p_token: acct().token, p_pass: $("#dPass").value }); if (!ok) return toast("Mot de passe incorrect");

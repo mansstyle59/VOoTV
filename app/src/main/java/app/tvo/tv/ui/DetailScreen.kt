@@ -46,6 +46,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -162,8 +163,14 @@ private fun DetailContent(meta: MetaDetail, nav: Nav) {
     var tab by androidx.compose.runtime.saveable.rememberSaveable(p.id) { mutableStateOf(0) }
     val videos by produceState(emptyList<app.tvo.tv.data.Tmdb.TVideo>(), p.id) { value = if (app.tvo.tv.data.Tmdb.enabled) app.tvo.tv.data.Tmdb.videosFr(p.type, p.id) else emptyList() }
     val trailerWin = trailerMode == 2
+    // Bande-annonce lancée à la main : le mode automatique (IdleTrailerHost) ne doit pas démarrer par-dessus
+    LaunchedEffect(trailerWin) { IdleTrailerState.manualVideo = trailerWin }
+    DisposableEffect(Unit) { onDispose { IdleTrailerState.manualVideo = false } }
     // Fiche laissée tranquille 5 minutes : la bande-annonce démarre toute seule en plein écran (Retour = fermer)
+    // Si les bandes-annonces automatiques globales sont activées (par défaut), c'est IdleTrailerHost qui s'en charge
+    // dès 3 minutes, avec des titres au hasard : ce minuteur-ci ne sert que si le mode global est désactivé.
     LaunchedEffect(p.id, trailer) {
+        if (store.idleTrailers.value) return@LaunchedEffect
         if (trailer == null) return@LaunchedEffect
         val from = android.os.SystemClock.uptimeMillis()
         while (true) {
@@ -174,6 +181,8 @@ private fun DetailContent(meta: MetaDetail, nav: Nav) {
     }
     androidx.activity.compose.BackHandler(enabled = trailerMode != 0) { trailerMode = 0; videoKey = null }
     val similar by produceState(emptyList<MetaPreview>(), p.id) { value = if (app.tvo.tv.data.Tmdb.enabled) app.tvo.tv.data.Tmdb.similar(p.type, p.id) else emptyList() }
+    // Réservoir des bandes-annonces automatiques : ce titre et ses semblables peuvent passer après 3 minutes calmes
+    LaunchedEffect(similar, p.id) { TrailerPool.add(listOf(p) + similar) }
     val saga by produceState<Pair<app.tvo.tv.data.Tmdb.Saga, List<MetaPreview>>?>(null, p.id) {
         value = if (p.type == "movie" && app.tvo.tv.data.Tmdb.enabled) app.tvo.tv.data.Tmdb.sagaOf(p.type, p.id) else null
     }
