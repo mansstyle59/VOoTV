@@ -865,6 +865,8 @@ private fun CatalogRow(row: RowSource, nav: Nav, seen: SeenRows = SeenRows()) {
         }
     }
     LaunchedEffect(state != null && state!!.isNotEmpty()) { if (hadFocus && state?.isNotEmpty() == true) { androidx.compose.runtime.withFrameNanos { }; runCatching { fr.requestFocus() } } }
+    // Réservoir des bandes-annonces automatiques : les titres chargés peuvent passer après 3 minutes calmes
+    LaunchedEffect(state) { state?.takeIf { it.isNotEmpty() }?.let { TrailerPool.add(it) } }
 }
 
 /** Images des catégories (photos TMDB, visibles même sans clé). */

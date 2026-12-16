@@ -347,6 +347,8 @@ fun GenreScreen(type: String, genre: String, nav: Nav) {
         }
     }
     LaunchedEffect(src) { items.clear(); end = false; loading = false; more() }
+    // Réservoir des bandes-annonces automatiques : les titres de la page peuvent passer après 3 minutes calmes
+    LaunchedEffect(items.size) { if (items.isNotEmpty()) TrailerPool.add(items.toList()) }
     val label = genreLabel(genre)
     UniversePage(label, "Les meilleurs films et séries « ${label.lowercase()} »", null,
         GENRE_IMG[genre]?.let { TMDB_IMG + "w1280" + it }, TvoColors.Blue, t, { t = it }, items, loading, nav) { more() }
@@ -681,6 +683,10 @@ fun SettingsSection(nav: Nav) {
                     item {
                         val snd by store.introSound.collectAsState()
                         SettingRow("Son à l'ouverture", "Le petit son quand TVO démarre.", listOf("1" to "Activé", "0" to "Désactivé"), if (snd) "1" else "0") { store.setIntroSound(it == "1") }
+                    }
+                    item {
+                        val idleTr by store.idleTrailers.collectAsState()
+                        SettingRow("Bandes-annonces automatiques", "Après 3 minutes sans toucher la télécommande, TVO enchaîne des bandes-annonces au hasard. Une touche arrête tout. Jamais en profil enfant.", listOf("1" to "Activées", "0" to "Désactivées"), if (idleTr) "1" else "0") { store.setIdleTrailers(it == "1") }
                     }
                 }
                 "soustitres" -> {

@@ -78,6 +78,15 @@ object TvoKeys { @Volatile var last = 0L; @Volatile var pageStart = 0L; @Volatil
 
 class MainActivity : ComponentActivity() {
     override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        // Bandes-annonces automatiques en cours : la première touche arrête tout et n'atteint pas la page
+        // (le focus reste exactement à sa place, la fiche derrière ne réagit pas).
+        if (app.tvo.tv.ui.IdleTrailerState.active) {
+            if (event.action == android.view.KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                app.tvo.tv.ui.IdleTrailerState.requestStop()
+                TvoKeys.last = android.os.SystemClock.uptimeMillis()
+            }
+            return true
+        }
         if (event.action == android.view.KeyEvent.ACTION_DOWN) TvoKeys.last = android.os.SystemClock.uptimeMillis()
         // Retour maintenu : seul le premier appui compte (sinon les répétitions enchaînent plusieurs retours, voire quittent l'appli)
         if (event.keyCode == android.view.KeyEvent.KEYCODE_BACK && event.action == android.view.KeyEvent.ACTION_DOWN && event.repeatCount > 0) return true
@@ -86,11 +95,12 @@ class MainActivity : ComponentActivity() {
 
     private var lastCheck = System.currentTimeMillis()
     private var leftAt = 0L
-    override fun onStop() { super.onStop(); leftAt = System.currentTimeMillis() }
+    override fun onStop() { super.onStop(); leftAt = System.currentTimeMillis(); app.tvo.tv.ui.IdleTrailerState.foreground = false }
     private var freshDay = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(java.util.Date())
     private var dayWatch: kotlinx.coroutines.Job? = null
     override fun onResume() {
         super.onResume()
+        app.tvo.tv.ui.IdleTrailerState.foreground = true
         // Télé restée allumée sur TVO toute la nuit : au changement de jour, les catalogues se rechargent tout seuls
         if (dayWatch == null) dayWatch = lifecycleScope.launch {
             while (true) {
@@ -115,6 +125,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Tvo.init(application)
+        TvoKeys.last = android.os.SystemClock.uptimeMillis() // le compteur d'inactivité démarre à l'ouverture
         val crashFile = java.io.File(filesDir, "crash.txt")
         val lastCrash = runCatching { crashFile.takeIf { it.exists() }?.readText() }.getOrNull()
         if (lastCrash != null) runCatching { crashFile.delete() }
@@ -214,6 +225,9 @@ private fun AppNav(testTarget: Pair<String, String>? = null) {
         composable("person/{id}") { b -> app.tvo.tv.ui.PersonScreen(b.arguments?.getString("id") ?: "", nav) }
         composable("tmdbKey") { app.tvo.tv.ui.TmdbKeyScreen { nc.popBackStack() } }
     }
+    // Bandes-annonces automatiques après 3 minutes sans télécommande (pages de navigation seulement)
+    val backEntry by androidx.navigation.compose.currentBackStackEntryAsState()
+    app.tvo.tv.ui.IdleTrailerHost(backEntry?.destination?.route)
 }
 
 private fun navFor(nc: NavHostController) = Nav(
