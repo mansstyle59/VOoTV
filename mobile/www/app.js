@@ -4691,7 +4691,7 @@ var qrcode = function() {
     // Raccourcis en tuiles (comme sur la télé) : image d'un titre du moment + libellé
     const fillTiles = (l) => { const t = $("#htiles"); if (!t) return;
       const im = (k) => { const m = l[k % Math.max(l.length, 1)]; return m && (m.background || m.poster) || ""; };
-      const defs = [["#/movies", "Films", ICON.clap, im(1)], ["#/series", "Séries", ICON.series, im(2)], ["#/list", "Ma liste", ICON.heart, (S.lib.find((x) => x.background || x.poster) || {}).background || im(3)], ["#/discover", "Découvrir", ICON.search, im(4)]];
+      const defs = [["#/movies", "Films", ICON.clap, im(1)], ["#/series", "Séries", ICON.series, im(2)], ["#/list", "Ma liste", ICON.heart, (S.lib.find((x) => x.background || x.poster) || {}).background || im(3)], ["#/discover", "Découvrir", ICON.search, im(4)], ["#/soiree", "Soirée", ICON.moon, im(5)]];
       t.innerHTML = defs.map(([h, n, ic, src]) => `<button class="htile" data-go="${h}">${src ? `<img src="${esc(src)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ""}<span class="hshade"></span><span class="hlab">${ic}${n}</span></button>`).join(""); };
     if (!type && HERO_CACHE.home) fillTiles(HERO_CACHE.home.list);
     // Accueil : carrousel en haut, puis Continuer à regarder, puis les raccourcis
@@ -6765,6 +6765,9 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
       <div class="pad small" style="margin:12px 0 6px;font-weight:700">Qualité des films</div>
       <div class="chips">${QPREFS.map(([k, l]) => `<button class="chip ${qpref() === k ? "on" : ""}" data-qp="${k}">${l}</button>`).join("")}</div>
       <p class="pad small muted">Choisis la qualité proposée dans les sources : « 4K » ne montre que la 4K, « 1080p » bloque la 4K et le reste, « 720p et moins » pour une connexion lente. Si aucune source n'a cette qualité, toutes sont affichées. Synchronisé avec la télé.</p>
+      <div class="pad small" style="margin:12px 0 6px;font-weight:700">Passer le générique</div>
+      <div class="chips">${[[0, "Désactivé"], [60, "1 min"], [90, "1 min 30"], [120, "2 min"], [150, "2 min 30"]].map(([v, l]) => `<button class="chip ${introSkipSec() === v ? "on" : ""}" data-iskip="${v}">${l}</button>`).join("")}</div>
+      <p class="pad small muted">Pendant le générique de début, le lecteur propose un bouton « Passer le générique » (jamais d'avance automatique). La durée sert quand le fichier ne donne pas la fin exacte du générique.</p>
       <p class="pad small muted">${isIOS ? "Le moteur MPV lit presque tout (MKV, HEVC, DTS, TrueHD, sous-titres intégrés), comme Nuvio. Le moteur Apple ne lit que MP4 et HLS." : ANDROID_APP() && MPV() ? "Le lecteur TVO lit presque tout (MKV, HEVC, sons Dolby et DTS, sous-titres intégrés) et te laisse choisir la langue audio, comme sur l'iPhone." : "Le lecteur TVO lit MP4, HLS et la plupart des MKV. Pour un fichier au son illisible (DTS, TrueHD), choisis VLC ou Infuse s'ils sont installés."}</p>
       <h2 class="section-title section"><span>Sous-titres</span></h2>
       <div class="pad" id="subSet">
@@ -7072,6 +7075,7 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
       app.querySelectorAll("[data-sp]").forEach((b) => b.addEventListener("click", () => { const sp = LS.get("subpref", { size: 1, box: false }); const k = b.dataset.sp, v = b.dataset.v;
         sp[k] = k === "size" ? Number(v) : k === "box" ? v === "1" : k === "edge" ? Number(v) : v; LS.set("subpref", sp); draw(); }));
       app.querySelectorAll("[data-qp]").forEach((b) => b.addEventListener("click", () => { LS.set("qpref", { v: b.dataset.qp, t: Date.now() }); syncNow(); draw(); }));
+      app.querySelectorAll("[data-iskip]").forEach((b) => b.addEventListener("click", () => { LS.set("intro_skip", Number(b.dataset.iskip)); draw(); }));
       app.querySelectorAll("[data-pl]").forEach((b) => b.addEventListener("click", () => { S.player = b.dataset.pl; LS.set("player", S.player); draw(); }));
       app.querySelectorAll("[data-mpv]").forEach((b) => b.addEventListener("click", () => { LS.set("mpv", b.dataset.mpv === "true"); draw(); }));
       $("#upd").addEventListener("click", async () => {
@@ -7287,6 +7291,58 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
   /** Téléphone Android : lecteur natif (comme la télé) qui permet de choisir la langue audio et lit le son Dolby.
    *  Présent à partir de l'appli Android 1.0.301 ; avant, on garde le lecteur intégré. */
   const EXO = () => !MPV() && !!(window.Capacitor && Capacitor.getPlatform && Capacitor.getPlatform() === "android" && Capacitor.isPluginAvailable && Capacitor.isPluginAvailable("TvoExo") && LS.get("exo", true));
+  // ---- « Passer le générique » (mobile) : même logique métier que la télé (voir SkipIntro côté TV).
+  // Source des temps : les lecteurs du téléphone (HTML5, MPV via le module natif, Exo natif) n'exposent
+  // pas les chapitres du fichier au code de l'appli ; on utilise donc la durée par défaut du réglage
+  // (90 s, modifiable dans Réglages › Lecteur), seulement au tout début d'un contenu assez long.
+  // Le bouton est toujours proposé, jamais d'avance automatique.
+  const introSkipSec = () => { const v = Number(LS.get("intro_skip", 90)); return Number.isFinite(v) && v >= 0 ? v : 90; };
+  const skipIntroOffer = (t, dur, type, dismissed) => {
+    if (dismissed || type === "tv" || type === "channel" || !(dur > 0) || !(t >= 0)) return null;
+    const s = introSkipSec();
+    return s > 0 && t < s && dur > s + 120 ? { target: s, label: "Passer le générique" } : null;
+  };
+
+  // ---- Mode Soirée (mobile) : un genre + une durée maximale, 3 films TMDB en français, fiche au toucher.
+  async function screenSoiree() {
+    setTabs("home");
+    let genre = LS.get("soiree_genre", "Comedy"); if (!TMDB.MOVIE[genre]) genre = "Comedy";
+    let maxMin = Number(LS.get("soiree_max", 120)) || 0;
+    const durs = [[90, "1 h 30 max"], [120, "2 h max"], [150, "2 h 30 max"], [0, "Peu importe"]];
+    app.innerHTML = header("Soirée", `<button class="icon-btn" onclick="history.back()" aria-label="Retour">${ICON.back}</button>`, ICON.moon)
+      + `<div class="pad"><p class="muted" style="margin:6px 0 14px">Choisis un genre et une durée maximale : TVO te propose 3 films. Touche un film pour ouvrir sa fiche.</p>
+      <div id="soiCtl"></div>
+      <button class="btn primary big" id="soiGo" style="width:100%;margin:16px 0">Trouver 3 films</button>
+      <div id="soiRes"></div></div>`;
+    const ctl = $("#soiCtl"), res = $("#soiRes");
+    const drawCtl = () => {
+      ctl.innerHTML = `<h3 class="soi-h">Genre</h3><div class="qchips">${Object.keys(TMDB.MOVIE).map((g) => `<button class="qchip ${g === genre ? "on" : ""}" data-g="${esc(g)}"><span>${esc(genreLabel(g))}</span></button>`).join("")}</div>
+        <h3 class="soi-h">Durée maximale</h3><div class="qchips">${durs.map(([v, l]) => `<button class="qchip ${v === maxMin ? "on" : ""}" data-d="${v}"><span>${l}</span></button>`).join("")}</div>`;
+      ctl.querySelectorAll("[data-g]").forEach((b) => b.addEventListener("click", () => { genre = b.dataset.g; LS.set("soiree_genre", genre); drawCtl(); }));
+      ctl.querySelectorAll("[data-d]").forEach((b) => b.addEventListener("click", () => { maxMin = Number(b.dataset.d); LS.set("soiree_max", maxMin); drawCtl(); }));
+    };
+    drawCtl();
+    const fmtDur = (min) => (min >= 60 ? Math.floor(min / 60) + " h " + String(min % 60).padStart(2, "0") : min + " min");
+    $("#soiGo").addEventListener("click", async () => {
+      const btn = $("#soiGo"); btn.disabled = true; btn.textContent = "Recherche…"; res.innerHTML = "";
+      try {
+        const params = { with_genres: String(TMDB.MOVIE[genre]), sort_by: "popularity.desc", "vote_count.gte": "150", page: String(1 + Math.floor(Math.random() * 3)) };
+        if (maxMin) params["with_runtime.lte"] = String(maxMin);
+        const d = await tget("/discover/movie", params);
+        const cand = (d.results || []).slice(0, 10);
+        const films = await Promise.all(cand.map(async (o) => {
+          const rt = await tget("/movie/" + o.id).then((x) => x.runtime || null).catch(() => null);
+          return { m: tpreview(o, "movie"), rt };
+        }));
+        const pick = films.filter((f) => f.m && (!maxMin || !f.rt || f.rt <= maxMin)).sort(() => Math.random() - 0.5).slice(0, 3);
+        if (!pick.length) { res.innerHTML = `<div class="empty">Aucun film trouvé pour ce choix.<br>Essaie un autre genre ou une durée plus longue.</div>`; return; }
+        res.innerHTML = `<h3 class="soi-h">Ce soir, au choix :</h3><div class="soi-grid">${pick.map(({ m, rt }) => `<div class="soi-card">${posterHTML(m)}<b>${esc(m.name)}</b><span>${[m.imdbRating ? "★ " + esc(m.imdbRating) : "", rt ? fmtDur(rt) : "", m.releaseInfo || ""].filter(Boolean).join(" · ")}</span>${m.description ? `<p>${esc(m.description)}</p>` : ""}</div>`).join("")}</div>`;
+        btn.textContent = "Autres films";
+      } catch { res.innerHTML = `<div class="empty">Recherche impossible (connexion ?). Réessaie.</div>`; btn.textContent = "Trouver 3 films"; }
+      finally { btn.disabled = false; }
+    });
+  }
+
   let exoBusy = false; // un seul lecteur natif à la fois (évite 2 écrans empilés sur double appui)
   async function openExo(ctx) {
     if (exoBusy) return;
@@ -7298,7 +7354,7 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
     const t = m.type === "series" && v ? `${m.name} · S${v.season}E${v.episode}${v.title ? " · " + v.title : ""}` : m.name;
     const subs = (ctx.subs || []).filter((x) => x && x.url).map((x) => ({ url: x.url, lang: x.lang || "", label: (LANG[String(x.lang || "").toLowerCase()] || x.lang || "Sous-titres") }));
     let r;
-    try { r = await Capacitor.Plugins.TvoExo.open({ url: s.url, headers: s.headers || {}, title: t, start: ctx.start || 0, subs }); }
+    try { r = await Capacitor.Plugins.TvoExo.open({ url: s.url, headers: s.headers || {}, title: t, start: ctx.start || 0, subs, introSkip: introSkipSec() }); }
     catch (e) { toast("Lecture impossible : " + (e.message || e), 4000); return; }
     if (r && r.duration > 0) saveProgress({ videoId: ctx.videoId, metaId: m.id, type: m.type, name: m.name, poster: m.poster, background: m.background,
       season: v ? v.season : null, episode: v ? v.episode : null, episodeTitle: v ? v.title : null,
@@ -7400,6 +7456,7 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
         </div>
       </div>
       <div class="nf-sheet" id="pSheet" hidden></div>
+      <button class="nf-skip" id="pSkip" hidden>Passer le générique ⏩</button>
       <div class="pflash" id="pFlash" hidden></div>`;
     // iPhone : si le format est lisible par Safari (MP4, HLS…), on utilise le lecteur Safari → image dans l'image possible.
     // Sinon (MKV, DTS, en-têtes…) : moteur MPV. Si Safari échoue, on bascule tout seul sur MPV.
@@ -7414,6 +7471,10 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
     $("#pClose").addEventListener("click", closePlayer);
     const flash = (t) => { const f = $("#pFlash"); f.textContent = t; f.hidden = false; clearTimeout(flash._t); flash._t = setTimeout(() => (f.hidden = true), 800); };
     const seek = (d) => { if (!isFinite(video.duration)) return; video.currentTime = Math.max(0, Math.min(video.duration - 1, video.currentTime + d)); flash((d > 0 ? "+" : "−") + Math.abs(d) + " s"); };
+    // « Passer le générique » : bouton proposé au début, l'appui seul fait avancer (jamais automatique)
+    let skipDismissed = false;
+    const skipBtn = $("#pSkip");
+    if (skipBtn) skipBtn.addEventListener("click", (e) => { e.stopPropagation(); const o = skipIntroOffer(video.currentTime, video.duration, m.type, skipDismissed); if (o) video.currentTime = o.target; skipDismissed = true; skipBtn.hidden = true; });
     $("#pBack").addEventListener("click", (e) => { e.stopPropagation(); seek(-10); wake(); });
     $("#pFwd").addEventListener("click", (e) => { e.stopPropagation(); seek(10); wake(); });
     const playBtn = $("#pPlay");
@@ -7441,6 +7502,7 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
     seekZone.addEventListener("pointerup", seekEnd); seekZone.addEventListener("pointercancel", seekEnd);
     seekZone.addEventListener("click", (e) => e.stopPropagation());
     video.addEventListener("timeupdate", () => {
+      if (skipBtn) { const so = skipIntroOffer(video.currentTime, video.duration, m.type, skipDismissed); skipBtn.hidden = !so; if (so) skipBtn.textContent = so.label + " ⏩"; }
       if (dragging) return;
       if (isFinite(video.duration) && video.duration > 0) { seekEl.disabled = false; seekEl.value = String(Math.round(video.currentTime / video.duration * 1000)); timeEl.textContent = fmt(video.currentTime) + " / " + fmt(video.duration); seekEl.style.setProperty("--p", (video.currentTime / video.duration * 100) + "%"); }
       else { timeEl.textContent = m.type === "tv" ? "● En direct" : "Chargement…"; seekEl.disabled = true; }
@@ -8054,6 +8116,7 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
       case "kids": return screenKids();
       case "live": return screenLive();
       case "discover": return screenDiscover();
+      case "soiree": return screenSoiree();
       case "person": return screenPerson(a);
       case "provider": return screenProvider(a);
       case "platforms": return screenPlatforms();
