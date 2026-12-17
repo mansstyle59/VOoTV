@@ -76,6 +76,7 @@ fun StreamsScreen(type: String, metaId: String, videoId: String) {
     val video = meta?.videos?.firstOrNull { it.id == videoId }
     val streams = remember(videoId) { mutableStateListOf<StreamItem>() }
     val total = remember(addons, videoId) { Tvo.client.streamAddonCount(addons, type, videoId) }
+    val responded = remember(videoId) { mutableStateListOf<String>() } // url des add-ons qui ont déjà répondu
     var done by remember(videoId) { mutableIntStateOf(0) }
     var starting by remember { mutableStateOf(false) }
     val firstFr = remember { FocusRequester() }
@@ -84,6 +85,7 @@ fun StreamsScreen(type: String, metaId: String, videoId: String) {
     LaunchedEffect(videoId, addons) {
         Tvo.client.streams(addons, type, videoId).collect { res ->
             streams.addAll(res.items)
+            responded.add(res.addon.url)
             done++
         }
     }
@@ -173,10 +175,12 @@ fun StreamsScreen(type: String, metaId: String, videoId: String) {
         }
         Column(Modifier.fillMaxSize().padding(top = 48.dp, end = 48.dp)) {
             Text("Choisis une source", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
+            val pendingNames = if (done < total) Tvo.client.streamAddons(addons, type, videoId).filter { it.url !in responded }.map { it.manifest.name } else emptyList()
             val status = when {
                 total == 0 -> "Aucun add-on de sources installé."
                 done < total -> "Recherche en cours… ($done/$total add-ons)" +
-                    (if (all.isNotEmpty()) " · d'autres sources peuvent encore arriver" else if (hiddenLang > 0) " · pas encore de version française" else "")
+                    (if (all.isNotEmpty()) " · d'autres sources peuvent encore arriver" else if (hiddenLang > 0) " · pas encore de version française" else "") +
+                    (if (pendingNames.isNotEmpty()) " · en cours : " + pendingNames.take(3).joinToString(", ") + (if (pendingNames.size > 3) "…" else "") else "")
                 else -> "${all.size} source(s) utilisable(s)" + (if (locked.isNotEmpty()) " · ${locked.size} bloquée(s) 🔒" else "") + if (torrents > 0) " · $torrents torrent(s) non pris en charge" else ""
             }
             Text(status + (if (qprefV.v != "all") " · qualité : " + (mapOf("4k" to "4K", "1080" to "1080p", "720" to "720p et moins")[qprefV.v] ?: "") + (if (qFallback) " (aucune source, toutes affichées)" else "") else ""), Modifier.padding(top = 4.dp, bottom = 4.dp), fontSize = 14.sp, color = if (total > 0 && done < total) TvoColors.Cyan else TvoColors.Muted)

@@ -913,12 +913,13 @@ private fun AddonRow(a: Addon, index: Int) {
     }.distinct()
     val prof by store.currentProfile.collectAsState()
     val enabled = prof?.off?.contains(m.id) != true
+    val active = enabled && !a.off // interrupteur général + réglage du profil
     val shape = SquircleShape(20.dp)
     Row(Modifier.fillMaxWidth().clip(shape).background(Color(0xFF12172A)).border(1.dp, Color.White.copy(alpha = 0.12f), shape)) {
         // Liseré d'état : vert = activé pour ce profil, gris = désactivé
-        Box(Modifier.width(6.dp).fillMaxHeight().background(if (enabled) Color(0xFF22C55E) else Color(0xFF4A536B)))
+        Box(Modifier.width(6.dp).fillMaxHeight().background(if (active) Color(0xFF22C55E) else Color(0xFF4A536B)))
         Column(Modifier.weight(1f).padding(horizontal = 20.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(Modifier.alpha(if (enabled) 1f else 0.55f), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.alpha(if (active) 1f else 0.55f), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 AddonIcon(a)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -937,6 +938,12 @@ private fun AddonRow(a: Addon, index: Int) {
             if (m.description.isNotBlank()) Text(m.description, fontSize = 15.sp, color = TvoColors.Muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (m.configurable && a.url.startsWith("http")) Text("Configurer depuis le téléphone : ${a.url}/configure", fontSize = 13.sp, color = Color(0xFF8FA2FF), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.08f)))
+            // Interrupteur général : désactivé = l'add-on n'est utilisé pour aucun profil (en plus du réglage par profil ci-dessous)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("État général", fontSize = 14.sp, color = TvoColors.Muted)
+                AddonSwitch(!a.off) { store.setAddonOff(a.url, !a.off); Tvo.client.clearCaches() }
+                if (a.off) Text("Désactivé pour tout le monde : il n'est pas utilisé.", fontSize = 13.sp, color = TvoColors.Muted)
+            }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 prof?.let { pr -> AddonSwitch(enabled) { store.setAddonForProfile(pr.id, m.id, !enabled); Tvo.client.clearCaches() } }
                 Spacer(Modifier.weight(1f))
@@ -944,7 +951,7 @@ private fun AddonRow(a: Addon, index: Int) {
                 if (index < store.addons.value.size - 1) AddonAction("Descendre", Icons.Default.KeyboardArrowDown, { store.moveAddon(a.url, 1) }, iconOnly = true)
                 if (a.url.startsWith("http")) {
                     val scope = rememberCoroutineScope()
-                    AddonAction("Actualiser", Icons.Default.Refresh, iconOnly = true, onClick = { scope.launch { runCatching { Tvo.client.install(a.url) }.onSuccess { store.addAddon(it); Tvo.client.clearCaches() } } })
+                    AddonAction("Actualiser", Icons.Default.Refresh, iconOnly = true, onClick = { scope.launch { runCatching { Tvo.client.install(a.url) }.onSuccess { store.addAddon(it.copy(off = a.off)); Tvo.client.clearCaches() } } }) // garder l'interrupteur général après actualisation
                 }
                 AddonAction("Retirer", Icons.Default.Delete, { store.removeAddon(a.url) }, danger = true)
             }

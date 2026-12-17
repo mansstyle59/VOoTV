@@ -2764,7 +2764,8 @@ var qrcode = function() {
   const hasLive = () => false;
   const myAddons = () => { const off = (S.profile && S.profile.off) || [];
     const shared = (SHARED.addons || []).filter((x) => !S.addons.some((a) => a.url === x.url)).map((x) => ({ ...x, shared: true }));
-    return cleanAddons([...S.addons, ...shared].filter((a) => !off.includes(a.manifest.id))); };
+    // a.off : interrupteur général de l'add-on (Réglages › Add-ons) — désactivé = jamais utilisé, pour aucun profil
+    return cleanAddons([...S.addons.filter((a) => !a.off), ...shared].filter((a) => !off.includes(a.manifest.id))); };
   function catalogAddons() {
     if (S.profile && S.profile.kids) {
       // Profil enfant : seulement les catalogues jeunesse
@@ -3478,13 +3479,13 @@ var qrcode = function() {
     const key = `${a.url}|${type}|${videoId}`, c = srcCache.get(key);
     if (c) {
       if (c.p) return c.p;
-      if (Date.now() - c.at < (c.items.length ? 600000 : 90000)) return Promise.resolve(c.items);
+      if (Date.now() - c.at < (c.items.length ? 600000 : 30000)) return Promise.resolve(c.items); // réponse vide : 30 s seulement, l'add-on peut trouver des sources un peu plus tard
       srcCache.delete(key);
     }
     const p = (async () => {
       let items = [], ok = true;
       if (a.url === FREETV.URL || a.url.startsWith(M3U.P)) { try { items = a.url === FREETV.URL ? await freeStreams(videoId) : await m3uStreams(videoId); } catch { ok = false; } }
-      else { try { items = ((await getJson(`${a.url}/stream/${type}/${enc(videoId)}.json`, 25000)).streams || []).map((s) => parseStream(s, a.manifest.name)).filter(Boolean); } catch { ok = false; } }
+      else { try { items = ((await getJson(`${a.url}/stream/${type}/${enc(videoId)}.json`, 60000)).streams || []).map((s) => parseStream(s, a.manifest.name)).filter(Boolean); } catch { ok = false; } } // 60 s : certains add-ons (ex. WebStreamr) fouillent des sites en direct et répondent lentement
       if (ok) { srcCache.set(key, { at: Date.now(), items }); if (srcCache.size > 300) [...srcCache.keys()].slice(0, 60).forEach((k) => srcCache.delete(k)); }
       else srcCache.delete(key);
       return items;
@@ -3497,7 +3498,7 @@ var qrcode = function() {
   function streams(type, videoId, onAddon) {
     subtitles(type, videoId).catch(() => {});
     const list = myAddons().filter((a) => supports(a, "stream", type, videoId));
-    return { total: list.length, done: Promise.all(list.map(async (a) => {
+    return { total: list.length, list, done: Promise.all(list.map(async (a) => {
       // Copie : chaque écran ajoute ses propres repères (_k) sur les sources
       const items = (await srcFetch(a, type, videoId)).map((x) => ({ ...x }));
       onAddon && onAddon(items, a);
@@ -3535,7 +3536,7 @@ var qrcode = function() {
 
   async function refreshAddons() {
     if (S.addons.some(isTvAddon)) { S.addons = cleanAddons(S.addons); saveAddons(); }
-    const fresh = await Promise.all(S.addons.map(async (a) => { try { return await installAddon(a.url); } catch { return a; } }));
+    const fresh = await Promise.all(S.addons.map(async (a) => { try { const n = await installAddon(a.url); return a.off ? { ...n, off: true } : n; } catch { return a; } })); // garder l'interrupteur général après actualisation
     S.addons = fresh; saveAddons(false);
   }
 
@@ -6203,6 +6204,7 @@ var qrcode = function() {
     if (!dlMode) sessionStorage.removeItem("tvo.dlmode");
     if (dlMode) $("#info").insertAdjacentHTML("afterend", `<div class="pad"><div class="dl-mode">${I_DL}<span><b>Choisis la source à télécharger</b><small>${dlOpts().wifi ? "En Wi-Fi uniquement" : "Wi-Fi, 4G ou 5G"} · le poids est indiqué sous la qualité (1080p ≈ 2 Go, 4K ≈ 15 Go)</small></span></div></div>`);
     const found = []; let done = 0;
+    const pendingNames = new Set(); // add-ons qui n'ont pas encore répondu (affichés pendant la recherche)
     const test = new Map(); // url -> { ms, ok }
     const openQ = new Set(); let showOther = false; // par défaut : uniquement les sources en français (VF / VFQ)
     const lang = (s) => srcLang(s, videoId);
@@ -6252,6 +6254,7 @@ var qrcode = function() {
         <span class="s2-main"><span class="name">${esc(fileLine(s).replace(/(?<=\w)[._](?=\w)/g, " ").slice(0, 110))}</span>
           <span class="s2-chips">${l ? `<span class="s2-l l-${l.toLowerCase()}">${l}</span>` : ""}${techs(s).map((x) => `<span class="s2-c">${esc(x)}</span>`).join("")}${badge(s)}${best ? `<span class="s2-from">${esc(s.addonName)}</span>` : ""}</span></span>
         <span class="playic">${ICON.play}</span></button>`; };
+    const pendTxt = () => pendingNames.size ? ` · en cours : ${[...pendingNames].slice(0, 3).join(", ")}${pendingNames.size > 3 ? "…" : ""}` : "";
     const draw = (total) => {
       const usable = found.filter((s) => (s.url || s.externalUrl) && !isBad(s));
       const qOk = usable.filter(qpass), qFallback = qpref() !== "all" && !qOk.length && usable.length > 0;
@@ -6267,7 +6270,7 @@ var qrcode = function() {
       const bar = $("#srcBar"); if (bar) { bar.hidden = !searching; bar.firstElementChild.style.width = (total ? Math.round(100 * done / total) : 0) + "%"; }
       $("#status").classList.toggle("searching", searching);
       $("#status").textContent = total === 0 ? "Aucun add-on de sources installé."
-        : searching ? `Recherche des sources… (${done}/${total} add-ons)` + (playable.length ? " · d'autres sources peuvent encore arriver" : hidden.length ? " · pas encore de version française" : "")
+        : searching ? `Recherche des sources… (${done}/${total} add-ons)` + (playable.length ? " · d'autres sources peuvent encore arriver" : hidden.length ? " · pas encore de version française" : "") + pendTxt()
         : tested < toTest ? `${playable.length} sources · test des liens ${tested}/${toTest}…`
         : `${playable.length} sources testées et classées` + (qpref() !== "all" ? ` · filtre ${QPREFS.find((x) => x[0] === qpref())[1]}${qFallback ? " (aucune source, toutes affichées)" : ""}` : "") + (torrents ? ` · ${torrents} torrent(s) non pris en charge` : "");
       if (!playable.length && hidden.length && done >= total) {
@@ -6277,7 +6280,7 @@ var qrcode = function() {
         bindOther(); return;
       }
       if (!playable.length) {
-        if (done < total) { $("#list").innerHTML = `<div class="src-wait"><i class="src-spin" aria-hidden="true"></i><span>${hidden.length ? "Pas encore de version française · la recherche continue…" : "Recherche dans tes add-ons…"}</span></div>`; return; }
+        if (done < total) { $("#list").innerHTML = `<div class="src-wait"><i class="src-spin" aria-hidden="true"></i><span>${hidden.length ? "Pas encore de version française · la recherche continue…" : "Recherche dans tes add-ons…"}${pendingNames.size ? `<br><small class="muted">En cours : ${[...pendingNames].map(esc).join(", ")}</small>` : ""}</span></div>`; return; }
         const ep = v && v.season != null;
         // Aucune source du tout : message clair « Prochainement » (au lieu d'une page vide ou d'une fausse source)
         $("#status").textContent = total === 0 ? "Aucun add-on de sources installé." : (found.length ? "Aucune source lisible pour le moment" : "Aucune source pour le moment");
@@ -6323,11 +6326,13 @@ var qrcode = function() {
         playStream(m, s, videoId); }));
     };
     let k = 0;
-    const st = streams(type, videoId, (items) => {
+    const st = streams(type, videoId, (items, a) => {
+      if (a) pendingNames.delete(a.manifest.name);
       // Les liens « à résoudre » (débrideurs, /resolve/, /playback/) ne sont pas testés : un test lancerait leur préparation pour rien
       items.forEach((s) => { s._k = String(k++); found.push(s); if (s.url && /^https?:/.test(s.url) && !/resolve|playback|debrid|\/dl\/|\/stream\/[a-z]+\/[a-z0-9]{20,}/i.test(s.url) && !test.has(s.url)) queue.push(s); });
       done++; schedule(); pump();
     });
+    (st.list || []).forEach((a) => pendingNames.add(a.manifest.name));
     draw(st.total);
   }
 
@@ -6802,10 +6807,11 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
         let host = ""; try { host = new URL(a.url).host; } catch {}
         const icUrl = a.manifest.logo || (host ? "https://www.google.com/s2/favicons?domain=" + encodeURIComponent(host) + "&sz=128" : "");
         const mono = `<span class=&quot;ad-ic mono&quot; style=&quot;--h:${hue}&quot;>${ini}</span>`;
-        return `<div class="card addon"><div class="top">${icUrl ? `<span class="ad-ic logo"><img src="${esc(icUrl)}" alt="" loading="lazy" decoding="async" data-fb="${host ? esc("https://www.google.com/s2/favicons?domain=" + encodeURIComponent(host) + "&sz=128") : ""}" onerror="if(this.dataset.fb&&this.src!==this.dataset.fb){this.src=this.dataset.fb;this.dataset.fb=''}else{this.parentNode.outerHTML='${mono}'}"></span>` : `<span class="ad-ic mono" style="--h:${hue}">${ini}</span>`}
+        return `<div class="card addon${a.off ? " ad-off" : ""}"><div class="top">${icUrl ? `<span class="ad-ic logo"><img src="${esc(icUrl)}" alt="" loading="lazy" decoding="async" data-fb="${host ? esc("https://www.google.com/s2/favicons?domain=" + encodeURIComponent(host) + "&sz=128") : ""}" onerror="if(this.dataset.fb&&this.src!==this.dataset.fb){this.src=this.dataset.fb;this.dataset.fb=''}else{this.parentNode.outerHTML='${mono}'}"></span>` : `<span class="ad-ic mono" style="--h:${hue}">${ini}</span>`}
           <div style="min-width:0"><div class="ad-name"><b>${esc(a.manifest.name)}</b>${a.manifest.version ? `<span class="ad-ver">v${esc(String(a.manifest.version).replace(/^v/i, ""))}</span>` : ""}</div>
           <div class="ad-kinds">${kinds.length ? kinds.map((k) => `<i>${k}</i>`).join("") : "<i>—</i>"}</div>
           ${a.manifest.description ? `<div class="small muted">${esc(a.manifest.description)}</div>` : ""}</div></div>
+          ${isAdmin(p) ? `<div class="ptog"><span class="small muted">État général</span><button class="chip ${a.off ? "" : "on"}" data-master="${i}">${a.off ? "Désactivé" : "Activé"}</button>${a.off ? `<span class="small muted">Désactivé pour tout le monde : il n'est pas utilisé.</span>` : ""}</div>` : (a.off ? `<div class="ptog"><span class="chip">Désactivé</span></div>` : "")}
           ${isAdmin(p) && S.profiles.length === 1 ? `<div class="ptog"><span class="small muted">Add-on</span><button class="chip pa ${((p.off || []).includes(a.manifest.id)) ? "" : "on"}" data-pa="${i}|${esc(p.id)}">${(p.off || []).includes(a.manifest.id) ? "Désactivé" : "Activé"}</button></div>` : ""}
           ${isAdmin(p) && S.profiles.length > 1 ? `<div class="ptog"><span class="small muted">Activé pour</span>${S.profiles.map((pp) => `<button class="chip ${((pp.off || []).includes(a.manifest.id)) ? "" : "on"}" data-pa="${i}|${esc(pp.id)}">${esc(pp.name)}</button>`).join("")}</div>` : ""}
           ${isAdmin(p) && isAccountAdmin() && /^https?:/.test(a.url) ? `<div class="ptog"><span class="small muted">Famille</span><button class="chip ${shareUrls().includes(a.url) ? "on" : ""}" data-share="${i}">${shareUrls().includes(a.url) ? "✓ Partagé avec les comptes autorisés" : "Non partagé"}</button></div>` : ""}
@@ -7051,6 +7057,11 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
         pp.off = [...off]; pp.t = Date.now(); if (S.profile.id === pp.id) S.profile.off = pp.off;
         saveProfiles(); cache.clear(); draw();
       }));
+      app.querySelectorAll("[data-master]").forEach((b) => b.addEventListener("click", () => {
+        const a = S.addons[Number(b.dataset.master)]; if (!a) return;
+        a.off = !a.off; saveAddons(); cache.clear(); subCache.clear(); draw();
+        toast(a.off ? `« ${a.manifest.name} » désactivé pour tout le monde` : `« ${a.manifest.name} » réactivé`);
+      }));
       app.querySelectorAll("[data-share]").forEach((b) => b.addEventListener("click", async () => {
         const a = S.addons[Number(b.dataset.share)]; if (!a) return;
         const l = shareUrls(); LS.set("share_urls", l.includes(a.url) ? l.filter((u) => u !== a.url) : [...l, a.url]);
@@ -7069,7 +7080,7 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
       }));
       app.querySelectorAll("[data-rf]").forEach((b) => b.addEventListener("click", async () => {
         const i = Number(b.dataset.rf); toast("Actualisation…");
-        try { S.addons[i] = await installAddon(S.addons[i].url); saveAddons(); cache.clear(); toast("Add-on à jour ✓"); draw(); }
+        try { const n = await installAddon(S.addons[i].url); if (S.addons[i].off) n.off = true; S.addons[i] = n; saveAddons(); cache.clear(); toast("Add-on à jour ✓"); draw(); }
         catch (e) { toast("Impossible d'actualiser (" + e.message + ")"); }
       }));
       app.querySelectorAll("[data-sp]").forEach((b) => b.addEventListener("click", () => { const sp = LS.get("subpref", { size: 1, box: false }); const k = b.dataset.sp, v = b.dataset.v;
@@ -7110,7 +7121,7 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
       try {
         const a = await installAddon(u);
         const i = S.addons.findIndex((x) => x.manifest.id === a.manifest.id || x.url === a.url);
-        if (i >= 0) S.addons[i] = a; else S.addons.push(a);
+        if (i >= 0) { if (S.addons[i].off) a.off = true; S.addons[i] = a; } else S.addons.push(a);
         saveAddons(); cache.clear(); toast(`« ${a.manifest.name} » installé`); history.back();
       } catch (e) { $("#msg").textContent = "Impossible d'installer : vérifie l'adresse (" + e.message + ")."; }
     };

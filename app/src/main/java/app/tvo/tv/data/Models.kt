@@ -53,7 +53,7 @@ data class AddonManifest(
 )
 
 @Serializable
-data class Addon(val url: String, val manifest: AddonManifest)
+data class Addon(val url: String, val manifest: AddonManifest, val off: Boolean = false) // off = interrupteur général (Réglages › Add-ons) : désactivé = jamais utilisé, pour aucun profil
 
 @Serializable
 data class MetaPreview(
