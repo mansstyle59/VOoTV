@@ -25,6 +25,7 @@ import okhttp3.Request
 import java.io.IOException
 import java.net.URLEncoder
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
 
 const val USER_AGENT = "Mozilla/5.0 (Linux; Android 10; TVO) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
 
@@ -48,9 +49,15 @@ class AddonClient(private val http: OkHttpClient) {
     private val catalogCache = ConcurrentHashMap<String, List<MetaPreview>>()
     val metaCache = ConcurrentHashMap<String, MetaDetail>()
 
-    suspend fun getJson(url: String, headers: Map<String, String> = emptyMap()): JsonObject = withContext(Dispatchers.IO) {
+    // Client patient, réservé aux recherches de sources : certains add-ons (ex. WebStreamr) fouillent des sites
+    // en direct et mettent plus de 30 s à répondre — le client normal les couperait avant la fin.
+    private val slowHttp: OkHttpClient by lazy {
+        http.newBuilder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(65, TimeUnit.SECONDS).callTimeout(70, TimeUnit.SECONDS).build()
+    }
+
+    suspend fun getJson(url: String, headers: Map<String, String> = emptyMap(), slow: Boolean = false): JsonObject = withContext(Dispatchers.IO) {
         val req = Request.Builder().url(url).header("User-Agent", USER_AGENT).apply { headers.forEach { (k, v) -> header(k, v) } }.build()
-        http.newCall(req).execute().use { r ->
+        (if (slow) slowHttp else http).newCall(req).execute().use { r ->
             if (!r.isSuccessful) throw IOException("HTTP ${r.code}")
             json.parseToJsonElement(r.body?.string() ?: "{}").jsonObject
         }
@@ -154,7 +161,7 @@ class AddonClient(private val http: OkHttpClient) {
     private fun cachedStreams(key: String): List<StreamItem>? {
         val c = streamCache[key] ?: return null
         // Une réponse vide est gardée peu de temps (l'add-on peut trouver des sources un peu plus tard)
-        val ttl = if (c.items.isEmpty()) 90_000L else 600_000L
+        val ttl = if (c.items.isEmpty()) 30_000L else 600_000L
         if (System.currentTimeMillis() - c.at > ttl) { streamCache.remove(key); return null }
         return c.items
     }
@@ -165,11 +172,13 @@ class AddonClient(private val http: OkHttpClient) {
         return streamInflight.computeIfAbsent(key) {
             streamScope.async {
                 try {
-                    val res = withTimeoutOrNull(25_000) {
+                    // 60 s pour les sources uniquement : les add-ons lents qui fouillent des sites en direct
+                    // (ex. WebStreamr) dépassaient l'ancien délai de 25 s et ne renvoyaient jamais rien.
+                    val res = withTimeoutOrNull(60_000) {
                         if (a.url == FreeTv.URL) return@withTimeoutOrNull runCatching { FreeTv.streams(videoId) }.getOrNull()
                         if (a.url.startsWith(M3u.PREFIX)) return@withTimeoutOrNull runCatching { M3u.streams(videoId) }.getOrNull()
                         runCatching {
-                            getJson("${a.url}/stream/$type/${enc(videoId)}.json").arr("streams")
+                            getJson("${a.url}/stream/$type/${enc(videoId)}.json", slow = true).arr("streams")
                                 ?.mapNotNull { (it as? JsonObject)?.let { o -> parseStream(o, a.manifest.name) } } ?: emptyList()
                         }.getOrNull()
                     }
@@ -198,6 +207,10 @@ class AddonClient(private val http: OkHttpClient) {
 
     fun streamAddonCount(addons: List<Addon>, type: String, videoId: String) =
         addons.count { supports(it, "stream", type, videoId) }
+
+    /** Les add-ons réellement interrogés pour les sources (pour afficher lesquels cherchent encore). */
+    fun streamAddons(addons: List<Addon>, type: String, videoId: String): List<Addon> =
+        addons.filter { supports(it, "stream", type, videoId) }
 
     suspend fun subtitles(addons: List<Addon>, type: String, videoId: String): List<SubtitleItem> = coroutineScope {
         addons.filter { supports(it, "subtitles", type, videoId) }.map { a ->

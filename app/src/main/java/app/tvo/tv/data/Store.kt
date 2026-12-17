@@ -142,8 +142,11 @@ class Store(ctx: Context) {
     val shared = MutableStateFlow(load<List<Addon>>("shared_addons") ?: emptyList())
     fun setShared(l: List<Addon>) { shared.value = l; save("shared_addons", l) }
     fun allowed(list: List<Addon>): List<Addon> {
-        val all = list + shared.value.filter { s -> list.none { it.url == s.url } }
+        // Interrupteur général (Addon.off) d'abord : un add-on désactivé n'est utilisé pour personne
+        val all = (list + shared.value.filter { s -> list.none { it.url == s.url } }).filter { !it.off }
         val off = currentProfile.value?.off ?: emptyList(); return if (off.isEmpty()) all else all.filter { it.manifest.id !in off } }
+    /** Interrupteur général d'un add-on : activé/désactivé pour tout le monde (en plus du réglage par profil). */
+    fun setAddonOff(url: String, off: Boolean) = setAddons(addons.value.map { if (it.url == url) it.copy(off = off) else it })
     fun setAddonForProfile(profileId: String, addonId: String, on: Boolean) {
         val list = profiles.value.map { p -> if (p.id != profileId) p else p.copy(off = if (on) p.off - addonId else (p.off + addonId).distinct(), t = now()) }
         profiles.value = list; save("profiles", list)
