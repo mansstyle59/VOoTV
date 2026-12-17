@@ -161,14 +161,18 @@ class PlayerActivity : ComponentActivity() {
                     androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(context)
                         .setAudioCapabilities(androidx.media3.exoplayer.audio.AudioCapabilities.DEFAULT_AUDIO_CAPABILITIES)
                         .setEnableFloatOutput(false)
+                        // Tampon son plus large : évite les micro-coupures et grésillements quand la TV est occupée
+                        .setAudioTrackBufferSizeProvider(androidx.media3.exoplayer.audio.DefaultAudioTrackBufferSizeProvider.Builder().setPcmBufferMultiplicationFactor(8).build())
                         .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
                         .build()
             }
                 .setEnableDecoderFallback(true)
                 .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON),
 ).setLoadControl(androidx.media3.exoplayer.DefaultLoadControl.Builder()
-            .setBufferDurationsMs(30_000, 120_000, 2_500, 5_000).build())
+            .setBufferDurationsMs(30_000, 120_000, 2_500, 8_000).build())
             .setSeekBackIncrementMs(10_000).setSeekForwardIncrementMs(10_000).build()
+        player.setAudioAttributes(androidx.media3.common.AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
+        player.setHandleAudioBecomingNoisy(true)
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
             .setPreferredAudioLanguages("fr", "fre", "fra")
             .build()
@@ -194,22 +198,16 @@ class PlayerActivity : ComponentActivity() {
                 if (audio.isNotEmpty()) {
                     val hasFrench = audio.any { g -> (0 until g.length).any { i ->
                         val f = g.getTrackFormat(i)
-                        Regex("^(fr|fre|fra)([-_]|$)", RegexOption.IGNORE_CASE).containsMatchIn(f.language.orEmpty()) ||
-                            Regex("french|fran[cç]ais|\\bvff?\\b|\\bvfq\\b|true[ ._-]?french", RegexOption.IGNORE_CASE).containsMatchIn(f.label.orEmpty())
+                        AudioLang.isFrench(f.language, f.label)
                     } }
                     val allLabelled = audio.all { g -> (0 until g.length).all { i -> val l = g.getTrackFormat(i).language.orEmpty(); l.isNotBlank() && !l.equals("und", true) } }
-                    if (hasFrench || allLabelled) Tvo.store.recordAudio(req.url, hasFrench)
+                    // Un « pas de français » n'est mémorisé que si la liste des pistes est complète (pas une playlist HLS lue à moitié)
+                    val hls = req.url.substringBefore("?").endsWith(".m3u8", true)
+                    if (hasFrench || (allLabelled && !hls)) Tvo.store.recordAudio(req.url, hasFrench)
                 }
                 // Piste française sans étiquette de langue (seulement « VFF », « French »… dans son nom) : on la choisit quand même
                 if (!frPicked && audio.size > 1) {
-                    fun isFr(f: androidx.media3.common.Format): Boolean {
-                        val language = (f.language ?: "").trim().lowercase()
-                        val label = (f.label ?: "").trim()
-                        // ExoPlayer peut exposer le français sous les codes ISO 639-2 (fre/fra),
-                        // les tags régionaux (fr-FR/fr-CA) ou uniquement dans le nom de piste.
-                        return Regex("^(fr|fre|fra)([-_]|$)", RegexOption.IGNORE_CASE).containsMatchIn(language) ||
-                            Regex("fran|french|\\bvf(?:f|q|i|2)?\\b|true[ ._-]?french", RegexOption.IGNORE_CASE).containsMatchIn(label)
-                    }
+                    fun isFr(f: androidx.media3.common.Format) = AudioLang.isFrench(f.language, f.label)
                     val selectedFr = audio.any { g -> (0 until g.length).any { g.isTrackSelected(it) && isFr(g.getTrackFormat(it)) } }
                     val target = audio.firstOrNull { g -> (0 until g.length).any { isFr(g.getTrackFormat(it)) && g.isTrackSupported(it) } }
                     if (!selectedFr && target != null) {
@@ -218,6 +216,11 @@ class PlayerActivity : ComponentActivity() {
                         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
                             .setOverrideForType(androidx.media3.common.TrackSelectionOverride(target.mediaTrackGroup, ti)).build()
                     } else if (selectedFr) frPicked = true
+                    else if (target == null && audio.any { g -> (0 until g.length).any { isFr(g.getTrackFormat(it)) } }) {
+                        // Piste française présente mais que cette TV ne sait pas décoder (DTS, TrueHD…) : MPV la décode
+                        fallbackPlayer(req.copy(startPosition = player.currentPosition))
+                        finish(); return
+                    }
                 }
                 if (audio.isNotEmpty() && audio.none { g -> (0 until g.length).any { g.isTrackSupported(it) } }) {
                     // Son illisible (DTS, TrueHD…) : MPV intégré le décode (comme Nuvio), sinon VLC.

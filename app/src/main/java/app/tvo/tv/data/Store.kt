@@ -85,10 +85,16 @@ class Store(ctx: Context) {
         badSources.value = cleanBad(badSources.value) + (srcKey(url) to System.currentTimeMillis()); save("badsrc", badSources.value); onChange()
     }
     /** Résultat observé par le lecteur : true = piste française, false = pistes audio présentes sans français. */
-    val verifiedAudio = MutableStateFlow(load<Map<String, Boolean>>("verified_audio") ?: emptyMap())
+    private val audioNoFrTtl = 3L * 86_400_000
+    private var audioNoFrAt: Map<String, Long> = load<Map<String, Long>>("audio_nofr_at") ?: emptyMap()
+    /** « Pas de français » n'est gardé que 3 jours (un verdict faux ne bloque plus une source pour toujours) ; « français » est gardé. */
+    val verifiedAudio = MutableStateFlow(load<Map<String, Boolean>>("verified_audio")
+        ?.filter { (k, v) -> v || (audioNoFrAt[k] ?: 0L) > System.currentTimeMillis() - audioNoFrTtl } ?: emptyMap())
     fun audioHasFrench(url: String?): Boolean? = url?.let { verifiedAudio.value[srcKey(it)] }
     fun recordAudio(url: String, hasFrench: Boolean) {
-        verifiedAudio.value = verifiedAudio.value + (srcKey(url) to hasFrench)
+        val k = srcKey(url); val t = System.currentTimeMillis()
+        if (!hasFrench) { audioNoFrAt = audioNoFrAt.filterValues { it > t - audioNoFrTtl } + (k to t); save("audio_nofr_at", audioNoFrAt) }
+        verifiedAudio.value = verifiedAudio.value + (k to hasFrench)
         save("verified_audio", verifiedAudio.value)
     }
     fun setQpref(v: String) { qpref.value = SyncQPref(v, System.currentTimeMillis()); save("qpref", qpref.value); onChange() }

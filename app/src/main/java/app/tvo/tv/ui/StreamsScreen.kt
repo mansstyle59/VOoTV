@@ -117,6 +117,9 @@ fun StreamsScreen(type: String, metaId: String, videoId: String) {
                         T(ok && lock == null, System.currentTimeMillis() - t0, lock)
                     } }.getOrDefault(T(false, 0, "Hors ligne"))
                     tests[u] = res
+                    // Analyse en arrière-plan : on regarde les pistes audio du fichier (sans le lire) pour savoir s'il y a du français
+                    if (res.ok && res.lock == null && Tvo.store.audioHasFrench(u) == null)
+                        app.tvo.tv.player.SourceProbe.hasFrench(testHttp, u, st.headers)?.let { Tvo.store.recordAudio(u, it) }
                 } finally { sem.release() }
             }
         }

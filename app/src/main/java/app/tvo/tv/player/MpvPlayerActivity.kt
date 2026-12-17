@@ -123,6 +123,10 @@ class MpvPlayerActivity : ComponentActivity() {
         MPVLib.setOptionString("hwdec", "mediacodec-copy,no")
         MPVLib.setOptionString("hwdec-codecs", "h264,hevc,mpeg4,mpeg2video,vp8,vp9,av1")
         MPVLib.setOptionString("ao", "audiotrack,opensles")
+        // Tampon son plus large (0,5 s au lieu de 0,2 s) et synchro sur le son : moins de grésillements
+        MPVLib.setOptionString("audio-buffer", "0.5")
+        MPVLib.setOptionString("video-sync", "audio")
+        MPVLib.setOptionString("audio-channels", "auto-safe")
         MPVLib.setOptionString("cache", "yes")
         MPVLib.setOptionString("demuxer-max-bytes", "64MiB")
         MPVLib.setOptionString("demuxer-max-back-bytes", "64MiB")
@@ -195,8 +199,7 @@ class MpvPlayerActivity : ComponentActivity() {
                 val title = MPVLib.getPropertyString("track-list/$i/title").orEmpty()
                 val normalized = java.text.Normalizer.normalize(title, java.text.Normalizer.Form.NFD)
                     .replace(Regex("\\p{Mn}+"), "").lowercase()
-                val isFrench = Regex("^(fr|fre|fra)([-_]|$)", RegexOption.IGNORE_CASE).containsMatchIn(lang) ||
-                    Regex("\\b(french|francais|francaise|francophone|vff|vfq|vfi|vf2|vf|fr|true[ ._-]?french)\\b", RegexOption.IGNORE_CASE).containsMatchIn(normalized)
+                val isFrench = AudioLang.isFrench(lang, normalized)
                 if (isFrench) Pair(id, Regex("vfq|quebec|canad|fr[-_]ca", RegexOption.IGNORE_CASE).containsMatchIn(lang + " " + normalized)) else null
             }
             val hasAudio = (0 until count).any { MPVLib.getPropertyString("track-list/$it/type") == "audio" }
