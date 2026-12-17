@@ -71,8 +71,11 @@ object SkipIntro {
             val md = g.getTrackFormat(i).metadata ?: continue
             for (j in 0 until md.length()) {
                 val e = md.get(j) as? ChapterFrame ?: continue
-                val title = e.subFrames.filterIsInstance<TextInformationFrame>()
-                    .firstOrNull { it.id == "TIT2" }?.values?.firstOrNull().orEmpty()
+                // Media3 1.5.1 : le tableau subFrames de ChapterFrame est privé, accès par getSubFrameCount()/getSubFrame(i) ;
+                // TextInformationFrame.value (String) plutôt que values, dont la présence en 1.5.1 n'est pas établie.
+                val title = (0 until e.getSubFrameCount()).map { e.getSubFrame(it) }
+                    .filterIsInstance<TextInformationFrame>()
+                    .firstOrNull { it.id == "TIT2" }?.value.orEmpty()
                 if (e.endTimeMs > e.startTimeMs) out += ChapterSpan(e.startTimeMs.toLong(), e.endTimeMs.toLong(), title)
             }
         }
