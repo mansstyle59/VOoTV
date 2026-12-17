@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -58,7 +60,7 @@ fun SoireeScreen(nav: Nav) {
     }
 
     Box(Modifier.fillMaxSize().padding(start = 48.dp, end = 48.dp, top = 8.dp, bottom = 32.dp)) {
-        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text("Mode Soirée", fontSize = 34.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
             Text("Choisis un genre et une durée maximale : TVO te propose 3 films. Un appui sur un film ouvre sa fiche.",
                 fontSize = 16.sp, color = TvoColors.Muted)
@@ -88,8 +90,8 @@ fun SoireeScreen(nav: Nav) {
                 Text("Ce soir, au choix :", fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = TvoColors.Text)
                 Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                     r.forEach { (m, runtime) ->
-                        Column(Modifier.width(220.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            PosterCard(m, { nav.openMeta(m) }, width = 220.dp)
+                        Column(Modifier.width(190.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            PosterCard(m, { nav.openMeta(m) }, width = 190.dp)
                             Text(m.name, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text, maxLines = 2)
                             Text(listOfNotNull(
                                 m.imdbRating?.takeIf { it.isNotBlank() && it != "0" && it != "0.0" }?.let { "★ $it" },
@@ -103,7 +105,7 @@ fun SoireeScreen(nav: Nav) {
                     }
                 }
             }
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(40.dp))
         }
     }
     LaunchedEffect(Unit) { runCatching { firstFr.requestFocus() } }
