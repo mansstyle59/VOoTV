@@ -44,6 +44,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.tv.material3.Surface
 import androidx.tv.material3.SurfaceDefaults
@@ -226,7 +227,7 @@ private fun AppNav(testTarget: Pair<String, String>? = null) {
         composable("tmdbKey") { app.tvo.tv.ui.TmdbKeyScreen { nc.popBackStack() } }
     }
     // Bandes-annonces automatiques après 3 minutes sans télécommande (pages de navigation seulement)
-    val backEntry by androidx.navigation.compose.currentBackStackEntryAsState()
+    val backEntry by nc.currentBackStackEntryAsState()
     app.tvo.tv.ui.IdleTrailerHost(backEntry?.destination?.route)
 }
 
