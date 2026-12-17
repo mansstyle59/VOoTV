@@ -912,13 +912,13 @@ details.sect { box-shadow: inset 0 1px 0 rgba(255,255,255,.05); }
 .ccard .cimg, .ccard .cimg img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .ccard .cshade { position: absolute; inset: 0; background: linear-gradient(0deg, rgba(6,10,24,.95) 0%, rgba(6,10,24,.35) 45%, transparent 70%); }
 .ccard .cplay { position: absolute; top: 12px; right: 12px; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center;
-  background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.28); }
+  background: rgba(7,11,26,.55); border: 1px solid rgba(255,255,255,.4); box-shadow: 0 4px 14px rgba(0,0,0,.4); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
 .ccard .cplay svg { width: 18px; height: 18px; fill: #fff; margin-left: 2px; }
-.ccard .cinfo { position: absolute; left: 14px; right: 14px; bottom: 16px; display: grid; gap: 2px; }
+.ccard .cinfo { position: absolute; left: 14px; right: 14px; bottom: 21px; display: grid; gap: 2px; }
 .ccard .cinfo b { font-size: 16px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ccard .cinfo span { font-size: 12.5px; color: #cdd8f5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ccard .cbar { position: absolute; left: 14px; right: 14px; bottom: 8px; height: 4px; border-radius: 2px; background: rgba(255,255,255,.22); overflow: hidden; }
-.ccard .cbar i { display: block; height: 100%; background: var(--blue-grad); }
+.ccard .cbar { position: absolute; left: 14px; right: 14px; bottom: 9px; height: 5px; border-radius: 999px; background: rgba(255,255,255,.25); overflow: hidden; }
+.ccard .cbar i { display: block; height: 100%; background: var(--blue-grad); border-radius: 999px; }
 /* ---------- Menu d'options (appui long) ---------- */
 .as-sheet { position: fixed; inset: 0; z-index: 640; background: rgba(4,8,20,.6); display: grid; place-items: end center; padding: 12px 10px calc(var(--safe-bottom) + 12px); }
 .as-card { width: min(480px, 100%); background: var(--surface); border: 1px solid rgba(160,190,255,.14); border-radius: 22px; padding: 8px; display: grid; gap: 2px; box-shadow: 0 -10px 40px rgba(0,0,0,.5); }
@@ -4213,6 +4213,17 @@ html:root #app:has(.pv-hero) .header:not(.scrolled) > .icon-btn svg { color: #ff
 .htile .hlab svg { width: 16px; height: 16px; fill: currentColor; flex: none; }
 .htile:active { transform: scale(.98); transition: transform 120ms ease-out; }
 .hometiles:empty { display: none; }
+/* Accueil : la 5e tuile (Soirée) est seule sur sa rangée — elle passe en pleine largeur, façon bannière */
+#htiles .htile:last-child:nth-child(odd) { grid-column: 1 / -1; aspect-ratio: 21 / 9; }
+/* Accueil : tuiles harmonisées avec les cartes « Continuer » (mêmes coins, même ombre) et libellé lisible sur toute image */
+#htiles .htile { border-radius: var(--r-card); box-shadow: 0 8px 22px rgba(0,0,0,.3); }
+#htiles .htile .hshade { background: linear-gradient(0deg, rgba(4,8,20,.97) 0%, rgba(4,8,20,.82) 30%, rgba(4,8,20,.3) 58%, transparent 82%); }
+#htiles .htile .hlab { text-shadow: 0 1px 8px rgba(0,0,0,.7), 0 0 3px rgba(0,0,0,.55); }
+html[data-mode="light"]:root #htiles .htile { box-shadow: 0 8px 20px rgba(15,23,42,.18); }
+/* Accueil : place réservée du héros pendant son chargement (même hauteur que le carrousel final, aucun saut) */
+.hero-skel { background: linear-gradient(180deg, var(--surface-2), var(--surface)); }
+.hero-skel-dsk { display: none; }
+@media (min-width: 1024px) { .hero-skel-dsk { display: block; } .hero-skel-mob { display: none; } }
 /* Accueil téléphone : tant que le carrousel n'est pas chargé (ou hors ligne), le contenu reste sous l'en-tête */
 @media (max-width: 1023px) {
   #app.is-home #hero:empty + #rows { padding-top: calc(var(--header-h, 64px) + var(--safe-top, env(safe-area-inset-top, 0px)) + 4px); }

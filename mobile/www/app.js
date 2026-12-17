@@ -4409,12 +4409,14 @@ var qrcode = function() {
     document.addEventListener("touchend", cancel); document.addEventListener("touchcancel", cancel);
     document.addEventListener("contextmenu", (e) => { const h = e.target.closest("#app .section[data-key] .section-title"); if (h) { e.preventDefault(); moveSheet(h.closest(".section")); } });
   })();
+  /** Salutation selon l'heure : « Bonsoir » le soir et la nuit, « Bonjour » sinon. */
+  const greetWord = () => { const h = new Date().getHours(); return h >= 18 || h < 6 ? "Bonsoir" : "Bonjour"; };
   /** Même barre du haut sur Accueil, Films, Séries, Live TV et Ma liste. */
   function topBar(title) {
     const p = S.profile;
     // Même en-tête que l'accueil : profil à gauche, recherche et réglages ronds à droite
     return `<header class="header topbar hb-like">
-      <button class="hb-av" data-go="#/profiles" aria-label="Changer de profil">${avatar(p, "sm")}</button><span class="hb-hi mob-only"><small>Bonjour</small><b>${esc(p.name || "")}</b></span>${LOGO}<span class="spacer"></span>
+      <button class="hb-av" data-go="#/profiles" aria-label="Changer de profil">${avatar(p, "sm")}</button><span class="hb-hi mob-only"><small>${greetWord()}</small><b>${esc(p.name || "")}</b></span>${LOGO}<span class="spacer"></span>
       <button class="icon-btn round mob-only" data-go="#/list" aria-label="Ma liste">${ICON.heart}</button>
       <button class="icon-btn round dsk-only" data-go="#/search" aria-label="Rechercher">${ICON.search}</button>
       <button class="icon-btn round" data-go="#/settings" aria-label="Réglages">${ICON.settings}</button></header>
@@ -4639,11 +4641,17 @@ var qrcode = function() {
     if (!type && Date.now() - (window.__homePull || 0) > 20000) { window.__homePull = Date.now(); syncNow().then((ch) => { if (ch && $("#player").hidden && /^#\/(home)?$/.test(curHash() || "#/")) route(); }); }
     app.innerHTML = (type ? topBar(typeLabel(type)) : `<header class="header homebar">
         <button data-go="#/profiles" aria-label="Changer de profil">${avatar(p, "sm")}</button>
-        <span class="hb-hi"><small>Bonjour</small><b>${esc(p.name || "")}</b></span>
+        <span class="hb-hi"><small>${greetWord()}</small><b>${esc(p.name || "")}</b></span>
         <button class="icon-btn round mob-only" data-go="#/list" aria-label="Ma liste">${ICON.heart}</button>
         <button class="icon-btn round dsk-only" data-go="#/discover" aria-label="Rechercher">${ICON.search}</button>
         <button class="icon-btn round" data-go="#/settings" aria-label="Réglages">${ICON.settings}</button></header>`)
       + `<div id="upd"></div>${!navigator.onLine && DLP() ? `<div class="pad off-wrap"><button class="off-bn" id="offBn" aria-label="Pas de connexion Internet, voir tes films et séries téléchargés">${I_DL}<span><b>Pas de connexion Internet</b><small>Regarde tes films et séries téléchargés</small></span><i>›</i></button></div>` : ""}${type ? `<div id="hero"></div><div id="rows"></div>` : `<div id="hero"></div><div id="rows"></div>${!(S.profile && S.profile.kids) ? `<div class="hometiles mob-only" id="htiles"></div>` : ""}`}`;
+    // Accueil sans en-tête en mémoire : on réserve tout de suite la place exacte du héros
+    // (mêmes classes et mêmes hauteurs que le carrousel final), pour que « Continuer à regarder »
+    // et les tuiles ne sautent pas quand il arrive. Le rendu du héros remplace ce bloc tout seul ;
+    // hors ligne, pas de réservation (les règles « #hero:empty » gardent le contenu sous l'en-tête).
+    if (!type && navigator.onLine && !HERO_CACHE.home) { const hh = $("#hero"); if (hh) { hh.innerHTML = `<div class="car-wrap fullhero hero-skel hero-skel-mob" aria-hidden="true"></div><div class="hero3 hero-skel hero-skel-dsk" aria-hidden="true"></div>`;
+      setTimeout(() => { const h2 = $("#hero"); if (h2 && h2.querySelector(".hero-skel")) h2.innerHTML = ""; }, 10000); } }
     const ob = $("#offBn"); if (ob) ob.addEventListener("click", () => { LS.set("listui", { ...LS.get("listui", {}), tab: "dl" }); go("#/list"); });
     const rowsEl = $("#rows");
 
@@ -4691,8 +4699,16 @@ var qrcode = function() {
     // En revenant sur l'accueil : l'en-tête déjà connu s'affiche tout de suite, avant les rangées
     // Raccourcis en tuiles (comme sur la télé) : image d'un titre du moment + libellé
     const fillTiles = (l) => { const t = $("#htiles"); if (!t) return;
-      const im = (k) => { const m = l[k % Math.max(l.length, 1)]; return m && (m.background || m.poster) || ""; };
-      const defs = [["#/movies", "Films", ICON.clap, im(1)], ["#/series", "Séries", ICON.series, im(2)], ["#/list", "Ma liste", ICON.heart, (S.lib.find((x) => x.background || x.poster) || {}).background || im(3)], ["#/discover", "Découvrir", ICON.search, im(4)], ["#/soiree", "Soirée", ICON.moon, im(5)]];
+      // Une image différente par tuile : chaque image piochée est réservée (même adresse ou même titre
+      // déjà pris = écarté pour les tuiles suivantes). Films préfère un film, Séries une série, Soirée un
+      // film ; Ma liste pioche d'abord dans la bibliothèque. Pas assez d'images distinctes = la tuile
+      // reste sans image (fond du thème + libellé) plutôt que de répéter celle d'à côté.
+      const usedSrc = new Set(), usedId = new Set();
+      const take = (m) => { const src = m && (m.background || m.poster) || ""; if (!src || usedSrc.has(src) || (m.id && usedId.has(m.id))) return ""; usedSrc.add(src); if (m.id) usedId.add(m.id); return src; };
+      const pick = (pred) => { for (const m of l) { if (pred && !pred(m)) continue; const s = take(m); if (s) return s; } return ""; };
+      const pickAny = () => pick(null);
+      let liste = ""; for (const x of S.lib) { const s = take(x); if (s) { liste = s; break; } }
+      const defs = [["#/movies", "Films", ICON.clap, pick((m) => m.type === "movie") || pickAny()], ["#/series", "Séries", ICON.series, pick((m) => m.type === "series") || pickAny()], ["#/list", "Ma liste", ICON.heart, liste || pickAny()], ["#/discover", "Découvrir", ICON.search, pickAny()], ["#/soiree", "Soirée", ICON.moon, pick((m) => m.type === "movie") || pickAny()]];
       t.innerHTML = defs.map(([h, n, ic, src]) => `<button class="htile" data-go="${h}">${src ? `<img src="${esc(src)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ""}<span class="hshade"></span><span class="hlab">${ic}${n}</span></button>`).join(""); };
     if (!type && HERO_CACHE.home) fillTiles(HERO_CACHE.home.list);
     // Accueil : carrousel en haut, puis Continuer à regarder, puis les raccourcis
@@ -4704,7 +4720,7 @@ var qrcode = function() {
       // Films et Séries : pas d'affiche qui défile, la page commence par les rangées
       if (type) { const h = $("#hero"); if (h) h.remove(); return; }
       // Accueil : l'en-tête montre le Top 10 de la semaine (catalogue de secours si le Top 10 ne répond pas ; profil enfant : catalogues enfants)
-      const show = (l) => { if (!l.length || !$("#hero")) return;
+      const show = (l) => { if (!l.length) { const hh = $("#hero"); if (hh && hh.querySelector(".hero-skel")) hh.innerHTML = ""; return; } if (!$("#hero")) return;
         const sig = l.slice(0, 10).map((m) => m.id).join(",");
         if (HERO_CACHE.home && HERO_CACHE.home.sig === sig && $("#hero").childElementCount) return; // même en-tête : on ne le refait pas (pas de clignotement)
         HERO_CACHE.home = { sig, list: l }; (isDesk() ? renderHero : renderCarousel)($("#hero"), l); fillTiles(l); };
