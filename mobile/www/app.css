@@ -4298,6 +4298,42 @@ html:root #app:has(.pv-hero) .header:not(.scrolled) > .icon-btn svg { color: #ff
 .addon .ad-ic.logo { background: linear-gradient(160deg, #222a3d, #151a28); border: 1px solid rgba(255,255,255,.10); }
 .addon .ad-ic.logo img { padding: 7px; }
 
+/* ---------- Add-ons v4 : aperçu, gros logo, interrupteur coulissant, pastilles d'info (façon Nuvio, thème TVO) ---------- */
+.ad-stats { display: flex; align-items: stretch; padding: 16px 4px; margin-bottom: 10px; }
+.ad-stat { flex: 1; display: grid; gap: 2px; justify-items: center; text-align: center; min-width: 0; }
+.ad-stat + .ad-stat { border-left: 1px solid color-mix(in srgb, currentColor 12%, transparent); }
+.ad-stat b { font-size: 27px; font-weight: 800; line-height: 1.1; }
+.ad-stat span { font-size: 12px; font-weight: 600; color: var(--muted); }
+.ad-addbtn { min-height: 52px; font-size: 16px; margin-bottom: 12px; }
+.addon .top { align-items: center; gap: 12px; }
+.addon .ad-ic { width: 58px; height: 58px; border-radius: 15px; font-size: 24px; }
+.addon .top img { width: 58px; height: 58px; border-radius: 15px; }
+.addon .ad-ic.logo img { padding: 9px; }
+.addon.ad-off .top { opacity: 1; }
+.addon.ad-off .top > .ad-ic, .addon.ad-off .ad-head, .addon.ad-off .ad-chips,
+.addon.ad-off .ad-desc, .addon.ad-off .ad-meta { opacity: .55; }
+.ad-head { display: grid; gap: 2px; }
+.ad-name2 { font-size: 20px; font-weight: 800; line-height: 1.15; overflow-wrap: anywhere; }
+.ad-ver2 { font-size: 13.5px; font-weight: 600; color: var(--muted); }
+.sw.ad-sw { padding: 8px 0 8px 10px; flex: none; }
+.sw.ad-sw i { width: 58px; height: 34px; border-radius: 17px; }
+.sw.ad-sw i::after { width: 28px; height: 28px; }
+.sw.ad-sw input:checked + i::after { transform: translateX(24px); }
+.addon .ad-acts { justify-content: space-between; padding: 0 4px; border-top: none; }
+.addon .ad-acts .ab { width: 48px; height: 48px; border: none; background: transparent; border-radius: 50%; color: var(--muted); }
+.addon .ad-acts .ab svg { width: 23px; height: 23px; }
+.addon .ad-acts .ab:active { background: rgba(255,255,255,.10); }
+.addon .ad-acts .ab.rf { color: var(--blue-2, #6aa8ff); }
+.addon .ad-acts .ab.cfg { color: #df8fae; }
+.addon .ad-acts .ab.rm { width: 48px; margin-left: 0; padding: 0; display: grid; background: transparent; border: none; color: #ff8a94; }
+.addon .ad-acts .ab.rm svg { width: 21px; height: 21px; }
+@media (hover: hover) and (pointer: fine) { .addon .ad-acts .ab:hover { background: rgba(255,255,255,.10); } .addon .ad-acts .ab.rm:hover { background: rgba(255,77,94,.14); } }
+.ad-chips { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 10px; border-top: 1px solid color-mix(in srgb, currentColor 10%, transparent); }
+.ad-chips i { font-style: normal; padding: 4px 11px; border-radius: 999px; font-size: 12.5px; font-weight: 700; color: var(--text-2, #9aa6c8); background: color-mix(in srgb, currentColor 10%, transparent); }
+.ad-chips i.on { color: var(--success); background: color-mix(in srgb, var(--success) 14%, transparent); }
+.ad-desc { line-height: 1.45; }
+.ad-meta { font-size: 12.5px; color: var(--muted); }
+
 /* Page Kids : tuiles d'images comme l'accueil (2 colonnes sur téléphone, plus sur grand écran) */
 .kidspage .kidtiles { padding-top: 10px; }
 .kidspage .kidtiles .htile img { opacity: 0; animation: ktIn .3s ease-out forwards; }
