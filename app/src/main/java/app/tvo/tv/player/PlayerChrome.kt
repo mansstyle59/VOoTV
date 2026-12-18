@@ -67,7 +67,7 @@ fun ExternalPlayerChrome(visible: Boolean, title: String, subtitle: String?, pos
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Hint(if (playing) "OK  Pause" else "OK  Lecture")
                     Hint("◀ ▶  ±10 s")
-                    Hint("▲  Audio, sous-titres, format, vitesse")
+                    Hint("▲  Audio, sous-titres, format, vitesse, signaler un mauvais film")
                     Spacer(Modifier.weight(1f))
                     if (length > 0) Text("${fmtChrome(position)} / ${fmtChrome(length)}", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
                 }

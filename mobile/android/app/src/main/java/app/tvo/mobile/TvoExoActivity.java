@@ -78,6 +78,36 @@ public class TvoExoActivity extends Activity {
         pv.setBackgroundColor(0xFF000000);
         android.widget.FrameLayout root = new android.widget.FrameLayout(this);
         root.addView(pv, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        // Bouton discret « Ce n'est pas le bon film » : visible seulement quand les contrôles du lecteur sont affichés
+        final String wrongLabel = in.getStringExtra("wrongLabel");
+        if (wrongLabel != null && !wrongLabel.isEmpty()) {
+            final android.widget.TextView wb = new android.widget.TextView(this);
+            wb.setText("\u2691  " + wrongLabel);
+            wb.setTextColor(0xFFFFFFFF); wb.setTextSize(13);
+            final float dp = getResources().getDisplayMetrics().density;
+            wb.setPadding((int) (14 * dp), (int) (8 * dp), (int) (14 * dp), (int) (8 * dp));
+            android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+            bg.setColor(0xCC202028); bg.setCornerRadius(20 * dp); wb.setBackground(bg);
+            wb.setVisibility(View.GONE);
+            final android.widget.FrameLayout.LayoutParams lp = new android.widget.FrameLayout.LayoutParams(-2, -2, android.view.Gravity.TOP | android.view.Gravity.END);
+            root.addView(wb, lp);
+            // Marges = zone de sécurité (encoche, barres) + un peu d'air
+            androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(root, (v, wi) -> {
+                androidx.core.graphics.Insets i = wi.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
+                lp.setMargins(0, i.top + (int) (16 * dp), i.right + (int) (16 * dp), 0);
+                wb.setLayoutParams(lp);
+                return wi;
+            });
+            pv.setControllerVisibilityListener((PlayerView.ControllerVisibilityListener) vis -> wb.setVisibility(vis == View.VISIBLE ? View.VISIBLE : View.GONE));
+            wb.setOnClickListener(x -> {
+                if (done) return; done = true;
+                if (player != null) player.pause();
+                Intent r = new Intent();
+                r.putExtra("wrong", true);
+                setResult(Activity.RESULT_OK, r);
+                finish();
+            });
+        }
         setContentView(root);
 
         List<MediaItem.SubtitleConfiguration> subs = new ArrayList<>();
