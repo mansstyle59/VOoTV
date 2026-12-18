@@ -6280,11 +6280,19 @@ var qrcode = function() {
       if (/hevc|x265|h\.?265/i.test(t)) o.push("HEVC"); else if (/x264|h\.?264|avc/i.test(t)) o.push("H.264");
       if (/atmos/i.test(t)) o.push("Atmos"); else if (/\b(dts-?hd|truehd)\b/i.test(t)) o.push(/truehd/i.test(t) ? "TrueHD" : "DTS-HD"); else if (/5\.1|ddp|eac3|e-ac-3/i.test(t)) o.push("5.1");
       return o; };
-    const row = (s, best) => { const q = s.quality || 0, l = lang(s);
+    // Infos détaillées lues dans la description de la source (débit, pairs, groupe de release, audio) : une seule ligne discrète
+    const metaOf = (s) => { const t = String(s.title || ""), o = [];
+      const br = t.match(/(\d+(?:[.,]\d+)?)\s*Mb\/s/i); if (br) o.push(br[1].replace(",", ".") + " Mb/s");
+      const sd = t.match(/\u{1F465}\s*(\d+)/u); if (sd) o.push(sd[1] + " pairs");
+      const gr = t.match(/\u{1F3F7}\uFE0F?\s*([^\n·|]+)/u); if (gr && gr[1].trim()) o.push(gr[1].trim());
+      const au = t.match(/\u{1F50A}\s*([^\n]+)/u);
+      if (au) { const a = au[1].replace(/[\u{1F1E6}-\u{1F1FF}\u{2713}\u{2714}]/gu, "").replace(/\s+/g, " ").trim(); if (a) o.push("Audio " + a.slice(0, 40)); }
+      return o; };
+    const row = (s, best) => { const q = s.quality || 0, l = lang(s), mt = metaOf(s);
       return `<button class="card source src2 ${best ? "is-best" : ""} ${dlMode && !dlOk(s) ? "no-dl" : ""}" data-k="${esc(s._k)}">
         <span class="s2-q q${q}"><b>${q ? qLabel(q) : "SD"}</b>${size(s) ? `<small>${size(s)}</small>` : ""}</span>
         <span class="s2-main"><span class="name">${esc(fileLine(s).replace(/(?<=\w)[._](?=\w)/g, " ").slice(0, 110))}</span>
-          <span class="s2-chips">${l ? `<span class="s2-l l-${l.toLowerCase()}">${l}</span>` : ""}${techs(s).map((x) => `<span class="s2-c">${esc(x)}</span>`).join("")}${badge(s)}${best ? `<span class="s2-from">${esc(s.addonName)}</span>` : ""}</span></span>
+          <span class="s2-chips">${l ? `<span class="s2-l l-${l.toLowerCase()}">${l}</span>` : ""}${techs(s).map((x) => `<span class="s2-c">${esc(x)}</span>`).join("")}${badge(s)}${best ? `<span class="s2-from">${esc(s.addonName)}</span>` : ""}</span>${mt.length ? `<span class="s2-meta">${mt.map((x) => `<span>${esc(x)}</span>`).join("")}</span>` : ""}</span>
         <span class="playic">${ICON.play}</span></button>`; };
     const pendTxt = () => pendingNames.size ? ` · en cours : ${[...pendingNames].slice(0, 3).join(", ")}${pendingNames.size > 3 ? "…" : ""}` : "";
     const draw = (total) => {

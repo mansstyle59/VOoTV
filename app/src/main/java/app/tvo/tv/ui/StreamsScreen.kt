@@ -428,6 +428,19 @@ private fun AddonHeader(name: String, count: Int) {
 }
 
 @Composable
+/** Infos lues dans la description de la source : débit, pairs, groupe de release, audio (une seule ligne discrète). */
+private fun metaOf(s: StreamItem): String {
+    val t = s.title; val o = ArrayList<String>()
+    Regex("(\\d+(?:[.,]\\d+)?)\\s*Mb/s", RegexOption.IGNORE_CASE).find(t)?.let { o.add(it.groupValues[1].replace(",", ".") + " Mb/s") }
+    Regex("\\x{1F465}\\s*(\\d+)").find(t)?.let { o.add(it.groupValues[1] + " pairs") }
+    Regex("\\x{1F3F7}\\x{FE0F}?\\s*([^\\n·|]+)").find(t)?.let { g -> g.groupValues[1].trim().takeIf { it.isNotEmpty() }?.let { o.add(it) } }
+    Regex("\\x{1F50A}\\s*([^\\n]+)").find(t)?.let { a ->
+        val x = a.groupValues[1].replace(Regex("[\\x{1F1E6}-\\x{1F1FF}\\x{2713}\\x{2714}]"), "").replace(Regex("\\s+"), " ").trim()
+        if (x.isNotEmpty()) o.add("Audio " + x.take(40))
+    }
+    return o.joinToString("  ·  ")
+}
+
 private fun StreamRow(s: StreamItem, badge: String, lang: String, best: Boolean, modifier: Modifier, locked: Boolean = false, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
     val shape = SquircleShape(20.dp)
     val idle = if (best) TvoColors.Blue else TvoColors.Blue.copy(alpha = 0.28f)
@@ -467,6 +480,7 @@ private fun StreamRow(s: StreamItem, badge: String, lang: String, best: Boolean,
                     Pill(badge, chip, bc)
                     if (best) Text(s.addonName, fontSize = 13.sp, maxLines = 1, color = androidx.tv.material3.LocalContentColor.current.copy(alpha = 0.6f))
                 }
+                metaOf(s).takeIf { it.isNotEmpty() }?.let { Text(it, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = androidx.tv.material3.LocalContentColor.current.copy(alpha = 0.62f)) }
             }
             Spacer(Modifier.width(16.dp))
             Box(Modifier.width(56.dp).height(56.dp).clip(RoundedCornerShape(50))
