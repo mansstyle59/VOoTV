@@ -173,6 +173,8 @@ class PlayerActivity : ComponentActivity() {
                         .build()
             }
                 .setEnableDecoderFallback(true)
+                // Décodage vidéo en file asynchrone : moins de blocages du fil principal sur les télés à processeur modeste (Android < 12)
+                .forceEnableMediaCodecAsynchronousQueueing()
                 .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON),
 ).setLoadControl(androidx.media3.exoplayer.DefaultLoadControl.Builder()
             .setBufferDurationsMs(30_000, 60_000, 2_000, 6_000)
@@ -183,6 +185,8 @@ class PlayerActivity : ComponentActivity() {
         player.setHandleAudioBecomingNoisy(true)
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
             .setPreferredAudioLanguages("fr", "fre", "fra")
+            // Ne jamais choisir une qualité plus grande que l'écran (flux adaptatifs) : moins de charge pour rien
+            .setViewportSizeToPhysicalDisplaySize(this, true)
             .build()
         // Surveillance de la fluidité : si l'image perd beaucoup d'images pendant plusieurs secondes de suite
         // (décodeur de la télé dépassé), on bascule seul sur MPV qui décode autrement, au même endroit.
@@ -332,13 +336,24 @@ class PlayerActivity : ComponentActivity() {
     }
 
     private var netRetries = 0
+    private val playHttp by lazy {
+        Tvo.http.newBuilder()
+            .connectionPool(okhttp3.ConnectionPool(4, 5, java.util.concurrent.TimeUnit.MINUTES))
+            .dispatcher(okhttp3.Dispatcher())
+            .retryOnConnectionFailure(true)
+            .readTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
+            .build()
+    }
+
     private fun load(r: PlayRequest) {
         if (::req.isInitialized && r.videoId != req.videoId) sourceList = null
         req = r; netRetries = 0; frPicked = false
         if (::player.isInitialized) player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().clearOverridesOfType(C.TRACK_TYPE_AUDIO).build()
         error = null; nextUp = null; nextDismissed = false
         watchdog.removeCallbacks(stuck); watchdog.postDelayed(stuck, 25_000)
-        val dsf = OkHttpDataSource.Factory(Tvo.http).setUserAgent(r.headers["User-Agent"] ?: USER_AGENT)
+        // Client réseau propre à la lecture : ses connexions et ses files ne sont pas partagées avec les tests de sources
+        // ni le chargement des affiches, qui pouvaient ralentir le flux vidéo
+        val dsf = OkHttpDataSource.Factory(playHttp).setUserAgent(r.headers["User-Agent"] ?: USER_AGENT)
             .setDefaultRequestProperties(r.headers.filterKeys { it != "User-Agent" })
         val subs = r.subtitles.map { s ->
             MediaItem.SubtitleConfiguration.Builder(Uri.parse(s.url))
