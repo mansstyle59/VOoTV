@@ -102,20 +102,27 @@ fun StreamsScreen(type: String, metaId: String, videoId: String) {
                 sem.acquire()
                 try {
                     val t0 = System.currentTimeMillis()
-                    val req = okhttp3.Request.Builder().url(u).head().apply { st.headers.forEach { (k, v) -> header(k, v) } }.build()
-                    val res = runCatching { testHttp.newCall(req).execute().use { r ->
-                        val ct = r.header("Content-Type").orEmpty().lowercase()
-                        val len = r.header("Content-Length")?.toLongOrNull() ?: -1L
-                        val ok = r.isSuccessful || r.code == 405 || r.code == 206
-                        val hls = ".m3u8" in u || "mpegurl" in ct
-                        val lock = when {
-                            !ok -> "Hors ligne"
-                            ct.startsWith("text/html") || "json" in ct -> "Demande un service payant"
-                            !hls && len in 1..60_000_000L -> "Vidéo d'attente (service payant requis)"
-                            else -> null
+                    var answered = false // le serveur a répondu (même par un refus) : cela vaut la peine de réessayer autrement ; sinon il est injoignable
+                    fun probe(head: Boolean): T? = runCatching {
+                        val rb = okhttp3.Request.Builder().url(u).apply { st.headers.forEach { (k, v) -> header(k, v) } }
+                        // Certains add-ons (proxys, débrideurs) refusent « HEAD » alors que le fichier se lit très bien : on réessaie avec un tout petit morceau (Range)
+                        val req = if (head) rb.head().build() else rb.header("Range", "bytes=0-1023").get().build()
+                        testHttp.newCall(req).execute().use { r ->
+                            answered = true
+                            val ct = r.header("Content-Type").orEmpty().lowercase()
+                            val len = (r.header("Content-Range")?.substringAfter("/", "")?.toLongOrNull()) ?: r.header("Content-Length")?.toLongOrNull()?.takeIf { head || r.code != 206 } ?: -1L
+                            val ok = r.isSuccessful || (head && r.code == 405)
+                            if (!ok) return@use null
+                            val hls = ".m3u8" in u || "mpegurl" in ct
+                            val lock = when {
+                                ct.startsWith("text/html") || "json" in ct -> "Demande un service payant"
+                                !hls && len in 1..60_000_000L -> "Vidéo d'attente (service payant requis)"
+                                else -> null
+                            }
+                            T(lock == null, System.currentTimeMillis() - t0, lock)
                         }
-                        T(ok && lock == null, System.currentTimeMillis() - t0, lock)
-                    } }.getOrDefault(T(false, 0, "Hors ligne"))
+                    }.getOrNull()
+                    val res = probe(true) ?: (if (answered) probe(false) else null) ?: T(false, 0, "Hors ligne")
                     tests[u] = res
                     // Analyse en arrière-plan : on regarde les pistes audio du fichier (sans le lire) pour savoir s'il y a du français
                     if (res.ok && res.lock == null && Tvo.store.audioHasFrench(u) == null)
@@ -154,7 +161,9 @@ fun StreamsScreen(type: String, metaId: String, videoId: String) {
     val qFallback = qprefV.v != "all" && qOk.isEmpty() && usableAll.isNotEmpty()
     val sorted = if (qFallback) usableAll else qOk
     val allLang = sorted.filter { lockOf(it) == null }
-    val all = if (showOther) allLang else allLang.filter { val l = langOf(it); l == "VF" || l == "MULTI" || l == "VFQ" }
+    // Aucune source française (ni VF ni MULTI) : on montre tout plutôt qu'une liste vide cachée derrière un bouton
+    val hasFrench = allLang.any { val l = langOf(it); l == "VF" || l == "MULTI" || l == "VFQ" }
+    val all = if (showOther || !hasFrench) allLang else allLang.filter { val l = langOf(it); l == "VF" || l == "MULTI" || l == "VFQ" }
     val hiddenLang = allLang.size - all.size
     val locked = sorted.filter { lockOf(it) != null }
     val playable = all.filter { qFilter == null || it.quality == qFilter }
@@ -242,7 +251,7 @@ fun StreamsScreen(type: String, metaId: String, videoId: String) {
                         }
                     }
                 }
-                if (hiddenLang > 0 || showOther) item(key = "otherlang") {
+                if (hiddenLang > 0 || (showOther && hasFrench)) item(key = "otherlang") {
                     Chip(if (showOther) "Masquer les autres langues" else "Afficher les autres langues ($hiddenLang) · VOSTFR, VO", showOther, { showOther = !showOther })
                 }
                 if (locked.isNotEmpty()) item(key = "lockhead") {

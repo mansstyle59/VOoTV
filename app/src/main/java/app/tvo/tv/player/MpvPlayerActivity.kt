@@ -93,9 +93,6 @@ class MpvPlayerActivity : ComponentActivity() {
     private var flash by mutableStateOf<String?>(null)
     private var flashId by mutableIntStateOf(0)
     private var scaleIdx by mutableIntStateOf(0)
-    private var skipOffer by mutableStateOf<SkipIntro.Offer?>(null)
-    private var skipDismissed = false
-    private var skipChapters: List<ChapterSpan> = emptyList()
     private var rate by mutableStateOf(1f)
     private var startApplied = false
     private var lastInput = System.currentTimeMillis()
@@ -232,7 +229,6 @@ class MpvPlayerActivity : ComponentActivity() {
         override fun event(eventId: Int) {
             when (eventId) {
                 MPVLib.MPV_EVENT_FILE_LOADED -> runOnUiThread {
-                    skipChapters = mpvChapters()
                     selectFrenchAudio()
                     playing = true
                     if (!subsAdded) { subsAdded = true
@@ -247,17 +243,6 @@ class MpvPlayerActivity : ComponentActivity() {
             }
         }
     }
-
-    /** Chapitres du conteneur, lus via les propriétés mpv « chapter-list » (titre + temps de début de chaque chapitre). */
-    private fun mpvChapters(): List<ChapterSpan> = runCatching {
-        val n = MPVLib.getPropertyInt("chapter-list/count") ?: 0
-        (0 until n).mapNotNull { i ->
-            val start = MPVLib.getPropertyDouble("chapter-list/$i/time") ?: return@mapNotNull null
-            val end = if (i + 1 < n) MPVLib.getPropertyDouble("chapter-list/${i + 1}/time") else null
-            val title = MPVLib.getPropertyString("chapter-list/$i/title").orEmpty()
-            ChapterSpan((start * 1000).toLong(), (((end ?: (length / 1000.0))) * 1000).toLong(), title)
-        }
-    }.getOrDefault(emptyList())
 
     private fun tracks(type: String): List<Track> = runCatching {
         val n = MPVLib.getPropertyInt("track-list/count") ?: 0
@@ -295,10 +280,10 @@ class MpvPlayerActivity : ComponentActivity() {
         if (event.action == KeyEvent.ACTION_DOWN) {
             lastInput = System.currentTimeMillis()
             if (event.keyCode == KeyEvent.KEYCODE_BACK) {
-                // Retour : d'abord fermer la proposition « Passer le générique », puis 1er appui = cacher les boutons, 2e appui = quitter
-                when { skipOffer != null -> { skipOffer = null; skipDismissed = true; return true }; episodes -> { episodes = false; return true }; options -> { options = false; return true }; uiVisible && error == null -> { uiVisible = false; return true }; else -> { save(); app.tvo.tv.data.Sync.syncInBackground(); finish(); return true } }
+                // Retour : 1er appui = cacher les boutons, 2e appui = quitter
+                when { episodes -> { episodes = false; return true }; options -> { options = false; return true }; uiVisible && error == null -> { uiVisible = false; return true }; else -> { save(); app.tvo.tv.data.Sync.syncInBackground(); finish(); return true } }
             }
-            if (!options && !episodes && error == null && skipOffer == null) {
+            if (!options && !episodes && error == null) {
                 val step = if (event.repeatCount > 2) 30_000L else 10_000L
                 when (event.keyCode) {
                     KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_MEDIA_REWIND -> { seekBy(-step); uiVisible = true; return true }
@@ -323,19 +308,6 @@ class MpvPlayerActivity : ComponentActivity() {
     private fun Overlay() {
         Box(Modifier.fillMaxSize()) {
             ExternalPlayerChrome(uiVisible && error == null, req.title, req.subtitle, position, length, rate, playing)
-            // « Passer le générique / le résumé » : chapitres du fichier quand mpv les lit, sinon durée par défaut du réglage
-            LaunchedEffect(Unit) {
-                while (true) {
-                    delay(500)
-                    skipOffer = if (error == null && !options && !episodes)
-                        SkipIntro.offer(position, length, req.type, skipChapters, Tvo.store.introSkipSec.value, skipDismissed)
-                    else null
-                }
-            }
-            if (!options && !episodes) SkipIntroButton(skipOffer) {
-                skipOffer?.let { o -> MPVLib.command(arrayOf("seek", (o.targetMs / 1000).toString(), "absolute")) }
-                skipDismissed = true; skipOffer = null
-            }
             flash?.let { f ->
                 LaunchedEffect(flashId) { delay(900); flash = null }
                 Box(Modifier.align(Alignment.Center).clip(RoundedCornerShape(16.dp)).background(Color(0xAA000000)).padding(horizontal = 26.dp, vertical = 14.dp)) {

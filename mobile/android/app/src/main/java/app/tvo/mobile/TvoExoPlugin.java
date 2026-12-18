@@ -26,7 +26,6 @@ public class TvoExoPlugin extends Plugin {
         i.putExtra("url", url);
         i.putExtra("title", call.getString("title", ""));
         i.putExtra("start", (long) (call.getDouble("start", 0.0) * 1000));
-        i.putExtra("introSkip", call.getInt("introSkip", 90));
         JSObject h = call.getObject("headers", new JSObject());
         i.putExtra("headers", h.toString());
         JSArray subs = call.getArray("subs", new JSArray());

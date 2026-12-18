@@ -37,23 +37,6 @@ public class TvoExoActivity extends Activity {
     private ExoPlayer player;
     private boolean ended = false;
     private String error = null;
-    // « Passer le générique » : durée par défaut envoyée par l'appli (réglage du téléphone, secondes ; 0 = désactivé).
-    // Les chapitres du fichier ne sont pas exposés par Media3 1.5.1 ici non plus : même source que le lecteur web/MPV du téléphone.
-    private int introSkipSec = 90;
-    private boolean skipDismissed = false;
-    private android.widget.Button skipBtn;
-    private final android.os.Handler skipHandler = new android.os.Handler(android.os.Looper.getMainLooper());
-    private final Runnable skipTick = new Runnable() {
-        @Override public void run() {
-            if (player != null && skipBtn != null) {
-                long pos = player.getCurrentPosition(), dur = player.getDuration();
-                boolean show = !skipDismissed && introSkipSec > 0 && dur > 0
-                    && pos < introSkipSec * 1000L && dur > introSkipSec * 1000L + 120_000L;
-                skipBtn.setVisibility(show ? View.VISIBLE : View.GONE);
-            }
-            skipHandler.postDelayed(this, 500);
-        }
-    };
 
     @Override
     protected void onCreate(Bundle b) {
@@ -93,32 +76,9 @@ public class TvoExoActivity extends Activity {
         pv.setShowFastForwardButton(true); pv.setShowRewindButton(true);
         pv.setKeepScreenOn(true);
         pv.setBackgroundColor(0xFF000000);
-        // Bouton « Passer le générique » par-dessus le lecteur : gros, tappable, au-dessus de la barre de commandes
-        introSkipSec = in.getIntExtra("introSkip", 90);
-        skipBtn = new android.widget.Button(this);
-        skipBtn.setText("Passer le générique ⏩");
-        skipBtn.setTextSize(16);
-        skipBtn.setAllCaps(false);
-        skipBtn.setTextColor(0xFF000000);
-        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
-        bg.setColor(0xFFFFFFFF); bg.setCornerRadius(999f);
-        skipBtn.setBackground(bg);
-        skipBtn.setMinHeight((int) (52 * getResources().getDisplayMetrics().density));
-        skipBtn.setPadding((int) (22 * getResources().getDisplayMetrics().density), 0, (int) (22 * getResources().getDisplayMetrics().density), 0);
-        skipBtn.setVisibility(View.GONE);
-        skipBtn.setOnClickListener(v -> {
-            if (player != null) player.seekTo(introSkipSec * 1000L);
-            skipDismissed = true; skipBtn.setVisibility(View.GONE);
-        });
         android.widget.FrameLayout root = new android.widget.FrameLayout(this);
         root.addView(pv, new android.widget.FrameLayout.LayoutParams(-1, -1));
-        android.widget.FrameLayout.LayoutParams lp = new android.widget.FrameLayout.LayoutParams(-2, -2);
-        lp.gravity = android.view.Gravity.BOTTOM | android.view.Gravity.END;
-        int d = (int) (16 * getResources().getDisplayMetrics().density);
-        lp.setMargins(0, 0, d, (int) (104 * getResources().getDisplayMetrics().density));
-        root.addView(skipBtn, lp);
         setContentView(root);
-        skipHandler.post(skipTick);
 
         List<MediaItem.SubtitleConfiguration> subs = new ArrayList<>();
         try {
@@ -166,5 +126,5 @@ public class TvoExoActivity extends Activity {
 
     @Override public void onBackPressed() { finishWithResult(); }
     @Override protected void onPause() { super.onPause(); if (player != null) player.pause(); }
-    @Override protected void onDestroy() { super.onDestroy(); skipHandler.removeCallbacks(skipTick); if (player != null) { player.release(); player = null; } }
+    @Override protected void onDestroy() { super.onDestroy(); if (player != null) { player.release(); player = null; } }
 }

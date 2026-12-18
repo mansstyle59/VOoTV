@@ -13,12 +13,13 @@ import kotlin.math.roundToInt
 object Afr {
     private var applied = false
 
-    fun apply(a: Activity, fps: Float) {
-        if (applied || fps < 10f || fps > 121f || Build.VERSION.SDK_INT < 23 || !Tvo.store.afr.value) return
+    /** Retourne true si un changement de mode d'écran vient d'être demandé (la télé met un instant à basculer). */
+    fun apply(a: Activity, fps: Float): Boolean {
+        if (applied || fps < 10f || fps > 121f || Build.VERSION.SDK_INT < 23 || !Tvo.store.afr.value) return false
         applied = true
-        runCatching {
+        return runCatching {
             @Suppress("DEPRECATION")
-            val d = if (Build.VERSION.SDK_INT >= 30) a.display ?: return else a.windowManager.defaultDisplay
+            val d = if (Build.VERSION.SDK_INT >= 30) a.display ?: return@runCatching false else a.windowManager.defaultDisplay
             val cur = d.mode
             var best: android.view.Display.Mode? = null
             var bestScore = Float.MAX_VALUE
@@ -31,10 +32,11 @@ object Afr {
                 val score = err * 100 + k // le plus précis, puis le multiple le plus petit
                 if (score < bestScore) { bestScore = score; best = m }
             }
-            val b = best ?: return
-            if (b.modeId == cur.modeId) return
+            val b = best ?: return@runCatching false
+            if (b.modeId == cur.modeId) return@runCatching false
             a.window.attributes = a.window.attributes.apply { preferredDisplayModeId = b.modeId }
-        }
+            true
+        }.getOrDefault(false)
     }
 
     fun reset(a: Activity) {

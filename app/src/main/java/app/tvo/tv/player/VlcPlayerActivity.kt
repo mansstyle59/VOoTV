@@ -93,8 +93,6 @@ class VlcPlayerActivity : ComponentActivity() {
     private var flash by mutableStateOf<String?>(null)
     private var flashId by mutableIntStateOf(0)
     private var scaleIdx by mutableIntStateOf(0)
-    private var skipOffer by mutableStateOf<SkipIntro.Offer?>(null)
-    private var skipDismissed = false
     private var rate by mutableStateOf(1f)
     private var startApplied = false
     private var lastInput = System.currentTimeMillis()
@@ -186,10 +184,10 @@ class VlcPlayerActivity : ComponentActivity() {
         if (event.action == KeyEvent.ACTION_DOWN) {
             lastInput = System.currentTimeMillis()
             if (event.keyCode == KeyEvent.KEYCODE_BACK) {
-                // Retour : d'abord fermer la proposition « Passer le générique », puis 1er appui = cacher les boutons, 2e appui = quitter
-                when { skipOffer != null -> { skipOffer = null; skipDismissed = true; return true }; episodes -> { episodes = false; return true }; options -> { options = false; return true }; uiVisible && error == null -> { uiVisible = false; return true }; else -> { save(); app.tvo.tv.data.Sync.syncInBackground(); finish(); return true } }
+                // Retour : 1er appui = cacher les boutons, 2e appui = quitter
+                when { episodes -> { episodes = false; return true }; options -> { options = false; return true }; uiVisible && error == null -> { uiVisible = false; return true }; else -> { save(); app.tvo.tv.data.Sync.syncInBackground(); finish(); return true } }
             }
-            if (!options && !episodes && error == null && skipOffer == null) {
+            if (!options && !episodes && error == null) {
                 val step = if (event.repeatCount > 2) 30_000L else 10_000L
                 when (event.keyCode) {
                     KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_MEDIA_REWIND -> { seekBy(-step); uiVisible = true; return true }
@@ -214,19 +212,6 @@ class VlcPlayerActivity : ComponentActivity() {
     private fun Overlay() {
         Box(Modifier.fillMaxSize()) {
             ExternalPlayerChrome(uiVisible && error == null, req.title, req.subtitle, position, length, rate, playing)
-            // « Passer le générique » : durée par défaut du réglage (libVLC n'expose pas les chapitres du fichier ici)
-            LaunchedEffect(Unit) {
-                while (true) {
-                    delay(500)
-                    skipOffer = if (error == null && !options && !episodes)
-                        SkipIntro.offer(position, length, req.type, emptyList(), Tvo.store.introSkipSec.value, skipDismissed)
-                    else null
-                }
-            }
-            if (!options && !episodes) SkipIntroButton(skipOffer) {
-                skipOffer?.let { o -> if (length > 0) mp.time = o.targetMs.coerceAtMost(length - 1000) }
-                skipDismissed = true; skipOffer = null
-            }
             flash?.let { f ->
                 LaunchedEffect(flashId) { delay(900); flash = null }
                 Box(Modifier.align(Alignment.Center).clip(RoundedCornerShape(16.dp)).background(Color(0xAA000000)).padding(horizontal = 26.dp, vertical = 14.dp)) {
