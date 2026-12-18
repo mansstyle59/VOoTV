@@ -6284,7 +6284,7 @@ var qrcode = function() {
       const usable = found.filter((s) => (s.url || s.externalUrl) && !isBad(s));
       const qOk = usable.filter(qpass), qFallback = qpref() !== "all" && !qOk.length && usable.length > 0;
       const allPlay = (qFallback ? usable : qOk).sort((a, b) => score(b) - score(a));
-      const isFr = (s) => { const l = lang(s); return isFrL(l); };
+      const isFr = (s) => { const l = lang(s); return isFrL(l) || !l; }; // langue non précisée = peut être en français : on la montre (seules les VO / VOSTFR déclarées sont repliées)
       const hidden = allPlay.filter((s) => !isFr(s));
       const playable = showOther ? allPlay : allPlay.filter(isFr);
       const torrents = found.length - allPlay.length;
@@ -6318,17 +6318,17 @@ var qrcode = function() {
       }
       const best = playable.find((s) => !s.url || (test.get(s.url) || {}).ok !== false) || playable[0];
       // Classement : Version française (VF + MULTI) › VOSTFR › Autres langues ; dans chaque partie, rangé par add-on (avec son logo)
-      const LSEC = [["fr", "Version française", "VF, VFQ et MULTI", (l) => isFrL(l)], ["vost", "VOSTFR", "VO sous-titrée en français", (l) => l === "VOSTFR"], ["vo", "Autres langues", "Version originale ou langue non précisée", (l) => !l]];
+      const LSEC = [["fr", "Version française", "VF, VFQ et MULTI", (l) => isFrL(l)], ["unk", "Langue non précisée", "souvent en français : le lecteur choisit le français tout seul", (l) => !l], ["vost", "VOSTFR", "VO sous-titrée en français", (l) => l === "VOSTFR"], ["vo", "Autres langues", "Version originale", (l) => !!l && !isFrL(l) && l !== "VOSTFR"]];
       const addonHead = (n, cnt) => { const lg = addonLogo(n); return `<div class="src-addon"><span class="sa-ic">${esc((n || "?").slice(0, 2).toUpperCase())}${lg ? `<img src="${esc(lg)}" alt="" onerror="this.remove()">` : ""}</span><b>${esc(n)}</b><small>${cnt} lien${cnt > 1 ? "s" : ""}</small></div>`; };
-      $("#list").innerHTML = `<div class="best-src"><div class="src-h"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l4.5 4L12 4l4.5 7L21 7l-2 11H5L3 7zm2 13h14v2H5z"/></svg>Meilleure source<small>choisie pour lancer vite, en français</small></div>${row(best, true)}</div>` +
+      $("#list").innerHTML = `<div class="best-src"><div class="src-h"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l4.5 4L12 4l4.5 7L21 7l-2 11H5L3 7zm2 13h14v2H5z"/></svg>Meilleure source<small>${isFrL(lang(best)) ? "choisie pour lancer vite, en français" : "choisie pour lancer vite · le français est choisi tout seul s'il existe"}</small></div>${row(best, true)}</div>` +
         LSEC.map(([key, title, sub, f]) => { const l = playable.filter((x) => f(lang(x))); if (!l.length) return "";
           const byAddon = []; l.forEach((x) => { let g = byAddon.find((y) => y[0] === x.addonName); if (!g) byAddon.push(g = [x.addonName, []]); g[1].push(x); });
-          const open = openQ.has(key) || (key === "fr" && !openQ.has("fr-closed")) || (key !== "fr" && !playable.some((x) => isFrL(lang(x))) && key === "vost");
+          const open = openQ.has(key) || (key === "fr" && !openQ.has("fr-closed")) || (key === "unk" && !openQ.has("unk-closed")) || (key !== "fr" && !playable.some((x) => isFrL(lang(x))) && key === "vost");
           return `<details class="qgroup lgroup" data-q="${key}" ${open ? "open" : ""}><summary><b>${title}</b><span class="small muted">${l.length} lien${l.length > 1 ? "s" : ""} · ${sub}</span><i class="chev"></i></summary>
             ${byAddon.map(([n, xs]) => addonHead(n, xs.length) + `<div class="list">${xs.map(row).join("")}</div>`).join("")}</details>`; }).join("");
       if (otherBtn) { $("#list").insertAdjacentHTML("beforeend", `<div class="pad">${otherBtn}</div>`); bindOther(); }
       $("#list").querySelectorAll("details.qgroup").forEach((d) => d.addEventListener("toggle", () => { const q = d.dataset.q;
-        if (q === "fr") { d.open ? openQ.delete("fr-closed") : openQ.add("fr-closed"); } else d.open ? openQ.add(q) : openQ.delete(q); }));
+        if (q === "fr" || q === "unk") { d.open ? openQ.delete(q + "-closed") : openQ.add(q + "-closed"); } else d.open ? openQ.add(q) : openQ.delete(q); }));
       $("#list").querySelectorAll("button.source[data-k]").forEach((b) => {
         const s = playable.find((x) => x._k === b.dataset.k); if (!s || !s.url) return;
         const f = document.createElement("span"); f.className = "srep"; f.setAttribute("role", "button"); f.setAttribute("aria-label", "Signaler cette source"); f.textContent = "⚑";

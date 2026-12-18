@@ -162,8 +162,9 @@ fun StreamsScreen(type: String, metaId: String, videoId: String) {
     val sorted = if (qFallback) usableAll else qOk
     val allLang = sorted.filter { lockOf(it) == null }
     // Aucune source française (ni VF ni MULTI) : on montre tout plutôt qu'une liste vide cachée derrière un bouton
-    val hasFrench = allLang.any { val l = langOf(it); l == "VF" || l == "MULTI" || l == "VFQ" }
-    val all = if (showOther || !hasFrench) allLang else allLang.filter { val l = langOf(it); l == "VF" || l == "MULTI" || l == "VFQ" }
+    val hasFrench = allLang.any { val l = langOf(it); l == "VF" || l == "MULTI" || l == "VFQ" || l.isEmpty() }
+    // Langue non précisée = peut être en français (le lecteur choisit la piste française tout seul) : montrée ; seules les VO / VOSTFR déclarées sont repliées
+    val all = if (showOther || !hasFrench) allLang else allLang.filter { val l = langOf(it); l == "VF" || l == "MULTI" || l == "VFQ" || l.isEmpty() }
     val hiddenLang = allLang.size - all.size
     val locked = sorted.filter { lockOf(it) != null }
     val playable = all.filter { qFilter == null || it.quality == qFilter }
@@ -234,9 +235,9 @@ fun StreamsScreen(type: String, metaId: String, videoId: String) {
                 // Meilleure source en tête, puis : Version française (VF, MULTI) › VOSTFR › Autres langues, rangées par add-on (logo + nom)
                 playable.firstOrNull()?.let { b -> item(key = "best|${b.url}") {
                     StreamRow(b, badgeOf(b), langOf(b), qFilter == null, Modifier, onLongClick = { if (b.url != null) reportFor = b }) { start(b) } } }
-                val sections = listOf(Triple("fr", "Version française", "VF, VFQ et MULTI · français vérifié à la lecture"), Triple("vost", "VOSTFR", "VO sous-titrée en français"), Triple("vo", "Autres langues", "Version originale ou langue non précisée"))
+                val sections = listOf(Triple("fr", "Version française", "VF, VFQ et MULTI · français vérifié à la lecture"), Triple("unk", "Langue non précisée", "souvent en français · le lecteur choisit le français tout seul"), Triple("vost", "VOSTFR", "VO sous-titrée en français"), Triple("vo", "Autres langues", "Version originale ou langue non précisée"))
                 sections.forEach { (key, title, sub) ->
-                    val l = playable.drop(1).filter { x -> val lg = langOf(x); when (key) { "fr" -> lg == "VF" || lg == "MULTI" || lg == "VFQ"; "vost" -> lg == "VOSTFR"; else -> lg.isEmpty() || lg == "VO" } }
+                    val l = playable.drop(1).filter { x -> val lg = langOf(x); when (key) { "fr" -> lg == "VF" || lg == "MULTI" || lg == "VFQ"; "unk" -> lg.isEmpty(); "vost" -> lg == "VOSTFR"; else -> lg.isNotEmpty() && lg != "VF" && lg != "VFQ" && lg != "MULTI" && lg != "VOSTFR" } }
                     if (l.isEmpty()) return@forEach
                     item(key = "sec|$key") {
                         Row(Modifier.padding(top = 14.dp, bottom = 2.dp), verticalAlignment = Alignment.Bottom) {
