@@ -4504,3 +4504,9 @@ html[data-mode="light"]:root #app .header.scrolled, html[data-mode="light"]:root
 .soi-card b { font-size: 15px; line-height: 1.25; }
 .soi-card span { font-size: 13px; color: var(--cyan, #22d3ee); }
 .soi-card p { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* Bouton discret « Ce n'est pas le bon film » : visible seulement avec les contrôles (il fait partie de .nf), fond opaque, sans flou */
+#player .nf-wrong { position: absolute; z-index: 3; right: calc(var(--safe-right) + 14px); top: calc(var(--safe-top) + 64px); min-height: 36px; padding: 6px 14px; border: 0; border-radius: 18px; background: #23232d; color: #fff; font-weight: 600; font-size: 13px; line-height: 1.2; opacity: .92; transition: opacity .2s ease; }
+.player.idle #pWrong, .player.locked #pWrong { opacity: 0; pointer-events: none; }
+#player:has(.nf-sheet:not([hidden])) #pWrong { display: none; }
+#player .nf-wrong:active { background: #2f2f3b; }

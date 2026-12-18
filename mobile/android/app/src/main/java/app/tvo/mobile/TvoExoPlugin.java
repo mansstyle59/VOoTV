@@ -25,6 +25,7 @@ public class TvoExoPlugin extends Plugin {
         Intent i = new Intent(getContext(), TvoExoActivity.class);
         i.putExtra("url", url);
         i.putExtra("title", call.getString("title", ""));
+        i.putExtra("wrongLabel", call.getString("wrongLabel", ""));
         i.putExtra("start", (long) (call.getDouble("start", 0.0) * 1000));
         JSObject h = call.getObject("headers", new JSObject());
         i.putExtra("headers", h.toString());
@@ -43,6 +44,7 @@ public class TvoExoPlugin extends Plugin {
         r.put("duration", d != null ? d.getLongExtra("duration", 0) / 1000.0 : 0);
         r.put("ended", d != null && d.getBooleanExtra("ended", false));
         r.put("error", d != null ? d.getStringExtra("error") : null);
+        r.put("wrong", d != null && d.getBooleanExtra("wrong", false));
         call.resolve(r);
     }
 }

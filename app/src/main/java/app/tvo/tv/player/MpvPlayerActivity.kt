@@ -99,6 +99,7 @@ class MpvPlayerActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        WrongSource.skipSave = false
         Tvo.init(application)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         req = Json.decodeFromString(intent.getStringExtra(EXTRA) ?: run { finish(); return })
@@ -258,6 +259,7 @@ class MpvPlayerActivity : ComponentActivity() {
     }.getOrDefault(emptyList())
 
     private fun save(finished: Boolean = false) {
+        if (WrongSource.skipSave) return
         val len = length
         if (len <= 0) return
         Tvo.store.saveProgress(req.profileId, Progress(req.videoId, req.metaId, req.type, req.title, req.poster, req.background,
@@ -369,6 +371,7 @@ class MpvPlayerActivity : ComponentActivity() {
                         }
                     }
                 }
+                if (WrongSource.available(req)) item { Chip("⚑ " + WrongSource.label(req), false, { WrongSource.report(this@MpvPlayerActivity, req) }) }
                 item { Text("Sous-titres", fontSize = 15.sp, color = TvoColors.Cyan) }
                 item {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

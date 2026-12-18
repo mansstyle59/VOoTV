@@ -154,6 +154,7 @@ class PlayerActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        WrongSource.skipSave = false
         Tvo.init(application)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         req = Json.decodeFromString(intent.getStringExtra(EXTRA) ?: run { finish(); return })
@@ -394,6 +395,7 @@ class PlayerActivity : ComponentActivity() {
     }
 
     private fun saveProgress(finished: Boolean = false) {
+        if (WrongSource.skipSave) return
         val dur = player.duration
         if (dur == C.TIME_UNSET || dur <= 0) return
         val pos = if (finished) dur else player.currentPosition
@@ -655,7 +657,12 @@ class PlayerActivity : ComponentActivity() {
                         }
                     }
                 }
-                Spacer(Modifier.weight(1f))
+                Column(Modifier.weight(1f)) {
+                    if (WrongSource.available(req)) {
+                        Text("Un souci ?", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = TvoColors.Muted, modifier = Modifier.padding(bottom = 8.dp))
+                        PanelRow("⚑ " + WrongSource.label(req), false) { WrongSource.report(this@PlayerActivity, req) }
+                    }
+                }
             }
         }
         LaunchedEffect(Unit) { delay(120); runCatching { fr.requestFocus() } }

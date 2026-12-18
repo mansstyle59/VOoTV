@@ -3463,6 +3463,12 @@ var qrcode = function() {
   const badMap = () => { const m = LS.get("badsrc", {}), now = Date.now(); let ch = false;
     Object.keys(m).forEach((k) => { if (now - m[k] > BAD_TTL) { delete m[k]; ch = true; } }); if (ch) LS.set("badsrc", m); return m; };
   const isBad = (s) => !!s.url && srcKey(s.url) in badMap();
+  // « Ce n'est pas le bon film / épisode » : mémorisé PAR VIDÉO dans la même liste que les sources signalées (même durée, même synchro, même clé que la télé).
+  // La source n'est pas bloquée : elle reste lançable à la main, rangée en bas avec un badge.
+  const wrongKey = (vid, u) => "w:" + vid + ":" + srcKey(u);
+  const isWrong = (vid, u) => !!u && !!vid && (wrongKey(vid, u) in badMap());
+  function markWrong(vid, u) { const m = badMap(); m[wrongKey(vid, u)] = Date.now(); LS.set("badsrc", m); syncNow && syncNow(); }
+  const wrongLabel = (m) => m && m.type === "series" ? "Ce n'est pas le bon épisode" : "Ce n'est pas le bon film";
   function reportSource(s) { const m = badMap(); m[srcKey(s.url)] = Date.now(); LS.set("badsrc", m); syncNow && syncNow(); }
   /** Certains add-ons renvoient un faux « résultat » pour dire qu'ils n'ont rien trouvé (« Aucun résultat pour ce titre… ») :
    *  ce n'est pas une source, on l'ignore (sinon il s'affiche comme une vraie source et bloque le message « Prochainement »). */
@@ -6246,7 +6252,7 @@ var qrcode = function() {
       return [line.slice(0, 90), tags.join(" · ")].filter(Boolean).join("  |  ");
     };
     const score = (s) => { const r = test.get(s.url); const alive = !r ? 1 : r.ok ? 2 : 0;
-      return alive * 1e8 - (is3D(s) ? 1.5e8 : 0) + (iosBad(s) ? -2e8 : 3e7) /* WebTVO: audio français obligatoire, sources incertaines en dernier */ + langRank(lang(s)) * 1e6 + s.quality * 1e5 - (r && r.ok ? Math.min(r.ms, 99999) : 50000); };
+      return (isWrong(videoId, s.url) ? -1e12 : 0) + alive * 1e8 - (is3D(s) ? 1.5e8 : 0) + (iosBad(s) ? -2e8 : 3e7) /* WebTVO: audio français obligatoire, sources incertaines en dernier */ + langRank(lang(s)) * 1e6 + s.quality * 1e5 - (r && r.ok ? Math.min(r.ms, 99999) : 50000); };
     // Test rapide : on mesure le temps de réponse de chaque lien (sans télécharger la vidéo)
     const queue = []; let running = 0;
     const pump = () => {
@@ -6261,6 +6267,7 @@ var qrcode = function() {
     };
     let raf = 0; const schedule = () => { if (raf) return; raf = setTimeout(() => { raf = 0; if (document.body.contains($("#list") || document.body)) draw(st.total); }, 400); };
     const badge = (s) => { if (!s.url) return `<span class="sp ext">Lien externe</span>`;
+      if (isWrong(videoId, s.url)) return `<span class="sp bad">⚠ Signalée : pas le bon contenu</span>`;
       if (iosBad(s)) return `<span class="sp bad">${isIOS ? "Pas lisible sur iPhone (VLC)" : "Son ou langue incertains dans ce navigateur"}</span>`;
       const r = test.get(s.url); if (!r) return `<span class="sp wait">Test…</span>`;
       if (!r.ok) return `<span class="sp bad">Hors ligne</span>`;
@@ -6316,7 +6323,7 @@ var qrcode = function() {
         const rb = $("#srcRetry"); if (rb) rb.addEventListener("click", () => { [...srcCache.keys()].forEach((k) => { if (k.endsWith("|" + type + "|" + videoId)) srcCache.delete(k); }); screenSources(type, metaId, videoId); });
         return;
       }
-      const best = playable.find((s) => !s.url || (test.get(s.url) || {}).ok !== false) || playable[0];
+      const best = playable.find((s) => !isWrong(videoId, s.url) && (!s.url || (test.get(s.url) || {}).ok !== false)) || playable[0];
       // Classement : Version française (VF + MULTI) › VOSTFR › Autres langues ; dans chaque partie, rangé par add-on (avec son logo)
       const LSEC = [["fr", "Version française", "VF, VFQ et MULTI", (l) => isFrL(l)], ["unk", "Langue non précisée", "souvent en français : le lecteur choisit le français tout seul", (l) => !l], ["vost", "VOSTFR", "VO sous-titrée en français", (l) => l === "VOSTFR"], ["vo", "Autres langues", "Version originale", (l) => !!l && !isFrL(l) && l !== "VOSTFR"]];
       const addonHead = (n, cnt) => { const lg = addonLogo(n); return `<div class="src-addon"><span class="sa-ic">${esc((n || "?").slice(0, 2).toUpperCase())}${lg ? `<img src="${esc(lg)}" alt="" onerror="this.remove()">` : ""}</span><b>${esc(n)}</b><small>${cnt} lien${cnt > 1 ? "s" : ""}</small></div>`; };
@@ -7383,8 +7390,9 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
     const t = m.type === "series" && v ? `${m.name} · S${v.season}E${v.episode}${v.title ? " · " + v.title : ""}` : m.name;
     const subs = (ctx.subs || []).filter((x) => x && x.url).map((x) => ({ url: x.url, lang: x.lang || "", label: (LANG[String(x.lang || "").toLowerCase()] || x.lang || "Sous-titres") }));
     let r;
-    try { r = await Capacitor.Plugins.TvoExo.open({ url: s.url, headers: s.headers || {}, title: t, start: ctx.start || 0, subs }); }
+    try { r = await Capacitor.Plugins.TvoExo.open({ url: s.url, headers: s.headers || {}, title: t, start: ctx.start || 0, subs, wrongLabel: wrongLabel(m) }); }
     catch (e) { toast("Lecture impossible : " + (e.message || e), 4000); return; }
+    if (r && r.wrong) { markWrong(ctx.videoId, s.url); toast("Source écartée. Choisis-en une autre.", 3500); if (typeof route === "function") route(); return; }
     if (r && r.duration > 0) saveProgress({ videoId: ctx.videoId, metaId: m.id, type: m.type, name: m.name, poster: m.poster, background: m.background,
       season: v ? v.season : null, episode: v ? v.episode : null, episodeTitle: v ? v.title : null,
       position: Math.round(r.position * 1000), duration: Math.round(r.duration * 1000), updatedAt: Date.now() });
@@ -7484,6 +7492,7 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
           </div>
         </div>
       </div>
+      <button class="nf-wrong" id="pWrong" type="button">⚑ ${wrongLabel(m)}</button>
       <div class="nf-sheet" id="pSheet" hidden></div>
       <div class="pflash" id="pFlash" hidden></div>`;
     // iPhone : si le format est lisible par Safari (MP4, HLS…), on utilise le lecteur Safari → image dans l'image possible.
@@ -7497,6 +7506,10 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
     const video = useMpv ? mpvVid : $("#vid");
     const fmt = (t) => { if (!isFinite(t)) return "En direct"; t = Math.max(0, Math.floor(t)); const h = Math.floor(t / 3600), mm = Math.floor((t % 3600) / 60), ss = t % 60; return (h ? h + ":" + String(mm).padStart(2, "0") : mm) + ":" + String(ss).padStart(2, "0"); };
     $("#pClose").addEventListener("click", closePlayer);
+    // Mauvais contenu : arrêt immédiat, source écartée pour cette vidéo, retour à l'écran des sources
+    $("#pWrong").addEventListener("click", (e) => { e.stopPropagation();
+      markWrong(ctx.videoId, s.url); el._save = null; closePlayer();
+      toast("Source écartée. Choisis-en une autre.", 3500); if (typeof route === "function") route(); });
     const flash = (t) => { const f = $("#pFlash"); f.textContent = t; f.hidden = false; clearTimeout(flash._t); flash._t = setTimeout(() => (f.hidden = true), 800); };
     const seek = (d) => { if (!isFinite(video.duration)) return; video.currentTime = Math.max(0, Math.min(video.duration - 1, video.currentTime + d)); flash((d > 0 ? "+" : "−") + Math.abs(d) + " s"); };
     $("#pBack").addEventListener("click", (e) => { e.stopPropagation(); seek(-10); wake(); });
