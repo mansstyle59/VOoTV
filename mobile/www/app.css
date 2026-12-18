@@ -4510,3 +4510,7 @@ html[data-mode="light"]:root #app .header.scrolled, html[data-mode="light"]:root
 .player.idle #pWrong, .player.locked #pWrong { opacity: 0; pointer-events: none; }
 #player:has(.nf-sheet:not([hidden])) #pWrong { display: none; }
 #player .nf-wrong:active { background: #2f2f3b; }
+
+/* Luminosité au glissé : voile noir opaque au-dessus de la vidéo, sous les commandes */
+#player .pdim { position: absolute; inset: 0; z-index: 1; background: #000; opacity: 0; pointer-events: none; }
+#player .nf { touch-action: none; }

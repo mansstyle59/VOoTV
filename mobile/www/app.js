@@ -7460,6 +7460,7 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
     el.innerHTML = `
       <video id="vid" playsinline autoplay preload="auto"></video>
       <div class="ploading" id="pLoad"><span></span></div>
+      <div class="pdim" id="pDim"></div>
       <div class="nf" id="nf">
         <div class="nf-top">
           <div class="pl-clock" id="pClock"><b id="pNow"></b><span id="pEnd"></span></div>
@@ -7477,15 +7478,15 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
           <div class="nf-title"><b>${esc(m.name)}</b><span>${v && v.season != null ? `S${v.season} E${v.episode} • ${esc(v.title)}` : esc(s.addonName)}</span></div>
           <div class="nf-seek"><input type="range" id="pSeek" min="0" max="1000" value="0" aria-label="Position"></div>
           <div class="nf-row nv2-row">
-            ${m.type === "series" ? `<button class="nf-ico" id="pNext" aria-label="Épisode suivant"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 4.5v15l11-7.5z"/><rect x="17.5" y="4.5" width="2.5" height="15" rx="1"/></svg></button>` : ""}
             <button class="nf-ico" id="pSubs" aria-label="Sous-titres"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="4"/><path d="M10.4 10.3a2.1 2.1 0 1 0 0 3.4M17.2 10.3a2.1 2.1 0 1 0 0 3.4"/></svg></button>
             <button class="nf-ico" id="pAudio" aria-label="Pistes audio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="3"/><circle cx="12" cy="8" r="1.6"/><circle cx="12" cy="15" r="3"/></svg></button>
             <button class="nf-ico" id="pSrcs" aria-label="Changer de source"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18h10.5a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.6 9.1 4.5 4.5 0 0 0 7 18z"/></svg></button>
-            ${m.type === "series" ? `<button class="nf-ico" id="pEps" aria-label="Épisodes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="13" height="12" rx="2"/><path d="M7 5h12a2 2 0 0 1 2 2v9"/></svg></button>` : ""}
             <button class="nf-ico" id="pMore" aria-label="Plus d'options"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
             <span class="nf-time" id="pTime">0:00</span>
           </div>
           <div class="nf-more" id="pMoreBox" hidden>
+            ${m.type === "series" ? `<button class="nf-opt" id="pNext" aria-label="Épisode suivant"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 4.5v15l11-7.5z"/><rect x="17.5" y="4.5" width="2.5" height="15" rx="1"/></svg><span>Épisode suivant</span></button>` : ""}
+            ${m.type === "series" ? `<button class="nf-opt" id="pEps" aria-label="Épisodes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="13" height="12" rx="2"/><path d="M7 5h12a2 2 0 0 1 2 2v9"/></svg><span>Liste des épisodes</span></button>` : ""}
             ${m.type === "series" ? `<button class="nf-opt" id="pPrev"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 4v16L8 12zM5 4h2v16H5z"/></svg><span>Épisode précédent</span></button>` : ""}
             <button class="nf-opt" id="pSpeed"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 14l4-5"/><path d="M3.5 17a9 9 0 1 1 17 0"/></svg><span>Vitesse (x1)</span></button>
             <button class="nf-opt" id="pFit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span>Ajuster</span></button>
@@ -7678,7 +7679,29 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
     let idle;
     const wake = () => { el.classList.remove("idle"); clearTimeout(idle); idle = setTimeout(() => !video.paused && $("#pSheet").hidden && el.classList.add("idle"), 3500); };
     let lastTap = 0, tapTimer;
+    // Glisser verticalement : à gauche = luminosité (assombrir), à droite = volume (là où le lecteur le permet)
+    let gestured = false, bright = 1;
+    const canVol = !useMpv && !isIOS && "volume" in video;
+    { let g = null;
+      const nfEl = $("#nf");
+      nfEl.addEventListener("pointerdown", (e) => {
+        if (e.target.closest("button, input, .nf-seek, .nf-more") || el.classList.contains("locked")) return;
+        g = { x: e.clientX, y: e.clientY, left: e.clientX < window.innerWidth / 2, on: false, b: bright, v: canVol ? video.volume : 1 };
+      });
+      nfEl.addEventListener("pointermove", (e) => {
+        if (!g) return;
+        const dy = g.y - e.clientY, dx = e.clientX - g.x;
+        if (!g.on) { if (Math.abs(dy) < 14 || Math.abs(dy) < Math.abs(dx) * 1.5) return; g.on = true; try { nfEl.setPointerCapture(e.pointerId); } catch { /* */ } }
+        const f = dy / Math.max(200, window.innerHeight * 0.7);
+        if (g.left) { bright = Math.min(1, Math.max(0.2, g.b + f)); $("#pDim").style.opacity = String(1 - bright); flash("Luminosité " + Math.round(bright * 100) + " %"); }
+        else if (canVol) { video.volume = Math.min(1, Math.max(0, g.v + f)); flash("Volume " + Math.round(video.volume * 100) + " %"); }
+        wake();
+      });
+      const gEnd = () => { if (g && g.on) gestured = true; g = null; };
+      nfEl.addEventListener("pointerup", gEnd); nfEl.addEventListener("pointercancel", gEnd);
+    }
     $("#nf").addEventListener("click", (e) => {
+      if (gestured) { gestured = false; return; }
       if (e.target.closest("button, input")) return;
       const now = Date.now();
       if (now - lastTap < 300 && !el.classList.contains("locked")) { clearTimeout(tapTimer); seek(e.clientX < window.innerWidth / 2 ? -10 : 10); wake(); }
