@@ -427,7 +427,6 @@ private fun AddonHeader(name: String, count: Int) {
     }
 }
 
-@Composable
 /** Infos lues dans la description de la source : débit, pairs, groupe de release, audio (une seule ligne discrète). */
 private fun metaOf(s: StreamItem): String {
     val t = s.title; val o = ArrayList<String>()
@@ -441,6 +440,7 @@ private fun metaOf(s: StreamItem): String {
     return o.joinToString("  ·  ")
 }
 
+@Composable
 private fun StreamRow(s: StreamItem, badge: String, lang: String, best: Boolean, modifier: Modifier, locked: Boolean = false, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
     val shape = SquircleShape(20.dp)
     val idle = if (best) TvoColors.Blue else TvoColors.Blue.copy(alpha = 0.28f)

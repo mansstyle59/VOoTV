@@ -7826,11 +7826,18 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
     const el = $("#player");
     const box = document.createElement("div");
     box.className = "next";
-    box.innerHTML = `<b>Épisode suivant</b><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+    box.innerHTML = `<b id="nTxt">Épisode suivant</b><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
       <button class="btn primary" id="nNow">Lire</button><button class="btn" id="nNo">Annuler</button></div>`;
     el.appendChild(box);
-    $("#nNow").addEventListener("click", () => { box.remove(); playNext(ctx); });
-    $("#nNo").addEventListener("click", () => { ctx.nextCancelled = true; box.remove(); });
+    // Compte à rebours : l'épisode suivant démarre tout seul à la fin de celui-ci (lecture automatique déjà gérée par « ended »)
+    const tick = () => {
+      if (!box.isConnected) return clearInterval(t);
+      const left = Math.max(0, Math.ceil((video.duration || 0) - (video.currentTime || 0)));
+      const tx = $("#nTxt"); if (tx && left > 0 && left < 60) tx.textContent = `Épisode suivant dans ${left} s`;
+    };
+    const t = setInterval(tick, 500); tick();
+    $("#nNow").addEventListener("click", () => { clearInterval(t); box.remove(); playNext(ctx); });
+    $("#nNo").addEventListener("click", () => { clearInterval(t); ctx.nextCancelled = true; box.remove(); });
   }
 
   async function playNext(ctx) {
