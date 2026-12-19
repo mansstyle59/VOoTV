@@ -4631,3 +4631,12 @@ html:root body #app .card.addon .actions .btn { min-height: 44px; }
 
 /* Barre du bas masquée (fiches, sources, réglages…) : l'attribut hidden doit gagner contre « display:flex !important » des couches précédentes */
 html:root body #tabs.tabs[hidden], html.glass:root body #tabs.tabs[hidden] { display: none !important; }
+
+/* Design v2 : fiche film/série — boutons d'action en carrés arrondis (même famille que « Lire »), retour sans cercle */
+@media (max-width: 1023px) {
+  html:root body .nv-cta .nv-rb { border-radius: 18px; }
+  html:root body #app .nv-hero .icon-btn.floating-back, html:root[data-mode="light"] body #app .nv-hero .icon-btn.floating-back {
+    width: 44px; height: 44px; border-radius: 12px; background: transparent !important; border: 0 !important; box-shadow: none !important; color: #fff;
+  }
+  html:root body #app .nv-hero .floating-back svg { width: 26px; height: 26px; filter: drop-shadow(0 1px 4px rgba(0,0,0,.7)); }
+}
