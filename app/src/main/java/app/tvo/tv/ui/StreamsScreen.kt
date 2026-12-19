@@ -174,7 +174,7 @@ fun StreamsScreen(type: String, metaId: String, videoId: String) {
             Text(p?.name ?: "", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text, maxLines = 2)
             if (video?.season != null) Text("Saison ${video.season} · Épisode ${video.episode}", fontSize = 15.sp, color = TvoColors.Cyan)
             if (video != null && video.title.isNotBlank()) Text(video.title, fontSize = 15.sp, color = TvoColors.Muted, maxLines = 2)
-            Text("Appui long sur une source pour la signaler si elle ne marche pas", Modifier.padding(top = 14.dp), fontSize = 12.sp, color = TvoColors.Muted)
+            Text("Appui long sur une source pour la signaler si elle ne marche pas", Modifier.padding(top = 14.dp), fontSize = 13.sp, color = TvoColors.Muted)
         }
         Column(Modifier.fillMaxSize().padding(top = 48.dp, end = 48.dp)) {
             Text("Choisis une source", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
@@ -230,9 +230,9 @@ fun StreamsScreen(type: String, metaId: String, videoId: String) {
                     val l = playable.drop(1).filter { x -> val lg = langOf(x); when (key) { "fr" -> lg == "VF" || lg == "MULTI" || lg == "VFQ"; "vost" -> lg == "VOSTFR"; else -> lg.isEmpty() || lg == "VO" } }
                     if (l.isEmpty()) return@forEach
                     item(key = "sec|$key") {
-                        Row(Modifier.padding(top = 14.dp, bottom = 2.dp), verticalAlignment = Alignment.Bottom) {
+                        Column(Modifier.padding(top = 14.dp, bottom = 2.dp)) {
                             Text(title, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
-                            Text("  ${l.size} lien${if (l.size > 1) "s" else ""} · $sub", fontSize = 14.sp, color = TvoColors.Muted)
+                            Text("${l.size} lien${if (l.size > 1) "s" else ""} · $sub", fontSize = 14.sp, color = TvoColors.Muted)
                         }
                     }
                     l.groupBy { it.addonName }.forEach { (addon, xs) ->
@@ -435,27 +435,27 @@ private fun StreamRow(s: StreamItem, badge: String, lang: String, best: Boolean,
             focusedContainerColor = androidx.compose.ui.graphics.lerp(TvoColors.Surface, TvoColors.Blue, 0.24f), focusedContentColor = Color.White,
         ),
     ) {
-        Row(Modifier.padding(start = 14.dp, end = 16.dp, top = if (best) 16.dp else 12.dp, bottom = if (best) 16.dp else 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(start = 14.dp, end = 16.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             // Pastille de qualité (4K or, 1080p bleu, 720p vert) avec le poids du fichier
             val q = s.quality
             val qBg = when (q) { 4 -> listOf(Color(0xFFF5B301), Color(0xFFFF7A00)); 3 -> listOf(Color(0xFF3D7CFF), Color(0xFF6A5CFF)); 2 -> listOf(Color(0xFF1F6F43), Color(0xFF1B5E3A)); else -> listOf(TvoColors.Surface2, TvoColors.Surface2) }
             val qFg = if (q == 4) Color(0xFF1A1100) else Color.White
-            Column(Modifier.width(if (best) 92.dp else 80.dp).height(if (best) 76.dp else 66.dp).clip(SquircleShape(14.dp))
+            Column(Modifier.width(80.dp).height(66.dp).clip(SquircleShape(14.dp))
                 .background(androidx.compose.ui.graphics.Brush.linearGradient(qBg)), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(if (q > 0) AddonClient.qualityLabel(q) else "SD", fontSize = if (best) 22.sp else 19.sp, fontWeight = FontWeight.Black, color = qFg)
+                Text(if (q > 0) AddonClient.qualityLabel(q) else "SD", fontSize = 19.sp, fontWeight = FontWeight.Black, color = qFg)
                 sizeOf(s).takeIf { it.isNotEmpty() }?.let { Text(it, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = qFg.copy(alpha = 0.75f)) }
             }
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 val file = s.title.lines().map { it.trim() }.firstOrNull { it.isNotEmpty() && !it.equals(s.name.trim(), true) } ?: s.name.replace("\n", " ")
-                Text(file.replace(Regex("(?<=\\w)[._](?=\\w)"), " "), fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(file.replace(Regex("(?<=\\w)[._](?=\\w)"), " "), fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     val chip = Color(0x22FFFFFF); val chipTx = Color(0xFFE6EEFF)
                     if (lang.isNotEmpty()) Pill(lang, when (lang) { "VF" -> Color(0xFF2563EB); "VFQ" -> Color(0xFF0891B2); "MULTI" -> Color(0xFF7C3AED); else -> Color(0xFFB45309) }, Color.White)
                     techOf(s).forEach { Pill(it, chip, chipTx) }
                     val bc = when { badge.startsWith("🔒") -> Color(0xFFF87171); badge.startsWith("⚡") -> Color(0xFF4ADE80); else -> chipTx }
                     Pill(badge, chip, bc)
-                    if (best) Text(s.addonName, fontSize = 13.sp, maxLines = 1, color = androidx.tv.material3.LocalContentColor.current.copy(alpha = 0.6f))
+                    if (best) Pill(s.addonName, chip, chipTx)
                 }
             }
             Spacer(Modifier.width(16.dp))
