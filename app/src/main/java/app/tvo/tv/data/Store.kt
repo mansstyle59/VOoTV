@@ -66,6 +66,10 @@ class Store(ctx: Context) {
     /** Bandes-annonces automatiques : après 3 minutes sans télécommande, TVO enchaîne des bandes-annonces au hasard (jamais en profil enfant). */
     val idleTrailers = MutableStateFlow(prefs.getBoolean("idleTrailers", true))
     fun setIdleTrailers(v: Boolean) { idleTrailers.value = v; prefs.edit().putBoolean("idleTrailers", v).apply() }
+    /** « Passer le générique » : durée par défaut du générique de début, en secondes (0 = désactivé).
+     *  Utilisée seulement quand le fichier ne fournit pas de chapitres lisibles (voir SkipIntro). */
+    val introSkipSec = MutableStateFlow(prefs.getInt("introSkipSec", 90))
+    fun setIntroSkipSec(v: Int) { introSkipSec.value = v; prefs.edit().putInt("introSkipSec", v).apply() }
     val tmdbKey = MutableStateFlow(prefs.getString("tmdb_key", null))
     @Volatile var fanartKey: String? = prefs.getString("fanart_key", null)
     fun saveFanartKey(k: String?) { fanartKey = k?.trim()?.ifBlank { null }; prefs.edit().putString("fanart_key", fanartKey).putLong("fanart_t", now()).apply(); onChange() }
@@ -75,27 +79,8 @@ class Store(ctx: Context) {
     val badSources = MutableStateFlow(cleanBad(load<Map<String, Long>>("badsrc") ?: emptyMap()))
     val qpref = MutableStateFlow(load<SyncQPref>("qpref") ?: SyncQPref())
     private fun cleanBad(m: Map<String, Long>) = m.filterValues { System.currentTimeMillis() - it <= badTtl }
-    /** Adresse « stable » d'une source : on garde le chemin et les paramètres qui identifient le fichier (id, hash, fichier…)
-     *  et on écarte seulement ceux qui changent à chaque appel (jeton, expiration, signature).
-     *  Avant, tout ce qui suivait « ? » était ignoré : pour un add-on qui distingue ses sources par un paramètre,
-     *  un seul verdict (« pas de français », « source mauvaise ») s'appliquait à toutes ses sources. Même règle sur le téléphone. */
-    private val volatileParams = setOf("token", "expires", "expire", "expiry", "exp", "sig", "signature", "hmac", "auth", "policy", "key-pair-id", "ts", "timestamp", "nonce", "st", "e", "ttl")
-    fun normUrl(url: String): String {
-        val raw = url.substringBefore("#"); val base = raw.substringBefore("?")
-        if (!raw.contains('?')) return base
-        val kept = raw.substringAfter("?").split("&").filter { it.isNotEmpty() }
-            .filter { p -> val n = p.substringBefore("=").lowercase(); n !in volatileParams && !n.startsWith("x-amz-") && !n.startsWith("x-goog-") }.sorted()
-        return if (kept.isEmpty()) base else base + "?" + kept.joinToString("&")
-    }
-    fun srcKey(url: String): String { var h = 5381; for (c in normUrl(url)) h = (h shl 5) + h + c.code; return (h.toLong() and 0xFFFFFFFFL).toString(36) }
+    fun srcKey(url: String): String { var h = 5381; for (c in url.substringBefore("?")) h = (h shl 5) + h + c.code; return (h.toLong() and 0xFFFFFFFFL).toString(36) }
     fun isBad(url: String?) = url != null && srcKey(url) in badSources.value
-    /** « Ce n'est pas le bon film / épisode » : mémorisé par vidéo dans la même liste que les sources signalées (même durée, même synchro).
-     *  Clé « w:vidéo:source » : la source reste lançable à la main, elle est seulement rangée en bas avec un badge. */
-    private fun wrongKey(videoId: String, url: String) = "w:$videoId:${srcKey(url)}"
-    fun isWrong(videoId: String?, url: String?) = videoId != null && url != null && wrongKey(videoId, url) in badSources.value
-    fun markWrong(videoId: String, url: String) {
-        badSources.value = cleanBad(badSources.value) + (wrongKey(videoId, url) to System.currentTimeMillis()); save("badsrc", badSources.value); onChange()
-    }
     fun reportSource(url: String) {
         badSources.value = cleanBad(badSources.value) + (srcKey(url) to System.currentTimeMillis()); save("badsrc", badSources.value); onChange()
     }

@@ -111,15 +111,6 @@ class PlayerActivity : ComponentActivity() {
     }
 
     /** Lecteur de secours : MPV (Android 8+), sinon VLC. */
-    private var badDropReports = 0
-    private var droppedFallbackDone = false
-    private val afrResume = Runnable { if (!isFinishing && !isDestroyed && ::player.isInitialized) player.play() }
-    private fun holdForModeSwitch() {
-        if (!player.playWhenReady) return
-        player.pause()
-        watchdog.removeCallbacks(afrResume); watchdog.postDelayed(afrResume, 1800)
-    }
-
     private fun fallbackPlayer(r: PlayRequest) {
         if (android.os.Build.VERSION.SDK_INT >= 26 && !MpvGuard.broken(this)) MpvPlayerActivity.start(this, r) else VlcPlayerActivity.start(this, r)
     }
@@ -143,6 +134,9 @@ class PlayerActivity : ComponentActivity() {
     private var frPicked = false
     private var sourceList by mutableStateOf<List<StreamItem>?>(null)
     private var episodesMenu by mutableStateOf(false)
+    private var skipOffer by mutableStateOf<SkipIntro.Offer?>(null)
+    private var skipDismissed = false
+    private var skipChapters: List<ChapterSpan> = emptyList()
     private var seekFlash by mutableStateOf<String?>(null)
     private var seekFlashId by mutableIntStateOf(0)
     private var resizeIdx by mutableIntStateOf(0)
@@ -154,7 +148,6 @@ class PlayerActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        WrongSource.skipSave = false
         Tvo.init(application)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         req = Json.decodeFromString(intent.getStringExtra(EXTRA) ?: run { finish(); return })
@@ -174,43 +167,20 @@ class PlayerActivity : ComponentActivity() {
                         .build()
             }
                 .setEnableDecoderFallback(true)
-                // Décodage vidéo en file asynchrone : moins de blocages du fil principal sur les télés à processeur modeste (Android < 12)
-                .forceEnableMediaCodecAsynchronousQueueing()
                 .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON),
 ).setLoadControl(androidx.media3.exoplayer.DefaultLoadControl.Builder()
-            .setBufferDurationsMs(30_000, 60_000, 2_000, 6_000)
-            // Tampon borné à 64 Mo : un tampon de 150 Mo sature la mémoire d'une télé modeste et fait saccader l'image (ramasse-miettes)
-            .setTargetBufferBytes(64 * 1024 * 1024).setPrioritizeTimeOverSizeThresholds(false).build())
+            .setBufferDurationsMs(30_000, 120_000, 2_500, 8_000).build())
             .setSeekBackIncrementMs(10_000).setSeekForwardIncrementMs(10_000).build()
         player.setAudioAttributes(androidx.media3.common.AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
         player.setHandleAudioBecomingNoisy(true)
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
             .setPreferredAudioLanguages("fr", "fre", "fra")
-            // Ne jamais choisir une qualité plus grande que l'écran (flux adaptatifs) : moins de charge pour rien
-            .setViewportSizeToPhysicalDisplaySize(this, true)
             .build()
-        // Surveillance de la fluidité : si l'image perd beaucoup d'images pendant plusieurs secondes de suite
-        // (décodeur de la télé dépassé), on bascule seul sur MPV qui décode autrement, au même endroit.
-        player.addAnalyticsListener(object : androidx.media3.exoplayer.analytics.AnalyticsListener {
-            override fun onDroppedVideoFrames(eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime, droppedFrames: Int, elapsedMs: Long) {
-                if (elapsedMs <= 0 || isFinishing || player.playbackParameters.speed != 1f) return
-                val perSec = droppedFrames * 1000f / elapsedMs
-                if (player.currentPosition < 8_000 || !player.isPlaying) { badDropReports = 0; return }
-                badDropReports = if (perSec >= 8f) badDropReports + 1 else 0
-                if (badDropReports >= 3 && !droppedFallbackDone && req.type != "tv" && req.type != "channel") {
-                    droppedFallbackDone = true
-                    android.widget.Toast.makeText(this@PlayerActivity, "Image saccadée : bascule sur le lecteur avancé", android.widget.Toast.LENGTH_LONG).show()
-                    fallbackPlayer(req.copy(startPosition = player.currentPosition))
-                    finish()
-                }
-            }
-        })
         player.addListener(object : Player.Listener {
             override fun onPlaybackStateChanged(state: Int) {
                 if (state == Player.STATE_READY) {
                     watchdog.removeCallbacks(stuck)
-                    // Changement de fréquence de l'écran : on met la lecture en pause le temps que la télé change de mode (sinon image et son saccadent au début)
-                    player.videoFormat?.frameRate?.takeIf { it > 0f }?.let { if (Afr.apply(this@PlayerActivity, it)) holdForModeSwitch() }
+                    player.videoFormat?.frameRate?.takeIf { it > 0f }?.let { Afr.apply(this@PlayerActivity, it) }
                     val d = player.duration
                     // Lien « de démonstration » (quelques secondes) : la source demande un service payant (débrideur).
                     if (req.type != "tv" && req.type != "channel" && d in 1..45_000) {
@@ -223,6 +193,7 @@ class PlayerActivity : ComponentActivity() {
             }
             override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
                 tracksVersion++
+                skipChapters = SkipIntro.chaptersFromTracks(tracks)
                 val audio = tracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
                 if (audio.isNotEmpty()) {
                     val hasFrench = audio.any { g -> (0 until g.length).any { i ->
@@ -317,6 +288,7 @@ class PlayerActivity : ComponentActivity() {
                     audioMenu || subsMenu || sourcesMenu -> closePanels()
                     episodesMenu -> closeEpisodes()
                     nextUp != null -> { nextUp = null; nextDismissed = true; playerView.requestFocus() }
+                    skipOffer != null && !controllerVisible -> { skipOffer = null; skipDismissed = true; playerView.requestFocus() }
                     // 1er appui : cacher les boutons ; 2e appui (boutons déjà cachés) : quitter
                     controllerVisible && error == null -> hideControls()
                     else -> { saveProgress(); app.tvo.tv.data.Sync.syncInBackground(); finish() }
@@ -337,24 +309,14 @@ class PlayerActivity : ComponentActivity() {
     }
 
     private var netRetries = 0
-    private val playHttp by lazy {
-        Tvo.http.newBuilder()
-            .connectionPool(okhttp3.ConnectionPool(4, 5, java.util.concurrent.TimeUnit.MINUTES))
-            .dispatcher(okhttp3.Dispatcher())
-            .retryOnConnectionFailure(true)
-            .readTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
-            .build()
-    }
-
     private fun load(r: PlayRequest) {
         if (::req.isInitialized && r.videoId != req.videoId) sourceList = null
         req = r; netRetries = 0; frPicked = false
+        skipOffer = null; skipDismissed = false; skipChapters = emptyList()
         if (::player.isInitialized) player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().clearOverridesOfType(C.TRACK_TYPE_AUDIO).build()
         error = null; nextUp = null; nextDismissed = false
         watchdog.removeCallbacks(stuck); watchdog.postDelayed(stuck, 25_000)
-        // Client réseau propre à la lecture : ses connexions et ses files ne sont pas partagées avec les tests de sources
-        // ni le chargement des affiches, qui pouvaient ralentir le flux vidéo
-        val dsf = OkHttpDataSource.Factory(playHttp).setUserAgent(r.headers["User-Agent"] ?: USER_AGENT)
+        val dsf = OkHttpDataSource.Factory(Tvo.http).setUserAgent(r.headers["User-Agent"] ?: USER_AGENT)
             .setDefaultRequestProperties(r.headers.filterKeys { it != "User-Agent" })
         val subs = r.subtitles.map { s ->
             MediaItem.SubtitleConfiguration.Builder(Uri.parse(s.url))
@@ -395,7 +357,6 @@ class PlayerActivity : ComponentActivity() {
     }
 
     private fun saveProgress(finished: Boolean = false) {
-        if (WrongSource.skipSave) return
         val dur = player.duration
         if (dur == C.TIME_UNSET || dur <= 0) return
         val pos = if (finished) dur else player.currentPosition
@@ -496,6 +457,19 @@ class PlayerActivity : ComponentActivity() {
                 Box(Modifier.align(Alignment.Center).clip(RoundedCornerShape(16.dp)).background(Color(0xAA000000)).padding(horizontal = 26.dp, vertical = 14.dp)) {
                     Text(f, fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Color.White)
                 }
+            }
+            // « Passer le générique / le résumé » : proposition recalculée 2 fois par seconde, jamais d'avance automatique
+            LaunchedEffect(Unit) {
+                while (true) {
+                    delay(500)
+                    skipOffer = if (error == null && !anyPanel && nextUp == null)
+                        SkipIntro.offer(player.currentPosition, player.duration, req.type, skipChapters, Tvo.store.introSkipSec.value, skipDismissed)
+                    else null
+                }
+            }
+            if (!anyPanel && nextUp == null) SkipIntroButton(skipOffer) {
+                skipOffer?.let { o -> player.seekTo(o.targetMs) }
+                skipDismissed = true; skipOffer = null; playerView.requestFocus()
             }
             if (options) OptionsPanel()
             if (audioMenu) AudioPanel()
@@ -657,12 +631,7 @@ class PlayerActivity : ComponentActivity() {
                         }
                     }
                 }
-                Column(Modifier.weight(1f)) {
-                    if (WrongSource.available(req)) {
-                        Text("Un souci ?", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = TvoColors.Muted, modifier = Modifier.padding(bottom = 8.dp))
-                        PanelRow("⚑ " + WrongSource.label(req), false) { WrongSource.report(this@PlayerActivity, req) }
-                    }
-                }
+                Spacer(Modifier.weight(1f))
             }
         }
         LaunchedEffect(Unit) { delay(120); runCatching { fr.requestFocus() } }
@@ -917,7 +886,7 @@ class PlayerActivity : ComponentActivity() {
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.action == KeyEvent.ACTION_DOWN) ctrlTick++
         // Commandes cachées : ◀ ▶ avancent/reculent directement, tout autre bouton affiche les commandes (comme Nuvio).
-        if (event.action == KeyEvent.ACTION_DOWN && !anyPanel && nextUp == null && error == null && !controllerVisible) {
+        if (event.action == KeyEvent.ACTION_DOWN && !anyPanel && nextUp == null && error == null && !controllerVisible && skipOffer == null) {
             val step = if (event.repeatCount > 2) 30_000L else 10_000L
             when (event.keyCode) {
                 KeyEvent.KEYCODE_DPAD_LEFT -> { seekBy(-step); return true }
@@ -959,7 +928,6 @@ class PlayerActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
-        watchdog.removeCallbacks(afrResume)
         Afr.reset(this)
         watchdog.removeCallbacks(stuck)
         progressJob?.cancel()

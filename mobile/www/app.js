@@ -3450,25 +3450,10 @@ var qrcode = function() {
     return p === "4k" ? s.quality === 4 : p === "1080" ? s.quality === 3 : s.quality <= 2; };
   // Sources signalées : masquées pour tout le monde (synchro) jusqu'à expiration (14 jours), le temps qu'elles soient mises à jour
   const BAD_TTL = 14 * 864e5;
-  // Adresse « stable » d'une source : chemin + paramètres qui identifient le fichier ; on écarte jeton, expiration, signature.
-  // (Avant, tout ce qui suit « ? » était ignoré : un seul verdict valait pour toutes les sources d'un même add-on.) Même règle que la télé.
-  const VOLATILE_Q = new Set(["token", "expires", "expire", "expiry", "exp", "sig", "signature", "hmac", "auth", "policy", "key-pair-id", "ts", "timestamp", "nonce", "st", "e", "ttl"]);
-  const normUrl = (u) => {
-    const raw = String(u || "").split("#")[0], i = raw.indexOf("?");
-    if (i < 0) return raw;
-    const kept = raw.slice(i + 1).split("&").filter(Boolean).filter((p) => { const n = p.split("=")[0].toLowerCase(); return !VOLATILE_Q.has(n) && !n.startsWith("x-amz-") && !n.startsWith("x-goog-"); }).sort();
-    return kept.length ? raw.slice(0, i) + "?" + kept.join("&") : raw.slice(0, i);
-  };
-  const srcKey = (u) => { let h = 5381; const x = normUrl(u); for (let i = 0; i < x.length; i++) h = ((h << 5) + h + x.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
+  const srcKey = (u) => { let h = 5381; const x = String(u || "").split("?")[0]; for (let i = 0; i < x.length; i++) h = ((h << 5) + h + x.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
   const badMap = () => { const m = LS.get("badsrc", {}), now = Date.now(); let ch = false;
     Object.keys(m).forEach((k) => { if (now - m[k] > BAD_TTL) { delete m[k]; ch = true; } }); if (ch) LS.set("badsrc", m); return m; };
   const isBad = (s) => !!s.url && srcKey(s.url) in badMap();
-  // « Ce n'est pas le bon film / épisode » : mémorisé PAR VIDÉO dans la même liste que les sources signalées (même durée, même synchro, même clé que la télé).
-  // La source n'est pas bloquée : elle reste lançable à la main, rangée en bas avec un badge.
-  const wrongKey = (vid, u) => "w:" + vid + ":" + srcKey(u);
-  const isWrong = (vid, u) => !!u && !!vid && (wrongKey(vid, u) in badMap());
-  function markWrong(vid, u) { const m = badMap(); m[wrongKey(vid, u)] = Date.now(); LS.set("badsrc", m); syncNow && syncNow(); }
-  const wrongLabel = (m) => m && m.type === "series" ? "Ce n'est pas le bon épisode" : "Ce n'est pas le bon film";
   function reportSource(s) { const m = badMap(); m[srcKey(s.url)] = Date.now(); LS.set("badsrc", m); syncNow && syncNow(); }
   /** Certains add-ons renvoient un faux « résultat » pour dire qu'ils n'ont rien trouvé (« Aucun résultat pour ce titre… ») :
    *  ce n'est pas une source, on l'ignore (sinon il s'affiche comme une vraie source et bloque le message « Prochainement »). */
@@ -3490,7 +3475,6 @@ var qrcode = function() {
   // Sources anticipées : chaque add-on n'est interrogé qu'une fois par titre (fiche, page Sources et épisode suivant partagent
   // la même recherche), elle continue en tâche de fond si on change d'écran, et le résultat reste en mémoire un moment.
   const srcCache = new Map();
-  const TEST_CACHE = new Map(); // url -> { ok, ms, at } : tests de liens de la page Sources
   const srcFetch = (a, type, videoId) => {
     const key = `${a.url}|${type}|${videoId}`, c = srcCache.get(key);
     if (c) {
@@ -6224,29 +6208,21 @@ var qrcode = function() {
   async function screenSources(type, metaId, videoId) {
     setTabs(null);
     app.innerHTML = header("Sources", `<button class="icon-btn" onclick="history.back()" aria-label="Retour">${ICON.back}</button>`)
-      + `<div class="pad" id="info"></div>
-      <div class="pad src-head"><span class="sk-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/></svg></span><div><b>Sources de lecture</b><small>Choisissez la meilleure source disponible</small></div><button class="icon-btn" id="srcRefresh" aria-label="Actualiser les sources"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.5-4M4 4v4h4M4 13a8 8 0 0 0 14.5 4M20 20v-4h-4"/></svg></button></div>
-      <div class="pad src-filters" id="srcF" role="tablist"><button class="on" data-a="">Tout</button></div>
-      <div class="pad small muted" id="status" style="margin:12px 0 6px"></div><div class="src-bar" id="srcBar" hidden><i></i></div><div class="list" id="list"></div>`;
+      + `<div class="pad" id="info"></div><div class="pad small muted" id="status" style="margin:12px 0 6px"></div><div class="src-bar" id="srcBar" hidden><i></i></div><div class="list" id="list"></div>`;
     const m = await meta(type, metaId);
     const v = m && m.videos.find((x) => x.id === videoId);
     // En-tête : image du titre en fond, affiche, nom, épisode
     $("#info").innerHTML = m ? `<div class="src-hero">${m.background || m.poster ? `<img class="sh-bg" src="${esc(m.background || m.poster)}" alt="" onerror="this.remove()">` : ""}
         ${m.poster ? `<img class="sh-po" src="${esc(m.poster)}" alt="" onerror="this.remove()">` : ""}
-        <div class="sh-t"><b>${esc(m.name)}</b>${v && v.season != null ? `<span class="sh-ep">Saison ${v.season} · Épisode ${v.episode}</span>${v.title ? `<span class="sh-sub">${esc(v.title)}</span>` : ""}` : `<span class="sh-sub">${[m.releaseInfo, typeLabel(m.type, false)].filter(Boolean).map(esc).join(" · ")}</span>`}<div class="sh-chips" id="shChips"><span>${esc(typeLabel(m.type, false))}</span>${m.releaseInfo ? `<span>${esc(String(m.releaseInfo).slice(0, 4))}</span>` : ""}</div></div></div>` : "";
+        <div class="sh-t"><b>${esc(m.name)}</b>${v && v.season != null ? `<span class="sh-ep">Saison ${v.season} · Épisode ${v.episode}</span>${v.title ? `<span class="sh-sub">${esc(v.title)}</span>` : ""}` : `<span class="sh-sub">${[m.releaseInfo, typeLabel(m.type, false)].filter(Boolean).map(esc).join(" · ")}</span>`}</div></div>` : "";
     // Mode « choisir la source à télécharger » (bouton Télécharger d'une fiche ou d'un épisode)
     const dlMode = !!DLP() && sessionStorage.getItem("tvo.dlmode") === videoId;
     if (!dlMode) sessionStorage.removeItem("tvo.dlmode");
     if (dlMode) $("#info").insertAdjacentHTML("afterend", `<div class="pad"><div class="dl-mode">${I_DL}<span><b>Choisis la source à télécharger</b><small>${dlOpts().wifi ? "En Wi-Fi uniquement" : "Wi-Fi, 4G ou 5G"} · le poids est indiqué sous la qualité (1080p ≈ 2 Go, 4K ≈ 15 Go)</small></span></div></div>`);
     const found = []; let done = 0;
     const pendingNames = new Set(); // add-ons qui n'ont pas encore répondu (affichés pendant la recherche)
-    // url -> { ms, ok } : gardé 5 min, partagé entre les écrans (on ne re-teste pas les mêmes liens à chaque ouverture de la page Sources)
-    const test = { get: (u) => { const r = TEST_CACHE.get(u); return r && Date.now() - r.at < 300000 ? r : undefined; }, has(u) { return !!this.get(u); },
-      set(u, r) { TEST_CACHE.set(u, { ...r, at: Date.now() }); if (TEST_CACHE.size > 400) TEST_CACHE.delete(TEST_CACHE.keys().next().value); } };
-    // Les liens « à résoudre » (débrideurs, /resolve/, /playback/) ne sont pas testés : un test lancerait leur préparation pour rien
-    const testable = (s) => !!s.url && /^https?:/.test(s.url) && !/resolve|playback|debrid|\/dl\/|\/stream\/[a-z]+\/[a-z0-9]{20,}/i.test(s.url);
-    let lastSig = "";
-    const openQ = new Set(); let showOther = false, addonF = ""; // par défaut : uniquement les sources en français (VF / VFQ)
+    const test = new Map(); // url -> { ms, ok }
+    const openQ = new Set(); let showOther = false; // par défaut : uniquement les sources en français (VF / VFQ)
     const lang = (s) => srcLang(s, videoId);
     const size = (s) => { const m = (s.name + " " + s.title).match(/(\d+(?:[.,]\d+)?)\s?(GB|Go|MB|Mo)\b/i); return m ? m[1].replace(",", ".") + " " + (/g/i.test(m[2]) ? "Go" : "Mo") : ""; };
     // Détail lisible : ligne du titre de l'add-on (nom du fichier, langue, codec…) + codec détecté
@@ -6261,12 +6237,11 @@ var qrcode = function() {
       return [line.slice(0, 90), tags.join(" · ")].filter(Boolean).join("  |  ");
     };
     const score = (s) => { const r = test.get(s.url); const alive = !r ? 1 : r.ok ? 2 : 0;
-      return (isWrong(videoId, s.url) ? -1e12 : 0) + alive * 1e8 - (is3D(s) ? 1.5e8 : 0) + (iosBad(s) ? -2e8 : 3e7) /* WebTVO: audio français obligatoire, sources incertaines en dernier */ + langRank(lang(s)) * 1e6 + s.quality * 1e5 - (r && r.ok ? Math.min(r.ms, 99999) : 50000); };
+      return alive * 1e8 - (is3D(s) ? 1.5e8 : 0) + (iosBad(s) ? -2e8 : 3e7) /* WebTVO: audio français obligatoire, sources incertaines en dernier */ + langRank(lang(s)) * 1e6 + s.quality * 1e5 - (r && r.ok ? Math.min(r.ms, 99999) : 50000); };
     // Test rapide : on mesure le temps de réponse de chaque lien (sans télécharger la vidéo)
     const queue = []; let running = 0;
     const pump = () => {
-      while (running < 8 && queue.length) {
-        queue.sort((a, b) => score(b) - score(a)); // les mieux classés (français, bonne qualité) d'abord
+      while (running < 6 && queue.length) {
         const s = queue.shift(); running++;
         const t0 = performance.now(); const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 6000);
         fetch(s.url, { method: "HEAD", signal: ctl.signal, headers: s.headers || {} })
@@ -6277,7 +6252,6 @@ var qrcode = function() {
     };
     let raf = 0; const schedule = () => { if (raf) return; raf = setTimeout(() => { raf = 0; if (document.body.contains($("#list") || document.body)) draw(st.total); }, 400); };
     const badge = (s) => { if (!s.url) return `<span class="sp ext">Lien externe</span>`;
-      if (isWrong(videoId, s.url)) return `<span class="sp bad">⚠ Signalée : pas le bon contenu</span>`;
       if (iosBad(s)) return `<span class="sp bad">${isIOS ? "Pas lisible sur iPhone (VLC)" : "Son ou langue incertains dans ce navigateur"}</span>`;
       const r = test.get(s.url); if (!r) return `<span class="sp wait">Test…</span>`;
       if (!r.ok) return `<span class="sp bad">Hors ligne</span>`;
@@ -6290,40 +6264,25 @@ var qrcode = function() {
       if (/hevc|x265|h\.?265/i.test(t)) o.push("HEVC"); else if (/x264|h\.?264|avc/i.test(t)) o.push("H.264");
       if (/atmos/i.test(t)) o.push("Atmos"); else if (/\b(dts-?hd|truehd)\b/i.test(t)) o.push(/truehd/i.test(t) ? "TrueHD" : "DTS-HD"); else if (/5\.1|ddp|eac3|e-ac-3/i.test(t)) o.push("5.1");
       return o; };
-    // Infos détaillées lues dans la description de la source (débit, pairs, groupe de release, audio) : une seule ligne discrète
-    const metaOf = (s) => { const t = String(s.title || ""), o = [];
-      const br = t.match(/(\d+(?:[.,]\d+)?)\s*Mb\/s/i); if (br) o.push(br[1].replace(",", ".") + " Mb/s");
-      const sd = t.match(/\u{1F465}\s*(\d+)/u); if (sd) o.push(sd[1] + " pairs");
-      const gr = t.match(/\u{1F3F7}\uFE0F?\s*([^\n·|]+)/u); if (gr && gr[1].trim()) o.push(gr[1].trim());
-      const au = t.match(/\u{1F50A}\s*([^\n]+)/u);
-      if (au) { const a = au[1].replace(/[\u{1F1E6}-\u{1F1FF}\u{2713}\u{2714}]/gu, "").replace(/\s+/g, " ").trim(); if (a) o.push("Audio " + a.slice(0, 40)); }
-      return o; };
-    const row = (s, best) => { const q = s.quality || 0, l = lang(s), mt = metaOf(s);
-      return `<div role="button" tabindex="0" class="card source src2 ${best ? "is-best" : ""} ${dlMode && !dlOk(s) ? "no-dl" : ""}" data-k="${esc(s._k)}">
+    const row = (s, best) => { const q = s.quality || 0, l = lang(s);
+      return `<button class="card source src2 ${best ? "is-best" : ""} ${dlMode && !dlOk(s) ? "no-dl" : ""}" data-k="${esc(s._k)}">
         <span class="s2-q q${q}"><b>${q ? qLabel(q) : "SD"}</b>${size(s) ? `<small>${size(s)}</small>` : ""}</span>
         <span class="s2-main"><span class="name">${esc(fileLine(s).replace(/(?<=\w)[._](?=\w)/g, " ").slice(0, 110))}</span>
-          <span class="s2-chips">${l ? `<span class="s2-l l-${l.toLowerCase()}">${l}</span>` : ""}${techs(s).map((x) => `<span class="s2-c">${esc(x)}</span>`).join("")}${badge(s)}${best ? `<span class="s2-from">${esc(s.addonName)}</span>` : ""}</span>${mt.length ? `<span class="s2-meta">${mt.map((x) => `<span>${esc(x)}</span>`).join("")}</span>` : ""}</span>
-        <span class="s2-act"><span class="playic">${ICON.play}</span><span class="s2-tools"></span></span></div>`; };
+          <span class="s2-chips">${l ? `<span class="s2-l l-${l.toLowerCase()}">${l}</span>` : ""}${techs(s).map((x) => `<span class="s2-c">${esc(x)}</span>`).join("")}${badge(s)}${best ? `<span class="s2-from">${esc(s.addonName)}</span>` : ""}</span></span>
+        <span class="playic">${ICON.play}</span></button>`; };
     const pendTxt = () => pendingNames.size ? ` · en cours : ${[...pendingNames].slice(0, 3).join(", ")}${pendingNames.size > 3 ? "…" : ""}` : "";
     const draw = (total) => {
-      const seenKey = new Set();
-      const usable = found.filter((s) => (s.url || s.externalUrl) && !isBad(s)).filter((s) => { if (!s.url) return true; const k = srcKey(s.url); if (seenKey.has(k)) return false; seenKey.add(k); return true; });
+      const usable = found.filter((s) => (s.url || s.externalUrl) && !isBad(s));
       const qOk = usable.filter(qpass), qFallback = qpref() !== "all" && !qOk.length && usable.length > 0;
-      const addonNames = [...new Set(usable.map((s) => s.addonName).filter(Boolean))];
-      if (addonF && !addonNames.includes(addonF)) addonF = "";
-      const kindOk = (s) => !addonF || s.addonName === addonF;
-      const allPlay = (qFallback ? usable : qOk).filter(kindOk).sort((a, b) => score(b) - score(a));
-      const isFr = (s) => { const l = lang(s); return isFrL(l) || !l; }; // langue non précisée = peut être en français : on la montre (seules les VO / VOSTFR déclarées sont repliées)
+      const allPlay = (qFallback ? usable : qOk).sort((a, b) => score(b) - score(a));
+      const isFr = (s) => { const l = lang(s); return isFrL(l); };
       const hidden = allPlay.filter((s) => !isFr(s));
       const playable = showOther ? allPlay : allPlay.filter(isFr);
       const torrents = found.length - allPlay.length;
       const otherBtn = hidden.length ? `<button class="btn src-other" id="srcOther">${showOther ? "Masquer les autres langues" : `Afficher les autres langues (${hidden.length}) · VOSTFR, VO`}</button>` : "";
       const bindOther = () => { const ob = $("#srcOther"); if (ob) ob.addEventListener("click", () => { showOther = !showOther; draw(total); }); };
-      const tested = playable.filter((s) => testable(s) && test.has(s.url)).length, toTest = playable.filter(testable).length;
+      const tested = playable.filter((s) => s.url && test.has(s.url)).length, toTest = playable.filter((s) => s.url).length;
       const searching = total > 0 && done < total;
-      // Rien n'a changé depuis le dernier affichage (même sources, mêmes tests) : on ne redessine pas toute la liste
-      const sig = [total, done, pendingNames.size, showOther, addonF, addonNames.join("/"), qpref(), tested, toTest, playable.map((s) => { const r = test.get(s.url); return s._k + (r ? (r.ok ? "o" + Math.round(r.ms / 100) : "x") : "?") + (isWrong(videoId, s.url) ? "w" : ""); }).join(",")].join("|");
-      if (sig === lastSig) return; lastSig = sig;
       const bar = $("#srcBar"); if (bar) { bar.hidden = !searching; bar.firstElementChild.style.width = (total ? Math.round(100 * done / total) : 0) + "%"; }
       $("#status").classList.toggle("searching", searching);
       $("#status").textContent = total === 0 ? "Aucun add-on de sources installé."
@@ -6348,41 +6307,36 @@ var qrcode = function() {
         const rb = $("#srcRetry"); if (rb) rb.addEventListener("click", () => { [...srcCache.keys()].forEach((k) => { if (k.endsWith("|" + type + "|" + videoId)) srcCache.delete(k); }); screenSources(type, metaId, videoId); });
         return;
       }
-      const fb = $("#srcF"); if (fb) fb.innerHTML = `<button class="${addonF ? "" : "on"}" data-a="">Tout (${usable.length})</button>` + addonNames.map((n) => `<button class="${n === addonF ? "on" : ""}" data-a="${esc(n)}">${esc(n)} (${usable.filter((x) => x.addonName === n).length})</button>`).join("");
-      const chips = $("#shChips");
-      if (chips) { const bq = Math.max(0, ...playable.map((x) => x.quality || 0)), ls = new Set(playable.map((x) => lang(x)).filter(Boolean));
-        chips.innerHTML = `<span>${esc(typeLabel(m.type, false))}</span>${m.releaseInfo ? `<span>${esc(String(m.releaseInfo).slice(0, 4))}</span>` : ""}${bq ? `<span class="hi">${esc(qLabel(bq))}</span>` : ""}${[...ls].some(isFrL) ? "<span>VF</span>" : ""}${ls.has("VOSTFR") ? "<span>VOSTFR</span>" : ""}`; }
-      const best = playable.find((s) => !isWrong(videoId, s.url) && (!s.url || (test.get(s.url) || {}).ok !== false)) || playable[0];
+      const best = playable.find((s) => !s.url || (test.get(s.url) || {}).ok !== false) || playable[0];
       // Classement : Version française (VF + MULTI) › VOSTFR › Autres langues ; dans chaque partie, rangé par add-on (avec son logo)
-      const LSEC = [["fr", "Version française", "VF, VFQ et MULTI", (l) => isFrL(l)], ["unk", "Langue non précisée", "souvent en français : le lecteur choisit le français tout seul", (l) => !l], ["vost", "VOSTFR", "VO sous-titrée en français", (l) => l === "VOSTFR"], ["vo", "Autres langues", "Version originale", (l) => !!l && !isFrL(l) && l !== "VOSTFR"]];
+      const LSEC = [["fr", "Version française", "VF, VFQ et MULTI", (l) => isFrL(l)], ["vost", "VOSTFR", "VO sous-titrée en français", (l) => l === "VOSTFR"], ["vo", "Autres langues", "Version originale ou langue non précisée", (l) => !l]];
       const addonHead = (n, cnt) => { const lg = addonLogo(n); return `<div class="src-addon"><span class="sa-ic">${esc((n || "?").slice(0, 2).toUpperCase())}${lg ? `<img src="${esc(lg)}" alt="" onerror="this.remove()">` : ""}</span><b>${esc(n)}</b><small>${cnt} lien${cnt > 1 ? "s" : ""}</small></div>`; };
-      $("#list").innerHTML = `<div class="best-src"><div class="src-h"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l4.5 4L12 4l4.5 7L21 7l-2 11H5L3 7zm2 13h14v2H5z"/></svg>Meilleure source<small>${isFrL(lang(best)) ? "choisie pour lancer vite, en français" : "choisie pour lancer vite · le français est choisi tout seul s'il existe"}</small></div>${row(best, true)}</div>` +
-        LSEC.map(([key, title, sub, f]) => { const l = playable.filter((x) => x !== best && f(lang(x))); if (!l.length) return "";
+      $("#list").innerHTML = `<div class="best-src"><div class="src-h"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l4.5 4L12 4l4.5 7L21 7l-2 11H5L3 7zm2 13h14v2H5z"/></svg>Meilleure source<small>choisie pour lancer vite, en français</small></div>${row(best, true)}</div>` +
+        LSEC.map(([key, title, sub, f]) => { const l = playable.filter((x) => f(lang(x))); if (!l.length) return "";
           const byAddon = []; l.forEach((x) => { let g = byAddon.find((y) => y[0] === x.addonName); if (!g) byAddon.push(g = [x.addonName, []]); g[1].push(x); });
-          const open = openQ.has(key) || (key === "fr" && !openQ.has("fr-closed")) || (key === "unk" && !openQ.has("unk-closed")) || (key !== "fr" && !playable.some((x) => isFrL(lang(x))) && key === "vost");
+          const open = openQ.has(key) || (key === "fr" && !openQ.has("fr-closed")) || (key !== "fr" && !playable.some((x) => isFrL(lang(x))) && key === "vost");
           return `<details class="qgroup lgroup" data-q="${key}" ${open ? "open" : ""}><summary><b>${title}</b><span class="small muted">${l.length} lien${l.length > 1 ? "s" : ""} · ${sub}</span><i class="chev"></i></summary>
             ${byAddon.map(([n, xs]) => addonHead(n, xs.length) + `<div class="list">${xs.map(row).join("")}</div>`).join("")}</details>`; }).join("");
       if (otherBtn) { $("#list").insertAdjacentHTML("beforeend", `<div class="pad">${otherBtn}</div>`); bindOther(); }
       $("#list").querySelectorAll("details.qgroup").forEach((d) => d.addEventListener("toggle", () => { const q = d.dataset.q;
-        if (q === "fr" || q === "unk") { d.open ? openQ.delete(q + "-closed") : openQ.add(q + "-closed"); } else d.open ? openQ.add(q) : openQ.delete(q); }));
-      $("#list").querySelectorAll(".source[data-k]").forEach((b) => {
+        if (q === "fr") { d.open ? openQ.delete("fr-closed") : openQ.add("fr-closed"); } else d.open ? openQ.add(q) : openQ.delete(q); }));
+      $("#list").querySelectorAll("button.source[data-k]").forEach((b) => {
         const s = playable.find((x) => x._k === b.dataset.k); if (!s || !s.url) return;
         const f = document.createElement("span"); f.className = "srep"; f.setAttribute("role", "button"); f.setAttribute("aria-label", "Signaler cette source"); f.textContent = "⚑";
         f.addEventListener("click", (e) => { e.stopPropagation(); e.preventDefault();
           if (!confirm("Signaler cette source ? Elle ne s'affichera plus (sur tous tes appareils) jusqu'à sa mise à jour.")) return;
           reportSource(s); toast("Source signalée : elle est retirée de la liste."); draw(st.total); });
-        (b.querySelector(".s2-tools") || b).appendChild(f);
+        b.appendChild(f);
       });
       // Téléchargement (téléphone) : icône sur chaque source qui peut être téléchargée
       const canDl = DLP() && m && (m.type === "movie" || m.type === "series");
-      if (canDl) $("#list").querySelectorAll(".source[data-k]").forEach((b) => {
+      if (canDl) $("#list").querySelectorAll("button.source[data-k]").forEach((b) => {
         const s = playable.find((x) => x._k === b.dataset.k); if (!dlOk(s)) return;
         const f = document.createElement("span"); f.className = "sdl"; f.setAttribute("role", "button"); f.setAttribute("aria-label", "Télécharger cette source"); f.innerHTML = I_DL;
         f.addEventListener("click", (e) => { e.stopPropagation(); e.preventDefault(); dlStart(m, v, s, videoId); });
-        (b.querySelector(".s2-tools") || b).prepend(f);
+        b.appendChild(f);
       });
       SRC_QUEUE = { list: playable, m, videoId };
-      $("#list").querySelectorAll(".source[data-k]").forEach((b) => b.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); b.click(); } }));
       $("#list").querySelectorAll("[data-k]").forEach((b) => b.addEventListener("click", () => { const s = playable.find((x) => x._k === b.dataset.k); if (!s) return;
         if (dlMode) { if (!dlOk(s)) return toast("Cette source ne peut pas être téléchargée. Choisis-en une autre."); sessionStorage.removeItem("tvo.dlmode"); dlStart(m, v, s, videoId); history.back(); return; }
         playStream(m, s, videoId); }));
@@ -6391,12 +6345,10 @@ var qrcode = function() {
     const st = streams(type, videoId, (items, a) => {
       if (a) pendingNames.delete(a.manifest.name);
       // Les liens « à résoudre » (débrideurs, /resolve/, /playback/) ne sont pas testés : un test lancerait leur préparation pour rien
-      items.forEach((s) => { s._k = String(k++); found.push(s); if (testable(s) && !test.has(s.url) && !queue.some((q) => q.url === s.url)) queue.push(s); });
+      items.forEach((s) => { s._k = String(k++); found.push(s); if (s.url && /^https?:/.test(s.url) && !/resolve|playback|debrid|\/dl\/|\/stream\/[a-z]+\/[a-z0-9]{20,}/i.test(s.url) && !test.has(s.url)) queue.push(s); });
       done++; schedule(); pump();
     });
     (st.list || []).forEach((a) => pendingNames.add(a.manifest.name));
-    $("#srcF").addEventListener("click", (e) => { const b = e.target.closest("button[data-a]"); if (!b) return; addonF = b.dataset.a; lastSig = ""; draw(st.total); });
-    $("#srcRefresh").addEventListener("click", () => { [...srcCache.keys()].forEach((k) => { if (k.endsWith("|" + type + "|" + videoId)) srcCache.delete(k); }); screenSources(type, metaId, videoId); });
     draw(st.total);
   }
 
@@ -6834,6 +6786,9 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
       <div class="pad small" style="margin:12px 0 6px;font-weight:700">Qualité des films</div>
       <div class="chips">${QPREFS.map(([k, l]) => `<button class="chip ${qpref() === k ? "on" : ""}" data-qp="${k}">${l}</button>`).join("")}</div>
       <p class="pad small muted">Choisis la qualité proposée dans les sources : « 4K » ne montre que la 4K, « 1080p » bloque la 4K et le reste, « 720p et moins » pour une connexion lente. Si aucune source n'a cette qualité, toutes sont affichées. Synchronisé avec la télé.</p>
+      <div class="pad small" style="margin:12px 0 6px;font-weight:700">Passer le générique</div>
+      <div class="chips">${[[0, "Désactivé"], [60, "1 min"], [90, "1 min 30"], [120, "2 min"], [150, "2 min 30"]].map(([v, l]) => `<button class="chip ${introSkipSec() === v ? "on" : ""}" data-iskip="${v}">${l}</button>`).join("")}</div>
+      <p class="pad small muted">Pendant le générique de début, le lecteur propose un bouton « Passer le générique » (jamais d'avance automatique). La durée sert quand le fichier ne donne pas la fin exacte du générique.</p>
       <p class="pad small muted">${isIOS ? "Le moteur MPV lit presque tout (MKV, HEVC, DTS, TrueHD, sous-titres intégrés), comme Nuvio. Le moteur Apple ne lit que MP4 et HLS." : ANDROID_APP() && MPV() ? "Le lecteur TVO lit presque tout (MKV, HEVC, sons Dolby et DTS, sous-titres intégrés) et te laisse choisir la langue audio, comme sur l'iPhone." : "Le lecteur TVO lit MP4, HLS et la plupart des MKV. Pour un fichier au son illisible (DTS, TrueHD), choisis VLC ou Infuse s'ils sont installés."}</p>
       <h2 class="section-title section"><span>Sous-titres</span></h2>
       <div class="pad" id="subSet">
@@ -7155,6 +7110,7 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
       app.querySelectorAll("[data-sp]").forEach((b) => b.addEventListener("click", () => { const sp = LS.get("subpref", { size: 1, box: false }); const k = b.dataset.sp, v = b.dataset.v;
         sp[k] = k === "size" ? Number(v) : k === "box" ? v === "1" : k === "edge" ? Number(v) : v; LS.set("subpref", sp); draw(); }));
       app.querySelectorAll("[data-qp]").forEach((b) => b.addEventListener("click", () => { LS.set("qpref", { v: b.dataset.qp, t: Date.now() }); syncNow(); draw(); }));
+      app.querySelectorAll("[data-iskip]").forEach((b) => b.addEventListener("click", () => { LS.set("intro_skip", Number(b.dataset.iskip)); draw(); }));
       app.querySelectorAll("[data-pl]").forEach((b) => b.addEventListener("click", () => { S.player = b.dataset.pl; LS.set("player", S.player); draw(); }));
       app.querySelectorAll("[data-mpv]").forEach((b) => b.addEventListener("click", () => { LS.set("mpv", b.dataset.mpv === "true"); draw(); }));
       $("#upd").addEventListener("click", async () => {
@@ -7370,6 +7326,17 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
   /** Téléphone Android : lecteur natif (comme la télé) qui permet de choisir la langue audio et lit le son Dolby.
    *  Présent à partir de l'appli Android 1.0.301 ; avant, on garde le lecteur intégré. */
   const EXO = () => !MPV() && !!(window.Capacitor && Capacitor.getPlatform && Capacitor.getPlatform() === "android" && Capacitor.isPluginAvailable && Capacitor.isPluginAvailable("TvoExo") && LS.get("exo", true));
+  // ---- « Passer le générique » (mobile) : même logique métier que la télé (voir SkipIntro côté TV).
+  // Source des temps : les lecteurs du téléphone (HTML5, MPV via le module natif, Exo natif) n'exposent
+  // pas les chapitres du fichier au code de l'appli ; on utilise donc la durée par défaut du réglage
+  // (90 s, modifiable dans Réglages › Lecteur), seulement au tout début d'un contenu assez long.
+  // Le bouton est toujours proposé, jamais d'avance automatique.
+  const introSkipSec = () => { const v = Number(LS.get("intro_skip", 90)); return Number.isFinite(v) && v >= 0 ? v : 90; };
+  const skipIntroOffer = (t, dur, type, dismissed) => {
+    if (dismissed || type === "tv" || type === "channel" || !(dur > 0) || !(t >= 0)) return null;
+    const s = introSkipSec();
+    return s > 0 && t < s && dur > s + 120 ? { target: s, label: "Passer le générique" } : null;
+  };
 
   // ---- Mode Soirée (mobile) : un genre + une durée maximale, 3 films TMDB en français, fiche au toucher.
   async function screenSoiree() {
@@ -7422,9 +7389,8 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
     const t = m.type === "series" && v ? `${m.name} · S${v.season}E${v.episode}${v.title ? " · " + v.title : ""}` : m.name;
     const subs = (ctx.subs || []).filter((x) => x && x.url).map((x) => ({ url: x.url, lang: x.lang || "", label: (LANG[String(x.lang || "").toLowerCase()] || x.lang || "Sous-titres") }));
     let r;
-    try { r = await Capacitor.Plugins.TvoExo.open({ url: s.url, headers: s.headers || {}, title: t, start: ctx.start || 0, subs, wrongLabel: wrongLabel(m) }); }
+    try { r = await Capacitor.Plugins.TvoExo.open({ url: s.url, headers: s.headers || {}, title: t, start: ctx.start || 0, subs, introSkip: introSkipSec() }); }
     catch (e) { toast("Lecture impossible : " + (e.message || e), 4000); return; }
-    if (r && r.wrong) { markWrong(ctx.videoId, s.url); toast("Source écartée. Choisis-en une autre.", 3500); if (typeof route === "function") route(); return; }
     if (r && r.duration > 0) saveProgress({ videoId: ctx.videoId, metaId: m.id, type: m.type, name: m.name, poster: m.poster, background: m.background,
       season: v ? v.season : null, episode: v ? v.episode : null, episodeTitle: v ? v.title : null,
       position: Math.round(r.position * 1000), duration: Math.round(r.duration * 1000), updatedAt: Date.now() });
@@ -7486,57 +7452,46 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
     if (EXO() && ctx.m.type !== "tv" && !ctx.forceNative) { const el = $("#player"); if (el) el._save = null; return openExo(ctx); }
     const { m, s, v } = ctx;
     const el = $("#player");
-    el.hidden = false; document.body.style.overflow = "hidden"; el.classList.add("nv2", "nv3", "nv4", "nv6"); el.classList.toggle("is-series", m.type === "series");
+    el.hidden = false; document.body.style.overflow = "hidden"; el.classList.add("nv2"); el.classList.toggle("is-series", m.type === "series");
     const PAUSE = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>';
     const R10 = (dir) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="${dir > 0 ? "transform:scaleX(-1)" : ""}"><path d="M4 12a8 8 0 1 0 3-6.2"/><path d="M4 3v4h4"/></svg>`;
     el.innerHTML = `
       <video id="vid" playsinline autoplay preload="auto"></video>
       <div class="ploading" id="pLoad"><span></span></div>
-      <div class="pdim" id="pDim"></div>
       <div class="nf" id="nf">
         <div class="nf-top">
-          <button class="nf-ic nf-back" id="pClose" aria-label="Retour"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
-          <div class="nf-id">
-            <div class="pl-clock" id="pClock"><b id="pNow"></b><span id="pEnd"></span></div>
-            <div class="nf-title"><b>${esc(m.name)}</b><span>${v && v.season != null ? `S${v.season} E${v.episode} · ${esc(v.title || "Épisode " + v.episode)}` : esc([m.releaseInfo, typeLabel(m.type, false)].filter(Boolean).join(" · "))}</span></div>
-          </div>
-          <div class="nf-right">
-            <b class="nf-spd" id="pSpd" hidden></b>
-            <button class="nf-ic" id="pCast" aria-label="AirPlay" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6M2 12a9 9 0 0 1 8 8M2 16a5 5 0 0 1 4 4"/><path d="M2 20h.01"/></svg></button>
-            <button class="nf-ic" id="pSubsB" aria-label="Sous-titres"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="4"/><path d="M10.4 10.3a2.1 2.1 0 1 0 0 3.4M17.2 10.3a2.1 2.1 0 1 0 0 3.4"/></svg></button>
-            <button class="nf-ic" id="pMore" aria-label="Réglages"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
-            <button class="nf-ic" id="pLock" aria-label="Verrouiller les commandes"><svg viewBox="0 0 24 24" fill="currentColor"><path class="lk-on" d="M17 9h-1V7a4 4 0 0 0-8 0v2H7a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2zm-7-2a2 2 0 0 1 4 0v2h-4zm2 9.5a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z"/></svg></button>
-          </div>
+          <div class="pl-clock" id="pClock"><b id="pNow"></b><span id="pEnd"></span></div>
+          <b class="nf-spd" id="pSpd" hidden></b>
+          ${document.pictureInPictureEnabled || isIOS || window.TvoPip ? `<button class="nf-ic" id="pPip" aria-label="Image dans l'image"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><rect x="12" y="11" width="7" height="6" rx="1" fill="currentColor"/></svg></button>` : ""}
+          <button class="nf-ic" id="pLock" aria-label="Verrouiller les commandes"><svg viewBox="0 0 24 24" fill="currentColor"><path class="lk-on" d="M17 9h-1V7a4 4 0 0 0-8 0v2H7a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2zm-7-2a2 2 0 0 1 4 0v2h-4zm2 9.5a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z"/></svg></button>
+          <button class="nf-ic" id="pClose" aria-label="Fermer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H5M11 5l-7 7 7 7"/></svg></button>
         </div>
-        <div class="vs vs-b" id="vsB" aria-label="Luminosité"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg><span class="vs-t"><span class="vs-f"></span></span></div>
-        <div class="vs vs-v" id="vsV" aria-label="Volume" hidden><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 9.5v5h4l5 4v-13l-5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span class="vs-t"><span class="vs-f"></span></span></div>
         <div class="nf-mid">
           <button class="nf-big" id="pBack" aria-label="Reculer de 10 secondes">${R10(-1)}<i>10</i></button>
           <button class="nf-play" id="pPlay" aria-label="Lecture / pause">${PAUSE}</button>
           <button class="nf-big" id="pFwd" aria-label="Avancer de 10 secondes">${R10(1)}<i>10</i></button>
         </div>
         <div class="nf-bot">
-          <div class="nf-times"><span id="pT1">0:00</span><span id="pT2"></span></div>
+          <div class="nf-title"><b>${esc(m.name)}</b><span>${v && v.season != null ? `S${v.season} E${v.episode} • ${esc(v.title)}` : esc(s.addonName)}</span></div>
           <div class="nf-seek"><input type="range" id="pSeek" min="0" max="1000" value="0" aria-label="Position"></div>
-          <div class="nf-row nv6-row">
-            <div class="nv6-l"><button class="nf-ico" id="pMute" aria-label="Couper le son" hidden><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 9.5v5h4l5 4v-13l-5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>
-            <div class="nv6-c">${m.type === "series" ? `<button class="nf-pill" id="pEps" aria-label="Épisodes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg><span>Épisodes</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg></button>` : `<button class="nf-pill" id="pSrcB" aria-label="Sources"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18h10.5a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.6 9.1 4.5 4.5 0 0 0 7 18z"/></svg><span>Sources</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg></button>`}</div>
-            <div class="nv6-r">${document.pictureInPictureEnabled || isIOS || window.TvoPip ? `<button class="nf-ico" id="pPip" aria-label="Image dans l'image"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><rect x="12" y="11" width="7" height="6" rx="1" fill="currentColor"/></svg></button>` : ""}<button class="nf-ico" id="pFit" aria-label="Ajuster l'image"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span class="sr">Ajuster</span></button></div>
+          <div class="nf-row nv2-row">
+            ${m.type === "series" ? `<button class="nf-ico" id="pNext" aria-label="Épisode suivant"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 4.5v15l11-7.5z"/><rect x="17.5" y="4.5" width="2.5" height="15" rx="1"/></svg></button>` : ""}
+            <button class="nf-ico" id="pSubs" aria-label="Sous-titres"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="4"/><path d="M10.4 10.3a2.1 2.1 0 1 0 0 3.4M17.2 10.3a2.1 2.1 0 1 0 0 3.4"/></svg></button>
+            <button class="nf-ico" id="pAudio" aria-label="Pistes audio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="3"/><circle cx="12" cy="8" r="1.6"/><circle cx="12" cy="15" r="3"/></svg></button>
+            <button class="nf-ico" id="pSrcs" aria-label="Changer de source"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18h10.5a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.6 9.1 4.5 4.5 0 0 0 7 18z"/></svg></button>
+            ${m.type === "series" ? `<button class="nf-ico" id="pEps" aria-label="Épisodes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="13" height="12" rx="2"/><path d="M7 5h12a2 2 0 0 1 2 2v9"/></svg></button>` : ""}
+            <button class="nf-ico" id="pMore" aria-label="Plus d'options"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
+            <span class="nf-time" id="pTime">0:00</span>
           </div>
-        </div>
-        <div class="nf-more" id="pMoreBox" hidden>
-          <div class="nf-mhead"><b>Réglages</b><button class="sd-close" id="pMoreX" aria-label="Fermer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-          <button class="nf-opt" id="pAudio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/></svg><span>Piste audio</span><em class="nf-val" id="vAudio"></em><i class="ch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></i></button>
-          <button class="nf-opt" id="pSubs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="4"/><path d="M10.4 10.3a2.1 2.1 0 1 0 0 3.4M17.2 10.3a2.1 2.1 0 1 0 0 3.4"/></svg><span>Sous-titres</span><em class="nf-val" id="vSubs"></em><i class="ch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></i></button>
-          <button class="nf-opt" id="pSpeed"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 14l4-5"/><path d="M3.5 17a9 9 0 1 1 17 0"/></svg><span>Vitesse de lecture</span><em class="nf-val" id="vSpeed">x1.00</em><i class="ch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></i></button>
-          <button class="nf-opt" id="pSrcs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18h10.5a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.6 9.1 4.5 4.5 0 0 0 7 18z"/></svg><span>Changer de source</span><i class="ch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></i></button>
-          ${m.type === "series" ? `<button class="nf-opt" id="pNext" type="button"><svg viewBox="0 0 24 24" fill="currentColor" stroke="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4v16l11-8zM16.6 4H19v16h-2.4z"/></svg><span>Épisode suivant</span></button>` : ""}
-          <button class="nf-opt" id="pInfo" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/></svg><span>Infos</span><i class="ch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></i></button>
-          <button class="nf-opt" id="pLockRow" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>Verrouiller les commandes</span></button>
-          <button class="nf-opt" id="pWrong" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg><span>${wrongLabel(m)}</span><i class="ch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></i></button>
+          <div class="nf-more" id="pMoreBox" hidden>
+            ${m.type === "series" ? `<button class="nf-opt" id="pPrev"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 4v16L8 12zM5 4h2v16H5z"/></svg><span>Épisode précédent</span></button>` : ""}
+            <button class="nf-opt" id="pSpeed"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 14l4-5"/><path d="M3.5 17a9 9 0 1 1 17 0"/></svg><span>Vitesse (x1)</span></button>
+            <button class="nf-opt" id="pFit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span>Ajuster</span></button>
+          </div>
         </div>
       </div>
       <div class="nf-sheet" id="pSheet" hidden></div>
+      <button class="nf-skip" id="pSkip" hidden>Passer le générique ⏩</button>
       <div class="pflash" id="pFlash" hidden></div>`;
     // iPhone : si le format est lisible par Safari (MP4, HLS…), on utilise le lecteur Safari → image dans l'image possible.
     // Sinon (MKV, DTS, en-têtes…) : moteur MPV. Si Safari échoue, on bascule tout seul sur MPV.
@@ -7549,21 +7504,19 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
     const video = useMpv ? mpvVid : $("#vid");
     const fmt = (t) => { if (!isFinite(t)) return "En direct"; t = Math.max(0, Math.floor(t)); const h = Math.floor(t / 3600), mm = Math.floor((t % 3600) / 60), ss = t % 60; return (h ? h + ":" + String(mm).padStart(2, "0") : mm) + ":" + String(ss).padStart(2, "0"); };
     $("#pClose").addEventListener("click", closePlayer);
-    // Mauvais contenu : arrêt immédiat, source écartée pour cette vidéo, retour à l'écran des sources
-    $("#pWrong").addEventListener("click", (e) => { e.stopPropagation();
-      markWrong(ctx.videoId, s.url); el._save = null; closePlayer();
-      toast("Source écartée. Choisis-en une autre.", 3500); if (typeof route === "function") route(); });
     const flash = (t) => { const f = $("#pFlash"); f.textContent = t; f.hidden = false; clearTimeout(flash._t); flash._t = setTimeout(() => (f.hidden = true), 800); };
     const seek = (d) => { if (!isFinite(video.duration)) return; video.currentTime = Math.max(0, Math.min(video.duration - 1, video.currentTime + d)); flash((d > 0 ? "+" : "−") + Math.abs(d) + " s"); };
+    // « Passer le générique » : bouton proposé au début, l'appui seul fait avancer (jamais automatique)
+    let skipDismissed = false;
+    const skipBtn = $("#pSkip");
+    if (skipBtn) skipBtn.addEventListener("click", (e) => { e.stopPropagation(); const o = skipIntroOffer(video.currentTime, video.duration, m.type, skipDismissed); if (o) video.currentTime = o.target; skipDismissed = true; skipBtn.hidden = true; });
     $("#pBack").addEventListener("click", (e) => { e.stopPropagation(); seek(-10); wake(); });
     $("#pFwd").addEventListener("click", (e) => { e.stopPropagation(); seek(10); wake(); });
     const playBtn = $("#pPlay");
     playBtn.addEventListener("click", (e) => { e.stopPropagation(); video.paused ? video.play() : video.pause(); });
     video.addEventListener("play", () => (playBtn.innerHTML = PAUSE));
     video.addEventListener("pause", () => (playBtn.innerHTML = ICON.play));
-    const seekEl = $("#pSeek"), t1 = $("#pT1"), t2 = $("#pT2"); let dragging = false;
-    // Temps écoulé à gauche de la barre, durée totale à droite
-    const timeEl = { set textContent(v) { const q = String(v).split(" / "); t1.textContent = q[0] || ""; t2.textContent = q.length > 1 ? q[1] : ""; } };
+    const seekEl = $("#pSeek"), timeEl = $("#pTime"); let dragging = false;
     seekEl.addEventListener("input", () => { dragging = true; if (isFinite(video.duration)) timeEl.textContent = fmt(video.duration * seekEl.value / 1000) + " / " + fmt(video.duration); wake(); });
     seekEl.addEventListener("change", () => { if (isFinite(video.duration)) video.currentTime = video.duration * seekEl.value / 1000; dragging = false; });
     // Doigt posé ou glissé n'importe où sur la barre (zone haute et large) : sur iPhone, le curseur natif ne réagit
@@ -7584,6 +7537,7 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
     seekZone.addEventListener("pointerup", seekEnd); seekZone.addEventListener("pointercancel", seekEnd);
     seekZone.addEventListener("click", (e) => e.stopPropagation());
     video.addEventListener("timeupdate", () => {
+      if (skipBtn) { const so = skipIntroOffer(video.currentTime, video.duration, m.type, skipDismissed); skipBtn.hidden = !so; if (so) skipBtn.textContent = so.label + " ⏩"; }
       if (dragging) return;
       if (isFinite(video.duration) && video.duration > 0) { seekEl.disabled = false; seekEl.value = String(Math.round(video.currentTime / video.duration * 1000)); timeEl.textContent = fmt(video.currentTime) + " / " + fmt(video.duration); seekEl.style.setProperty("--p", (video.currentTime / video.duration * 100) + "%"); }
       else { timeEl.textContent = m.type === "tv" ? "● En direct" : "Chargement…"; seekEl.disabled = true; }
@@ -7605,34 +7559,15 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
     };
     const clockT = setInterval(tickClock, 1000); tickClock();
     const speeds = [1, 1.25, 1.5, 2, 0.75];
-    $("#pSpeed").addEventListener("click", (e) => { e.stopPropagation(); const i = (speeds.indexOf(video.playbackRate) + 1) % speeds.length; video.playbackRate = speeds[i]; const vs = $("#vSpeed"); if (vs) vs.textContent = "x" + speeds[i].toFixed(2); flash("Vitesse x" + speeds[i]); wake(); });
+    $("#pSpeed").addEventListener("click", (e) => { e.stopPropagation(); const i = (speeds.indexOf(video.playbackRate) + 1) % speeds.length; video.playbackRate = speeds[i]; e.currentTarget.querySelector("span").textContent = `Vitesse (x${speeds[i]})`; flash("Vitesse x" + speeds[i]); wake(); });
     $("#pFit").addEventListener("click", (e) => { e.stopPropagation(); const cover = video.style.objectFit !== "cover"; video.style.objectFit = cover ? "cover" : "contain"; e.currentTarget.querySelector("span").textContent = cover ? "Remplir" : "Ajuster"; wake(); });
     $("#pLock").addEventListener("click", (e) => { e.stopPropagation(); const on = el.classList.toggle("locked"); flash(on ? "Commandes verrouillées" : "Commandes déverrouillées"); wake(); });
     const pv = $("#pPrev"); if (pv) pv.addEventListener("click", (e) => { e.stopPropagation(); const i = m.episodes.findIndex((x) => x.id === ctx.videoId); if (i > 0) playEpisode(ctx, m.episodes[i - 1]); else toast("C'est le premier épisode"); });
     const pe = $("#pEps"); if (pe) pe.addEventListener("click", (e) => { e.stopPropagation(); episodesSheet(ctx); });
     $("#pSpeed").addEventListener("click", () => { const r = video.playbackRate, b = $("#pSpd"); if (b) { b.hidden = r === 1; b.textContent = r + "x"; } });
-    const closeMore = () => { const b = $("#pMoreBox"); if (b) b.hidden = true; const g = $("#pMore"); if (g) g.classList.remove("on"); };
-    $("#pMoreBox").addEventListener("click", (e) => { e.stopPropagation(); const o = e.target.closest(".nf-opt"); if (o && o.id !== "pSpeed") closeMore(); });
-    const mute = $("#pMute"); mute.hidden = useMpv || (!isIOS && "volume" in video);
-    mute.addEventListener("click", (e) => { e.stopPropagation(); video.muted = !video.muted; mute.classList.toggle("off", video.muted); flash(video.muted ? "Son coupé" : "Son activé"); wake(); });
-    $("#pMore").addEventListener("click", (e) => { e.stopPropagation(); const box = $("#pMoreBox"); box.hidden = !box.hidden; if (!box.hidden) fillVals(); e.currentTarget.classList.toggle("on", !box.hidden); wake(); });
+    $("#pMore").addEventListener("click", (e) => { e.stopPropagation(); const box = $("#pMoreBox"); box.hidden = !box.hidden; e.currentTarget.classList.toggle("on", !box.hidden); wake(); });
     $("#pAudio").addEventListener("click", (e) => { e.stopPropagation(); drawTracks("audio"); });
-    $("#pSubsB").addEventListener("click", (e) => { e.stopPropagation(); closeMore(); drawTracks("subs"); });
-    $("#pMoreX").addEventListener("click", (e) => { e.stopPropagation(); closeMore(); });
-    $("#pInfo").addEventListener("click", (e) => { e.stopPropagation(); closeMore(); infoSheet(ctx); });
-    // Valeurs affichées à droite des lignes du menu Réglages
-    const fillVals = () => {
-      const tt = [...video.textTracks].find((t) => t.mode === "showing");
-      const at = video.audioTracks ? [...video.audioTracks].find((t) => t.enabled) : null;
-      const set = (id, t) => { const x = $(id); if (x) x.textContent = t; };
-      set("#vAudio", hls && hls.audioTracks && hls.audioTracks[hls.audioTrack] ? langName(hls.audioTracks[hls.audioTrack].lang, hls.audioTracks[hls.audioTrack].name).name : at ? langName(at.language, at.label).name : "Auto");
-      set("#vSubs", tt ? langName(tt.language, tt.label).name : "Désactivés");
-      set("#vSpeed", "x" + video.playbackRate.toFixed(2));
-    };
     $("#pSrcs").addEventListener("click", (e) => { e.stopPropagation(); sourcesSheet(ctx, video.currentTime || 0); });
-    const srcB = $("#pSrcB"); if (srcB) srcB.addEventListener("click", (e) => { e.stopPropagation(); $("#pSrcs").click(); });
-    $("#pLockRow").addEventListener("click", (e) => { e.stopPropagation(); closeMore(); $("#pLock").click(); });
-    const cast = $("#pCast"); if (cast) { cast.hidden = typeof video.webkitShowPlaybackTargetPicker !== "function"; cast.addEventListener("click", (e) => { e.stopPropagation(); try { video.webkitShowPlaybackTargetPicker(); } catch { /* */ } wake(); }); }
     const nx = $("#pNext"); if (nx) nx.addEventListener("click", (e) => { e.stopPropagation(); playNext(ctx); });
     // Feuille audio + sous-titres : langues claires (français d'abord), taille, fond, décalage précis
     const subPref = LS.get("subpref", { size: 1, box: false });
@@ -7690,7 +7625,7 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
           <h3 class="sd-sub">Style</h3><div class="sd-pills"><button data-box="0" class="${!subPref.box ? "on" : ""}">Ombre</button><button data-box="1" class="${subPref.box ? "on" : ""}">Fond noir</button></div>
           <h3 class="sd-sub">Décalage</h3><div class="sd-pills sd-shift"><button data-sh="-0.5">−0,5 s</button><button data-sh="-0.1">−0,1 s</button><b>${subShift > 0 ? "+" : ""}${subShift.toFixed(1).replace(".", ",")} s</b><button data-sh="0.1">+0,1 s</button><button data-sh="0.5">+0,5 s</button></div>
           <div class="sd-note">En arrière si les sous-titres arrivent trop tard, en avant s'ils arrivent trop tôt.</div>`;
-      sh.innerHTML = `<div class="sd-head"><h2>${mode === "audio" ? "Audio" : "Sous-titres"}</h2><button class="sd-close" id="shClose" aria-label="Fermer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>${tabs}<div class="sd-list">${body}</div>`;
+      sh.innerHTML = `<div class="sd-head"><h2>${mode === "audio" ? "Audio" : "Sous-titres"}</h2><button class="sd-close" id="shClose">Fermer</button></div>${tabs}<div class="sd-list">${body}</div>`;
       sh.hidden = false; sh.className = "nf-sheet nv2-side";
       sh.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", (ev) => { ev.stopPropagation(); drawTracks(b.dataset.tab); }));
       sh.querySelectorAll("[data-k]").forEach((b) => b.addEventListener("click", (ev) => {
@@ -7740,46 +7675,10 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
     ["playing", "canplay", "pause"].forEach((ev) => video.addEventListener(ev, () => (load.hidden = true)));
     // Commandes qui apparaissent / disparaissent ; double appui à gauche / à droite = −10 s / +10 s
     let idle;
-    const wake = () => { el.classList.remove("idle"); clearTimeout(idle); idle = setTimeout(() => !video.paused && $("#pSheet").hidden && $("#pMoreBox").hidden && el.classList.add("idle"), 3500); };
+    const wake = () => { el.classList.remove("idle"); clearTimeout(idle); idle = setTimeout(() => !video.paused && $("#pSheet").hidden && el.classList.add("idle"), 3500); };
     let lastTap = 0, tapTimer;
-    // Glisser verticalement : à gauche = luminosité (assombrir), à droite = volume (là où le lecteur le permet)
-    let gestured = false, bright = 1;
-    const canVol = !useMpv && !isIOS && "volume" in video;
-    const vsB = $("#vsB"), vsV = $("#vsV");
-    vsV.hidden = !canVol;
-    const syncVs = () => { vsB.querySelector(".vs-f").style.height = Math.round(((bright - 0.2) / 0.8) * 100) + "%"; if (canVol) vsV.querySelector(".vs-f").style.height = Math.round(video.volume * 100) + "%"; };
-    const setBright = (b) => { bright = Math.min(1, Math.max(0.2, b)); $("#pDim").style.opacity = String(1 - bright); syncVs(); };
-    video.addEventListener("volumechange", syncVs); syncVs();
-    [[vsB, (r) => setBright(0.2 + 0.8 * r)], [vsV, (r) => { if (canVol) { video.volume = r; video.muted = false; } }]].forEach(([box, apply]) => {
-      const tr = box.querySelector(".vs-t");
-      const at = (e) => { const R = tr.getBoundingClientRect(); apply(Math.min(1, Math.max(0, (R.bottom - e.clientY) / R.height))); syncVs(); wake(); };
-      box.addEventListener("pointerdown", (e) => { e.stopPropagation(); try { box.setPointerCapture(e.pointerId); } catch { /* */ } box._d = true; at(e); });
-      box.addEventListener("pointermove", (e) => { if (box._d) { e.stopPropagation(); at(e); } });
-      const end = (e) => { box._d = false; e.stopPropagation(); gestured = true; setTimeout(() => { gestured = false; }, 60); };
-      box.addEventListener("pointerup", end); box.addEventListener("pointercancel", end);
-    });
-    { let g = null;
-      const nfEl = $("#nf");
-      nfEl.addEventListener("pointerdown", (e) => {
-        if (e.target.closest("button, input, .nf-seek, .nf-more, .vs") || el.classList.contains("locked")) return;
-        g = { x: e.clientX, y: e.clientY, left: e.clientX < window.innerWidth / 2, on: false, b: bright, v: canVol ? video.volume : 1 };
-      });
-      nfEl.addEventListener("pointermove", (e) => {
-        if (!g) return;
-        const dy = g.y - e.clientY, dx = e.clientX - g.x;
-        if (!g.on) { if (Math.abs(dy) < 14 || Math.abs(dy) < Math.abs(dx) * 1.5) return; g.on = true; try { nfEl.setPointerCapture(e.pointerId); } catch { /* */ } }
-        const f = dy / Math.max(200, window.innerHeight * 0.7);
-        if (g.left) { setBright(g.b + f); flash("Luminosité " + Math.round(bright * 100) + " %"); }
-        else if (canVol) { video.volume = Math.min(1, Math.max(0, g.v + f)); flash("Volume " + Math.round(video.volume * 100) + " %"); }
-        wake();
-      });
-      const gEnd = () => { if (g && g.on) gestured = true; g = null; };
-      nfEl.addEventListener("pointerup", gEnd); nfEl.addEventListener("pointercancel", gEnd);
-    }
     $("#nf").addEventListener("click", (e) => {
-      if (gestured) { gestured = false; return; }
-      if (!$("#pMoreBox").hidden) { closeMore(); return; }
-      if (e.target.closest("button, input, .vs")) return;
+      if (e.target.closest("button, input")) return;
       const now = Date.now();
       if (now - lastTap < 300 && !el.classList.contains("locked")) { clearTimeout(tapTimer); seek(e.clientX < window.innerWidth / 2 ? -10 : 10); wake(); }
       else tapTimer = setTimeout(() => { if (el.classList.contains("idle")) wake(); else el.classList.add("idle"); }, 280);
@@ -7895,18 +7794,11 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
     const el = $("#player");
     const box = document.createElement("div");
     box.className = "next";
-    box.innerHTML = `<b id="nTxt">Épisode suivant</b><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+    box.innerHTML = `<b>Épisode suivant</b><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
       <button class="btn primary" id="nNow">Lire</button><button class="btn" id="nNo">Annuler</button></div>`;
     el.appendChild(box);
-    // Compte à rebours : l'épisode suivant démarre tout seul à la fin de celui-ci (lecture automatique déjà gérée par « ended »)
-    const tick = () => {
-      if (!box.isConnected) return clearInterval(t);
-      const left = Math.max(0, Math.ceil((video.duration || 0) - (video.currentTime || 0)));
-      const tx = $("#nTxt"); if (tx && left > 0 && left < 60) tx.textContent = `Épisode suivant dans ${left} s`;
-    };
-    const t = setInterval(tick, 500); tick();
-    $("#nNow").addEventListener("click", () => { clearInterval(t); box.remove(); playNext(ctx); });
-    $("#nNo").addEventListener("click", () => { clearInterval(t); ctx.nextCancelled = true; box.remove(); });
+    $("#nNow").addEventListener("click", () => { box.remove(); playNext(ctx); });
+    $("#nNo").addEventListener("click", () => { ctx.nextCancelled = true; box.remove(); });
   }
 
   async function playNext(ctx) {
@@ -7959,34 +7851,19 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
   }
 
   /** Liste des épisodes dans le lecteur : changer d'épisode sans quitter la lecture. */
-  function infoSheet(ctx) {
-    const sh = $("#pSheet"); if (!sh) return;
-    const { m, v, s: src } = ctx, ep = v && v.season != null;
-    const vd = document.getElementById("vid"), res = vd && vd.videoWidth ? `${vd.videoWidth} × ${vd.videoHeight}` : "";
-    const srcBlock = src ? `<h3 class="sd-sub">Source</h3><p><b>${esc(src.addonName || "")}</b><br>${esc(src.title || src.name || "")}${res ? `<br>Résolution : ${res}` : ""}</p>` : "";
-    const bits = [m.releaseInfo, m.runtime, (m.genres || []).slice(0, 3).join(", ")].filter(Boolean).map(esc).join(" · ");
-    sh.hidden = false; sh.className = "nf-sheet nv2-side";
-    sh.innerHTML = `<div class="sd-head"><h2>Infos</h2><button class="sd-close" id="inClose" aria-label="Fermer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-      <div class="sd-list sd-info"><b class="si-t">${esc(m.name)}</b>${bits ? `<small>${bits}</small>` : ""}${srcBlock}
-        ${ep ? `<h3 class="sd-sub">Saison ${v.season} · Épisode ${v.episode}${v.title ? " · " + esc(v.title) : ""}</h3><p>${esc(v.overview || "Pas de résumé pour cet épisode.")}</p>` : ""}
-        <h3 class="sd-sub">${ep ? "La série" : "Résumé"}</h3><p>${esc(m.description || "Pas de résumé.")}</p></div>`;
-    sh.onclick = (ev) => { if (ev.target === sh) sh.hidden = true; ev.stopPropagation(); };
-    $("#inClose").onclick = (ev) => { ev.stopPropagation(); sh.hidden = true; };
-  }
   function episodesSheet(ctx, season) {
     const sh = $("#pSheet"); if (!sh) return;
     const curSeason = ctx.v && ctx.v.season;
     const seasons = [...new Set(ctx.m.episodes.map((e) => e.season).filter((x) => x != null))].sort((x, y) => (x === 0) - (y === 0) || x - y);
     const ss = season != null ? season : curSeason != null ? curSeason : seasons[0];
     const eps = ctx.m.episodes.filter((e) => e.season === ss);
-    const vd = document.getElementById("vid"), curPct = vd && vd.duration > 0 ? Math.min(100, Math.round(100 * vd.currentTime / vd.duration)) : 0;
     const fdate = (d) => { const t = d ? new Date(d) : null; return t && !isNaN(t) ? t.toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }) : ""; };
     sh.hidden = false; sh.className = "nf-sheet nv2-side";
-    sh.innerHTML = `<div class="sd-head"><h2>Épisodes</h2><button class="sd-close" id="epClose" aria-label="Fermer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    sh.innerHTML = `<div class="sd-head"><h2>Épisodes</h2><button class="sd-close" id="epClose">Fermer</button></div>
       <div class="sd-seasons">${seasons.map((n) => `<button class="${n === ss ? "on" : ""}" data-ss="${n}">${n === 0 ? "Bonus" : "Saison " + n}</button>`).join("")}</div>
       <div class="sd-list">${eps.map((e) => `<button class="sd-ep${e.id === ctx.videoId ? " cur" : ""}" data-ep="${esc(e.id)}">
           <span class="th">${e.thumbnail || ctx.m.background ? `<img src="${esc(e.thumbnail || ctx.m.background)}" alt="" loading="lazy" decoding="async">` : ""}<i>S${e.season}E${e.episode}</i></span>
-          <span class="tx"><b>${esc(e.title || "Épisode " + e.episode)}</b>${fdate(e.released) ? `<small>${fdate(e.released)}</small>` : ""}${e.id === ctx.videoId && curPct > 0 ? `<span class="ep-bar"><i style="width:${curPct}%"></i></span>` : ""}${e.overview ? `<span class="ov">${esc(e.overview)}</span>` : ""}</span></button>`).join("") || `<div class="small muted">Aucun épisode.</div>`}</div>`;
+          <span class="tx"><b>${esc(e.title || "Épisode " + e.episode)}</b>${fdate(e.released) ? `<small>${fdate(e.released)}</small>` : ""}${e.overview ? `<span class="ov">${esc(e.overview)}</span>` : ""}</span></button>`).join("") || `<div class="small muted">Aucun épisode.</div>`}</div>`;
     sh.onclick = (ev) => { if (ev.target === sh) sh.hidden = true; ev.stopPropagation(); };
     $("#epClose").onclick = (ev) => { ev.stopPropagation(); sh.hidden = true; };
     sh.querySelectorAll("[data-ss]").forEach((b) => b.addEventListener("click", (ev) => { ev.stopPropagation(); episodesSheet(ctx, Number(b.dataset.ss)); }));

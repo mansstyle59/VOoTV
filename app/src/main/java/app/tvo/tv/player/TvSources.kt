@@ -13,7 +13,7 @@ object TvSources {
         val all = withTimeoutOrNull(20_000) { Tvo.client.streams(addons, req.type, req.videoId).toList().flatMap { it.items } } ?: emptyList()
         return all.filter { s ->
             val t = (s.name + " " + s.title).lowercase()
-            s.url != null && !Tvo.store.isBad(s.url) && !Tvo.store.isWrong(req.videoId, s.url) && "⬇" !in t && "uncached" !in t && "non en cache" !in t && "[dl]" !in t
+            s.url != null && !Tvo.store.isBad(s.url) && "⬇" !in t && "uncached" !in t && "non en cache" !in t && "[dl]" !in t
         }.distinctBy { it.url }.sortedByDescending { app.tvo.tv.ui.langRank(lang(it)) * 10 + it.quality }
     }
 

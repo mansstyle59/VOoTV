@@ -64,7 +64,6 @@ import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun StreamsScreen(type: String, metaId: String, videoId: String) {
     val ctx = LocalContext.current
@@ -103,27 +102,20 @@ fun StreamsScreen(type: String, metaId: String, videoId: String) {
                 sem.acquire()
                 try {
                     val t0 = System.currentTimeMillis()
-                    var answered = false // le serveur a répondu (même par un refus) : cela vaut la peine de réessayer autrement ; sinon il est injoignable
-                    fun probe(head: Boolean): T? = runCatching {
-                        val rb = okhttp3.Request.Builder().url(u).apply { st.headers.forEach { (k, v) -> header(k, v) } }
-                        // Certains add-ons (proxys, débrideurs) refusent « HEAD » alors que le fichier se lit très bien : on réessaie avec un tout petit morceau (Range)
-                        val req = if (head) rb.head().build() else rb.header("Range", "bytes=0-1023").get().build()
-                        testHttp.newCall(req).execute().use { r ->
-                            answered = true
-                            val ct = r.header("Content-Type").orEmpty().lowercase()
-                            val len = (r.header("Content-Range")?.substringAfter("/", "")?.toLongOrNull()) ?: r.header("Content-Length")?.toLongOrNull()?.takeIf { head || r.code != 206 } ?: -1L
-                            val ok = r.isSuccessful || (head && r.code == 405)
-                            if (!ok) return@use null
-                            val hls = ".m3u8" in u || "mpegurl" in ct
-                            val lock = when {
-                                ct.startsWith("text/html") || "json" in ct -> "Demande un service payant"
-                                !hls && len in 1..60_000_000L -> "Vidéo d'attente (service payant requis)"
-                                else -> null
-                            }
-                            T(lock == null, System.currentTimeMillis() - t0, lock)
+                    val req = okhttp3.Request.Builder().url(u).head().apply { st.headers.forEach { (k, v) -> header(k, v) } }.build()
+                    val res = runCatching { testHttp.newCall(req).execute().use { r ->
+                        val ct = r.header("Content-Type").orEmpty().lowercase()
+                        val len = r.header("Content-Length")?.toLongOrNull() ?: -1L
+                        val ok = r.isSuccessful || r.code == 405 || r.code == 206
+                        val hls = ".m3u8" in u || "mpegurl" in ct
+                        val lock = when {
+                            !ok -> "Hors ligne"
+                            ct.startsWith("text/html") || "json" in ct -> "Demande un service payant"
+                            !hls && len in 1..60_000_000L -> "Vidéo d'attente (service payant requis)"
+                            else -> null
                         }
-                    }.getOrNull()
-                    val res = probe(true) ?: (if (answered) probe(false) else null) ?: T(false, 0, "Hors ligne")
+                        T(ok && lock == null, System.currentTimeMillis() - t0, lock)
+                    } }.getOrDefault(T(false, 0, "Hors ligne"))
                     tests[u] = res
                     // Analyse en arrière-plan : on regarde les pistes audio du fichier (sans le lire) pour savoir s'il y a du français
                     if (res.ok && res.lock == null && Tvo.store.audioHasFrench(u) == null)
@@ -149,7 +141,7 @@ fun StreamsScreen(type: String, metaId: String, videoId: String) {
     fun score(s: StreamItem): Long { val r = s.url?.let { tests[it] }
         val alive = when { r == null -> 1; r.ms < 0 -> 1; r.ok -> 2; else -> 0 }
         val threeD = Regex("(^|[^a-z0-9])(3d|h-?sbs|half[ ._-]?sbs|f-?sbs|sbs|h-?ou|half[ ._-]?ou|over[ ._-]?under|anaglyph)([^a-z0-9]|$)", RegexOption.IGNORE_CASE).containsMatchIn("${s.name} ${s.title}")
-        return (if (Tvo.store.isWrong(videoId, s.url)) -1_000_000_000_000L else 0L) + alive * 100_000_000L - (if (threeD) 150_000_000L else 0L) + langRank(langOf(s)) * 1_000_000L + s.quality * 100_000L - (if (r != null && r.ok) r.ms.coerceAtMost(99_999) else 50_000) }
+        return alive * 100_000_000L - (if (threeD) 150_000_000L else 0L) + langRank(langOf(s)) * 1_000_000L + s.quality * 100_000L - (if (r != null && r.ok) r.ms.coerceAtMost(99_999) else 50_000) }
     var qFilter by remember(videoId) { mutableStateOf<Int?>(null) }
     var showLocked by remember(videoId) { mutableStateOf(false) }
     var showOther by remember(videoId) { mutableStateOf(false) } // MULTI reste visible ; le lecteur vérifie ensuite les pistes audio
@@ -162,14 +154,10 @@ fun StreamsScreen(type: String, metaId: String, videoId: String) {
     val qFallback = qprefV.v != "all" && qOk.isEmpty() && usableAll.isNotEmpty()
     val sorted = if (qFallback) usableAll else qOk
     val allLang = sorted.filter { lockOf(it) == null }
-    // Aucune source française (ni VF ni MULTI) : on montre tout plutôt qu'une liste vide cachée derrière un bouton
-    val hasFrench = allLang.any { val l = langOf(it); l == "VF" || l == "MULTI" || l == "VFQ" || l.isEmpty() }
-    // Langue non précisée = peut être en français (le lecteur choisit la piste française tout seul) : montrée ; seules les VO / VOSTFR déclarées sont repliées
-    val all = if (showOther || !hasFrench) allLang else allLang.filter { val l = langOf(it); l == "VF" || l == "MULTI" || l == "VFQ" || l.isEmpty() }
+    val all = if (showOther) allLang else allLang.filter { val l = langOf(it); l == "VF" || l == "MULTI" || l == "VFQ" }
     val hiddenLang = allLang.size - all.size
     val locked = sorted.filter { lockOf(it) != null }
-    var addonF by remember { mutableStateOf("") }
-    val playable = all.filter { (qFilter == null || it.quality == qFilter) && (addonF.isEmpty() || it.addonName == addonF) }
+    val playable = all.filter { qFilter == null || it.quality == qFilter }
     val torrents = streams.count { !it.playable }
     fun start(s: StreamItem) {
         if (starting) return
@@ -184,20 +172,12 @@ fun StreamsScreen(type: String, metaId: String, videoId: String) {
             AsyncImage(p?.poster, p?.name, Modifier.width(220.dp).aspectRatio(2f / 3f).clip(SquircleShape(12.dp)).background(TvoColors.Surface), contentScale = ContentScale.Crop)
             Spacer(Modifier.height(16.dp))
             Text(p?.name ?: "", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text, maxLines = 2)
-            if (video?.season == null) androidx.compose.foundation.layout.FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Pill(if (type == "series") "Série" else "Film", Color(0xCC111827), Color.White)
-                p?.releaseInfo?.take(4)?.takeIf { it.isNotBlank() }?.let { Pill(it, Color(0xCC111827), Color.White) }
-                all.maxOfOrNull { it.quality }?.takeIf { it > 0 }?.let { Pill(AddonClient.qualityLabel(it), TvoColors.Blue, Color.White) }
-                if (all.any { langOf(it) == "VF" || langOf(it) == "MULTI" }) Pill("VF", Color(0xCC111827), Color.White)
-                if (allLang.any { langOf(it) == "VOSTFR" }) Pill("VOSTFR", Color(0xCC111827), Color.White)
-            }
             if (video?.season != null) Text("Saison ${video.season} · Épisode ${video.episode}", fontSize = 15.sp, color = TvoColors.Cyan)
             if (video != null && video.title.isNotBlank()) Text(video.title, fontSize = 15.sp, color = TvoColors.Muted, maxLines = 2)
             Text("Appui long sur une source pour la signaler si elle ne marche pas", Modifier.padding(top = 14.dp), fontSize = 12.sp, color = TvoColors.Muted)
         }
         Column(Modifier.fillMaxSize().padding(top = 48.dp, end = 48.dp)) {
-            Text("Sources de lecture", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
-            Text("Choisissez la meilleure source disponible", fontSize = 15.sp, color = TvoColors.Muted)
+            Text("Choisis une source", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
             val pendingNames = if (done < total) Tvo.client.streamAddons(addons, type, videoId).filter { it.url !in responded }.map { it.manifest.name } else emptyList()
             val status = when {
                 total == 0 -> "Aucun add-on de sources installé."
@@ -220,9 +200,7 @@ fun StreamsScreen(type: String, metaId: String, videoId: String) {
                     TvoButton("Lecture rapide · ${AddonClient.qualityLabel(b0.quality)}${langOf(b0).let { if (it.isNotEmpty()) " $it" else "" }}", { start(b0) },
                         Modifier.focusRequester(firstFr), androidx.compose.material.icons.Icons.Default.PlayArrow, primary = true)
                     androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
-                        item { Chip("Tout", addonF.isEmpty(), { addonF = "" }) }
-                        all.map { it.addonName }.filter { it.isNotBlank() }.distinct().forEach { n -> item(key = "ad|$n") { Chip("$n (${all.count { it.addonName == n }})", addonF == n, { addonF = n }) } }
-                        item { Chip("Toutes qualités", qFilter == null, { qFilter = null }) }
+                        item { Chip("Tout (${all.size})", qFilter == null, { qFilter = null }) }
                         listOf(4, 3, 2, 1, 0).forEach { q -> val n = all.count { it.quality == q }
                             if (n > 0) item { Chip("${if (q == 0) "Autres" else AddonClient.qualityLabel(q)} ($n)", qFilter == q, { qFilter = q }) } }
                     }
@@ -242,14 +220,14 @@ fun StreamsScreen(type: String, metaId: String, videoId: String) {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 40.dp)) {
                 if (playable.isNotEmpty() && qFilter == null) item(key = "besthead") { BestHeader() }
                 fun badgeOf(s: StreamItem): String { val r = s.url?.let { tests[it] }
-                    return when { s.url == null -> "Lien externe"; Tvo.store.isWrong(videoId, s.url) -> "⚠ Signalée : pas le bon contenu"; r == null || r.ms < 0 -> "Test…"
+                    return when { s.url == null -> "Lien externe"; r == null || r.ms < 0 -> "Test…"
                         r.ms < 1000 -> "⚡ ${r.ms} ms"; else -> "⚡ ${"%.1f".format(r.ms / 1000.0)} s" } }
                 // Meilleure source en tête, puis : Version française (VF, MULTI) › VOSTFR › Autres langues, rangées par add-on (logo + nom)
                 playable.firstOrNull()?.let { b -> item(key = "best|${b.url}") {
                     StreamRow(b, badgeOf(b), langOf(b), qFilter == null, Modifier, onLongClick = { if (b.url != null) reportFor = b }) { start(b) } } }
-                val sections = listOf(Triple("fr", "Version française", "VF, VFQ et MULTI · français vérifié à la lecture"), Triple("unk", "Langue non précisée", "souvent en français · le lecteur choisit le français tout seul"), Triple("vost", "VOSTFR", "VO sous-titrée en français"), Triple("vo", "Autres langues", "Version originale ou langue non précisée"))
+                val sections = listOf(Triple("fr", "Version française", "VF, VFQ et MULTI · français vérifié à la lecture"), Triple("vost", "VOSTFR", "VO sous-titrée en français"), Triple("vo", "Autres langues", "Version originale ou langue non précisée"))
                 sections.forEach { (key, title, sub) ->
-                    val l = playable.drop(1).filter { x -> val lg = langOf(x); when (key) { "fr" -> lg == "VF" || lg == "MULTI" || lg == "VFQ"; "unk" -> lg.isEmpty(); "vost" -> lg == "VOSTFR"; else -> lg.isNotEmpty() && lg != "VF" && lg != "VFQ" && lg != "MULTI" && lg != "VOSTFR" } }
+                    val l = playable.drop(1).filter { x -> val lg = langOf(x); when (key) { "fr" -> lg == "VF" || lg == "MULTI" || lg == "VFQ"; "vost" -> lg == "VOSTFR"; else -> lg.isEmpty() || lg == "VO" } }
                     if (l.isEmpty()) return@forEach
                     item(key = "sec|$key") {
                         Row(Modifier.padding(top = 14.dp, bottom = 2.dp), verticalAlignment = Alignment.Bottom) {
@@ -264,7 +242,7 @@ fun StreamsScreen(type: String, metaId: String, videoId: String) {
                         }
                     }
                 }
-                if (hiddenLang > 0 || (showOther && hasFrench)) item(key = "otherlang") {
+                if (hiddenLang > 0 || showOther) item(key = "otherlang") {
                     Chip(if (showOther) "Masquer les autres langues" else "Afficher les autres langues ($hiddenLang) · VOSTFR, VO", showOther, { showOther = !showOther })
                 }
                 if (locked.isNotEmpty()) item(key = "lockhead") {
@@ -361,7 +339,7 @@ fun openExternal(ctx: Context, uri: Uri, title: String?) {
 /** Couronne bleue + « Meilleure source » (même en-tête que sur le téléphone) */
 @Composable
 private fun BestHeader() {
-    Row(Modifier.padding(top = 2.dp, bottom = 2.dp).clip(RoundedCornerShape(50)).background(TvoColors.Blue).padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.padding(top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         androidx.compose.foundation.Canvas(Modifier.width(24.dp).height(24.dp)) {
             val w = size.width; val h = size.height
             val path = androidx.compose.ui.graphics.Path().apply {
@@ -369,10 +347,10 @@ private fun BestHeader() {
                 lineTo(w * .88f, h * .30f); lineTo(w * .79f, h * .75f); lineTo(w * .21f, h * .75f); close()
                 addRect(androidx.compose.ui.geometry.Rect(w * .21f, h * .83f, w * .79f, h * .91f))
             }
-            drawPath(path, Color.White)
+            drawPath(path, TvoColors.Blue)
         }
         Spacer(Modifier.width(10.dp))
-        Text("Meilleure source", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+        Text("Meilleure source", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = TvoColors.Text)
     }
 }
 
@@ -439,19 +417,6 @@ private fun AddonHeader(name: String, count: Int) {
     }
 }
 
-/** Infos lues dans la description de la source : débit, pairs, groupe de release, audio (une seule ligne discrète). */
-private fun metaOf(s: StreamItem): String {
-    val t = s.title; val o = ArrayList<String>()
-    Regex("(\\d+(?:[.,]\\d+)?)\\s*Mb/s", RegexOption.IGNORE_CASE).find(t)?.let { o.add(it.groupValues[1].replace(",", ".") + " Mb/s") }
-    Regex("\\x{1F465}\\s*(\\d+)").find(t)?.let { o.add(it.groupValues[1] + " pairs") }
-    Regex("\\x{1F3F7}\\x{FE0F}?\\s*([^\\n·|]+)").find(t)?.let { g -> g.groupValues[1].trim().takeIf { it.isNotEmpty() }?.let { o.add(it) } }
-    Regex("\\x{1F50A}\\s*([^\\n]+)").find(t)?.let { a ->
-        val x = a.groupValues[1].replace(Regex("[\\x{1F1E6}-\\x{1F1FF}\\x{2713}\\x{2714}]"), "").replace(Regex("\\s+"), " ").trim()
-        if (x.isNotEmpty()) o.add("Audio " + x.take(40))
-    }
-    return o.joinToString("  ·  ")
-}
-
 @Composable
 private fun StreamRow(s: StreamItem, badge: String, lang: String, best: Boolean, modifier: Modifier, locked: Boolean = false, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
     val shape = SquircleShape(20.dp)
@@ -492,7 +457,6 @@ private fun StreamRow(s: StreamItem, badge: String, lang: String, best: Boolean,
                     Pill(badge, chip, bc)
                     if (best) Text(s.addonName, fontSize = 13.sp, maxLines = 1, color = androidx.tv.material3.LocalContentColor.current.copy(alpha = 0.6f))
                 }
-                metaOf(s).takeIf { it.isNotEmpty() }?.let { Text(it, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = androidx.tv.material3.LocalContentColor.current.copy(alpha = 0.62f)) }
             }
             Spacer(Modifier.width(16.dp))
             Box(Modifier.width(56.dp).height(56.dp).clip(RoundedCornerShape(50))

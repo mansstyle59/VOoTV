@@ -688,6 +688,10 @@ fun SettingsSection(nav: Nav) {
                         val idleTr by store.idleTrailers.collectAsState()
                         SettingRow("Bandes-annonces automatiques", "Après 3 minutes sans toucher la télécommande, TVO enchaîne des bandes-annonces au hasard. Une touche arrête tout. Jamais en profil enfant.", listOf("1" to "Activées", "0" to "Désactivées"), if (idleTr) "1" else "0") { store.setIdleTrailers(it == "1") }
                     }
+                    item {
+                        val skipSec by store.introSkipSec.collectAsState()
+                        SettingRow("Passer le générique", "Pendant le générique de début, le lecteur propose un bouton « Passer le générique » (jamais d'avance automatique). La durée ci-dessous sert quand le fichier ne donne pas la fin exacte du générique dans ses chapitres.", listOf("0" to "Désactivé", "60" to "1 min", "90" to "1 min 30", "120" to "2 min", "150" to "2 min 30"), skipSec.toString()) { store.setIntroSkipSec(it.toInt()) }
+                    }
                 }
                 "soustitres" -> {
                     item {
