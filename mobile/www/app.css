@@ -4651,3 +4651,8 @@ html:root body #tabs.tabs[hidden], html.glass:root body #tabs.tabs[hidden] { dis
 @media (max-width: 1023px) {
   html:root body #app .set-acts .btn { min-height: 48px; border-radius: 16px !important; }
 }
+
+/* Design v2 : Sources — bouton lecture en carré arrondi (plus de cercle), même famille que « Lire » */
+@media (max-width: 1023px) {
+  html:root body #list .src2 .playic, html:root body #list .best-src .src2.is-best .playic { border-radius: 14px; }
+}
