@@ -4596,3 +4596,14 @@ html:root body #app .card.addon .actions .btn { min-height: 44px; }
 .qchip { border-radius: 12px; min-height: 44px; }
 .soi-h { font-size: 17px; font-weight: 700; }
 .soi-card span { font-size: 13.5px; }
+
+/* ===== Lot G (19/12/2026) : « Quoi regarder ? » — petites cartes premium =====
+   Grille de résultats resserrée : 3 cartes par ligne sur téléphone (avant :
+   1 par ligne sous 560 px), 6 sur grand écran ; titre de carte 13 px sur
+   2 lignes max, méta 12 px. Les résumés ont disparu des cartes (retirés du
+   HTML côté app.js) : affiche, titre, note · durée · année, rien d'autre. */
+.soi-grid { grid-template-columns: repeat(3, 1fr); gap: 14px 10px; }
+@media (min-width: 900px) { .soi-grid { grid-template-columns: repeat(6, 1fr); } }
+.soi-card { gap: 4px; }
+.soi-card b { font-size: 13px; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.soi-card span { font-size: 12px; }

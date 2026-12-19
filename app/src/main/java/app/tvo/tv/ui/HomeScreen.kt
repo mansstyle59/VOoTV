@@ -104,7 +104,7 @@ enum class Section(val label: String, val icon: ImageVector?, val res: Int = 0, 
     KIDS("Kids", Icons.Default.Face),
     LIVE("Live TV", null, R.drawable.ic_live),
     LIST("Ma liste", Icons.Default.Favorite),
-    SOIREE("Soirée", Icons.Default.Star),
+    SOIREE("Quoi regarder ?", Icons.Default.Star),
     SEARCH("Recherche", Icons.Default.Search, inRail = false),
     SETTINGS("Réglages", Icons.Default.Settings, inRail = false),
 }

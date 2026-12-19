@@ -33,14 +33,15 @@ import app.tvo.tv.data.Tmdb
 import kotlinx.coroutines.launch
 
 /**
- * Mode Soirée : un genre + une durée maximale, et TVO propose 3 films (TMDB, français d'abord).
- * Un appui sur un film ouvre sa fiche, comme partout ailleurs dans l'appli.
+ * « Quoi regarder ? » : un ou plusieurs genres + une durée maximale, et TVO propose 10 films
+ * en petites cartes (TMDB, français d'abord). Un appui sur un film ouvre sa fiche,
+ * comme partout ailleurs dans l'appli.
  */
 @Composable
 fun SoireeScreen(nav: Nav) {
     val genres = remember { Tmdb.MOVIE_GENRES.keys.toList() }
-    val durations = remember { listOf(90 to "1 h 30 max", 120 to "2 h max", 150 to "2 h 30 max", null to "Peu importe") }
-    var genre by remember { mutableStateOf("Comedy") }
+    val durations = remember { listOf(60 to "1 h max", 90 to "1 h 30 max", 120 to "2 h max", 150 to "2 h 30 max", 180 to "3 h max", null to "Peu importe") }
+    var genresSel by remember { mutableStateOf(listOf("Comedy")) }
     var maxMin by remember { mutableStateOf<Int?>(120) }
     var results by remember { mutableStateOf<List<Pair<MetaPreview, Int?>>?>(null) }
     var loading by remember { mutableStateOf(false) }
@@ -54,22 +55,26 @@ fun SoireeScreen(nav: Nav) {
         if (loading) return
         loading = true; failed = false
         scope.launch {
-            val r = runCatching { Tmdb.soiree(genre, maxMin) }.getOrDefault(emptyList())
+            val r = runCatching { Tmdb.soiree(genresSel, maxMin) }.getOrDefault(emptyList())
             results = r; failed = r.isEmpty(); loading = false; round++
         }
     }
 
     Box(Modifier.fillMaxSize().padding(start = 48.dp, end = 48.dp, top = 8.dp, bottom = 32.dp)) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text("Mode Soirée", fontSize = 34.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
-            Text("Choisis un genre et une durée maximale : TVO te propose 3 films. Un appui sur un film ouvre sa fiche.",
+            Text("Quoi regarder ?", fontSize = 34.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
+            Text("Tu ne sais pas quoi regarder ? Choisis un ou plusieurs genres et une durée maximale : TVO te propose 10 films. Un appui sur un film ouvre sa fiche.",
                 fontSize = 16.sp, color = TvoColors.Muted)
 
-            Text("Genre", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = TvoColors.Cyan)
+            Text("Genres", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = TvoColors.Cyan)
             LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(genres.size) { i ->
                     val g = genres[i]
-                    Chip(genreLabel(g), genre == g, { genre = g }, if (i == 0) Modifier.focusRequester(firstFr) else Modifier, big = true)
+                    Chip(genreLabel(g), genresSel.contains(g), {
+                        genresSel = if (genresSel.contains(g)) {
+                            if (genresSel.size > 1) genresSel - g else genresSel
+                        } else genresSel + g
+                    }, if (i == 0) Modifier.focusRequester(firstFr) else Modifier, big = true)
                 }
             }
 
@@ -79,7 +84,7 @@ fun SoireeScreen(nav: Nav) {
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                TvoButton(if (loading) "Recherche…" else if (results == null) "Trouver 3 films" else "Autres films", { search() },
+                TvoButton(if (loading) "Recherche…" else if (results == null) "Trouver 10 films" else "Autres films", { search() },
                     Modifier.focusRequester(goFr), primary = true)
                 if (loading) Text("Recherche sur TMDB…", fontSize = 15.sp, color = TvoColors.Muted)
                 if (failed && !loading) Text("Aucun film trouvé pour ce choix. Essaie un autre genre ou une durée plus longue.", fontSize = 15.sp, color = TvoColors.Muted)
@@ -87,19 +92,22 @@ fun SoireeScreen(nav: Nav) {
 
             val r = results
             if (r != null && r.isNotEmpty()) {
-                Text("Ce soir, au choix :", fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = TvoColors.Text)
-                Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                    r.forEach { (m, runtime) ->
-                        Column(Modifier.width(190.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            PosterCard(m, { nav.openMeta(m) }, width = 190.dp)
-                            Text(m.name, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text, maxLines = 2)
-                            Text(listOfNotNull(
-                                m.imdbRating?.takeIf { it.isNotBlank() && it != "0" && it != "0.0" }?.let { "★ $it" },
-                                runtime?.let { if (it >= 60) "${it / 60} h ${"%02d".format(it % 60)}" else "$it min" },
-                                m.releaseInfo,
-                            ).joinToString(" · "), fontSize = 15.sp, color = TvoColors.Cyan)
-                            m.description?.takeIf { it.isNotBlank() }?.let {
-                                Text(it, fontSize = 13.sp, color = TvoColors.Muted, maxLines = 3)
+                Text("Tes films :", fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = TvoColors.Text)
+                // Grille simple (pas de LazyVerticalGrid) : la page entière défile déjà,
+                // une grille paresseuse imbriquée casserait le focus télécommande.
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    r.chunked(5).forEach { rangee ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                            rangee.forEach { (m, runtime) ->
+                                Column(Modifier.width(150.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    PosterCard(m, { nav.openMeta(m) }, width = 150.dp)
+                                    Text(m.name, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text, maxLines = 2)
+                                    Text(listOfNotNull(
+                                        m.imdbRating?.takeIf { it.isNotBlank() && it != "0" && it != "0.0" }?.let { "★ $it" },
+                                        runtime?.let { if (it >= 60) "${it / 60} h ${"%02d".format(it % 60)}" else "$it min" },
+                                        m.releaseInfo,
+                                    ).joinToString(" · "), fontSize = 13.sp, color = TvoColors.Cyan)
+                                }
                             }
                         }
                     }

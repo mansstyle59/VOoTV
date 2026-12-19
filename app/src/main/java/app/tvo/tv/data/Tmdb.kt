@@ -235,26 +235,27 @@ object Tmdb {
     }
 
     /**
-     * Mode Soirée : 3 films tirés au hasard dans un genre, sous une durée maximale (minutes, null = peu importe).
+     * « Quoi regarder ? » : des films tirés au hasard dans un ou plusieurs genres (ET logique TMDB),
+     * sous une durée maximale (minutes, null = peu importe), avec affiche obligatoire.
      * Données TMDB en français, comme partout dans TVO. La durée n'existe pas dans les résultats « discover » :
-     * elle est lue sur la fiche de chaque candidat (requêtes mises en cache par [get]).
+     * elle est lue sur la fiche de chaque candidat, en parallèle (requêtes mises en cache par [get]).
      */
-    suspend fun soiree(genre: String, maxMinutes: Int?): List<Pair<MetaPreview, Int?>> {
-        val gid = MOVIE_GENRES[genre] ?: return emptyList()
+    suspend fun soiree(genres: List<String>, maxMinutes: Int?): List<Pair<MetaPreview, Int?>> {
+        val gid = genres.mapNotNull { MOVIE_GENRES[it] }.joinToString(",").ifEmpty { return emptyList() }
         val params = buildMap {
-            put("with_genres", gid.toString())
+            put("with_genres", gid)
             put("sort_by", "popularity.desc")
             put("vote_count.gte", "150")
             put("page", (1..3).random().toString())
             if (maxMinutes != null) put("with_runtime.lte", maxMinutes.toString())
         }
         val results = runCatching { get("/discover/movie", params).arr("results")?.mapNotNull { it as? JsonObject } }.getOrNull().orEmpty()
-        val candidates = results.mapNotNull { o -> preview(o, "movie")?.let { p -> p to (o.i("id") ?: -1) } }.take(10)
+        val candidates = results.mapNotNull { o -> preview(o, "movie")?.let { p -> p to (o.i("id") ?: -1) } }.filter { (p, _) -> p.poster != null }.take(14)
         if (candidates.isEmpty()) return emptyList()
         val withRuntime = coroutineScope {
             candidates.map { (p, tid) -> async { p to if (tid > 0) runCatching { get("/movie/$tid").i("runtime") }.getOrNull() else null } }.awaitAll()
         }
-        return withRuntime.filter { (_, rt) -> maxMinutes == null || rt == null || rt <= maxMinutes }.shuffled().take(3)
+        return withRuntime.filter { (_, rt) -> maxMinutes == null || rt == null || rt <= maxMinutes }.shuffled().take(10)
     }
 
     suspend fun catalog(cat: CatalogDef, extra: Map<String, String>): List<MetaPreview> {

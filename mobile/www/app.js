@@ -4708,7 +4708,7 @@ var qrcode = function() {
       const pick = (pred) => { for (const m of l) { if (pred && !pred(m)) continue; const s = take(m); if (s) return s; } return ""; };
       const pickAny = () => pick(null);
       let liste = ""; for (const x of S.lib) { const s = take(x); if (s) { liste = s; break; } }
-      const defs = [["#/movies", "Films", ICON.clap, pick((m) => m.type === "movie") || pickAny()], ["#/series", "Séries", ICON.series, pick((m) => m.type === "series") || pickAny()], ["#/list", "Ma liste", ICON.heart, liste || pickAny()], ["#/discover", "Découvrir", ICON.search, pickAny()], ["#/soiree", "Soirée", ICON.moon, pick((m) => m.type === "movie") || pickAny()]];
+      const defs = [["#/movies", "Films", ICON.clap, pick((m) => m.type === "movie") || pickAny()], ["#/series", "Séries", ICON.series, pick((m) => m.type === "series") || pickAny()], ["#/list", "Ma liste", ICON.heart, liste || pickAny()], ["#/discover", "Découvrir", ICON.search, pickAny()], ["#/soiree", "Quoi regarder ?", ICON.moon, pick((m) => m.type === "movie") || pickAny()]];
       t.innerHTML = defs.map(([h, n, ic, src]) => `<button class="htile" data-go="${h}">${src ? `<img src="${esc(src)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ""}<span class="hshade"></span><span class="hlab">${ic}${n}</span></button>`).join(""); };
     if (!type && HERO_CACHE.home) fillTiles(HERO_CACHE.home.list);
     // Accueil : carrousel en haut, puis Continuer à regarder, puis les raccourcis
@@ -7338,22 +7338,25 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
     return s > 0 && t < s && dur > s + 120 ? { target: s, label: "Passer le générique" } : null;
   };
 
-  // ---- Mode Soirée (mobile) : un genre + une durée maximale, 3 films TMDB en français, fiche au toucher.
+  // ---- « Quoi regarder ? » (mobile) : plusieurs genres + une durée maximale, 6 films TMDB en français, fiche au toucher.
   async function screenSoiree() {
     setTabs("home");
-    let genre = LS.get("soiree_genre", "Comedy"); if (!TMDB.MOVIE[genre]) genre = "Comedy";
+    let genres = LS.get("quoi_genres", null); if (!Array.isArray(genres)) genres = [LS.get("soiree_genre", "Comedy")];
+    genres = genres.filter((g) => TMDB.MOVIE[g]); if (!genres.length) genres = ["Comedy"];
     let maxMin = Number(LS.get("soiree_max", 120)) || 0;
-    const durs = [[90, "1 h 30 max"], [120, "2 h max"], [150, "2 h 30 max"], [0, "Peu importe"]];
-    app.innerHTML = header("Soirée", `<button class="icon-btn" onclick="history.back()" aria-label="Retour">${ICON.back}</button>`, ICON.moon)
-      + `<div class="pad"><p class="muted" style="margin:6px 0 14px">Choisis un genre et une durée maximale : TVO te propose 3 films. Touche un film pour ouvrir sa fiche.</p>
+    const durs = [[60, "1 h max"], [90, "1 h 30 max"], [120, "2 h max"], [150, "2 h 30 max"], [180, "3 h max"], [0, "Peu importe"]];
+    app.innerHTML = header("Quoi regarder ?", `<button class="icon-btn" onclick="history.back()" aria-label="Retour">${ICON.back}</button>`, ICON.moon)
+      + `<div class="pad"><p class="muted" style="margin:6px 0 14px">Tu ne sais pas quoi regarder ? Choisis un ou plusieurs genres et une durée maximale : TVO te propose 6 films. Touche un film pour ouvrir sa fiche.</p>
       <div id="soiCtl"></div>
-      <button class="btn primary big" id="soiGo" style="width:100%;margin:16px 0">Trouver 3 films</button>
+      <button class="btn primary big" id="soiGo" style="width:100%;margin:16px 0">Trouver 6 films</button>
       <div id="soiRes"></div></div>`;
     const ctl = $("#soiCtl"), res = $("#soiRes");
     const drawCtl = () => {
-      ctl.innerHTML = `<h3 class="soi-h">Genre</h3><div class="qchips">${Object.keys(TMDB.MOVIE).map((g) => `<button class="qchip ${g === genre ? "on" : ""}" data-g="${esc(g)}"><span>${esc(genreLabel(g))}</span></button>`).join("")}</div>
+      ctl.innerHTML = `<h3 class="soi-h">Genres</h3><div class="qchips">${Object.keys(TMDB.MOVIE).map((g) => `<button class="qchip ${genres.includes(g) ? "on" : ""}" data-g="${esc(g)}"><span>${esc(genreLabel(g))}</span></button>`).join("")}</div>
         <h3 class="soi-h">Durée maximale</h3><div class="qchips">${durs.map(([v, l]) => `<button class="qchip ${v === maxMin ? "on" : ""}" data-d="${v}"><span>${l}</span></button>`).join("")}</div>`;
-      ctl.querySelectorAll("[data-g]").forEach((b) => b.addEventListener("click", () => { genre = b.dataset.g; LS.set("soiree_genre", genre); drawCtl(); }));
+      ctl.querySelectorAll("[data-g]").forEach((b) => b.addEventListener("click", () => { const g = b.dataset.g;
+        if (genres.includes(g)) { if (genres.length > 1) genres = genres.filter((x) => x !== g); } else genres = [...genres, g];
+        LS.set("quoi_genres", genres); drawCtl(); }));
       ctl.querySelectorAll("[data-d]").forEach((b) => b.addEventListener("click", () => { maxMin = Number(b.dataset.d); LS.set("soiree_max", maxMin); drawCtl(); }));
     };
     drawCtl();
@@ -7361,19 +7364,19 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
     $("#soiGo").addEventListener("click", async () => {
       const btn = $("#soiGo"); btn.disabled = true; btn.textContent = "Recherche…"; res.innerHTML = "";
       try {
-        const params = { with_genres: String(TMDB.MOVIE[genre]), sort_by: "popularity.desc", "vote_count.gte": "150", page: String(1 + Math.floor(Math.random() * 3)) };
+        const params = { with_genres: genres.map((g) => TMDB.MOVIE[g]).join(","), sort_by: "popularity.desc", "vote_count.gte": "150", page: String(1 + Math.floor(Math.random() * 3)) };
         if (maxMin) params["with_runtime.lte"] = String(maxMin);
         const d = await tget("/discover/movie", params);
-        const cand = (d.results || []).filter((o) => o.poster_path).slice(0, 10);
+        const cand = (d.results || []).filter((o) => o.poster_path).slice(0, 12);
         const films = await Promise.all(cand.map(async (o) => {
           const rt = await tget("/movie/" + o.id).then((x) => x.runtime || null).catch(() => null);
           return { m: tpreview(o, "movie"), rt };
         }));
-        const pick = films.filter((f) => f.m && (!maxMin || !f.rt || f.rt <= maxMin)).sort(() => Math.random() - 0.5).slice(0, 3);
+        const pick = films.filter((f) => f.m && (!maxMin || !f.rt || f.rt <= maxMin)).sort(() => Math.random() - 0.5).slice(0, 6);
         if (!pick.length) { res.innerHTML = `<div class="empty">Aucun film trouvé pour ce choix.<br>Essaie un autre genre ou une durée plus longue.</div>`; return; }
-        res.innerHTML = `<h3 class="soi-h">Ce soir, au choix :</h3><div class="soi-grid">${pick.map(({ m, rt }) => `<div class="soi-card">${posterHTML(m)}<b>${esc(m.name)}</b><span>${[m.imdbRating ? "★ " + esc(m.imdbRating) : "", rt ? fmtDur(rt) : "", m.releaseInfo || ""].filter(Boolean).join(" · ")}</span>${m.description ? `<p>${esc(m.description)}</p>` : ""}</div>`).join("")}</div>`;
+        res.innerHTML = `<h3 class="soi-h">Tes films :</h3><div class="soi-grid">${pick.map(({ m, rt }) => `<div class="soi-card">${posterHTML(m)}<b>${esc(m.name)}</b><span>${[m.imdbRating ? "★ " + esc(m.imdbRating) : "", rt ? fmtDur(rt) : "", m.releaseInfo || ""].filter(Boolean).join(" · ")}</span></div>`).join("")}</div>`;
         btn.textContent = "Autres films";
-      } catch { res.innerHTML = `<div class="empty">Recherche impossible (connexion ?). Réessaie.</div>`; btn.textContent = "Trouver 3 films"; }
+      } catch { res.innerHTML = `<div class="empty">Recherche impossible (connexion ?). Réessaie.</div>`; btn.textContent = "Trouver 6 films"; }
       finally { btn.disabled = false; }
     });
   }
