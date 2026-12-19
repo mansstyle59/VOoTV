@@ -4584,7 +4584,7 @@ html[data-mode="light"]:root #app .header.scrolled, html[data-mode="light"]:root
 #player.nv3 .nf-pill { border: 0; background: rgba(255,255,255,.16); }
 
 /* ===== Lecteur nv4 : maquette « Dark Premium » (violet) ===== */
-#player.nv4 { --pv: #7C3AED; --pv2: #A78BFA; --pbg: #111827; --pcard: #1F2937; --ptx2: #9CA3AF; }
+#player.nv4 { --pv: var(--acc, #7C3AED); --pv2: var(--acc-hi, #A78BFA); --pbg: #111827; --pcard: #1F2937; --ptx2: #9CA3AF; }
 #player.nv4 .nf-top { padding-top: max(10px, env(safe-area-inset-top)); padding-left: max(14px, env(safe-area-inset-left)); padding-right: max(14px, env(safe-area-inset-right)); }
 #player.nv4 .nf-title { min-width: 0; display: grid; gap: 2px; }
 #player.nv4 .nf-title b { font-size: 16px; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
