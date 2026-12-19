@@ -64,6 +64,7 @@ import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun StreamsScreen(type: String, metaId: String, videoId: String) {
     val ctx = LocalContext.current
@@ -167,7 +168,8 @@ fun StreamsScreen(type: String, metaId: String, videoId: String) {
     val all = if (showOther || !hasFrench) allLang else allLang.filter { val l = langOf(it); l == "VF" || l == "MULTI" || l == "VFQ" || l.isEmpty() }
     val hiddenLang = allLang.size - all.size
     val locked = sorted.filter { lockOf(it) != null }
-    val playable = all.filter { qFilter == null || it.quality == qFilter }
+    var kindF by remember { mutableStateOf("all") }
+    val playable = all.filter { (qFilter == null || it.quality == qFilter) && (kindF == "all" || (if (kindF == "ext") it.url == null else it.url != null)) }
     val torrents = streams.count { !it.playable }
     fun start(s: StreamItem) {
         if (starting) return
@@ -182,12 +184,20 @@ fun StreamsScreen(type: String, metaId: String, videoId: String) {
             AsyncImage(p?.poster, p?.name, Modifier.width(220.dp).aspectRatio(2f / 3f).clip(SquircleShape(12.dp)).background(TvoColors.Surface), contentScale = ContentScale.Crop)
             Spacer(Modifier.height(16.dp))
             Text(p?.name ?: "", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text, maxLines = 2)
+            if (video?.season == null) androidx.compose.foundation.layout.FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Pill(if (type == "series") "Série" else "Film", Color(0xCC111827), Color.White)
+                p?.releaseInfo?.take(4)?.takeIf { it.isNotBlank() }?.let { Pill(it, Color(0xCC111827), Color.White) }
+                all.maxOfOrNull { it.quality }?.takeIf { it > 0 }?.let { Pill(AddonClient.qualityLabel(it), TvoColors.Blue, Color.White) }
+                if (all.any { langOf(it) == "VF" || langOf(it) == "MULTI" }) Pill("VF", Color(0xCC111827), Color.White)
+                if (allLang.any { langOf(it) == "VOSTFR" }) Pill("VOSTFR", Color(0xCC111827), Color.White)
+            }
             if (video?.season != null) Text("Saison ${video.season} · Épisode ${video.episode}", fontSize = 15.sp, color = TvoColors.Cyan)
             if (video != null && video.title.isNotBlank()) Text(video.title, fontSize = 15.sp, color = TvoColors.Muted, maxLines = 2)
             Text("Appui long sur une source pour la signaler si elle ne marche pas", Modifier.padding(top = 14.dp), fontSize = 12.sp, color = TvoColors.Muted)
         }
         Column(Modifier.fillMaxSize().padding(top = 48.dp, end = 48.dp)) {
-            Text("Choisis une source", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
+            Text("Sources de lecture", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
+            Text("Choisissez la meilleure source disponible", fontSize = 15.sp, color = TvoColors.Muted)
             val pendingNames = if (done < total) Tvo.client.streamAddons(addons, type, videoId).filter { it.url !in responded }.map { it.manifest.name } else emptyList()
             val status = when {
                 total == 0 -> "Aucun add-on de sources installé."
@@ -210,6 +220,9 @@ fun StreamsScreen(type: String, metaId: String, videoId: String) {
                     TvoButton("Lecture rapide · ${AddonClient.qualityLabel(b0.quality)}${langOf(b0).let { if (it.isNotEmpty()) " $it" else "" }}", { start(b0) },
                         Modifier.focusRequester(firstFr), androidx.compose.material.icons.Icons.Default.PlayArrow, primary = true)
                     androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
+                        item { Chip("Toutes", kindF == "all", { kindF = "all" }) }
+                        item { Chip("Streaming", kindF == "stream", { kindF = "stream" }) }
+                        item { Chip("Lien externe", kindF == "ext", { kindF = "ext" }) }
                         item { Chip("Tout (${all.size})", qFilter == null, { qFilter = null }) }
                         listOf(4, 3, 2, 1, 0).forEach { q -> val n = all.count { it.quality == q }
                             if (n > 0) item { Chip("${if (q == 0) "Autres" else AddonClient.qualityLabel(q)} ($n)", qFilter == q, { qFilter = q }) } }
@@ -349,7 +362,7 @@ fun openExternal(ctx: Context, uri: Uri, title: String?) {
 /** Couronne bleue + « Meilleure source » (même en-tête que sur le téléphone) */
 @Composable
 private fun BestHeader() {
-    Row(Modifier.padding(top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.padding(top = 2.dp, bottom = 2.dp).clip(RoundedCornerShape(50)).background(TvoColors.Blue).padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         androidx.compose.foundation.Canvas(Modifier.width(24.dp).height(24.dp)) {
             val w = size.width; val h = size.height
             val path = androidx.compose.ui.graphics.Path().apply {
@@ -357,10 +370,10 @@ private fun BestHeader() {
                 lineTo(w * .88f, h * .30f); lineTo(w * .79f, h * .75f); lineTo(w * .21f, h * .75f); close()
                 addRect(androidx.compose.ui.geometry.Rect(w * .21f, h * .83f, w * .79f, h * .91f))
             }
-            drawPath(path, TvoColors.Blue)
+            drawPath(path, Color.White)
         }
         Spacer(Modifier.width(10.dp))
-        Text("Meilleure source", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = TvoColors.Text)
+        Text("Meilleure source", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
     }
 }
 
