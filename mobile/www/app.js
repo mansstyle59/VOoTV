@@ -7486,7 +7486,7 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
     if (EXO() && ctx.m.type !== "tv" && !ctx.forceNative) { const el = $("#player"); if (el) el._save = null; return openExo(ctx); }
     const { m, s, v } = ctx;
     const el = $("#player");
-    el.hidden = false; document.body.style.overflow = "hidden"; el.classList.add("nv2", "nv3", "nv4"); el.classList.toggle("is-series", m.type === "series");
+    el.hidden = false; document.body.style.overflow = "hidden"; el.classList.add("nv2", "nv3", "nv4", "nv5"); el.classList.toggle("is-series", m.type === "series");
     const PAUSE = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>';
     const R10 = (dir) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="${dir > 0 ? "transform:scaleX(-1)" : ""}"><path d="M4 12a8 8 0 1 0 3-6.2"/><path d="M4 3v4h4"/></svg>`;
     el.innerHTML = `
@@ -7495,17 +7495,11 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
       <div class="pdim" id="pDim"></div>
       <div class="nf" id="nf">
         <div class="nf-top">
-          <div class="nf-left">
-            <button class="nf-ic" id="pClose" aria-label="Retour"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
-            <div class="nf-title"><b>${v && v.season != null ? `S${v.season} É${v.episode} • ${esc(v.title || "Épisode " + v.episode)}` : esc(m.name)}</b><span>${v && v.season != null ? `${esc(m.name)} • ${esc(typeLabel(m.type, false))}` : esc([m.releaseInfo, typeLabel(m.type, false)].filter(Boolean).join(" • ") || s.addonName)}</span></div>
-          </div>
-          <div class="pl-clock" id="pClock"><b id="pNow"></b><span id="pEnd"></span></div>
+          <div class="pl-clock" id="pClock" hidden><b id="pNow"></b><span id="pEnd"></span></div>
           <div class="nf-right">
             <b class="nf-spd" id="pSpd" hidden></b>
-            <button class="nf-ic" id="pAudioB" aria-label="Piste audio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/></svg></button>
-            <button class="nf-ic" id="pSubsB" aria-label="Sous-titres"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="4"/><path d="M10.4 10.3a2.1 2.1 0 1 0 0 3.4M17.2 10.3a2.1 2.1 0 1 0 0 3.4"/></svg></button>
-            <button class="nf-ic" id="pMore" aria-label="Réglages"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
             <button class="nf-ic" id="pLock" aria-label="Verrouiller les commandes"><svg viewBox="0 0 24 24" fill="currentColor"><path class="lk-on" d="M17 9h-1V7a4 4 0 0 0-8 0v2H7a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2zm-7-2a2 2 0 0 1 4 0v2h-4zm2 9.5a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z"/></svg></button>
+            <button class="nf-ic" id="pClose" aria-label="Retour"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button>
           </div>
         </div>
         <div class="vs vs-b" id="vsB" aria-label="Luminosité"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg><span class="vs-t"><span class="vs-f"></span></span></div>
@@ -7516,15 +7510,21 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
           <button class="nf-big" id="pFwd" aria-label="Avancer de 10 secondes">${R10(1)}<i>10</i></button>
         </div>
         <div class="nf-bot">
-          <div class="nf-seek"><span id="pT1">0:00</span><input type="range" id="pSeek" min="0" max="1000" value="0" aria-label="Position"><span id="pT2"></span></div>
-          <div class="nf-row nv3-row">
-            <div class="nv3-l">${m.type === "series" ? `<button class="nf-pill" id="pEps" aria-label="Épisodes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="13" height="12" rx="2"/><path d="M7 5h12a2 2 0 0 1 2 2v9"/></svg><span>Épisodes</span></button>` : ""}<button class="nf-pill" id="pInfo" aria-label="Infos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/></svg><span>Infos</span></button></div>
-            <div class="nv3-c">${m.type === "series" ? `<button class="nf-ico" id="pPrev" aria-label="Épisode précédent"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 4v16L8 12zM5 4h2.4v16H5z"/></svg></button><button class="nf-ico" id="pNext" aria-label="Épisode suivant"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 4v16l11-8zM16.6 4H19v16h-2.4z"/></svg></button>` : ""}</div>
-            <div class="nv3-r">
-              <button class="nf-ico" id="pMute" aria-label="Couper le son" hidden><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 9.5v5h4l5 4v-13l-5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
-              ${document.pictureInPictureEnabled || isIOS || window.TvoPip ? `<button class="nf-ico" id="pPip" aria-label="Image dans l'image"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><rect x="12" y="11" width="7" height="6" rx="1" fill="currentColor"/></svg></button>` : ""}
-              <button class="nf-ico" id="pFit" aria-label="Ajuster l'image"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span class="sr">Ajuster</span></button>
-            </div>
+          <div class="nf-meta"><b>${esc(m.name)}</b>${v && v.season != null ? `<span>S${v.season} E${v.episode} • ${esc(v.title || "Épisode " + v.episode)}</span>` : ""}<small>${esc([m.releaseInfo, m.type === "series" ? "" : m.runtime].filter(Boolean).join(" • "))}</small></div>
+          <div class="nf-seek"><input type="range" id="pSeek" min="0" max="1000" value="0" aria-label="Position"></div>
+          <div class="nf-row nv5-row">
+            ${m.type === "series" ? `<button class="nf-ico" id="pNext" aria-label="Épisode suivant"><svg viewBox="0 0 24 24" fill="currentColor" stroke="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4v16l11-8zM16.6 4H19v16h-2.4z"/></svg></button>` : ""}
+            <button class="nf-ico" id="pSubsB" aria-label="Sous-titres"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="4"/><path d="M10.4 10.3a2.1 2.1 0 1 0 0 3.4M17.2 10.3a2.1 2.1 0 1 0 0 3.4"/></svg></button>
+            <button class="nf-ico" id="pAudioB" aria-label="Piste audio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/></svg></button>
+            <button class="nf-ico" id="pSrcB" aria-label="Changer de source"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18h10.5a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.6 9.1 4.5 4.5 0 0 0 7 18z"/></svg></button>
+            ${m.type === "series" ? `<button class="nf-ico" id="pEps" aria-label="Épisodes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="13" height="12" rx="2"/><path d="M7 5h12a2 2 0 0 1 2 2v9"/></svg></button>` : ""}
+            <button class="nf-ico" id="pSpeedB" aria-label="Vitesse"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 14l4-5"/><path d="M3.5 17a9 9 0 1 1 17 0"/></svg></button>
+            <button class="nf-ico" id="pFit" aria-label="Ajuster l'image"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+            ${document.pictureInPictureEnabled || isIOS || window.TvoPip ? `<button class="nf-ico" id="pPip" aria-label="Image dans l'image"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><rect x="12" y="11" width="7" height="6" rx="1" fill="currentColor"/></svg></button>` : ""}
+            <button class="nf-ico" id="pMute" aria-label="Couper le son" hidden><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 9.5v5h4l5 4v-13l-5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+            <button class="nf-ico" id="pInfo" aria-label="Infos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/></svg></button>
+            <button class="nf-ico" id="pMore" aria-label="Réglages"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+            <span class="nf-time"><span id="pT1">0:00</span> / <span id="pT2"></span></span>
           </div>
         </div>
         <div class="nf-more" id="pMoreBox" hidden>
@@ -7631,6 +7631,8 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
       set("#vSpeed", "x" + video.playbackRate.toFixed(2));
     };
     $("#pSrcs").addEventListener("click", (e) => { e.stopPropagation(); sourcesSheet(ctx, video.currentTime || 0); });
+    $("#pSrcB").addEventListener("click", (e) => { e.stopPropagation(); $("#pSrcs").click(); });
+    $("#pSpeedB").addEventListener("click", (e) => { e.stopPropagation(); $("#pSpeed").click(); });
     const nx = $("#pNext"); if (nx) nx.addEventListener("click", (e) => { e.stopPropagation(); playNext(ctx); });
     // Feuille audio + sous-titres : langues claires (français d'abord), taille, fond, décalage précis
     const subPref = LS.get("subpref", { size: 1, box: false });
@@ -7959,11 +7961,13 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
   /** Liste des épisodes dans le lecteur : changer d'épisode sans quitter la lecture. */
   function infoSheet(ctx) {
     const sh = $("#pSheet"); if (!sh) return;
-    const { m, v } = ctx, ep = v && v.season != null;
+    const { m, v, s: src } = ctx, ep = v && v.season != null;
+    const vd = document.getElementById("vid"), res = vd && vd.videoWidth ? `${vd.videoWidth} × ${vd.videoHeight}` : "";
+    const srcBlock = src ? `<h3 class="sd-sub">Source</h3><p><b>${esc(src.addonName || "")}</b><br>${esc(src.title || src.name || "")}${res ? `<br>Résolution : ${res}` : ""}</p>` : "";
     const bits = [m.releaseInfo, m.runtime, (m.genres || []).slice(0, 3).join(", ")].filter(Boolean).map(esc).join(" · ");
     sh.hidden = false; sh.className = "nf-sheet nv2-side";
     sh.innerHTML = `<div class="sd-head"><h2>Infos</h2><button class="sd-close" id="inClose" aria-label="Fermer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-      <div class="sd-list sd-info"><b class="si-t">${esc(m.name)}</b>${bits ? `<small>${bits}</small>` : ""}
+      <div class="sd-list sd-info"><b class="si-t">${esc(m.name)}</b>${bits ? `<small>${bits}</small>` : ""}${srcBlock}
         ${ep ? `<h3 class="sd-sub">Saison ${v.season} · Épisode ${v.episode}${v.title ? " · " + esc(v.title) : ""}</h3><p>${esc(v.overview || "Pas de résumé pour cet épisode.")}</p>` : ""}
         <h3 class="sd-sub">${ep ? "La série" : "Résumé"}</h3><p>${esc(m.description || "Pas de résumé.")}</p></div>`;
     sh.onclick = (ev) => { if (ev.target === sh) sh.hidden = true; ev.stopPropagation(); };

@@ -4701,3 +4701,34 @@ html[data-mode="light"]:root #app .header.scrolled, html[data-mode="light"]:root
 #player.nv4 .nf-more .sd-close { width: 36px; height: 36px; flex: none; }
 #player.nv4 .nf-sheet.nv2-side { top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); border-radius: 18px; border: 1px solid rgba(255,255,255,.1); }
 #player.nv4 .nf-sheet .sd-head { position: sticky; top: 0; background: var(--pbg); z-index: 1; }
+
+/* ===== nv5 : lecteur « façon Nuvio » (icônes simples, titre en bas à gauche, retour en haut à droite) ===== */
+#player.nv5 .nf-top { justify-content: flex-end; padding-top: max(10px, env(safe-area-inset-top)); }
+#player.nv5 .nf-top .nf-right { gap: 6px; }
+#player.nv5 .nf-ic, #player.nv5 .nf-ico { width: 44px; height: 44px; border: 0; border-radius: 12px; background: none; box-shadow: none; color: #fff; -webkit-backdrop-filter: none; backdrop-filter: none; }
+#player.nv5 .nf-ic svg, #player.nv5 .nf-ico svg { width: 24px; height: 24px; }
+#player.nv5 .nf-mid { gap: clamp(48px, 16vw, 120px); }
+#player.nv5 .nf-big { background: none; border: 0; width: 56px; height: 56px; }
+#player.nv5 .nf-play { background: none; border: 0; width: 72px; height: 72px; }
+#player.nv5 .nf-play svg { width: 40px; height: 40px; }
+#player.nv5 .nf-bot { padding-top: 56px; background: linear-gradient(to top, rgba(0,0,0,.72), rgba(0,0,0,0)); }
+#player.nv5 .nf-meta { display: grid; gap: 2px; padding: 0 4px 10px; min-width: 0; }
+#player.nv5 .nf-meta b { font-size: clamp(20px, 4.6vw, 26px); font-weight: 800; line-height: 1.15; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#player.nv5 .nf-meta span { font-size: 15px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#player.nv5 .nf-meta small { font-size: 13px; color: rgba(255,255,255,.62); }
+#player.nv5 .nf-seek { padding: 14px 4px; margin: -14px 0 -4px; }
+#player.nv5 .nf-seek input { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--pv) var(--p, 0%), rgba(255,255,255,.28) var(--p, 0%)); }
+#player.nv5 .nf-seek input::-webkit-slider-thumb { width: 12px; height: 12px; background: var(--pv); box-shadow: none; }
+#player.nv5 .nv5-row { display: flex; align-items: center; gap: 2px; flex-wrap: nowrap; overflow: hidden; padding: 0 0 max(4px, env(safe-area-inset-bottom)); }
+#player.nv5 .nv5-row .nf-ico { flex: none; width: clamp(36px, 7.4vw, 44px); }
+#player.nv5 .nf-time { margin-left: auto; padding-left: 10px; font-size: 14px; font-variant-numeric: tabular-nums; color: #fff; white-space: nowrap; }
+#player.nv5 .nf-top { display: flex; align-items: center; }
+#player.nv5 .nf-top .nf-right { margin-left: auto; }
+#player.nv5 .nf-mid { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+#player.nv5 .nf-mid > * { pointer-events: auto; }
+#player.nv5 .vs { top: 70px; bottom: auto; transform: none; }
+#player.nv5 .vs .vs-t { height: 84px; }
+#player.nv5 .nf { grid-template-rows: auto 1fr auto; }
+#player.nv5 .nf-top { grid-row: 1; }
+#player.nv5 .nf-bot { grid-row: 3; align-self: end; gap: 6px; padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+#player.nv5 .nv5-row { height: auto; min-height: 0; padding-bottom: 0; }
