@@ -337,7 +337,7 @@ fun Chip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifie
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
     ) {
-        Text(text, Modifier.padding(horizontal = if (big) 17.dp else 18.dp, vertical = if (big) 10.dp else 8.dp), fontSize = if (big) 15.sp else 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+        Text(text, Modifier.padding(horizontal = if (big) 17.dp else 18.dp, vertical = if (big) 10.dp else 11.dp), fontSize = if (big) 15.sp else 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
     }
 }
 
@@ -520,7 +520,7 @@ fun PortraitCard(item: MetaPreview, onClick: () -> Unit, modifier: Modifier = Mo
             modifier = Modifier.fillMaxWidth().aspectRatio(0.667f).onFocused(onFocus).restoreFocus(item),
             shape = CardDefaults.shape(shape),
             scale = CardDefaults.scale(focusedScale = 1.04f),
-            border = CardDefaults.border(focusedBorder = Border(BorderStroke(3.dp, TvoColors.Blue), shape = shape)),
+            border = CardDefaults.border(focusedBorder = Border(BorderStroke(3.dp, Color.White), shape = shape)),
             colors = CardDefaults.colors(containerColor = TvoColors.Surface),
         ) {
             Box(Modifier.fillMaxSize()) {
@@ -528,6 +528,11 @@ fun PortraitCard(item: MetaPreview, onClick: () -> Unit, modifier: Modifier = Mo
                 FbImage(item.poster ?: item.background, item.id, true, item.name,
                     if (tv) Modifier.fillMaxSize().padding(22.dp) else Modifier.fillMaxSize(),
                     contentScale = if (tv) ContentScale.Fit else ContentScale.Crop)
+                // Note en badge sur l'affiche (bas-gauche) : la rangée tient sans ligne séparée dessous (lot C)
+                if (item.poster != null) item.imdbRating?.let { r ->
+                    Text("★ $r", Modifier.align(Alignment.BottomStart).padding(8.dp).clip(SquircleShape(6.dp))
+                        .background(Color(0xCC0A0E1C)).padding(horizontal = 7.dp, vertical = 2.dp), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFFFFD60A))
+                }
                 // Les affiches portent déjà leur titre : on ne le répète que s'il n'y a pas d'affiche
                 if (item.poster == null) {
                     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.55f to Color.Transparent, 1f to Color(0xE6000000))))
@@ -536,9 +541,13 @@ fun PortraitCard(item: MetaPreview, onClick: () -> Unit, modifier: Modifier = Mo
                 }
             }
         }
+        // Sous la carte : l'année seulement (la note est en badge sur l'affiche) ; sans affiche,
+        // la note reste ici pour ne pas la perdre.
         Row(Modifier.fillMaxWidth().padding(top = 8.dp, start = 4.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(item.imdbRating?.let { "★ $it" } ?: "—", fontSize = 12.sp, color = TvoColors.Cyan, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.weight(1f))
+            if (item.poster == null) {
+                Text(item.imdbRating?.let { "★ $it" } ?: "—", fontSize = 12.sp, color = TvoColors.Cyan, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.weight(1f))
+            }
             Text(item.releaseInfo ?: typeLabel(item.type, plural = false), fontSize = 12.sp, color = TvoColors.Muted, maxLines = 1)
         }
     }

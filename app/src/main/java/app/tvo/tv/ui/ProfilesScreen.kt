@@ -154,7 +154,7 @@ private fun ProfileTile(p: Profile, manage: Boolean, tile: androidx.compose.ui.u
             onClick = onClick,
             modifier = modifier.size(tile),
             shape = ClickableSurfaceDefaults.shape(SquircleShape(tile * 0.23f)),
-            border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(4.dp, Color.White), shape = SquircleShape(tile * 0.23f))),
+            border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(3.dp, Color.White), shape = SquircleShape(tile * 0.23f))),
             scale = ClickableSurfaceDefaults.scale(focusedScale = 1.1f),
             colors = ClickableSurfaceDefaults.colors(containerColor = Color.Transparent, focusedContainerColor = Color.Transparent),
         ) {

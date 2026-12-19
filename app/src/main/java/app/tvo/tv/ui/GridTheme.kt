@@ -297,7 +297,7 @@ private fun GridButton(text: String, primary: Boolean, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(SquircleShape(6.dp)),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.06f),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.02f),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = if (primary) gAccent else if (UiStyle.grid) Color(0xFF3A3560) else TvoColors.Surface2, contentColor = Color.White,
             focusedContainerColor = Color.White, focusedContentColor = TvoColors.Bg,

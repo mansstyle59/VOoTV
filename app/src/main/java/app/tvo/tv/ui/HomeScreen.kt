@@ -365,9 +365,9 @@ private fun SideRail(current: Section, profile: Profile?, onSelect: (Section) ->
             if (profile != null) Surface(
                 onClick = onProfile, modifier = Modifier.padding(start = 20.dp).size(44.dp).onFocusChanged { if (it.hasFocus) railFocus = null },
                 shape = ClickableSurfaceDefaults.shape(SquircleShape(12.dp)),
-                scale = ClickableSurfaceDefaults.scale(focusedScale = 1.1f),
+                scale = ClickableSurfaceDefaults.scale(focusedScale = 1.02f),
                 colors = ClickableSurfaceDefaults.colors(containerColor = Color.Transparent, focusedContainerColor = Color.Transparent),
-                border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(2.dp, Color.White), shape = SquircleShape(12.dp))),
+                border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(3.dp, Color.White), shape = SquircleShape(12.dp))),
             ) { Avatar(profile.name, profile.color, 44.dp, icon = profile.icon) }
             Spacer(Modifier.weight(1f))
             items.forEach { s -> RailItem(s, s == current && (railFocus == null || railFocus == s), open, (if (s == current) Modifier.focusRequester(currentFr) else Modifier).onFocusChanged { if (it.hasFocus) { hover = s; railFocus = s } }) {
@@ -561,7 +561,7 @@ fun Immersive(hero: List<MetaPreview>, nav: Nav, key: Any?, rows: androidx.compo
             }
         }
         Column(Modifier.fillMaxSize()) {
-            Column(Modifier.padding(start = 48.dp, top = if (inRows) 22.dp else NavBarHeight + 4.dp).width(470.dp).height(if (inRows) 250.dp else 240.dp)) {
+            Column(Modifier.padding(start = 48.dp, top = if (inRows) 22.dp else NavBarHeight + 4.dp).width(470.dp).height(168.dp)) {
                 if (m != null) {
                     var bannerLogoFail by remember(logo) { mutableStateOf(false) }
                     if (logo != null && m.type == "platform") Row(verticalAlignment = Alignment.CenterVertically) {
@@ -569,7 +569,7 @@ fun Immersive(hero: List<MetaPreview>, nav: Nav, key: Any?, rows: androidx.compo
                         Spacer(Modifier.width(16.dp))
                         Text(m.name, fontSize = 36.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1)
                     }
-                    else if (logo != null && !bannerLogoFail) AsyncImage(logo, m.name, Modifier.height(if (inRows) 88.dp else 70.dp).fillMaxWidth(0.75f), contentScale = ContentScale.Fit, alignment = Alignment.BottomStart,
+                    else if (logo != null && !bannerLogoFail) AsyncImage(logo, m.name, Modifier.height(52.dp).fillMaxWidth(0.75f), contentScale = ContentScale.Fit, alignment = Alignment.BottomStart,
                         colorFilter = if (logoDark) WhiteLogoFilter else null, onError = { bannerLogoFail = true })
                     else StyledTitle(m.name, 34)
                     Spacer(Modifier.height(10.dp))
@@ -581,7 +581,7 @@ fun Immersive(hero: List<MetaPreview>, nav: Nav, key: Any?, rows: androidx.compo
                         Text("  ★ ${m.imdbRating}", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = TvoColors.Cyan)
                     }
                     if (!m.description.isNullOrBlank()) Text(m.description, Modifier.padding(top = 8.dp), fontSize = 13.sp,
-                        color = TvoColors.Text.copy(alpha = 0.85f), maxLines = if (inRows) 4 else 2, overflow = TextOverflow.Ellipsis, lineHeight = 18.sp)
+                        color = TvoColors.Text.copy(alpha = 0.85f), maxLines = 1, overflow = TextOverflow.Ellipsis, lineHeight = 18.sp)
                     val inList = library.any { it.id == m.id }
                     if (!inRows) Row(Modifier.padding(top = 14.dp).onFocusChanged { heroOn = it.hasFocus }, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         BlueButton("▶  Regarder", { nav.openMeta(m) }, filled = true, modifier = Modifier.focusRequester(watchFr))
@@ -632,8 +632,9 @@ fun Immersive(hero: List<MetaPreview>, nav: Nav, key: Any?, rows: androidx.compo
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                         content = rows,
                     )
-                    // Fondu doux en bas : la rangée suivante apparaît en transparence au lieu d'être coupée net
-                    Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(70.dp)
+                    // Fondu doux en bas : seulement une fois la liste défilée — sur le premier écran,
+                    // il recouvrirait la première rangée d'affiches (lot C : premier écran complet).
+                    if (listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(70.dp)
                         .background(Brush.verticalGradient(0f to Color.Transparent, 1f to TvoColors.Bg.copy(alpha = 0.92f))))
                 }
             }
@@ -765,7 +766,7 @@ fun BrowseSection(type: String?, nav: Nav) {
                             progress = p.fraction,
                             onClick = { resumeFast(ctx, scope, nav, p.type, p.metaId, p.videoId) },
                             onLongClick = { menu = true },
-                            width = 240.dp,
+                            width = 216.dp,
                             showPlay = true,
                             onFocus = { select(MetaPreview(p.metaId, p.type, p.name, p.poster, p.background)) },
                         )
@@ -989,7 +990,7 @@ private fun KidsTiles(selected: String, onPick: (String) -> Unit) {
                     scale = ClickableSurfaceDefaults.scale(focusedScale = 1.06f),
                     border = ClickableSurfaceDefaults.border(
                         border = if (on) Border(BorderStroke(3.dp, Color.White), shape = shape) else Border.None,
-                        focusedBorder = Border(BorderStroke(4.dp, Color.White), shape = shape)),
+                        focusedBorder = Border(BorderStroke(3.dp, Color.White), shape = shape)),
                     colors = ClickableSurfaceDefaults.colors(containerColor = TvoColors.Surface, focusedContainerColor = TvoColors.Surface),
                 ) {
                     Box(Modifier.fillMaxSize().background(Brush.linearGradient(
