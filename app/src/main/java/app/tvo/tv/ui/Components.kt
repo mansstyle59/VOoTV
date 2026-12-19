@@ -162,13 +162,13 @@ fun PosterCard(
                 fontSize = 14.sp, color = TvoColors.Text)
             FbImage(item.poster, item.id, true, item.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, name = item.name, type = item.type, year = item.releaseInfo)
             if (seen) Text("✓ VU", Modifier.align(Alignment.TopStart).padding(6.dp).clip(RoundedCornerShape(50))
-                .background(TvoColors.Success).padding(horizontal = 7.dp, vertical = 2.dp), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+                .background(TvoColors.Success).padding(horizontal = 7.dp, vertical = 2.dp), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.Black)
             // Note du titre, discrète, quand il n'y a pas d'autre badge
             val rate = item.imdbRating?.takeIf { it.isNotBlank() && it != "0" && it != "0.0" }
             if (badge == null && rate != null) Text("★ $rate", Modifier.align(Alignment.TopEnd).padding(6.dp).clip(RoundedCornerShape(50))
-                .background(Color(0xCC0A0E1C)).padding(horizontal = 7.dp, vertical = 2.dp), fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color(0xFFFFD60A))
+                .background(Color(0xCC0A0E1C)).padding(horizontal = 7.dp, vertical = 2.dp), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFFFFD60A))
             if (badge != null) Text(badge, Modifier.align(Alignment.TopEnd).padding(6.dp).clip(RoundedCornerShape(50))
-                .background(Color(0xCC0A0E1C)).padding(horizontal = 7.dp, vertical = 2.dp), fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                .background(Color(0xCC0A0E1C)).padding(horizontal = 7.dp, vertical = 2.dp), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
             // Barre de progression : titre commencé et pas encore fini
             if (progress != null) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp)
                 .height(4.dp).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = .3f))) {
@@ -214,7 +214,7 @@ fun WideCard(
             if (badge != null) {
                 Text(badge, Modifier.align(Alignment.TopEnd).padding(8.dp).clip(SquircleShape(6.dp))
                     .background(TvoColors.Success).padding(horizontal = 6.dp, vertical = 2.dp),
-                    fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+                    fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.Black)
             }
             Column(Modifier.align(Alignment.BottomStart).padding(start = 12.dp, end = 12.dp, bottom = 12.dp)) {
                 Text(title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color.White,
@@ -448,7 +448,7 @@ fun LandscapeCard(
             Column(Modifier.align(Alignment.BottomStart).padding(horizontal = 12.dp, vertical = 10.dp)) {
                 Text(item.name, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 val meta = listOfNotNull(item.releaseInfo, typeLabel(item.type, plural = false), item.imdbRating?.let { "★ $it" }).joinToString("  ·  ")
-                Text(meta, fontSize = 11.sp, color = Color(0xFFCFD4D8), maxLines = 1)
+                Text(meta, fontSize = 12.sp, color = Color(0xFFCFD4D8), maxLines = 1)
             }
         }
     }

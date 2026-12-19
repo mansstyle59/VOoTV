@@ -4541,3 +4541,23 @@ html[data-mode="light"]:root #app .header.scrolled, html[data-mode="light"]:root
   html:root #app#app .header.homebar { position: relative; }
   html:root #app#app .header.homebar::before { content: ""; position: absolute; left: 0; right: 0; top: calc(var(--safe-top) * -1); height: calc(var(--safe-top) + 84px); z-index: -1; pointer-events: none; background: linear-gradient(180deg, rgba(4,8,18,.55), rgba(4,8,18,0)); }
 }
+
+/* ===== Lot A design (audit du 19/12/2026) : plancher de lisibilité 12 px, cibles tactiles 44 px =====
+   Couche finale : elle gagne la cascade sur les anciennes couches sans les réécrire.
+   Rôle de profil 9,5 -> 12 px ; titre/méta de la grille catalogue -> 13/12 px ;
+   badge « vu » d'épisode 10 -> 11 px (pastille agrandie d'1 px) ; .icon-btn 42 -> 44 px ;
+   .chip, .btn.sm, boutons d'actions des add-ons et onglets de fiche : min-height 44 px. */
+.profiles .prole { font-size: 12px; }
+.episode .seen { font-size: 11px; padding: 3px 7px; }
+.icon-btn { width: 44px; height: 44px; }
+.chip { min-height: 44px; }
+.ptog .chip { min-height: 44px; }
+.card.addon .ptog .chip { min-height: 44px; }
+.btn.sm { min-height: 44px; }
+.addon .actions .btn { min-height: 44px; }
+html:root body #app .card.addon .actions .btn { min-height: 44px; }
+.dt-tabs button { min-height: 44px; }
+@media (max-width: 1023px) {
+  html:root #app .grid .pcard .ptitle { font-size: 13px; }
+  html:root #app .grid .pcard .pmeta { font-size: 12px; }
+}

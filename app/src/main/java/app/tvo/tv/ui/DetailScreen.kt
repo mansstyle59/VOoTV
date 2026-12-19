@@ -596,7 +596,7 @@ fun PersonBubble(person: app.tvo.tv.data.Person, onFocus: () -> Unit = {}, onCli
             else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(person.name.take(1), fontSize = 28.sp, color = TvoColors.Text) }
         }
         Text(person.name, Modifier.padding(top = 8.dp), fontSize = 14.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, color = TvoColors.Text, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-        person.role?.let { Text(it, fontSize = 11.sp, color = TvoColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        person.role?.let { Text(it, fontSize = 12.sp, color = TvoColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
     }
 }
 

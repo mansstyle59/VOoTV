@@ -122,7 +122,7 @@ fun GridTopBar(current: Section, profile: Profile?, onSelect: (Section) -> Unit,
         val parts = time.split("|")
         if (parts.size == 2) Column(horizontalAlignment = Alignment.End) {
             Text(parts[0], fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White)
-            Text(parts[1], fontSize = 10.sp, letterSpacing = 1.sp, color = Color(0xFF9A93C8))
+            Text(parts[1], fontSize = 12.sp, letterSpacing = 1.sp, color = Color(0xFF9A93C8))
         }
         Spacer(Modifier.width(20.dp))
         RoundIconButton(Icons.Default.Search, "Recherche", if (current == Section.SEARCH) Modifier.focusRequester(currentFr) else Modifier) { onSelect(Section.SEARCH) }
@@ -225,7 +225,7 @@ fun GridHome(nav: Nav, inset: androidx.compose.ui.unit.Dp = 0.dp, go: (Section) 
                         color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     val meta = listOfNotNull(h.genres.take(3).takeIf { it.isNotEmpty() }?.joinToString(", ") { genreLabel(it) },
                         h.releaseInfo?.takeIf { it.isNotBlank() }, h.imdbRating?.takeIf { it.isNotBlank() }?.let { "★ $it" }).joinToString("  ·  ")
-                    if (meta.isNotBlank()) Text(meta.uppercase(), Modifier.padding(top = 8.dp), fontSize = 11.sp, letterSpacing = 1.sp, color = Color(0xFFC9C3EE), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (meta.isNotBlank()) Text(meta.uppercase(), Modifier.padding(top = 8.dp), fontSize = 12.sp, letterSpacing = 1.sp, color = Color(0xFFC9C3EE), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
             if (hero != null) {
