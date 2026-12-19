@@ -215,7 +215,7 @@ fun HomeScreen(nav: Nav) {
     var section by rememberSaveable { mutableStateOf(start) }
     // Réglages : réservés au profil administrateur
     LaunchedEffect(section, Tvo.store.currentProfile.value?.id) { if (section == Section.SETTINGS && !Tvo.store.isAdmin(Tvo.store.currentProfile.value)) section = if (kidsOnly) Section.KIDS else Section.HOME }
-    LaunchedEffect(kidsOnly) { if (kidsOnly && section != Section.KIDS && section != Section.LIST && section != Section.SEARCH) section = Section.KIDS }
+    LaunchedEffect(kidsOnly) { if (kidsOnly && section != Section.KIDS && section != Section.LIST && section != Section.SEARCH && section != Section.SOIREE) section = Section.KIDS }
     val profile by Tvo.store.currentProfile.collectAsState()
     BackHandler(enabled = section != start) { section = start }
     // Accueil : Retour une fois = message, Retour une 2e fois (dans les 3 s) = quitter TVO. Jamais de sortie par erreur.
@@ -312,7 +312,7 @@ private fun SideRail(current: Section, profile: Profile?, onSelect: (Section) ->
     val currentFr = remember { FocusRequester() }
     val scope = rememberCoroutineScope()
     val w by androidx.compose.animation.core.animateDpAsState(if (open) RailOpenWidth else RailWidth, androidx.compose.animation.core.tween(260, easing = androidx.compose.animation.core.FastOutSlowInEasing), label = "rail")
-    val items = if (kidsOnly) listOf(Section.SEARCH, Section.KIDS, Section.LIST)
+    val items = if (kidsOnly) listOf(Section.SEARCH, Section.KIDS, Section.SOIREE, Section.LIST)
         else listOf(Section.SEARCH) + Section.entries.filter { it.inRail && (it != Section.LIVE || showLive) }
     // On ne quitte le menu que volontairement : flèche droite, OK ou Retour. Si un écran « vole » la sélection
     // (en se chargeant), on la remet tout de suite sur l'élément du menu.

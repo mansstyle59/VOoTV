@@ -39,9 +39,10 @@ import kotlinx.coroutines.launch
  */
 @Composable
 fun SoireeScreen(nav: Nav) {
-    val genres = remember { Tmdb.MOVIE_GENRES.keys.toList() }
+    val kidsMode = Tvo.store.currentProfile.value?.kids == true
+    val genres = remember { if (kidsMode) listOf("Family", "Animation", "Comedy", "Adventure", "Fantasy") else Tmdb.MOVIE_GENRES.keys.toList() }
     val durations = remember { listOf(60 to "1 h max", 90 to "1 h 30 max", 120 to "2 h max", 150 to "2 h 30 max", 180 to "3 h max", null to "Peu importe") }
-    var genresSel by remember { mutableStateOf(listOf("Comedy")) }
+    var genresSel by remember { mutableStateOf(listOf(if (kidsMode) "Family" else "Comedy")) }
     var maxMin by remember { mutableStateOf<Int?>(120) }
     var results by remember { mutableStateOf<List<Pair<MetaPreview, Int?>>?>(null) }
     var loading by remember { mutableStateOf(false) }
@@ -55,7 +56,7 @@ fun SoireeScreen(nav: Nav) {
         if (loading) return
         loading = true; failed = false
         scope.launch {
-            val r = runCatching { Tmdb.soiree(genresSel, maxMin) }.getOrDefault(emptyList())
+            val r = runCatching { Tmdb.soiree(genresSel, maxMin, kidsMode) }.getOrDefault(emptyList())
             results = r; failed = r.isEmpty(); loading = false; round++
         }
     }
@@ -63,7 +64,7 @@ fun SoireeScreen(nav: Nav) {
     Box(Modifier.fillMaxSize().padding(start = 48.dp, end = 48.dp, top = 8.dp, bottom = 32.dp)) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text("Quoi regarder ?", fontSize = 34.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
-            Text("Tu ne sais pas quoi regarder ? Choisis un ou plusieurs genres et une durée maximale : TVO te propose 10 films. Un appui sur un film ouvre sa fiche.",
+            Text(if (kidsMode) "Choisis un ou plusieurs genres : TVO te propose 10 films pour enfants. Un appui sur un film ouvre sa fiche." else "Tu ne sais pas quoi regarder ? Choisis un ou plusieurs genres et une durée maximale : TVO te propose 10 films. Un appui sur un film ouvre sa fiche.",
                 fontSize = 16.sp, color = TvoColors.Muted)
 
             Text("Genres", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = TvoColors.Cyan)

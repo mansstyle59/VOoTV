@@ -7341,18 +7341,21 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
   // ---- « Quoi regarder ? » (mobile) : plusieurs genres + une durée maximale, 6 films TMDB en français, fiche au toucher.
   async function screenSoiree() {
     setTabs("home");
+    const kidsMode = !!(S.profile && S.profile.kids);
+    const KIDS_GENRES = ["Family", "Animation", "Comedy", "Adventure", "Fantasy"];
     let genres = LS.get("quoi_genres", null); if (!Array.isArray(genres)) genres = [LS.get("soiree_genre", "Comedy")];
-    genres = genres.filter((g) => TMDB.MOVIE[g]); if (!genres.length) genres = ["Comedy"];
+    if (kidsMode) genres = genres.filter((g) => KIDS_GENRES.includes(g));
+    genres = genres.filter((g) => TMDB.MOVIE[g]); if (!genres.length) genres = [kidsMode ? "Family" : "Comedy"];
     let maxMin = Number(LS.get("soiree_max", 120)) || 0;
     const durs = [[60, "1 h max"], [90, "1 h 30 max"], [120, "2 h max"], [150, "2 h 30 max"], [180, "3 h max"], [0, "Peu importe"]];
     app.innerHTML = header("Quoi regarder ?", `<button class="icon-btn" onclick="history.back()" aria-label="Retour">${ICON.back}</button>`, ICON.moon)
-      + `<div class="pad"><p class="muted" style="margin:6px 0 14px">Tu ne sais pas quoi regarder ? Choisis un ou plusieurs genres et une durée maximale : TVO te propose 6 films. Touche un film pour ouvrir sa fiche.</p>
+      + `<div class="pad"><p class="muted" style="margin:6px 0 14px">${kidsMode ? "Choisis un ou plusieurs genres : TVO propose 6 films pour enfants. Touche un film pour ouvrir sa fiche." : "Tu ne sais pas quoi regarder ? Choisis un ou plusieurs genres et une durée maximale : TVO te propose 6 films. Touche un film pour ouvrir sa fiche."}</p>
       <div id="soiCtl"></div>
       <button class="btn primary big" id="soiGo" style="width:100%;margin:16px 0">Trouver 6 films</button>
       <div id="soiRes"></div></div>`;
     const ctl = $("#soiCtl"), res = $("#soiRes");
     const drawCtl = () => {
-      ctl.innerHTML = `<h3 class="soi-h">Genres</h3><div class="qchips">${Object.keys(TMDB.MOVIE).map((g) => `<button class="qchip ${genres.includes(g) ? "on" : ""}" data-g="${esc(g)}"><span>${esc(genreLabel(g))}</span></button>`).join("")}</div>
+      ctl.innerHTML = `<h3 class="soi-h">Genres</h3><div class="qchips">${(kidsMode ? KIDS_GENRES : Object.keys(TMDB.MOVIE)).map((g) => `<button class="qchip ${genres.includes(g) ? "on" : ""}" data-g="${esc(g)}"><span>${esc(genreLabel(g))}</span></button>`).join("")}</div>
         <h3 class="soi-h">Durée maximale</h3><div class="qchips">${durs.map(([v, l]) => `<button class="qchip ${v === maxMin ? "on" : ""}" data-d="${v}"><span>${l}</span></button>`).join("")}</div>`;
       ctl.querySelectorAll("[data-g]").forEach((b) => b.addEventListener("click", () => { const g = b.dataset.g;
         if (genres.includes(g)) { if (genres.length > 1) genres = genres.filter((x) => x !== g); } else genres = [...genres, g];
@@ -7365,6 +7368,7 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
       const btn = $("#soiGo"); btn.disabled = true; btn.textContent = "Recherche…"; res.innerHTML = "";
       try {
         const params = { with_genres: genres.map((g) => TMDB.MOVIE[g]).join(","), sort_by: "popularity.desc", "vote_count.gte": "150", page: String(1 + Math.floor(Math.random() * 3)) };
+        if (kidsMode) params.without_genres = "27,53,80,10749,10752";
         if (maxMin) params["with_runtime.lte"] = String(maxMin);
         const d = await tget("/discover/movie", params);
         const cand = (d.results || []).filter((o) => o.poster_path).slice(0, 12);

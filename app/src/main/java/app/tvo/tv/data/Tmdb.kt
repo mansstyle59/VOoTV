@@ -240,14 +240,15 @@ object Tmdb {
      * Données TMDB en français, comme partout dans TVO. La durée n'existe pas dans les résultats « discover » :
      * elle est lue sur la fiche de chaque candidat, en parallèle (requêtes mises en cache par [get]).
      */
-    suspend fun soiree(genres: List<String>, maxMinutes: Int?): List<Pair<MetaPreview, Int?>> {
-        val gid = genres.mapNotNull { MOVIE_GENRES[it] }.joinToString(",").ifEmpty { return emptyList() }
+    suspend fun soiree(genres: List<String>, maxMinutes: Int?, kids: Boolean = false): List<Pair<MetaPreview, Int?>> {
+        val gid = (if (kids) genres.filter { it == "Family" || it == "Animation" || it == "Comedy" || it == "Adventure" || it == "Fantasy" } else genres).mapNotNull { MOVIE_GENRES[it] }.joinToString(",").ifEmpty { return emptyList() }
         val params = buildMap {
             put("with_genres", gid)
             put("sort_by", "popularity.desc")
             put("vote_count.gte", "150")
             put("page", (1..3).random().toString())
             if (maxMinutes != null) put("with_runtime.lte", maxMinutes.toString())
+            if (kids) put("without_genres", "27,53,80,10749,10752")
         }
         val results = runCatching { get("/discover/movie", params).arr("results")?.mapNotNull { it as? JsonObject } }.getOrNull().orEmpty()
         val candidates = results.mapNotNull { o -> preview(o, "movie")?.let { p -> p to (o.i("id") ?: -1) } }.filter { (p, _) -> p.poster != null }.take(14)
