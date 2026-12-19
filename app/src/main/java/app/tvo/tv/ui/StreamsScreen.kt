@@ -222,7 +222,7 @@ fun StreamsScreen(type: String, metaId: String, videoId: String) {
                     androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
                         item { Chip("Tout", addonF.isEmpty(), { addonF = "" }) }
                         all.map { it.addonName }.filter { it.isNotBlank() }.distinct().forEach { n -> item(key = "ad|$n") { Chip("$n (${all.count { it.addonName == n }})", addonF == n, { addonF = n }) } }
-                        item { Chip("Tout (${all.size})", qFilter == null, { qFilter = null }) }
+                        item { Chip("Toutes qualités", qFilter == null, { qFilter = null }) }
                         listOf(4, 3, 2, 1, 0).forEach { q -> val n = all.count { it.quality == q }
                             if (n > 0) item { Chip("${if (q == 0) "Autres" else AddonClient.qualityLabel(q)} ($n)", qFilter == q, { qFilter = q }) } }
                     }
