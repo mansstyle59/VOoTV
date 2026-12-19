@@ -249,7 +249,29 @@ class MpvPlayerActivity : ComponentActivity() {
         }
     }
 
-    /** Chapitres du conteneur, lus via les propriétés mpv « chapter-list » (titre + temps de début de chaque chapitre). */
+    /** Pistes du fichier (audio / sous-titres), lues via les propriétés mpv « track-list ».
+     *  Restauration lot M (19/12/2026) : ces deux fonctions avaient été emportées par erreur
+     *  avec la suppression de « Passer le générique » (lot I), ce qui cassait la compilation TV. */
+
+    private fun tracks(type: String): List<Track> = runCatching {
+        val n = MPVLib.getPropertyInt("track-list/count") ?: 0
+        (0 until n).mapNotNull { i ->
+            if (MPVLib.getPropertyString("track-list/$i/type") != type) return@mapNotNull null
+            val id = MPVLib.getPropertyInt("track-list/$i/id")?.toString() ?: return@mapNotNull null
+            val title = MPVLib.getPropertyString("track-list/$i/title")
+            val lang = MPVLib.getPropertyString("track-list/$i/lang")
+            val codec = MPVLib.getPropertyString("track-list/$i/codec")
+            val label = listOfNotNull(lang?.let { app.tvo.tv.ui.langLabel(it) }, title, codec?.uppercase()).distinct().joinToString(" · ").ifBlank { "Piste $id" }
+            Track(id, type, label, MPVLib.getPropertyBoolean("track-list/$i/selected") == true)
+        }
+    }.getOrDefault(emptyList())
+
+    private fun save(finished: Boolean = false) {
+        val len = length
+        if (len <= 0) return
+        Tvo.store.saveProgress(req.profileId, Progress(req.videoId, req.metaId, req.type, req.title, req.poster, req.background,
+            req.season, req.episode, req.episodeTitle, if (finished) len else position, len, System.currentTimeMillis()))
+    }
 
     private fun seekBy(ms: Long) {
         if (length <= 0) return
