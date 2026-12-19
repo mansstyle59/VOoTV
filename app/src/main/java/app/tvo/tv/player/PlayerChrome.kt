@@ -35,11 +35,16 @@ import app.tvo.tv.ui.TvoColors
 import kotlinx.coroutines.delay
 
 /**
- * Habillage des lecteurs VLC et MPV intégrés : même visuel que le lecteur TVO
- * (dégradés haut et bas, titre en bas à gauche, barre fine cyan, heure et heure de fin en haut à droite).
+ * Habillage des lecteurs VLC et MPV intégrés : LE MÊME visuel que le lecteur TVO principal
+ * (décision de Denis le 19/12/2026 : un seul lecteur à l'écran, quel que soit le moteur) —
+ * dégradés haut et bas, titre en bas à gauche, barre fine cyan, heure et heure de fin en haut
+ * à droite, et gros boutons ronds en bas : lecture (blanc, 58 dp), puis sous-titres, audio,
+ * sources, épisodes (séries) et options, tous branchés sur le panneau Options du lecteur
+ * concerné. Les boutons ne prennent le focus que quand l'habillage est visible.
  */
 @Composable
-fun ExternalPlayerChrome(visible: Boolean, title: String, subtitle: String?, position: Long, length: Long, rate: Float, playing: Boolean) {
+fun ExternalPlayerChrome(visible: Boolean, title: String, subtitle: String?, position: Long, length: Long, rate: Float, playing: Boolean,
+    onPlayPause: () -> Unit = {}, onOptions: () -> Unit = {}, series: Boolean = false, onEpisodes: () -> Unit = {}) {
     AnimatedVisibility(visible, enter = fadeIn(), exit = fadeOut()) {
         Box(Modifier.fillMaxSize()) {
             Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(150.dp).background(Brush.verticalGradient(listOf(Color(0xB3000000), Color.Transparent))))
@@ -64,10 +69,16 @@ fun ExternalPlayerChrome(visible: Boolean, title: String, subtitle: String?, pos
                     }
                 } else Text("● En direct", fontSize = 14.sp, color = Color(0xFFFF5A5A))
                 Spacer(Modifier.height(12.dp))
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Hint(if (playing) "OK  Pause" else "OK  Lecture")
-                    Hint("◀ ▶  ±10 s")
-                    Hint("▲  Audio, sous-titres, format, vitesse")
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    val playFr = remember { androidx.compose.ui.focus.FocusRequester() }
+                    LaunchedEffect(visible) { if (visible) { delay(80); runCatching { playFr.requestFocus() } } }
+                    PlayerActivity.CtlBtn(if (playing) PlayerActivity.PIcons.Pause else androidx.compose.material.icons.Icons.Filled.PlayArrow,
+                        if (playing) "Pause" else "Lecture", 58.dp, big = true, modifier = Modifier.focusRequester(playFr)) { onPlayPause() }
+                    PlayerActivity.CtlBtn(PlayerActivity.PIcons.Subs, "Sous-titres") { onOptions() }
+                    PlayerActivity.CtlBtn(PlayerActivity.PIcons.Audio, "Audio") { onOptions() }
+                    PlayerActivity.CtlBtn(PlayerActivity.PIcons.Cloud, "Sources") { onOptions() }
+                    if (series) PlayerActivity.CtlBtn(androidx.compose.material.icons.Icons.AutoMirrored.Filled.List, "Épisodes") { onEpisodes() }
+                    PlayerActivity.CtlBtn(PlayerActivity.PIcons.More, "Plus") { onOptions() }
                     Spacer(Modifier.weight(1f))
                     if (length > 0) Text("${fmtChrome(position)} / ${fmtChrome(length)}", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
                 }
@@ -76,12 +87,6 @@ fun ExternalPlayerChrome(visible: Boolean, title: String, subtitle: String?, pos
     }
 }
 
-
-@Composable
-private fun Hint(text: String) {
-    Text(text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color.White,
-        modifier = Modifier.clip(RoundedCornerShape(50)).background(Color(0xFF6D7691).copy(alpha = 0.40f)).padding(horizontal = 14.dp, vertical = 7.dp))
-}
 
 private fun fmtChrome(ms: Long): String {
     val t = (ms / 1000).coerceAtLeast(0); val h = t / 3600; val m = (t % 3600) / 60; val s = t % 60

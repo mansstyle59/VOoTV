@@ -289,7 +289,11 @@ class MpvPlayerActivity : ComponentActivity() {
     @Composable
     private fun Overlay() {
         Box(Modifier.fillMaxSize()) {
-            ExternalPlayerChrome(uiVisible && error == null, req.title, req.subtitle, position, length, rate, playing)
+            ExternalPlayerChrome(uiVisible && error == null, req.title, req.subtitle, position, length, rate, playing,
+                onPlayPause = { MPVLib.setPropertyBoolean("pause", playing); uiVisible = true },
+                onOptions = { options = true; uiVisible = true; overlayView.requestFocus() },
+                series = req.type == "series",
+                onEpisodes = { episodes = true; uiVisible = true; overlayView.requestFocus() })
             flash?.let { f ->
                 LaunchedEffect(flashId) { delay(900); flash = null }
                 Box(Modifier.align(Alignment.Center).clip(RoundedCornerShape(16.dp)).background(Color(0xAA000000)).padding(horizontal = 26.dp, vertical = 14.dp)) {

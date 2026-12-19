@@ -669,7 +669,7 @@ class PlayerActivity : ComponentActivity() {
 
     // ------------------------------------------------------------ commandes façon Nuvio (barre en bas, icônes rondes)
 
-    private object PIcons {
+    object PIcons {
         private fun icon(name: String, d: String) = androidx.compose.ui.graphics.vector.ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).addPath(
             pathData = androidx.compose.ui.graphics.vector.PathParser().parsePathString(d).toNodes(),
             fill = androidx.compose.ui.graphics.SolidColor(Color.Black)).build()
@@ -686,7 +686,7 @@ class PlayerActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun CtlBtn(icon: androidx.compose.ui.graphics.vector.ImageVector, desc: String, size: androidx.compose.ui.unit.Dp = 46.dp, big: Boolean = false, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    fun CtlBtn(icon: androidx.compose.ui.graphics.vector.ImageVector, desc: String, size: androidx.compose.ui.unit.Dp = 46.dp, big: Boolean = false, modifier: Modifier = Modifier, onClick: () -> Unit) {
         androidx.tv.material3.Surface(
             onClick = onClick, modifier = modifier.size(size),
             shape = androidx.tv.material3.ClickableSurfaceDefaults.shape(androidx.compose.foundation.shape.CircleShape),
