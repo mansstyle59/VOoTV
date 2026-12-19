@@ -4640,3 +4640,9 @@ html:root body #tabs.tabs[hidden], html.glass:root body #tabs.tabs[hidden] { dis
   }
   html:root body #app .nv-hero .floating-back svg { width: 26px; height: 26px; filter: drop-shadow(0 1px 4px rgba(0,0,0,.7)); }
 }
+
+/* Design v2 : Ma liste / états vides — boutons dans la même famille que « Lire » (carrés arrondis, 52 px), bandeau d'information plus compact */
+@media (max-width: 1023px) {
+  html:root body #app .empty .btn { min-height: 52px; padding: 0 24px; border-radius: 18px !important; font-size: 16px; font-weight: 700; }
+  html:root body #app .dl-old { font-size: 14px; line-height: 1.45; padding: 12px 14px; border-radius: 16px; }
+}
