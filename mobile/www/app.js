@@ -6728,11 +6728,11 @@ var qrcode = function() {
       <h2 class="section-title section"><span>Compte</span></h2>
       <div class="list">
         ${acct() ? `<div class="card" style="display:flex;align-items:center;gap:12px"><div style="flex:1;min-width:0"><b>${esc(acct().user)}</b><div><span class="pstat ${acct().role === "admin" ? "admin" : "std"}">${acct().role === "admin" ? "Administrateur" : "Compte actif"}</span>${acct().expires_at && acct().role !== "admin" ? ` <span class="small muted">jusqu'au ${new Date(acct().expires_at).toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}</span>` : ""}</div></div></div>
-${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adresse e-mail</summary><div class="list" style="padding:10px 0 0"><div class="small muted">Pour être prévenu quand ton accès est activé ou prolongé.</div>
+${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adresse e-mail</summary><div class="list"><div class="small muted">Pour être prévenu quand ton accès est activé ou prolongé.</div>
             <input class="field" id="myMail" type="email" inputmode="email" autocapitalize="off" placeholder="ton@email.fr"><button class="btn primary block" id="myMailGo">Enregistrer</button></div></details>
-          ${acct().role !== "admin" ? `<details class="card"><summary class="small">Supprimer mon compte</summary><div class="list" style="padding:10px 0 0"><div class="small muted">Efface définitivement ton compte, tes profils, ta liste et ta progression.</div>
+          ${acct().role !== "admin" ? `<details class="card"><summary class="small">Supprimer mon compte</summary><div class="list"><div class="small muted">Efface définitivement ton compte, tes profils, ta liste et ta progression.</div>
             <input class="field" id="dPass" type="password" autocomplete="current-password" placeholder="Ton mot de passe"><button class="btn danger block" id="dGo">Supprimer définitivement</button></div></details>` : ""}
-          <details class="card"><summary class="small">Changer le mot de passe</summary><div class="list" style="padding:10px 0 0">
+          <details class="card"><summary class="small">Changer le mot de passe</summary><div class="list">
             <input class="field" id="pOld" type="password" autocomplete="current-password" placeholder="Mot de passe actuel">
             <input class="field" id="pNew" type="password" autocomplete="new-password" placeholder="Nouveau mot de passe">
             <div class="pmeter" id="pNewM"><i></i></div>
@@ -6740,7 +6740,7 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
             <label class="small muted showpw"><input type="checkbox" id="pShow"> Afficher les mots de passe</label>
             <button class="btn primary block" id="pGo">Changer le mot de passe</button>
             <div class="small muted">Changer le mot de passe déconnecte aussi tes autres appareils.</div></div></details>
-          <details class="card"><summary class="small">Déconnecter tous mes appareils</summary><div class="list" style="padding:10px 0 0">
+          <details class="card"><summary class="small">Déconnecter tous mes appareils</summary><div class="list">
             <div class="small muted">Si tu penses que quelqu'un utilise ton compte : tous les autres appareils sont déconnectés immédiatement.</div>
             <input class="field" id="rPass" type="password" autocomplete="current-password" placeholder="Ton mot de passe">
             <button class="btn danger block" id="rGo">Déconnecter les autres appareils</button></div></details>` : `<div class="card small muted">Mot de passe, e-mail et appareils du compte : réservés au profil principal (${esc((S.profiles.find((x) => isAdmin(x)) || {}).name || "principal")}).</div>`}`
@@ -6773,7 +6773,7 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
           <input class="field" id="tvCode" inputmode="numeric" maxlength="6" placeholder="Code TV (6 chiffres)" autocomplete="one-time-code">
           <button class="btn primary" id="tvGo">Connecter</button></div>
         <details class="card"><summary class="small">Relier sans compte (code entre appareils)</summary>
-          <div class="list" style="padding:10px 0 0">
+          <div class="list">
           <div class="two-btn"><button class="btn" id="syncNow">Synchroniser</button><button class="btn" id="syncCode">Afficher un code</button></div>
           <div id="codeBox"></div>
           <div style="display:grid;grid-template-columns:1fr auto;gap:8px">

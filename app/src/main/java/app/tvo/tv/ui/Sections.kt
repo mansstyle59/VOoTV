@@ -569,7 +569,7 @@ fun SettingsSection(nav: Nav) {
     var page by rememberSaveable { mutableStateOf("profil") }
     if (pages.none { it.key == page }) page = "profil"
 
-    Row(Modifier.fillMaxSize().padding(start = 36.dp, end = 40.dp, top = 28.dp, bottom = 20.dp)) {
+    Row(Modifier.fillMaxSize().padding(start = 48.dp, end = 40.dp, top = 28.dp, bottom = 20.dp)) {
         // Rubriques : on revient toujours sur la rubrique ouverte en revenant du contenu avec ◀
         val menuFr = remember { FocusRequester() }
         var contentHasFocus by remember { mutableStateOf(false) }
@@ -605,7 +605,7 @@ fun SettingsSection(nav: Nav) {
         // Contenu de la rubrique : panneau sombre, titres sobres, une ligne par réglage
         // Depuis le contenu, ◀ ramène toujours sur la rubrique (sans passer par Retour, qui fermait les réglages)
         LazyColumn(Modifier.weight(1f).fillMaxHeight().clip(SquircleShape(24.dp)).background(Brush.verticalGradient(listOf(Color(0xB8141418), Color(0xD1090A0D))))
-            .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.18f), Color.White.copy(alpha = 0.06f))), SquircleShape(24.dp)).padding(horizontal = 26.dp)
+            .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.18f), Color.White.copy(alpha = 0.06f))), SquircleShape(24.dp)).padding(horizontal = 24.dp)
             // Le focus suit l'élément (clé stable) après une action ; ◀ seulement ramène au menu
             .onFocusChanged { contentHasFocus = it.hasFocus }
             .focusProperties { exit = { dir -> if (dir == androidx.compose.ui.focus.FocusDirection.Left) menuFr else FocusRequester.Default } },
@@ -814,9 +814,10 @@ private fun SettingRow(title: String, desc: String, options: List<Pair<String, S
                 Text(desc, Modifier.padding(top = 2.dp), fontSize = 13.sp, lineHeight = 17.sp, maxLines = 2, color = androidx.tv.material3.LocalContentColor.current.copy(alpha = 0.62f))
             }
             Spacer(Modifier.width(18.dp))
-            // Valeur actuelle dans une pastille, et un point par choix possible (OK passe au suivant)
+            // Valeur actuelle dans une pastille, et un point par choix possible (OK passe au suivant).
+            // Zone de valeur à largeur fixe (170 dp) : les pastilles forment une vraie colonne d'une ligne à l'autre.
             val onLight = androidx.tv.material3.LocalContentColor.current == Color.Black
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.width(170.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(options[i].second, Modifier.clip(RoundedCornerShape(50)).background(if (onLight) TvoColors.Blue else Color.White.copy(alpha = 0.12f))
                     .padding(horizontal = 14.dp, vertical = 6.dp), fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, color = Color.White)
                 if (options.size > 1) Row(Modifier.padding(top = 7.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
