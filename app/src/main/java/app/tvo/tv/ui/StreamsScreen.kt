@@ -168,8 +168,8 @@ fun StreamsScreen(type: String, metaId: String, videoId: String) {
     val all = if (showOther || !hasFrench) allLang else allLang.filter { val l = langOf(it); l == "VF" || l == "MULTI" || l == "VFQ" || l.isEmpty() }
     val hiddenLang = allLang.size - all.size
     val locked = sorted.filter { lockOf(it) != null }
-    var kindF by remember { mutableStateOf("all") }
-    val playable = all.filter { (qFilter == null || it.quality == qFilter) && (kindF == "all" || (if (kindF == "ext") it.url == null else it.url != null)) }
+    var addonF by remember { mutableStateOf("") }
+    val playable = all.filter { (qFilter == null || it.quality == qFilter) && (addonF.isEmpty() || it.addonName == addonF) }
     val torrents = streams.count { !it.playable }
     fun start(s: StreamItem) {
         if (starting) return
@@ -220,9 +220,8 @@ fun StreamsScreen(type: String, metaId: String, videoId: String) {
                     TvoButton("Lecture rapide · ${AddonClient.qualityLabel(b0.quality)}${langOf(b0).let { if (it.isNotEmpty()) " $it" else "" }}", { start(b0) },
                         Modifier.focusRequester(firstFr), androidx.compose.material.icons.Icons.Default.PlayArrow, primary = true)
                     androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
-                        item { Chip("Toutes", kindF == "all", { kindF = "all" }) }
-                        item { Chip("Streaming", kindF == "stream", { kindF = "stream" }) }
-                        item { Chip("Lien externe", kindF == "ext", { kindF = "ext" }) }
+                        item { Chip("Tout", addonF.isEmpty(), { addonF = "" }) }
+                        all.map { it.addonName }.filter { it.isNotBlank() }.distinct().forEach { n -> item(key = "ad|$n") { Chip("$n (${all.count { it.addonName == n }})", addonF == n, { addonF = n }) } }
                         item { Chip("Tout (${all.size})", qFilter == null, { qFilter = null }) }
                         listOf(4, 3, 2, 1, 0).forEach { q -> val n = all.count { it.quality == q }
                             if (n > 0) item { Chip("${if (q == 0) "Autres" else AddonClient.qualityLabel(q)} ($n)", qFilter == q, { qFilter = q }) } }
