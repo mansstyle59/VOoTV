@@ -251,12 +251,12 @@ object Tmdb {
             if (kids) put("without_genres", "27,53,80,10749,10752")
         }
         val results = runCatching { get("/discover/movie", params).arr("results")?.mapNotNull { it as? JsonObject } }.getOrNull().orEmpty()
-        val candidates = results.mapNotNull { o -> preview(o, "movie")?.let { p -> p to (o.i("id") ?: -1) } }.filter { (p, _) -> p.poster != null }.take(14)
+        val candidates = results.mapNotNull { o -> preview(o, "movie")?.let { p -> p to (o.i("id") ?: -1) } }.filter { (p, _) -> p.poster != null }.take(20)
         if (candidates.isEmpty()) return emptyList()
         val withRuntime = coroutineScope {
             candidates.map { (p, tid) -> async { p to if (tid > 0) runCatching { get("/movie/$tid").i("runtime") }.getOrNull() else null } }.awaitAll()
         }
-        return withRuntime.filter { (_, rt) -> maxMinutes == null || rt == null || rt <= maxMinutes }.shuffled().take(10)
+        return withRuntime.filter { (_, rt) -> maxMinutes == null || (rt != null && rt <= maxMinutes) }.shuffled().take(10)
     }
 
     suspend fun catalog(cat: CatalogDef, extra: Map<String, String>): List<MetaPreview> {

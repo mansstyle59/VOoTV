@@ -7356,12 +7356,12 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
         if (kidsMode) params.without_genres = "27,53,80,10749,10752";
         if (maxMin) params["with_runtime.lte"] = String(maxMin);
         const d = await tget("/discover/movie", params);
-        const cand = (d.results || []).filter((o) => o.poster_path).slice(0, 12);
+        const cand = (d.results || []).filter((o) => o.poster_path).slice(0, 20);
         const films = await Promise.all(cand.map(async (o) => {
           const rt = await tget("/movie/" + o.id).then((x) => x.runtime || null).catch(() => null);
           return { m: tpreview(o, "movie"), rt };
         }));
-        const pick = films.filter((f) => f.m && (!maxMin || !f.rt || f.rt <= maxMin)).sort(() => Math.random() - 0.5).slice(0, 6);
+        const pick = films.filter((f) => f.m && (!maxMin || (f.rt != null && f.rt <= maxMin))).sort(() => Math.random() - 0.5).slice(0, 6);
         if (!pick.length) { res.innerHTML = `<div class="empty">Aucun film trouvé pour ce choix.<br>Essaie un autre genre ou une durée plus longue.</div>`; return; }
         res.innerHTML = `<h3 class="soi-h">Tes films :</h3><div class="soi-grid">${pick.map(({ m, rt }) => `<div class="soi-card">${posterHTML(m)}<b>${esc(m.name)}</b><span>${[m.imdbRating ? "★ " + esc(m.imdbRating) : "", rt ? fmtDur(rt) : "", m.releaseInfo || ""].filter(Boolean).join(" · ")}</span></div>`).join("")}</div>`;
         btn.textContent = "Autres films";
