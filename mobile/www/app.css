@@ -4663,3 +4663,10 @@ html:root body #tabs.tabs[hidden], html.glass:root body #tabs.tabs[hidden] { dis
   html:root body #list details.qgroup > summary { padding: 14px 2px 8px; }
   html:root body #list details.qgroup .list { padding: 0 0 8px; }
 }
+
+/* Design v2 : « Continuer à regarder » — une seule taille de carte sur toutes les pages (accueil, Films, Séries, Kids, Ma liste) */
+@media (max-width: 1023px) {
+  html:root body #app#app .ccard { width: min(78vw, 300px); }
+  html:root body #app#app .ccard .cplay { width: 38px; height: 38px; border-radius: 12px; }
+  html:root body #app#app .ccard .cinfo span { font-size: 12px; }
+}
