@@ -4656,3 +4656,10 @@ html:root body #tabs.tabs[hidden], html.glass:root body #tabs.tabs[hidden] { dis
 @media (max-width: 1023px) {
   html:root body #list .src2 .playic, html:root body #list .best-src .src2.is-best .playic { border-radius: 14px; }
 }
+
+/* Design v2 : Sources — on aplatit : le groupe de langue devient un simple titre, seules les sources restent des cartes */
+@media (max-width: 1023px) {
+  html:root body #list details.qgroup { background: transparent !important; border: 0 !important; box-shadow: none !important; border-radius: 0; overflow: visible; }
+  html:root body #list details.qgroup > summary { padding: 14px 2px 8px; }
+  html:root body #list details.qgroup .list { padding: 0 0 8px; }
+}
