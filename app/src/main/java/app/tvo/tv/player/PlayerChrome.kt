@@ -76,23 +76,6 @@ fun ExternalPlayerChrome(visible: Boolean, title: String, subtitle: String?, pos
     }
 }
 
-/**
- * Bouton « Passer le générique » / « Passer le résumé », commun aux trois lecteurs de la télé.
- * Visible seulement quand [SkipIntro] propose un saut ; l'appui de l'utilisateur fait avancer la lecture.
- * Le bouton prend la sélection quand il apparaît (comme la carte « Épisode suivant »).
- */
-@Composable
-fun SkipIntroButton(offer: SkipIntro.Offer?, onSkip: () -> Unit) {
-    val fr = remember { androidx.compose.ui.focus.FocusRequester() }
-    AnimatedVisibility(offer != null, enter = fadeIn(), exit = fadeOut()) {
-        Box(Modifier.fillMaxSize().padding(end = 48.dp, bottom = 118.dp), contentAlignment = Alignment.BottomEnd) {
-            app.tvo.tv.ui.TvoButton((offer?.label ?: "") + "  ⏩", onSkip, Modifier.focusRequester(fr), primary = true)
-        }
-    }
-    LaunchedEffect(offer?.targetMs) {
-        if (offer != null) { delay(120); runCatching { fr.requestFocus() } }
-    }
-}
 
 @Composable
 private fun Hint(text: String) {
