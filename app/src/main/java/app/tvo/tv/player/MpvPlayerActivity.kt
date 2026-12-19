@@ -123,6 +123,11 @@ class MpvPlayerActivity : ComponentActivity() {
         // Tampon son plus large (0,5 s au lieu de 0,2 s) et synchro sur le son : moins de grésillements
         MPVLib.setOptionString("audio-buffer", "0.5")
         MPVLib.setOptionString("video-sync", "audio")
+        // Son toujours à vitesse normale (décision de Denis le 19/12/2026) : mpv ne doit jamais
+        // accélérer ni ralentir le son pour rattraper l'image (défaut ±2 %, audible sur certains
+        // fichiers : voix « en rapide »). La hauteur des voix n'est jamais modifiée non plus.
+        MPVLib.setOptionString("video-sync-max-video-change", "0")
+        MPVLib.setOptionString("audio-pitch-correction", "no")
         MPVLib.setOptionString("audio-channels", "auto-safe")
         MPVLib.setOptionString("cache", "yes")
         MPVLib.setOptionString("demuxer-max-bytes", "64MiB")
