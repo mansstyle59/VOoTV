@@ -4646,3 +4646,8 @@ html:root body #tabs.tabs[hidden], html.glass:root body #tabs.tabs[hidden] { dis
   html:root body #app .empty .btn { min-height: 52px; padding: 0 24px; border-radius: 18px !important; font-size: 16px; font-weight: 700; }
   html:root body #app .dl-old { font-size: 14px; line-height: 1.45; padding: 12px 14px; border-radius: 16px; }
 }
+
+/* Design v2 : Réglages — boutons du profil dans la même famille que « Lire » (carrés arrondis, cible 48 px) */
+@media (max-width: 1023px) {
+  html:root body #app .set-acts .btn { min-height: 48px; border-radius: 16px !important; }
+}
