@@ -4559,3 +4559,26 @@ html[data-mode="light"]:root #app .header.scrolled, html[data-mode="light"]:root
 #player.nv3 .nf-more[hidden] { display: none; }
 .player.locked.nv3 .nf-left, .player.locked.nv3 #pMore, .player.locked.nv3 .nf-more, .player.locked.nv3 .nf-top .pl-clock { visibility: hidden; pointer-events: none; }
 @media (max-width: 520px) { #player.nv3 .nf-top { grid-template-columns: minmax(0, 1fr) auto; } #player.nv3 .nf-top .pl-clock { display: none; } }
+
+/* Cartes de sources : grille (le <button> flex d'iOS figeait la hauteur et le texte sortait de la carte), hauteur toujours calculée par le contenu */
+#list .card.source.src2 { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; height: auto; min-height: 0; overflow: visible; padding: 12px 12px 12px 12px; text-align: left; font: inherit; color: var(--text); cursor: pointer; }
+#list .src2 .s2-q { width: 58px; height: 52px; }
+#list .src2 .s2-main { display: grid; gap: 6px; min-width: 0; align-content: center; }
+#list .src2 .name { font-size: 14px; font-weight: 700; line-height: 1.3; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+#list .src2 .s2-meta { margin-top: 0; }
+#list .src2 .s2-act { display: grid; justify-items: center; align-content: center; gap: 4px; }
+#list .src2 .playic { margin: 0; width: 44px; height: 44px; }
+#list .src2 .s2-tools { display: flex; align-items: center; gap: 2px; }
+#list .src2 .srep, #list .src2 .sdl { position: static; display: grid; place-items: center; width: 32px; height: 32px; margin: 0; border-radius: 8px; background: none; box-shadow: none; color: var(--muted); font-size: 14px; opacity: .8; }
+#list .src2 .sdl svg { width: 20px; height: 20px; }
+#list .best-src .src2.is-best { min-height: 0; padding: 14px 12px; }
+#list .best-src .src2.is-best .s2-q { width: 64px; height: 58px; }
+#list .best-src .src2.is-best .playic { width: 48px; height: 48px; }
+
+/* Lecteur : plus de cercles autour des boutons, icônes seules, plus grandes */
+#player.nv3 .nf-big, #player.nv3 .nf-play { border: 0; border-radius: 0; background: none; box-shadow: none; }
+#player.nv3 .nf-big { width: clamp(64px, 11vw, 92px); height: clamp(64px, 11vw, 92px); }
+#player.nv3 .nf-play { width: clamp(80px, 14vw, 120px); height: clamp(80px, 14vw, 120px); }
+#player.nv3 .nf-big svg { width: 100%; height: 100%; }
+#player.nv3 .nf-play svg { width: 78%; height: 78%; }
+#player.nv3 .nf-pill { border: 0; background: rgba(255,255,255,.16); }

@@ -3490,6 +3490,7 @@ var qrcode = function() {
   // Sources anticipées : chaque add-on n'est interrogé qu'une fois par titre (fiche, page Sources et épisode suivant partagent
   // la même recherche), elle continue en tâche de fond si on change d'écran, et le résultat reste en mémoire un moment.
   const srcCache = new Map();
+  const TEST_CACHE = new Map(); // url -> { ok, ms, at } : tests de liens de la page Sources
   const srcFetch = (a, type, videoId) => {
     const key = `${a.url}|${type}|${videoId}`, c = srcCache.get(key);
     if (c) {
@@ -6236,7 +6237,12 @@ var qrcode = function() {
     if (dlMode) $("#info").insertAdjacentHTML("afterend", `<div class="pad"><div class="dl-mode">${I_DL}<span><b>Choisis la source à télécharger</b><small>${dlOpts().wifi ? "En Wi-Fi uniquement" : "Wi-Fi, 4G ou 5G"} · le poids est indiqué sous la qualité (1080p ≈ 2 Go, 4K ≈ 15 Go)</small></span></div></div>`);
     const found = []; let done = 0;
     const pendingNames = new Set(); // add-ons qui n'ont pas encore répondu (affichés pendant la recherche)
-    const test = new Map(); // url -> { ms, ok }
+    // url -> { ms, ok } : gardé 5 min, partagé entre les écrans (on ne re-teste pas les mêmes liens à chaque ouverture de la page Sources)
+    const test = { get: (u) => { const r = TEST_CACHE.get(u); return r && Date.now() - r.at < 300000 ? r : undefined; }, has(u) { return !!this.get(u); },
+      set(u, r) { TEST_CACHE.set(u, { ...r, at: Date.now() }); if (TEST_CACHE.size > 400) TEST_CACHE.delete(TEST_CACHE.keys().next().value); } };
+    // Les liens « à résoudre » (débrideurs, /resolve/, /playback/) ne sont pas testés : un test lancerait leur préparation pour rien
+    const testable = (s) => !!s.url && /^https?:/.test(s.url) && !/resolve|playback|debrid|\/dl\/|\/stream\/[a-z]+\/[a-z0-9]{20,}/i.test(s.url);
+    let lastSig = "";
     const openQ = new Set(); let showOther = false; // par défaut : uniquement les sources en français (VF / VFQ)
     const lang = (s) => srcLang(s, videoId);
     const size = (s) => { const m = (s.name + " " + s.title).match(/(\d+(?:[.,]\d+)?)\s?(GB|Go|MB|Mo)\b/i); return m ? m[1].replace(",", ".") + " " + (/g/i.test(m[2]) ? "Go" : "Mo") : ""; };
@@ -6256,7 +6262,8 @@ var qrcode = function() {
     // Test rapide : on mesure le temps de réponse de chaque lien (sans télécharger la vidéo)
     const queue = []; let running = 0;
     const pump = () => {
-      while (running < 6 && queue.length) {
+      while (running < 8 && queue.length) {
+        queue.sort((a, b) => score(b) - score(a)); // les mieux classés (français, bonne qualité) d'abord
         const s = queue.shift(); running++;
         const t0 = performance.now(); const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 6000);
         fetch(s.url, { method: "HEAD", signal: ctl.signal, headers: s.headers || {} })
@@ -6289,14 +6296,15 @@ var qrcode = function() {
       if (au) { const a = au[1].replace(/[\u{1F1E6}-\u{1F1FF}\u{2713}\u{2714}]/gu, "").replace(/\s+/g, " ").trim(); if (a) o.push("Audio " + a.slice(0, 40)); }
       return o; };
     const row = (s, best) => { const q = s.quality || 0, l = lang(s), mt = metaOf(s);
-      return `<button class="card source src2 ${best ? "is-best" : ""} ${dlMode && !dlOk(s) ? "no-dl" : ""}" data-k="${esc(s._k)}">
+      return `<div role="button" tabindex="0" class="card source src2 ${best ? "is-best" : ""} ${dlMode && !dlOk(s) ? "no-dl" : ""}" data-k="${esc(s._k)}">
         <span class="s2-q q${q}"><b>${q ? qLabel(q) : "SD"}</b>${size(s) ? `<small>${size(s)}</small>` : ""}</span>
         <span class="s2-main"><span class="name">${esc(fileLine(s).replace(/(?<=\w)[._](?=\w)/g, " ").slice(0, 110))}</span>
           <span class="s2-chips">${l ? `<span class="s2-l l-${l.toLowerCase()}">${l}</span>` : ""}${techs(s).map((x) => `<span class="s2-c">${esc(x)}</span>`).join("")}${badge(s)}${best ? `<span class="s2-from">${esc(s.addonName)}</span>` : ""}</span>${mt.length ? `<span class="s2-meta">${mt.map((x) => `<span>${esc(x)}</span>`).join("")}</span>` : ""}</span>
-        <span class="playic">${ICON.play}</span></button>`; };
+        <span class="s2-act"><span class="playic">${ICON.play}</span><span class="s2-tools"></span></span></div>`; };
     const pendTxt = () => pendingNames.size ? ` · en cours : ${[...pendingNames].slice(0, 3).join(", ")}${pendingNames.size > 3 ? "…" : ""}` : "";
     const draw = (total) => {
-      const usable = found.filter((s) => (s.url || s.externalUrl) && !isBad(s));
+      const seenKey = new Set();
+      const usable = found.filter((s) => (s.url || s.externalUrl) && !isBad(s)).filter((s) => { if (!s.url) return true; const k = srcKey(s.url); if (seenKey.has(k)) return false; seenKey.add(k); return true; });
       const qOk = usable.filter(qpass), qFallback = qpref() !== "all" && !qOk.length && usable.length > 0;
       const allPlay = (qFallback ? usable : qOk).sort((a, b) => score(b) - score(a));
       const isFr = (s) => { const l = lang(s); return isFrL(l) || !l; }; // langue non précisée = peut être en français : on la montre (seules les VO / VOSTFR déclarées sont repliées)
@@ -6305,8 +6313,11 @@ var qrcode = function() {
       const torrents = found.length - allPlay.length;
       const otherBtn = hidden.length ? `<button class="btn src-other" id="srcOther">${showOther ? "Masquer les autres langues" : `Afficher les autres langues (${hidden.length}) · VOSTFR, VO`}</button>` : "";
       const bindOther = () => { const ob = $("#srcOther"); if (ob) ob.addEventListener("click", () => { showOther = !showOther; draw(total); }); };
-      const tested = playable.filter((s) => s.url && test.has(s.url)).length, toTest = playable.filter((s) => s.url).length;
+      const tested = playable.filter((s) => testable(s) && test.has(s.url)).length, toTest = playable.filter(testable).length;
       const searching = total > 0 && done < total;
+      // Rien n'a changé depuis le dernier affichage (même sources, mêmes tests) : on ne redessine pas toute la liste
+      const sig = [total, done, pendingNames.size, showOther, qpref(), tested, toTest, playable.map((s) => { const r = test.get(s.url); return s._k + (r ? (r.ok ? "o" + Math.round(r.ms / 100) : "x") : "?") + (isWrong(videoId, s.url) ? "w" : ""); }).join(",")].join("|");
+      if (sig === lastSig) return; lastSig = sig;
       const bar = $("#srcBar"); if (bar) { bar.hidden = !searching; bar.firstElementChild.style.width = (total ? Math.round(100 * done / total) : 0) + "%"; }
       $("#status").classList.toggle("searching", searching);
       $("#status").textContent = total === 0 ? "Aucun add-on de sources installé."
@@ -6344,23 +6355,24 @@ var qrcode = function() {
       if (otherBtn) { $("#list").insertAdjacentHTML("beforeend", `<div class="pad">${otherBtn}</div>`); bindOther(); }
       $("#list").querySelectorAll("details.qgroup").forEach((d) => d.addEventListener("toggle", () => { const q = d.dataset.q;
         if (q === "fr" || q === "unk") { d.open ? openQ.delete(q + "-closed") : openQ.add(q + "-closed"); } else d.open ? openQ.add(q) : openQ.delete(q); }));
-      $("#list").querySelectorAll("button.source[data-k]").forEach((b) => {
+      $("#list").querySelectorAll(".source[data-k]").forEach((b) => {
         const s = playable.find((x) => x._k === b.dataset.k); if (!s || !s.url) return;
         const f = document.createElement("span"); f.className = "srep"; f.setAttribute("role", "button"); f.setAttribute("aria-label", "Signaler cette source"); f.textContent = "⚑";
         f.addEventListener("click", (e) => { e.stopPropagation(); e.preventDefault();
           if (!confirm("Signaler cette source ? Elle ne s'affichera plus (sur tous tes appareils) jusqu'à sa mise à jour.")) return;
           reportSource(s); toast("Source signalée : elle est retirée de la liste."); draw(st.total); });
-        b.appendChild(f);
+        (b.querySelector(".s2-tools") || b).appendChild(f);
       });
       // Téléchargement (téléphone) : icône sur chaque source qui peut être téléchargée
       const canDl = DLP() && m && (m.type === "movie" || m.type === "series");
-      if (canDl) $("#list").querySelectorAll("button.source[data-k]").forEach((b) => {
+      if (canDl) $("#list").querySelectorAll(".source[data-k]").forEach((b) => {
         const s = playable.find((x) => x._k === b.dataset.k); if (!dlOk(s)) return;
         const f = document.createElement("span"); f.className = "sdl"; f.setAttribute("role", "button"); f.setAttribute("aria-label", "Télécharger cette source"); f.innerHTML = I_DL;
         f.addEventListener("click", (e) => { e.stopPropagation(); e.preventDefault(); dlStart(m, v, s, videoId); });
-        b.appendChild(f);
+        (b.querySelector(".s2-tools") || b).prepend(f);
       });
       SRC_QUEUE = { list: playable, m, videoId };
+      $("#list").querySelectorAll(".source[data-k]").forEach((b) => b.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); b.click(); } }));
       $("#list").querySelectorAll("[data-k]").forEach((b) => b.addEventListener("click", () => { const s = playable.find((x) => x._k === b.dataset.k); if (!s) return;
         if (dlMode) { if (!dlOk(s)) return toast("Cette source ne peut pas être téléchargée. Choisis-en une autre."); sessionStorage.removeItem("tvo.dlmode"); dlStart(m, v, s, videoId); history.back(); return; }
         playStream(m, s, videoId); }));
@@ -6369,7 +6381,7 @@ var qrcode = function() {
     const st = streams(type, videoId, (items, a) => {
       if (a) pendingNames.delete(a.manifest.name);
       // Les liens « à résoudre » (débrideurs, /resolve/, /playback/) ne sont pas testés : un test lancerait leur préparation pour rien
-      items.forEach((s) => { s._k = String(k++); found.push(s); if (s.url && /^https?:/.test(s.url) && !/resolve|playback|debrid|\/dl\/|\/stream\/[a-z]+\/[a-z0-9]{20,}/i.test(s.url) && !test.has(s.url)) queue.push(s); });
+      items.forEach((s) => { s._k = String(k++); found.push(s); if (testable(s) && !test.has(s.url) && !queue.some((q) => q.url === s.url)) queue.push(s); });
       done++; schedule(); pump();
     });
     (st.list || []).forEach((a) => pendingNames.add(a.manifest.name));
