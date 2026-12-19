@@ -98,6 +98,20 @@ import java.util.Locale
 class PlayerActivity : ComponentActivity() {
 
     companion object {
+    @Composable
+    fun CtlBtn(icon: androidx.compose.ui.graphics.vector.ImageVector, desc: String, size: androidx.compose.ui.unit.Dp = 46.dp, big: Boolean = false, modifier: Modifier = Modifier, onClick: () -> Unit) {
+        androidx.tv.material3.Surface(
+            onClick = onClick, modifier = modifier.size(size),
+            shape = androidx.tv.material3.ClickableSurfaceDefaults.shape(androidx.compose.foundation.shape.CircleShape),
+            scale = androidx.tv.material3.ClickableSurfaceDefaults.scale(focusedScale = 1.12f),
+            colors = androidx.tv.material3.ClickableSurfaceDefaults.colors(
+                containerColor = if (big) Color.White else Color(0xFF6D7691).copy(alpha = 0.40f), contentColor = if (big) Color.Black else Color.White,
+                focusedContainerColor = Color.White, focusedContentColor = Color.Black),
+            border = androidx.tv.material3.ClickableSurfaceDefaults.border(
+                focusedBorder = androidx.tv.material3.Border(androidx.compose.foundation.BorderStroke(2.dp, Color.White.copy(alpha = 0.7f)), shape = androidx.compose.foundation.shape.CircleShape)),
+        ) { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { androidx.tv.material3.Icon(icon, desc, Modifier.size(size * 0.5f)) } }
+    }
+
         private const val EXTRA = "req"
         fun start(ctx: Context, req: PlayRequest) {
             // RTSP (Freebox), AVI, WMV, TS… : directement le lecteur VLC intégré
@@ -683,20 +697,6 @@ class PlayerActivity : ComponentActivity() {
     private fun fmtTime(ms: Long): String {
         val t = (ms / 1000).coerceAtLeast(0); val h = t / 3600; val m = (t % 3600) / 60; val sec = t % 60
         return if (h > 0) "%d:%02d:%02d".format(h, m, sec) else "%d:%02d".format(m, sec)
-    }
-
-    @Composable
-    fun CtlBtn(icon: androidx.compose.ui.graphics.vector.ImageVector, desc: String, size: androidx.compose.ui.unit.Dp = 46.dp, big: Boolean = false, modifier: Modifier = Modifier, onClick: () -> Unit) {
-        androidx.tv.material3.Surface(
-            onClick = onClick, modifier = modifier.size(size),
-            shape = androidx.tv.material3.ClickableSurfaceDefaults.shape(androidx.compose.foundation.shape.CircleShape),
-            scale = androidx.tv.material3.ClickableSurfaceDefaults.scale(focusedScale = 1.12f),
-            colors = androidx.tv.material3.ClickableSurfaceDefaults.colors(
-                containerColor = if (big) Color.White else Color(0xFF6D7691).copy(alpha = 0.40f), contentColor = if (big) Color.Black else Color.White,
-                focusedContainerColor = Color.White, focusedContentColor = Color.Black),
-            border = androidx.tv.material3.ClickableSurfaceDefaults.border(
-                focusedBorder = androidx.tv.material3.Border(androidx.compose.foundation.BorderStroke(2.dp, Color.White.copy(alpha = 0.7f)), shape = androidx.compose.foundation.shape.CircleShape)),
-        ) { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { androidx.tv.material3.Icon(icon, desc, Modifier.size(size * 0.5f)) } }
     }
 
     @Composable
