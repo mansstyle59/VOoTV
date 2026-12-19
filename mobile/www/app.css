@@ -4653,3 +4653,32 @@ html[data-mode="light"]:root #app .header.scrolled, html[data-mode="light"]:root
 #player.nv4 .nf-top .pl-clock { order: 1; }
 #player.nv4 .nf-top .nf-right { order: 2; justify-self: end; }
 #player.nv4 .nf-more .nf-opt:not(:has(.nf-val)) { grid-template-columns: 24px 1fr 18px; }
+
+/* ===== Sources : maquette « Dune » (couleur du profil) ===== */
+.src-hero { min-height: 190px; align-items: flex-end; padding: 16px; border-radius: 22px; }
+.src-hero .sh-bg { opacity: .9; }
+.src-hero::after { background: linear-gradient(180deg, rgba(0,0,0,.15) 0%, rgba(0,0,0,.35) 45%, rgba(0,0,0,.88) 100%); }
+.src-hero .sh-po { width: 92px; border-radius: 14px; }
+.src-hero .sh-t b { font-size: clamp(22px, 6.4vw, 30px); letter-spacing: .01em; }
+.src-hero .sh-ep { color: var(--acc-hi, #A78BFA); }
+.sh-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.sh-chips span { display: inline-flex; align-items: center; height: 28px; padding: 0 12px; border-radius: 14px; background: rgba(17,24,39,.85); border: 1px solid rgba(255,255,255,.14); font-size: 13px; font-weight: 700; color: #fff; }
+.sh-chips span.hi { background: var(--acc-hi, #FBBF24); color: #111; border-color: transparent; }
+.src-head { display: flex; align-items: center; gap: 12px; margin-top: 14px; }
+.src-head > div { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.src-head b { font-size: 22px; font-weight: 800; }
+.src-head small { font-size: 14px; color: var(--muted); }
+.src-head .sk-ic { width: 36px; height: 36px; color: var(--acc-hi, #A78BFA); flex: none; }
+.src-head .sk-ic svg { width: 100%; height: 100%; }
+.src-head .icon-btn { width: 44px; height: 44px; flex: none; }
+.src-filters { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding-top: 10px; padding-bottom: 4px; }
+.src-filters::-webkit-scrollbar { display: none; }
+.src-filters button { flex: none; height: 40px; padding: 0 16px; border-radius: 20px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font-size: 14px; font-weight: 600; touch-action: manipulation; }
+.src-filters button.on { background: var(--acc, #7C3AED); border-color: transparent; color: #fff; }
+.best-src .src-h { position: relative; display: inline-flex; margin: 0 0 -14px 14px; z-index: 2; padding: 6px 14px; border-radius: 14px 14px 0 0; background: var(--acc-hi, #FBBF24); color: #111; font-size: 15px; font-weight: 800; }
+.best-src .src-h svg { fill: #111; width: 20px; height: 20px; }
+.best-src .src-h small { display: none; }
+#list .best-src .src2.is-best { border: 1.5px solid var(--acc, #7C3AED); background: color-mix(in srgb, var(--acc, #7C3AED) 16%, var(--surface)); box-shadow: 0 0 22px color-mix(in srgb, var(--acc, #7C3AED) 40%, transparent); padding-top: 22px; }
+#list .best-src .src2.is-best .playic { background: var(--acc, #7C3AED); color: #fff; }
+#list .src2 .s2-q { background: color-mix(in srgb, var(--acc, #7C3AED) 14%, var(--surface)); }
+.best-src .src-h { justify-self: start; }
