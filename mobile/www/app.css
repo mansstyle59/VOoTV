@@ -4628,3 +4628,6 @@ html:root body #app .card.addon .actions .btn { min-height: 44px; }
 @media (max-width: 1023px) and (min-height: 880px) {
   html:root #app.is-home .ccard { width: min(62vw, 280px); }
 }
+
+/* Barre du bas masquée (fiches, sources, réglages…) : l'attribut hidden doit gagner contre « display:flex !important » des couches précédentes */
+html:root body #tabs.tabs[hidden], html.glass:root body #tabs.tabs[hidden] { display: none !important; }
