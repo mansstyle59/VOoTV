@@ -4682,3 +4682,22 @@ html[data-mode="light"]:root #app .header.scrolled, html[data-mode="light"]:root
 #list .best-src .src2.is-best .playic { background: var(--acc, #7C3AED); color: #fff; }
 #list .src2 .s2-q { background: color-mix(in srgb, var(--acc, #7C3AED) 14%, var(--surface)); }
 .best-src .src-h { justify-self: start; }
+
+/* ===== nv4 « façon Nuvio » : contrôles discrets ===== */
+#player.nv4 .nf-mid { gap: clamp(36px, 12vw, 96px); }
+#player.nv4 .nf-big { width: 48px; height: 48px; opacity: .92; }
+#player.nv4 .nf-big svg { width: 100%; height: 100%; stroke-width: 1.6; }
+#player.nv4 .nf-big i { font-size: 12px; }
+#player.nv4 .nf-play { width: 64px; height: 64px; border: 0; background: rgba(0,0,0,.38); }
+#player.nv4 .nf-play svg { width: 28px; height: 28px; }
+#player.nv4 .nf-right .nf-ic, #player.nv4 .nf-ico { width: 40px; height: 40px; }
+#player.nv4 .nf-right .nf-ic svg, #player.nv4 .nf-ico svg { width: 22px; height: 22px; }
+#player.nv4 .nf-pill { height: 36px; padding: 0 12px; font-size: 13px; background: rgba(255,255,255,.14); }
+#player.nv4 .nf-title b { font-size: 15px; }
+#player.nv4 .vs { opacity: .85; }
+/* Réglages : carte flottante arrondie, croix dans l'en-tête, jamais coupée */
+#player.nv4 .nf-more { position: fixed; top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); left: auto; width: min(320px, 70vw); max-height: none; border-radius: 18px; border: 1px solid rgba(255,255,255,.1); background: #111827; padding: 8px 8px 10px; box-shadow: 0 12px 40px rgba(0,0,0,.6); overflow-y: auto; -webkit-overflow-scrolling: touch; z-index: 20; }
+#player.nv4 .nf-mhead { position: sticky; top: 0; z-index: 1; background: #111827; padding: 8px 6px 10px 12px; }
+#player.nv4 .nf-more .sd-close { width: 36px; height: 36px; flex: none; }
+#player.nv4 .nf-sheet.nv2-side { top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); border-radius: 18px; border: 1px solid rgba(255,255,255,.1); }
+#player.nv4 .nf-sheet .sd-head { position: sticky; top: 0; background: var(--pbg); z-index: 1; }
