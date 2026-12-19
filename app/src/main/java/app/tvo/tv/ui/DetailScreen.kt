@@ -721,13 +721,13 @@ private fun PillButton(text: String, onClick: () -> Unit, modifier: Modifier = M
 
 @Composable
 private fun RoundButton(icon: androidx.compose.ui.graphics.vector.ImageVector, active: Boolean = false, onClick: () -> Unit) {
-    val shape = androidx.compose.foundation.shape.CircleShape
+    val shape = SquircleShape(14.dp)
     androidx.tv.material3.Button(
         onClick = onClick, modifier = Modifier.size(48.dp), shape = androidx.tv.material3.ButtonDefaults.shape(shape),
         contentPadding = PaddingValues(0.dp),
         colors = androidx.tv.material3.ButtonDefaults.colors(containerColor = if (active) TvoColors.Blue else Color(0x66FFFFFF).copy(alpha = 0.22f), contentColor = Color.White, focusedContainerColor = Color.White, focusedContentColor = Color.Black),
         scale = androidx.tv.material3.ButtonDefaults.scale(focusedScale = 1.08f),
-        border = androidx.tv.material3.ButtonDefaults.border(border = androidx.tv.material3.Border(androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.35f)), shape = shape)),
+        border = androidx.tv.material3.ButtonDefaults.border(focusedBorder = androidx.tv.material3.Border(androidx.compose.foundation.BorderStroke(3.dp, Color.White), shape = shape)),
     ) { androidx.compose.foundation.layout.Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { androidx.tv.material3.Icon(icon, null, Modifier.size(22.dp)) } }
 }
 
