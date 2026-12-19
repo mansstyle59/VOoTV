@@ -4586,3 +4586,13 @@ html:root body #app .card.addon .actions .btn { min-height: 44px; }
 #list .lgroup > .src-addon b { flex: 1 1 auto; }
 #list .src2 .srep { width: 30px; height: 30px; }
 #list { padding-bottom: 24px; }
+
+/* ===== Lot F (19/12/2026) : écran Soirée mobile — design =====
+   Boutons de choix (genres, durées) : coins arrondis 12 px comme le reste de
+   l'appli (avant : 6 px, façon « étiquette »), cible 44 px (avant : 38 px).
+   Titres de rubrique et cartes de résultats alignés sur les tailles des
+   autres écrans. Le bouton blanc « Trouver 3 films » (.btn.primary) est le
+   style standard de l'appli : inchangé. */
+.qchip { border-radius: 12px; min-height: 44px; }
+.soi-h { font-size: 17px; font-weight: 700; }
+.soi-card span { font-size: 13.5px; }

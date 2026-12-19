@@ -7364,7 +7364,7 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
         const params = { with_genres: String(TMDB.MOVIE[genre]), sort_by: "popularity.desc", "vote_count.gte": "150", page: String(1 + Math.floor(Math.random() * 3)) };
         if (maxMin) params["with_runtime.lte"] = String(maxMin);
         const d = await tget("/discover/movie", params);
-        const cand = (d.results || []).slice(0, 10);
+        const cand = (d.results || []).filter((o) => o.poster_path).slice(0, 10);
         const films = await Promise.all(cand.map(async (o) => {
           const rt = await tget("/movie/" + o.id).then((x) => x.runtime || null).catch(() => null);
           return { m: tpreview(o, "movie"), rt };
