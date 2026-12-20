@@ -4709,3 +4709,10 @@ html:root body #tabs.tabs[hidden], html.glass:root body #tabs.tabs[hidden] { dis
   html:root body #app#app.is-home .car-wrap.fullhero .car-info > b { font-size: 38px; }
   html:root body #app#app.is-home .car-wrap.fullhero .car-dots { left: 0; right: 0; justify-content: center; bottom: 18px; }
 }
+
+/* Design v2 : accueil — hauteur de l'affiche écrite directement (avec repli) + vrai espace entre les tuiles et la barre du bas */
+@media (max-width: 1023px) {
+  html:root body #app#app.is-home .car-wrap.fullhero { height: calc(100vh - 112px + env(safe-area-inset-top, 0px)); height: calc(100dvh - 112px + env(safe-area-inset-top, 0px)); min-height: 520px; }
+  html:root body #app#app.is-home { padding-bottom: calc(var(--tabs-h) + var(--safe-bottom) + 36px); }
+  html:root body #app#app.is-home .hometiles { padding-bottom: 8px; margin-bottom: 8px; }
+}
