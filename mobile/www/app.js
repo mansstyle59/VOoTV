@@ -7335,13 +7335,13 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
     const durs = [[60, "1 h max"], [90, "1 h 30 max"], [120, "2 h max"], [150, "2 h 30 max"], [180, "3 h max"], [0, "Peu importe"]];
     app.innerHTML = header("Quoi regarder ?", `<button class="icon-btn" onclick="history.back()" aria-label="Retour">${ICON.back}</button>`, ICON.moon)
       + `<div class="pad"><p class="muted" style="margin:6px 0 14px">${kidsMode ? "Choisis un ou plusieurs genres : TVO propose 6 films pour enfants. Touche un film pour ouvrir sa fiche." : "Tu ne sais pas quoi regarder ? Choisis un ou plusieurs genres et une durée maximale : TVO te propose 6 films. Touche un film pour ouvrir sa fiche."}</p>
-      <div id="soiCtl"></div>
-      <button class="btn primary big" id="soiGo" style="width:100%;margin:16px 0">Trouver 6 films</button>
+      <div id="soiCtl" class="soi-panel"></div>
+      <button class="btn primary big soi-go" id="soiGo">Trouver 6 films</button>
       <div id="soiRes"></div></div>`;
     const ctl = $("#soiCtl"), res = $("#soiRes");
     const drawCtl = () => {
-      ctl.innerHTML = `<h3 class="soi-h">Genres</h3><div class="qchips">${(kidsMode ? KIDS_GENRES : Object.keys(TMDB.MOVIE)).map((g) => `<button class="qchip ${genres.includes(g) ? "on" : ""}" data-g="${esc(g)}"><span>${esc(genreLabel(g))}</span></button>`).join("")}</div>
-        <h3 class="soi-h">Durée maximale</h3><div class="qchips">${durs.map(([v, l]) => `<button class="qchip ${v === maxMin ? "on" : ""}" data-d="${v}"><span>${l}</span></button>`).join("")}</div>`;
+      ctl.innerHTML = `<h3 class="soi-h">1 · Genres</h3><div class="qchips">${(kidsMode ? KIDS_GENRES : Object.keys(TMDB.MOVIE)).map((g) => `<button class="qchip ${genres.includes(g) ? "on" : ""}" data-g="${esc(g)}"><span>${esc(genreLabel(g))}</span></button>`).join("")}</div>
+        <h3 class="soi-h">2 · Durée maximale</h3><div class="qchips">${durs.map(([v, l]) => `<button class="qchip ${v === maxMin ? "on" : ""}" data-d="${v}"><span>${l}</span></button>`).join("")}</div>`;
       ctl.querySelectorAll("[data-g]").forEach((b) => b.addEventListener("click", () => { const g = b.dataset.g;
         if (genres.includes(g)) { if (genres.length > 1) genres = genres.filter((x) => x !== g); } else genres = [...genres, g];
         LS.set("quoi_genres", genres); drawCtl(); }));
@@ -7363,7 +7363,7 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
         }));
         const pick = films.filter((f) => f.m && (!maxMin || (f.rt != null && f.rt <= maxMin))).sort(() => Math.random() - 0.5).slice(0, 6);
         if (!pick.length) { res.innerHTML = `<div class="empty">Aucun film trouvé pour ce choix.<br>Essaie un autre genre ou une durée plus longue.</div>`; return; }
-        res.innerHTML = `<h3 class="soi-h">Tes films :</h3><div class="soi-grid">${pick.map(({ m, rt }) => `<div class="soi-card">${posterHTML(m)}<b>${esc(m.name)}</b><span>${[m.imdbRating ? "★ " + esc(m.imdbRating) : "", rt ? fmtDur(rt) : "", m.releaseInfo || ""].filter(Boolean).join(" · ")}</span></div>`).join("")}</div>`;
+        res.innerHTML = `<h3 class="soi-h">Tes 6 films</h3><div class="soi-grid">${pick.map(({ m, rt }) => `<div class="soi-card">${posterHTML(m)}${m.imdbRating ? `<i class="soi-r">★ ${esc(m.imdbRating)}</i>` : ""}<b>${esc(m.name)}</b><span>${[rt ? fmtDur(rt) : "", m.releaseInfo || ""].filter(Boolean).join(" · ")}</span></div>`).join("")}</div>`;
         btn.textContent = "Autres films";
       } catch { res.innerHTML = `<div class="empty">Recherche impossible (connexion ?). Réessaie.</div>`; btn.textContent = "Trouver 6 films"; }
       finally { btn.disabled = false; }

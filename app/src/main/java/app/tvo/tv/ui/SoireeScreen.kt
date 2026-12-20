@@ -1,6 +1,9 @@
 package app.tvo.tv.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -37,6 +40,7 @@ import kotlinx.coroutines.launch
  * en petites cartes (TMDB, français d'abord). Un appui sur un film ouvre sa fiche,
  * comme partout ailleurs dans l'appli.
  */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun SoireeScreen(nav: Nav) {
     val kidsMode = Tvo.store.currentProfile.value?.kids == true
@@ -67,33 +71,38 @@ fun SoireeScreen(nav: Nav) {
             Text(if (kidsMode) "Choisis un ou plusieurs genres : TVO te propose 10 films pour enfants. Un appui sur un film ouvre sa fiche." else "Tu ne sais pas quoi regarder ? Choisis un ou plusieurs genres et une durée maximale : TVO te propose 10 films. Un appui sur un film ouvre sa fiche.",
                 fontSize = 16.sp, color = TvoColors.Muted)
 
-            Text("Genres", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = TvoColors.Cyan)
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(genres.size) { i ->
-                    val g = genres[i]
-                    Chip(genreLabel(g), genresSel.contains(g), {
-                        genresSel = if (genresSel.contains(g)) {
-                            if (genresSel.size > 1) genresSel - g else genresSel
-                        } else genresSel + g
-                    }, if (i == 0) Modifier.focusRequester(firstFr) else Modifier, big = true)
+            // Panneau de choix : tous les genres visibles d'un coup (retour à la ligne, plus de défilement caché)
+            Column(Modifier.fillMaxWidth().background(TvoColors.Surface, RoundedCornerShape(22.dp)).padding(horizontal = 24.dp, vertical = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("1 · Genres", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = TvoColors.Cyan)
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    genres.forEachIndexed { i, g ->
+                        Chip(genreLabel(g), genresSel.contains(g), {
+                            genresSel = if (genresSel.contains(g)) {
+                                if (genresSel.size > 1) genresSel - g else genresSel
+                            } else genresSel + g
+                        }, if (i == 0) Modifier.focusRequester(firstFr) else Modifier, big = true)
+                    }
+                }
+                Spacer(Modifier.height(4.dp))
+                Text("2 · Durée maximale", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = TvoColors.Cyan)
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    durations.forEach { (v, label) -> Chip(label, maxMin == v, { maxMin = v }, big = true) }
                 }
             }
 
-            Text("Durée maximale", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = TvoColors.Cyan)
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                durations.forEach { (v, label) -> Chip(label, maxMin == v, { maxMin = v }, big = true) }
-            }
-
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 TvoButton(if (loading) "Recherche…" else if (results == null) "Trouver 10 films" else "Autres films", { search() },
                     Modifier.focusRequester(goFr), primary = true)
-                if (loading) Text("Recherche sur TMDB…", fontSize = 15.sp, color = TvoColors.Muted)
-                if (failed && !loading) Text("Aucun film trouvé pour ce choix. Essaie un autre genre ou une durée plus longue.", fontSize = 15.sp, color = TvoColors.Muted)
+                // Résumé du choix en cours, pour savoir ce qui sera cherché sans remonter
+                Text(genresSel.joinToString(", ") { genreLabel(it) } + " · " + (durations.firstOrNull { it.first == maxMin }?.second ?: ""),
+                    fontSize = 15.sp, color = TvoColors.Muted, maxLines = 1)
+                if (failed && !loading) Text("Aucun film trouvé. Essaie un autre genre ou une durée plus longue.", fontSize = 15.sp, color = TvoColors.Muted)
             }
 
             val r = results
             if (r != null && r.isNotEmpty()) {
-                Text("Tes films :", fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = TvoColors.Text)
+                Text("Tes 10 films", fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = TvoColors.Text)
                 // Grille simple (pas de LazyVerticalGrid) : la page entière défile déjà,
                 // une grille paresseuse imbriquée casserait le focus télécommande.
                 Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {

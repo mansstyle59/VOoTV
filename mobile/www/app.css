@@ -4716,3 +4716,17 @@ html:root body #tabs.tabs[hidden], html.glass:root body #tabs.tabs[hidden] { dis
   html:root body #app#app.is-home { padding-bottom: calc(var(--tabs-h) + var(--safe-bottom) + 36px); }
   html:root body #app#app.is-home .hometiles { padding-bottom: 8px; margin-bottom: 8px; }
 }
+
+/* ===== Design v2 : « Quoi regarder ? » (refonte) ===== */
+.soi-panel { background: var(--surface, #151a2b); border: 1px solid rgba(255,255,255,.07); border-radius: 22px; padding: 6px 16px 18px; }
+.soi-panel .soi-h { margin: 16px 0 10px; font-size: 15px; font-weight: 800; letter-spacing: .02em; color: var(--cyan, #22d3ee); }
+.soi-panel .qchip { border-radius: 14px; min-height: 44px; padding: 0 16px; font-size: 15px; }
+.soi-go { width: 100%; height: 54px; margin: 16px 0 6px; border-radius: 16px; font-size: 17px; font-weight: 800; }
+.soi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 12px; }
+.soi-card { position: relative; }
+.soi-card .poster { border-radius: 16px; }
+.soi-card b { font-size: 15px; font-weight: 700; }
+.soi-r { position: absolute; top: 8px; left: 8px; font-style: normal; font-size: 13px; font-weight: 800; padding: 3px 8px; border-radius: 10px; background: rgba(8,12,24,.92); color: #ffd24a; }
+@media (min-width: 700px) { .soi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 1024px) { .soi-panel { padding: 8px 24px 24px; } .soi-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); } .soi-go { width: auto; min-width: 280px; padding: 0 32px; } }
+@media (max-width: 1023px) { html:root body #app#app .soi-go { border-radius: 16px !important; height: 54px; margin: 16px 0 6px; } html:root body #app#app .soi-card .poster { border-radius: 16px; } }
