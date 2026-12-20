@@ -32,7 +32,7 @@ import kotlinx.coroutines.delay
  *   sur les pages de navigation seulement (accueil et ses sections — catalogues, Ma liste, recherche —,
  *   fiche film/série, page de genre, page acteur), TVO enchaîne en plein écran des bandes-annonces
  *   choisies au hasard parmi les titres déjà chargés à l'écran (TrailerPool), sinon parmi les tendances TMDB.
- * - Recherche de bande-annonce : celle de TVO (Tmdb.trailerVF : français d'abord, VF/VOSTFR privilégiées).
+ * - Recherche de bande-annonce : Tmdb.trailerFamilyFr — français uniquement et tout public (pas d'horreur, thriller, crime, guerre ; classification FR -10 maximum).
  *   Un titre sans bande-annonce est sauté ; jamais d'écran noir bloqué : après 6 échecs, le mode s'arrête
  *   et réessaie au plus tôt 1 minute plus tard.
  * - La moindre touche arrête tout : MainActivity.dispatchKeyEvent intercepte la touche AVANT la page
@@ -102,10 +102,14 @@ fun IdleTrailerHost(route: String?) {
             pool = TrailerPool.snapshot().filter { (it.type + "|" + it.id) !in tried }
         }
         var attempts = 0
-        for (m in pool.shuffled()) {
-            if (attempts >= 6) break
+        // Plutôt des films (2 films pour 1 série), tirés au hasard
+        val movies = pool.filter { it.type == "movie" }.shuffled(); val shows = pool.filter { it.type != "movie" }.shuffled()
+        val ordered = buildList { var i = 0; var j = 0; while (i < movies.size || j < shows.size) { repeat(2) { if (i < movies.size) add(movies[i++]) }; if (j < shows.size) add(shows[j++]) } }
+        for (m in ordered) {
+            if (attempts >= 14) break
             tried.add(m.type + "|" + m.id); attempts++
-            val key = runCatching { app.tvo.tv.data.Tmdb.trailerVF(m.type, m.id) }.getOrNull() ?: continue
+            // Tout public et en français seulement (des enfants passent devant la télé)
+            val key = runCatching { app.tvo.tv.data.Tmdb.trailerFamilyFr(m.type, m.id) }.getOrNull() ?: continue
             current = m to key
             return true
         }

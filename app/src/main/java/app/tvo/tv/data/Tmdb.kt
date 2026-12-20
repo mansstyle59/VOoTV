@@ -563,6 +563,43 @@ object Tmdb {
         (best("Trailer") ?: best("Teaser"))?.s("key")
     }.getOrNull()
 
+    /**
+     * Bande-annonce pour l'écran de veille : TOUT PUBLIC et en FRANÇAIS seulement (des enfants passent devant la télé).
+     * Refuse l'horreur, le thriller, le policier/crime, la guerre, le mystère, les contenus adultes et toute
+     * classification française au-dessus de « -10 ». Sans classification connue, seuls l'animation et le familial passent.
+     * Null = on saute ce titre (pas de repli en anglais, pas de bande-annonce « red band »).
+     */
+    suspend fun trailerFamilyFr(type: String, id: String): String? = runCatching {
+        val k = kind(type)
+        val tid = when {
+            id.startsWith("tmdb:") -> id.split(":").getOrNull(2)
+            id.startsWith("tt") -> {
+                val f = get("/find/${id.substringBefore(":")}", mapOf("external_source" to "imdb_id"))
+                (f.arr(if (k == "tv") "tv_results" else "movie_results")?.firstOrNull() as? JsonObject)?.i("id")?.toString()
+            }
+            else -> null
+        } ?: return@runCatching null
+        val d = get("/$k/$tid", mapOf("language" to "fr-FR", "append_to_response" to if (k == "tv") "content_ratings" else "release_dates"))
+        if (d.s("adult") == "true") return@runCatching null
+        val gids = d.arr("genres")?.mapNotNull { (it as? JsonObject)?.i("id") }.orEmpty().toSet()
+        // 27 horreur, 53 thriller, 80 crime, 10752 guerre, 9648 mystère, 10768 guerre et politique, 37 western
+        if (gids.any { it in setOf(27, 53, 80, 10752, 9648, 10768, 37) }) return@runCatching null
+        val cert = if (k == "tv") d.obj("content_ratings")?.arr("results")?.mapNotNull { it as? JsonObject }?.firstOrNull { it.s("iso_3166_1") == "FR" }?.s("rating")
+            else d.obj("release_dates")?.arr("results")?.mapNotNull { it as? JsonObject }?.firstOrNull { it.s("iso_3166_1") == "FR" }
+                ?.arr("release_dates")?.mapNotNull { (it as? JsonObject)?.s("certification") }?.firstOrNull { it.isNotBlank() }
+        val kidsGenre = 16 in gids || 10751 in gids || 10762 in gids
+        val certOk = when (cert?.trim()?.uppercase()) {
+            "U", "TP", "10", "-10", "0", "ALL" -> true
+            null, "" -> kidsGenre
+            else -> false
+        }
+        if (!certOk) return@runCatching null
+        val vids = ytVideos(k, tid).filter { it.s("iso_639_1") == "fr" }
+            .filter { v -> val n = (v.s("name") ?: "").lowercase(); "red band" !in n && "restricted" !in n && "-16" !in n && "-18" !in n && "interdit" !in n }
+        val l = vids.filter { it.s("type") == "Trailer" }.ifEmpty { vids.filter { it.s("type") == "Teaser" } }
+        (l.firstOrNull { it.s("official") == "true" } ?: l.firstOrNull())?.s("key")
+    }.getOrNull()
+
     /** Rang d'une vidéo : français de France, québécois, anglais, autres langues (toutes acceptées). */
     private fun vidRank(o: JsonObject): Int = when (o.s("iso_639_1")) { "fr" -> if (o.s("iso_3166_1") == "CA") 1 else 0; "en" -> 2; else -> 3 }
     /** Score fin : VF annoncée dans le titre, officielle, haute définition d'abord ; red band en retrait. */
