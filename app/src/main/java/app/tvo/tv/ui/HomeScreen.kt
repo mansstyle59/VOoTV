@@ -561,7 +561,7 @@ fun Immersive(hero: List<MetaPreview>, nav: Nav, key: Any?, rows: androidx.compo
             }
         }
         Column(Modifier.fillMaxSize()) {
-            Column(Modifier.padding(start = 48.dp, top = if (inRows) 22.dp else NavBarHeight + 4.dp).width(470.dp).height(168.dp)) {
+            Column(Modifier.padding(start = 48.dp, top = if (inRows) 22.dp else NavBarHeight + 4.dp).width(470.dp).height(190.dp)) {
                 if (m != null) {
                     var bannerLogoFail by remember(logo) { mutableStateOf(false) }
                     if (logo != null && m.type == "platform") Row(verticalAlignment = Alignment.CenterVertically) {
@@ -583,7 +583,7 @@ fun Immersive(hero: List<MetaPreview>, nav: Nav, key: Any?, rows: androidx.compo
                     if (!m.description.isNullOrBlank()) Text(m.description, Modifier.padding(top = 8.dp), fontSize = 13.sp,
                         color = TvoColors.Text.copy(alpha = 0.85f), maxLines = 1, overflow = TextOverflow.Ellipsis, lineHeight = 18.sp)
                     val inList = library.any { it.id == m.id }
-                    if (!inRows) Row(Modifier.padding(top = 14.dp).onFocusChanged { heroOn = it.hasFocus }, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (!inRows) Row(Modifier.padding(top = 12.dp).onFocusChanged { heroOn = it.hasFocus }, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         BlueButton("▶  Regarder", { nav.openMeta(m) }, filled = true, modifier = Modifier.focusRequester(watchFr))
                         BlueButton(if (inList) "✓  Dans ma liste" else "+  Ma liste", {
                             Tvo.store.toggleLibrary(app.tvo.tv.data.LibraryItem(m.id, m.type, m.name, m.poster, m.background))
