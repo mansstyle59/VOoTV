@@ -68,5 +68,8 @@ class TvoApp : Application(), ImageLoaderFactory {
     }
 
     override fun newImageLoader(): ImageLoader =
-        ImageLoader.Builder(this).crossfade(false).okHttpClient(Tvo.http).build()
+        // Mémoire des images plafonnée (40 Mo) et en 16 bits quand l'image n'a pas de transparence : moitié moins de mémoire
+        // par affiche, pour ne plus manquer de mémoire sur les télés qui n'en donnent que 128 Mo à l'appli.
+        ImageLoader.Builder(this).crossfade(false).okHttpClient(Tvo.http).allowRgb565(true)
+            .memoryCache { coil.memory.MemoryCache.Builder(this).maxSizeBytes(40 * 1024 * 1024).build() }.build()
 }
