@@ -64,16 +64,16 @@ private val KIDS_OK = setOf("Family", "Animation", "Comedy", "Adventure", "Fanta
 private fun MoodTile(m: Mood?, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val c1 = m?.c1 ?: Color(0xFF1D4ED8); val c2 = m?.c2 ?: Color(0xFF0EA5E9)
     Surface(
-        onClick = onClick, modifier = modifier.width(205.dp).height(84.dp),
+        onClick = onClick, modifier = modifier.width(168.dp).height(62.dp),
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(20.dp)),
         colors = ClickableSurfaceDefaults.colors(containerColor = Color.Transparent, focusedContainerColor = Color.Transparent),
         border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(3.dp, Color.White), shape = RoundedCornerShape(20.dp))),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.06f),
     ) {
-        Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(c1, c2)), RoundedCornerShape(20.dp)).padding(horizontal = 16.dp, vertical = 12.dp), contentAlignment = Alignment.BottomStart) {
+        Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(c1, c2)), RoundedCornerShape(20.dp)).padding(horizontal = 14.dp, vertical = 8.dp), contentAlignment = Alignment.CenterStart) {
             Column {
-                Text(m?.label ?: "Surprends-moi", fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1)
-                Text(m?.sub ?: "Un film au hasard", fontSize = 13.sp, color = Color(0xE6FFFFFF), maxLines = 1)
+                Text(m?.label ?: "Surprends-moi", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1)
+                Text(m?.sub ?: "Un film au hasard", fontSize = 11.sp, color = Color(0xE6FFFFFF), maxLines = 1)
             }
         }
     }
@@ -107,15 +107,15 @@ fun SoireeScreen(nav: Nav) {
     }
 
     Box(Modifier.fillMaxSize().padding(start = 48.dp, end = 48.dp, top = 8.dp, bottom = 32.dp)) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text("Quoi regarder ?", fontSize = 34.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Quoi regarder ?", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
             Text(if (kidsMode) "Choisis une envie : TVO te propose des films pour enfants." else "Dis-nous ton envie, TVO choisit pour toi.",
                 fontSize = 17.sp, color = TvoColors.Muted)
 
             // Envies en un appui (comme « Scare me » / « Quelque chose de léger » chez Netflix)
             val moods = remember { MOODS.filter { !kidsMode || (it.genre in KIDS_OK && !it.adult) } }
             val pool = remember { if (kidsMode) KIDS_OK.toList() else MOODS.map { it.genre } }
-            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 moods.forEachIndexed { i, m ->
                     MoodTile(m, { genresSel = listOf(m.genre); search(listOf(m.genre)) }, if (i == 0) Modifier.focusRequester(firstFr) else Modifier)
                 }
@@ -124,7 +124,7 @@ fun SoireeScreen(nav: Nav) {
 
             Text("Durée maximale", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = TvoColors.Cyan)
             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                durations.forEach { (v, label) -> Chip(label, maxMin == v, { maxMin = v }, big = true) }
+                durations.forEach { (v, label) -> Chip(label, maxMin == v, { maxMin = v }) }
             }
             if (loading) Text("Recherche…", fontSize = 16.sp, color = TvoColors.Muted)
             if (failed && !loading) Text("Aucun film trouvé. Essaie une autre envie ou une durée plus longue.", fontSize = 16.sp, color = TvoColors.Muted)
@@ -134,9 +134,9 @@ fun SoireeScreen(nav: Nav) {
                 val top = r[heroIdx % r.size]
                 Text("Notre choix ce soir", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
                 Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.Top) {
-                    PosterCard(top.first, { nav.openMeta(top.first) }, width = 170.dp)
+                    PosterCard(top.first, { nav.openMeta(top.first) }, width = 140.dp)
                     Column(Modifier.width(420.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(top.first.name, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = TvoColors.Text, maxLines = 2)
+                        Text(top.first.name, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = TvoColors.Text, maxLines = 2)
                         Text(listOfNotNull(
                             top.first.imdbRating?.takeIf { it.isNotBlank() && it != "0" && it != "0.0" }?.let { "★ $it" },
                             top.second?.let { if (it >= 60) "${it / 60} h ${"%02d".format(it % 60)}" else "$it min" },
@@ -152,11 +152,11 @@ fun SoireeScreen(nav: Nav) {
                 // Grille simple (pas de LazyVerticalGrid) : la page entière défile déjà,
                 // une grille paresseuse imbriquée casserait le focus télécommande.
                 Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    r.filter { it !== top }.chunked(5).forEach { rangee ->
+                    r.filter { it !== top }.chunked(6).forEach { rangee ->
                         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                             rangee.forEach { (m, runtime) ->
-                                Column(Modifier.width(150.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    PosterCard(m, { nav.openMeta(m) }, width = 150.dp)
+                                Column(Modifier.width(128.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    PosterCard(m, { nav.openMeta(m) }, width = 128.dp)
                                     Text(m.name, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text, maxLines = 2)
                                     Text(listOfNotNull(
                                         m.imdbRating?.takeIf { it.isNotBlank() && it != "0" && it != "0.0" }?.let { "★ $it" },
@@ -171,7 +171,7 @@ fun SoireeScreen(nav: Nav) {
             }
 
             // Pour les envies précises : plusieurs genres à la fois
-            Column(Modifier.fillMaxWidth().background(TvoColors.Surface, RoundedCornerShape(22.dp)).padding(horizontal = 24.dp, vertical = 20.dp),
+            Column(Modifier.fillMaxWidth().background(TvoColors.Surface, RoundedCornerShape(22.dp)).padding(horizontal = 20.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Ou mélange plusieurs genres", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = TvoColors.Cyan)
                 androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -180,7 +180,7 @@ fun SoireeScreen(nav: Nav) {
                             genresSel = if (genresSel.contains(g)) {
                                 if (genresSel.size > 1) genresSel - g else genresSel
                             } else genresSel + g
-                        }, big = true)
+                        })
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
