@@ -83,7 +83,10 @@ class MainActivity : ComponentActivity() {
         // (le focus reste exactement à sa place, la fiche derrière ne réagit pas).
         if (app.tvo.tv.ui.IdleTrailerState.active) {
             if (event.action == android.view.KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
-                app.tvo.tv.ui.IdleTrailerState.requestStop()
+                // OK : on ouvre la fiche du titre (bouton Regarder) ; toute autre touche arrête simplement le mode
+                val ok = event.keyCode == android.view.KeyEvent.KEYCODE_DPAD_CENTER || event.keyCode == android.view.KeyEvent.KEYCODE_ENTER ||
+                    event.keyCode == android.view.KeyEvent.KEYCODE_NUMPAD_ENTER || event.keyCode == android.view.KeyEvent.KEYCODE_BUTTON_A
+                if (ok) app.tvo.tv.ui.IdleTrailerState.requestOpen() else app.tvo.tv.ui.IdleTrailerState.requestStop()
                 TvoKeys.last = android.os.SystemClock.uptimeMillis()
             }
             return true
@@ -228,7 +231,7 @@ private fun AppNav(testTarget: Pair<String, String>? = null) {
     }
     // Bandes-annonces automatiques après 3 minutes sans télécommande (pages de navigation seulement)
     val backEntry by nc.currentBackStackEntryAsState()
-    app.tvo.tv.ui.IdleTrailerHost(backEntry?.destination?.route)
+    app.tvo.tv.ui.IdleTrailerHost(backEntry?.destination?.route) { navFor(nc).openMeta(it) }
 }
 
 private fun navFor(nc: NavHostController) = Nav(

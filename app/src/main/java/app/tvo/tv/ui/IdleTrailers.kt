@@ -54,6 +54,10 @@ object IdleTrailerState {
     var stopRequests by mutableStateOf(0)
         private set
     fun requestStop() { stopRequests++ }
+    /** Incrémenté quand OK est pressé pendant une bande-annonce : on ouvre la fiche du titre pour pouvoir le regarder. */
+    var openRequests by mutableStateOf(0)
+        private set
+    fun requestOpen() { openRequests++ }
 }
 
 /** Titres déjà chargés par les écrans (rangées de l'accueil, fiche, genres) : le réservoir du mode. */
@@ -70,7 +74,7 @@ object TrailerPool {
 private const val IDLE_MS = 180_000L
 
 @Composable
-fun IdleTrailerHost(route: String?) {
+fun IdleTrailerHost(route: String?, onOpen: (MetaPreview) -> Unit = {}) {
     val store = Tvo.store
     val enabled by store.idleTrailers.collectAsState()
     val profile by store.currentProfile.collectAsState()
@@ -83,6 +87,7 @@ fun IdleTrailerHost(route: String?) {
     val tried = remember { mutableSetOf<String>() }
     val active = IdleTrailerState.active
     val stops = IdleTrailerState.stopRequests
+    val opens = IdleTrailerState.openRequests
 
     fun stop() {
         IdleTrailerState.active = false
@@ -116,6 +121,8 @@ fun IdleTrailerHost(route: String?) {
         return false
     }
 
+    // OK pendant une bande-annonce : le mode s'arrête et la fiche du titre s'ouvre (bouton Regarder dedans)
+    LaunchedEffect(opens) { if (opens > 0 && IdleTrailerState.active) { val t = current?.first; stop(); if (t != null) onOpen(t) } }
     // Arrêt demandé par une touche (MainActivity intercepte et consomme la touche)
     LaunchedEffect(stops) { if (stops > 0 && IdleTrailerState.active) stop() }
     // Arrêt si le contexte change pendant le mode : autre page, profil enfant, appli en arrière-plan, réglage coupé
@@ -159,6 +166,9 @@ fun IdleTrailerHost(route: String?) {
             Column(Modifier.align(Alignment.BottomStart).padding(start = 48.dp, bottom = 40.dp)) {
                 Text(cur.first.name, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.White)
                 Text("Bande-annonce · une touche pour revenir", fontSize = 15.sp, color = Color(0xFFB9C0CF))
+                // OK = ouvrir la fiche (avec « Regarder »)
+                Text("▶  OK : voir la fiche et regarder", Modifier.padding(top = 12.dp).background(Color(0xFF1F7AE0), androidx.compose.foundation.shape.RoundedCornerShape(10.dp)).padding(horizontal = 16.dp, vertical = 9.dp),
+                    fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
             }
         }
     }
