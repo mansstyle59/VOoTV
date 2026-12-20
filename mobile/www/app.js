@@ -7323,36 +7323,50 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
    *  Présent à partir de l'appli Android 1.0.301 ; avant, on garde le lecteur intégré. */
   const EXO = () => !MPV() && !!(window.Capacitor && Capacitor.getPlatform && Capacitor.getPlatform() === "android" && Capacitor.isPluginAvailable && Capacitor.isPluginAvailable("TvoExo") && LS.get("exo", true));
 
-  // ---- « Quoi regarder ? » (mobile) : plusieurs genres + une durée maximale, 6 films TMDB en français, fiche au toucher.
+  // ---- « Quoi regarder ? » (mobile) : une envie en un toucher (ou plusieurs genres + durée), un film mis en avant + d'autres idées.
   async function screenSoiree() {
     setTabs("home");
     const kidsMode = !!(S.profile && S.profile.kids);
     const KIDS_GENRES = ["Family", "Animation", "Comedy", "Adventure", "Fantasy"];
+    const MOODS = [
+      ["Rire", "Comédie", "Comedy", "#f59e0b,#ef4444", false], ["En famille", "Pour tous", "Family", "#22c55e,#0ea5e9", false],
+      ["Action", "Ça bouge", "Action", "#ef4444,#7c3aed", false], ["Romance", "À deux", "Romance", "#ec4899,#8b5cf6", false],
+      ["Évasion", "Science-fiction", "Sci-Fi", "#3b82f6,#06b6d4", false], ["Dessins animés", "Animation", "Animation", "#14b8a6,#84cc16", false],
+      ["Frissons", "Thriller", "Thriller", "#475569,#0f172a", true], ["Aventure", "En route", "Adventure", "#f97316,#eab308", false],
+    ].filter((m) => !kidsMode || (KIDS_GENRES.includes(m[2]) && !m[4]));
     let genres = LS.get("quoi_genres", null); if (!Array.isArray(genres)) genres = [LS.get("soiree_genre", "Comedy")];
     if (kidsMode) genres = genres.filter((g) => KIDS_GENRES.includes(g));
     genres = genres.filter((g) => TMDB.MOVIE[g]); if (!genres.length) genres = [kidsMode ? "Family" : "Comedy"];
-    let maxMin = Number(LS.get("soiree_max", 120)) || 0;
+    let maxMin = Number(LS.get("soiree_max", 120)); if (!Number.isFinite(maxMin)) maxMin = 120;
     const durs = [[60, "1 h max"], [90, "1 h 30 max"], [120, "2 h max"], [150, "2 h 30 max"], [180, "3 h max"], [0, "Peu importe"]];
     app.innerHTML = header("Quoi regarder ?", `<button class="icon-btn" onclick="history.back()" aria-label="Retour">${ICON.back}</button>`, ICON.moon)
-      + `<div class="pad"><p class="muted" style="margin:6px 0 14px">${kidsMode ? "Choisis un ou plusieurs genres : TVO propose 6 films pour enfants. Touche un film pour ouvrir sa fiche." : "Tu ne sais pas quoi regarder ? Choisis un ou plusieurs genres et une durée maximale : TVO te propose 6 films. Touche un film pour ouvrir sa fiche."}</p>
-      <div id="soiCtl" class="soi-panel"></div>
-      <button class="btn primary big soi-go" id="soiGo">Trouver 6 films</button>
-      <div id="soiRes"></div></div>`;
-    const ctl = $("#soiCtl"), res = $("#soiRes");
+      + `<div class="pad soi-page">
+      <p class="soi-sub">${kidsMode ? "Choisis une envie : TVO te propose des films pour enfants." : "Dis-nous ton envie, TVO choisit pour toi."}</p>
+      <div class="soi-moods">${MOODS.map(([t, sub, g, c]) => `<button class="soi-mood" data-m="${esc(g)}" style="--c1:${c.split(",")[0]};--c2:${c.split(",")[1]}"><b>${esc(t)}</b><span>${esc(sub)}</span></button>`).join("")}
+        <button class="soi-mood soi-surprise" data-m="*"><b>Surprends-moi</b><span>Un film au hasard</span></button></div>
+      <h3 class="soi-h">Durée maximale</h3><div class="qchips" id="soiDur"></div>
+      <div id="soiRes"></div>
+      <details class="soi-more"><summary>Mélanger plusieurs genres</summary>
+        <div id="soiCtl" class="soi-panel"></div>
+        <button class="btn primary big soi-go" id="soiGo">Trouver 6 films</button></details></div>`;
+    const ctl = $("#soiCtl"), res = $("#soiRes"), dur = $("#soiDur");
+    const drawDur = () => { dur.innerHTML = durs.map(([v, l]) => `<button class="qchip ${v === maxMin ? "on" : ""}" data-d="${v}"><span>${l}</span></button>`).join("");
+      dur.querySelectorAll("[data-d]").forEach((b) => b.addEventListener("click", () => { maxMin = Number(b.dataset.d); LS.set("soiree_max", maxMin); drawDur(); })); };
+    drawDur();
     const drawCtl = () => {
-      ctl.innerHTML = `<h3 class="soi-h">1 · Genres</h3><div class="qchips">${(kidsMode ? KIDS_GENRES : Object.keys(TMDB.MOVIE)).map((g) => `<button class="qchip ${genres.includes(g) ? "on" : ""}" data-g="${esc(g)}"><span>${esc(genreLabel(g))}</span></button>`).join("")}</div>
-        <h3 class="soi-h">2 · Durée maximale</h3><div class="qchips">${durs.map(([v, l]) => `<button class="qchip ${v === maxMin ? "on" : ""}" data-d="${v}"><span>${l}</span></button>`).join("")}</div>`;
+      ctl.innerHTML = `<h3 class="soi-h">Genres</h3><div class="qchips">${(kidsMode ? KIDS_GENRES : Object.keys(TMDB.MOVIE)).map((g) => `<button class="qchip ${genres.includes(g) ? "on" : ""}" data-g="${esc(g)}"><span>${esc(genreLabel(g))}</span></button>`).join("")}</div>`;
       ctl.querySelectorAll("[data-g]").forEach((b) => b.addEventListener("click", () => { const g = b.dataset.g;
         if (genres.includes(g)) { if (genres.length > 1) genres = genres.filter((x) => x !== g); } else genres = [...genres, g];
         LS.set("quoi_genres", genres); drawCtl(); }));
-      ctl.querySelectorAll("[data-d]").forEach((b) => b.addEventListener("click", () => { maxMin = Number(b.dataset.d); LS.set("soiree_max", maxMin); drawCtl(); }));
     };
     drawCtl();
     const fmtDur = (min) => (min >= 60 ? Math.floor(min / 60) + " h " + String(min % 60).padStart(2, "0") : min + " min");
-    $("#soiGo").addEventListener("click", async () => {
-      const btn = $("#soiGo"); btn.disabled = true; btn.textContent = "Recherche…"; res.innerHTML = "";
+    const meta = ({ m, rt }) => [m.imdbRating ? "★ " + esc(m.imdbRating) : "", rt ? fmtDur(rt) : "", m.releaseInfo ? esc(m.releaseInfo) : ""].filter(Boolean).join(" · ");
+    let busy = false;
+    async function search(gs) {
+      if (busy) return; busy = true; res.innerHTML = `<div class="soi-wait">Recherche en cours…</div>`;
       try {
-        const params = { with_genres: genres.map((g) => TMDB.MOVIE[g]).join(","), sort_by: "popularity.desc", "vote_count.gte": "150", page: String(1 + Math.floor(Math.random() * 3)) };
+        const params = { with_genres: gs.map((g) => TMDB.MOVIE[g]).join(","), sort_by: "popularity.desc", "vote_count.gte": "150", page: String(1 + Math.floor(Math.random() * 3)) };
         if (kidsMode) params.without_genres = "27,53,80,10749,10752";
         if (maxMin) params["with_runtime.lte"] = String(maxMin);
         const d = await tget("/discover/movie", params);
@@ -7361,13 +7375,24 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
           const rt = await tget("/movie/" + o.id).then((x) => x.runtime || null).catch(() => null);
           return { m: tpreview(o, "movie"), rt };
         }));
-        const pick = films.filter((f) => f.m && (!maxMin || (f.rt != null && f.rt <= maxMin))).sort(() => Math.random() - 0.5).slice(0, 6);
-        if (!pick.length) { res.innerHTML = `<div class="empty">Aucun film trouvé pour ce choix.<br>Essaie un autre genre ou une durée plus longue.</div>`; return; }
-        res.innerHTML = `<h3 class="soi-h">Tes 6 films</h3><div class="soi-grid">${pick.map(({ m, rt }) => `<div class="soi-card">${posterHTML(m)}${m.imdbRating ? `<i class="soi-r">★ ${esc(m.imdbRating)}</i>` : ""}<b>${esc(m.name)}</b><span>${[rt ? fmtDur(rt) : "", m.releaseInfo || ""].filter(Boolean).join(" · ")}</span></div>`).join("")}</div>`;
-        btn.textContent = "Autres films";
-      } catch { res.innerHTML = `<div class="empty">Recherche impossible (connexion ?). Réessaie.</div>`; btn.textContent = "Trouver 6 films"; }
-      finally { btn.disabled = false; }
-    });
+        const pick = films.filter((f) => f.m && (!maxMin || (f.rt != null && f.rt <= maxMin))).sort(() => Math.random() - 0.5).slice(0, 7);
+        if (!pick.length) { res.innerHTML = `<div class="empty">Aucun film trouvé pour ce choix.<br>Essaie une autre envie ou une durée plus longue.</div>`; return; }
+        const [top, ...rest] = pick;
+        res.innerHTML = `<h3 class="soi-h">Notre choix ce soir</h3>
+          <div class="soi-hero">${posterHTML(top.m)}<div class="soi-hero-i"><b>${esc(top.m.name)}</b><span>${meta(top)}</span>
+            <button class="btn primary" data-open="${esc(top.m.type)}|${esc(top.m.id)}">Voir la fiche</button>
+            <button class="btn" id="soiAgain">Un autre film</button></div></div>
+          ${rest.length ? `<h3 class="soi-h">Autres idées</h3><div class="soi-grid">${rest.map((f) => `<div class="soi-card">${posterHTML(f.m)}${f.m.imdbRating ? `<i class="soi-r">★ ${esc(f.m.imdbRating)}</i>` : ""}<b>${esc(f.m.name)}</b><span>${meta({ m: { ...f.m, imdbRating: "" }, rt: f.rt })}</span></div>`).join("")}</div>` : ""}`;
+        const ag = $("#soiAgain"); if (ag) ag.addEventListener("click", () => search(gs));
+        const hero = res.querySelector(".soi-hero"); if (hero && hero.scrollIntoView) hero.scrollIntoView({ block: "center", behavior: "smooth" });
+      } catch { res.innerHTML = `<div class="empty">Recherche impossible (connexion ?). Réessaie.</div>`; }
+      finally { busy = false; }
+    }
+    app.querySelectorAll(".soi-mood").forEach((b) => b.addEventListener("click", () => {
+      const pool = kidsMode ? KIDS_GENRES : MOODS.map((m) => m[2]);
+      search(b.dataset.m === "*" ? [pool[Math.floor(Math.random() * pool.length)]] : [b.dataset.m]);
+    }));
+    $("#soiGo").addEventListener("click", () => search(genres));
   }
 
   let exoBusy = false; // un seul lecteur natif à la fois (évite 2 écrans empilés sur double appui)

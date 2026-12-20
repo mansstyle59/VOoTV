@@ -4730,3 +4730,25 @@ html:root body #tabs.tabs[hidden], html.glass:root body #tabs.tabs[hidden] { dis
 @media (min-width: 700px) { .soi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (min-width: 1024px) { .soi-panel { padding: 8px 24px 24px; } .soi-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); } .soi-go { width: auto; min-width: 280px; padding: 0 32px; } }
 @media (max-width: 1023px) { html:root body #app#app .soi-go { border-radius: 16px !important; height: 54px; margin: 16px 0 6px; } html:root body #app#app .soi-card .poster { border-radius: 16px; } }
+
+/* ===== Design v2 : « Quoi regarder ? » — envies en un toucher, film mis en avant ===== */
+.soi-page { padding-bottom: 24px; }
+.soi-sub { margin: 4px 0 16px; font-size: 16px; line-height: 1.4; color: var(--muted); }
+.soi-moods { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.soi-mood { position: relative; display: grid; align-content: end; gap: 2px; min-height: 92px; padding: 14px 16px; border: 0; border-radius: 20px; text-align: left; color: #fff;
+  background: linear-gradient(135deg, var(--c1, #3d7cff), var(--c2, #7c3aed)); box-shadow: 0 8px 20px rgba(0,0,0,.28); }
+.soi-mood b { font-size: 18px; font-weight: 800; line-height: 1.15; }
+.soi-mood span { font-size: 13px; opacity: .9; }
+.soi-mood:active { opacity: .88; }
+.soi-surprise { grid-column: 1 / -1; min-height: 72px; background: linear-gradient(135deg, #1d4ed8, #0ea5e9); }
+.soi-wait { padding: 28px 0; text-align: center; color: var(--muted); }
+.soi-hero { display: grid; grid-template-columns: 128px minmax(0, 1fr); gap: 16px; align-items: start; }
+.soi-hero .poster { width: 100%; border-radius: 16px; }
+.soi-hero-i { display: grid; gap: 10px; align-content: start; }
+.soi-hero-i b { font-size: 20px; line-height: 1.2; font-weight: 800; }
+.soi-hero-i span { font-size: 14px; color: var(--cyan, #22d3ee); }
+.soi-hero-i .btn { min-height: 46px; border-radius: 14px; }
+.soi-more { margin-top: 22px; }
+.soi-more > summary { cursor: pointer; padding: 14px 0; font-size: 15px; font-weight: 700; color: var(--blue-2, #8db4ff); }
+@media (min-width: 700px) { .soi-moods { grid-template-columns: repeat(3, minmax(0, 1fr)); } .soi-surprise { grid-column: auto; } }
+@media (min-width: 1024px) { .soi-moods { grid-template-columns: repeat(5, minmax(0, 1fr)); } .soi-hero { grid-template-columns: 200px minmax(0, 1fr); } .soi-hero-i { max-width: 360px; } }

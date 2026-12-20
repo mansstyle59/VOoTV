@@ -1,6 +1,12 @@
 package app.tvo.tv.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.tv.material3.Border
+import androidx.tv.material3.ClickableSurfaceDefaults
+import androidx.tv.material3.Surface
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -40,6 +46,39 @@ import kotlinx.coroutines.launch
  * en petites cartes (TMDB, français d'abord). Un appui sur un film ouvre sa fiche,
  * comme partout ailleurs dans l'appli.
  */
+private class Mood(val label: String, val sub: String, val genre: String, val c1: Color, val c2: Color, val adult: Boolean = false)
+
+private val MOODS = listOf(
+    Mood("Rire", "Comédie", "Comedy", Color(0xFFF59E0B), Color(0xFFEF4444)),
+    Mood("En famille", "Pour tous", "Family", Color(0xFF22C55E), Color(0xFF0EA5E9)),
+    Mood("Action", "Ça bouge", "Action", Color(0xFFEF4444), Color(0xFF7C3AED)),
+    Mood("Romance", "À deux", "Romance", Color(0xFFEC4899), Color(0xFF8B5CF6)),
+    Mood("Évasion", "Science-fiction", "Sci-Fi", Color(0xFF3B82F6), Color(0xFF06B6D4)),
+    Mood("Dessins animés", "Animation", "Animation", Color(0xFF14B8A6), Color(0xFF84CC16)),
+    Mood("Aventure", "En route", "Adventure", Color(0xFFF97316), Color(0xFFEAB308)),
+    Mood("Frissons", "Thriller", "Thriller", Color(0xFF475569), Color(0xFF0F172A), adult = true),
+)
+private val KIDS_OK = setOf("Family", "Animation", "Comedy", "Adventure", "Fantasy")
+
+@Composable
+private fun MoodTile(m: Mood?, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val c1 = m?.c1 ?: Color(0xFF1D4ED8); val c2 = m?.c2 ?: Color(0xFF0EA5E9)
+    Surface(
+        onClick = onClick, modifier = modifier.width(205.dp).height(84.dp),
+        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(20.dp)),
+        colors = ClickableSurfaceDefaults.colors(containerColor = Color.Transparent, focusedContainerColor = Color.Transparent),
+        border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(3.dp, Color.White), shape = RoundedCornerShape(20.dp))),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.06f),
+    ) {
+        Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(c1, c2)), RoundedCornerShape(20.dp)).padding(horizontal = 16.dp, vertical = 12.dp), contentAlignment = Alignment.BottomStart) {
+            Column {
+                Text(m?.label ?: "Surprends-moi", fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1)
+                Text(m?.sub ?: "Un film au hasard", fontSize = 13.sp, color = Color(0xE6FFFFFF), maxLines = 1)
+            }
+        }
+    }
+}
+
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun SoireeScreen(nav: Nav) {
@@ -52,61 +91,68 @@ fun SoireeScreen(nav: Nav) {
     var loading by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     var round by remember { mutableStateOf(0) }
+    var heroIdx by remember { mutableStateOf(0) }
+    val heroFr = remember { FocusRequester() }
     val scope = rememberCoroutineScope()
     val firstFr = remember { FocusRequester() }
     val goFr = remember { FocusRequester() }
 
-    fun search() {
+    fun search(gs: List<String> = genresSel) {
         if (loading) return
         loading = true; failed = false
         scope.launch {
-            val r = runCatching { Tmdb.soiree(genresSel, maxMin, kidsMode) }.getOrDefault(emptyList())
-            results = r; failed = r.isEmpty(); loading = false; round++
+            val r = runCatching { Tmdb.soiree(gs, maxMin, kidsMode) }.getOrDefault(emptyList())
+            results = r; failed = r.isEmpty(); loading = false; heroIdx = 0; round++
         }
     }
 
     Box(Modifier.fillMaxSize().padding(start = 48.dp, end = 48.dp, top = 8.dp, bottom = 32.dp)) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text("Quoi regarder ?", fontSize = 34.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
-            Text(if (kidsMode) "Choisis un ou plusieurs genres : TVO te propose 10 films pour enfants. Un appui sur un film ouvre sa fiche." else "Tu ne sais pas quoi regarder ? Choisis un ou plusieurs genres et une durée maximale : TVO te propose 10 films. Un appui sur un film ouvre sa fiche.",
-                fontSize = 16.sp, color = TvoColors.Muted)
+            Text(if (kidsMode) "Choisis une envie : TVO te propose des films pour enfants." else "Dis-nous ton envie, TVO choisit pour toi.",
+                fontSize = 17.sp, color = TvoColors.Muted)
 
-            // Panneau de choix : tous les genres visibles d'un coup (retour à la ligne, plus de défilement caché)
-            Column(Modifier.fillMaxWidth().background(TvoColors.Surface, RoundedCornerShape(22.dp)).padding(horizontal = 24.dp, vertical = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("1 · Genres", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = TvoColors.Cyan)
-                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    genres.forEachIndexed { i, g ->
-                        Chip(genreLabel(g), genresSel.contains(g), {
-                            genresSel = if (genresSel.contains(g)) {
-                                if (genresSel.size > 1) genresSel - g else genresSel
-                            } else genresSel + g
-                        }, if (i == 0) Modifier.focusRequester(firstFr) else Modifier, big = true)
-                    }
+            // Envies en un appui (comme « Scare me » / « Quelque chose de léger » chez Netflix)
+            val moods = remember { MOODS.filter { !kidsMode || (it.genre in KIDS_OK && !it.adult) } }
+            val pool = remember { if (kidsMode) KIDS_OK.toList() else MOODS.map { it.genre } }
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                moods.forEachIndexed { i, m ->
+                    MoodTile(m, { genresSel = listOf(m.genre); search(listOf(m.genre)) }, if (i == 0) Modifier.focusRequester(firstFr) else Modifier)
                 }
-                Spacer(Modifier.height(4.dp))
-                Text("2 · Durée maximale", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = TvoColors.Cyan)
-                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    durations.forEach { (v, label) -> Chip(label, maxMin == v, { maxMin = v }, big = true) }
-                }
+                MoodTile(null, { val g = pool.random(); genresSel = listOf(g); search(listOf(g)) })
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                TvoButton(if (loading) "Recherche…" else if (results == null) "Trouver 10 films" else "Autres films", { search() },
-                    Modifier.focusRequester(goFr), primary = true)
-                // Résumé du choix en cours, pour savoir ce qui sera cherché sans remonter
-                Text(genresSel.joinToString(", ") { genreLabel(it) } + " · " + (durations.firstOrNull { it.first == maxMin }?.second ?: ""),
-                    fontSize = 15.sp, color = TvoColors.Muted, maxLines = 1)
-                if (failed && !loading) Text("Aucun film trouvé. Essaie un autre genre ou une durée plus longue.", fontSize = 15.sp, color = TvoColors.Muted)
+            Text("Durée maximale", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = TvoColors.Cyan)
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                durations.forEach { (v, label) -> Chip(label, maxMin == v, { maxMin = v }, big = true) }
             }
+            if (loading) Text("Recherche…", fontSize = 16.sp, color = TvoColors.Muted)
+            if (failed && !loading) Text("Aucun film trouvé. Essaie une autre envie ou une durée plus longue.", fontSize = 16.sp, color = TvoColors.Muted)
 
             val r = results
             if (r != null && r.isNotEmpty()) {
-                Text("Tes 10 films", fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = TvoColors.Text)
+                val top = r[heroIdx % r.size]
+                Text("Notre choix ce soir", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
+                Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.Top) {
+                    PosterCard(top.first, { nav.openMeta(top.first) }, width = 170.dp)
+                    Column(Modifier.width(420.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(top.first.name, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = TvoColors.Text, maxLines = 2)
+                        Text(listOfNotNull(
+                            top.first.imdbRating?.takeIf { it.isNotBlank() && it != "0" && it != "0.0" }?.let { "★ $it" },
+                            top.second?.let { if (it >= 60) "${it / 60} h ${"%02d".format(it % 60)}" else "$it min" },
+                            top.first.releaseInfo,
+                        ).joinToString(" · "), fontSize = 16.sp, color = TvoColors.Cyan)
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 8.dp)) {
+                            TvoButton("Voir la fiche", { nav.openMeta(top.first) }, Modifier.focusRequester(heroFr), primary = true)
+                            TvoButton("Un autre film", { heroIdx = (heroIdx + 1) % r.size })
+                        }
+                    }
+                }
+                Text("Autres idées", fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = TvoColors.Text)
                 // Grille simple (pas de LazyVerticalGrid) : la page entière défile déjà,
                 // une grille paresseuse imbriquée casserait le focus télécommande.
                 Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    r.chunked(5).forEach { rangee ->
+                    r.filter { it !== top }.chunked(5).forEach { rangee ->
                         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                             rangee.forEach { (m, runtime) ->
                                 Column(Modifier.width(150.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -123,8 +169,29 @@ fun SoireeScreen(nav: Nav) {
                     }
                 }
             }
+
+            // Pour les envies précises : plusieurs genres à la fois
+            Column(Modifier.fillMaxWidth().background(TvoColors.Surface, RoundedCornerShape(22.dp)).padding(horizontal = 24.dp, vertical = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Ou mélange plusieurs genres", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = TvoColors.Cyan)
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    genres.forEach { g ->
+                        Chip(genreLabel(g), genresSel.contains(g), {
+                            genresSel = if (genresSel.contains(g)) {
+                                if (genresSel.size > 1) genresSel - g else genresSel
+                            } else genresSel + g
+                        }, big = true)
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    TvoButton(if (loading) "Recherche…" else "Trouver 10 films", { search() }, Modifier.focusRequester(goFr), primary = true)
+                    Text(genresSel.joinToString(", ") { genreLabel(it) } + " · " + (durations.firstOrNull { it.first == maxMin }?.second ?: ""),
+                        fontSize = 15.sp, color = TvoColors.Muted, maxLines = 1)
+                }
+            }
             Spacer(Modifier.height(40.dp))
         }
     }
     LaunchedEffect(Unit) { runCatching { firstFr.requestFocus() } }
+    LaunchedEffect(round) { if (round > 0) runCatching { heroFr.requestFocus() } }
 }
