@@ -64,6 +64,10 @@ import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+// Compilées une seule fois (le tri des sources les utilisait à chaque comparaison)
+private val THREE_D = Regex("(^|[^a-z0-9])(3d|h-?sbs|half[ ._-]?sbs|f-?sbs|sbs|h-?ou|half[ ._-]?ou|over[ ._-]?under|anaglyph)([^a-z0-9]|$)", RegexOption.IGNORE_CASE)
+private val FILE_SEP = Regex("(?<=\\w)[._](?=\\w)")
+
 @Composable
 fun StreamsScreen(type: String, metaId: String, videoId: String) {
     val ctx = LocalContext.current
@@ -140,7 +144,7 @@ fun StreamsScreen(type: String, metaId: String, videoId: String) {
     }
     fun score(s: StreamItem): Long { val r = s.url?.let { tests[it] }
         val alive = when { r == null -> 1; r.ms < 0 -> 1; r.ok -> 2; else -> 0 }
-        val threeD = Regex("(^|[^a-z0-9])(3d|h-?sbs|half[ ._-]?sbs|f-?sbs|sbs|h-?ou|half[ ._-]?ou|over[ ._-]?under|anaglyph)([^a-z0-9]|$)", RegexOption.IGNORE_CASE).containsMatchIn("${s.name} ${s.title}")
+        val threeD = THREE_D.containsMatchIn("${s.name} ${s.title}")
         return alive * 100_000_000L - (if (threeD) 150_000_000L else 0L) + langRank(langOf(s)) * 1_000_000L + s.quality * 100_000L - (if (r != null && r.ok) r.ms.coerceAtMost(99_999) else 50_000) }
     var qFilter by remember(videoId) { mutableStateOf<Int?>(null) }
     var showLocked by remember(videoId) { mutableStateOf(false) }
@@ -166,12 +170,22 @@ fun StreamsScreen(type: String, metaId: String, videoId: String) {
         scope.launch { play(ctx, m, s, videoId, addons); starting = false }
     }
 
+    Box(Modifier.fillMaxSize()) {
+    // Fond : l'image du film (réduite pour ménager la mémoire), assombrie pour que la liste reste lisible
+    meta?.preview?.let { pv -> (pv.background ?: pv.poster)?.let { bg ->
+        AsyncImage(
+            coil.request.ImageRequest.Builder(ctx).data(bg).size(960, 540).crossfade(false).build(), null,
+            Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+    } }
+    Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color(0xF2060A12), Color(0xD9060A12), Color(0xB3060A12)))))
     Row(Modifier.fillMaxSize()) {
         Column(Modifier.width(320.dp).padding(start = 48.dp, top = 48.dp, end = 24.dp)) {
             val p = meta?.preview
             AsyncImage(p?.poster, p?.name, Modifier.width(220.dp).aspectRatio(2f / 3f).clip(SquircleShape(12.dp)).background(TvoColors.Surface), contentScale = ContentScale.Crop)
             Spacer(Modifier.height(16.dp))
             Text(p?.name ?: "", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text, maxLines = 2)
+            val facts = listOfNotNull(p?.releaseInfo?.takeIf { it.isNotBlank() }, p?.imdbRating?.takeIf { it.isNotBlank() }?.let { "★ $it" }, p?.genres?.take(2)?.joinToString(" · ")?.takeIf { it.isNotBlank() }).joinToString("  ·  ")
+            if (facts.isNotEmpty()) Text(facts, Modifier.padding(top = 2.dp), fontSize = 14.sp, color = TvoColors.Muted, maxLines = 2)
             if (video?.season != null) Text("Saison ${video.season} · Épisode ${video.episode}", fontSize = 15.sp, color = TvoColors.Cyan)
             if (video != null && video.title.isNotBlank()) Text(video.title, fontSize = 15.sp, color = TvoColors.Muted, maxLines = 2)
             Text("Appui long sur une source pour la signaler si elle ne marche pas", Modifier.padding(top = 14.dp), fontSize = 13.sp, color = TvoColors.Muted)
@@ -255,6 +269,7 @@ fun StreamsScreen(type: String, metaId: String, videoId: String) {
                 }
             }
         }
+    }
     }
     reportFor?.let { rs ->
         androidx.compose.ui.window.Dialog(onDismissRequest = { reportFor = null }) {
@@ -431,7 +446,7 @@ private fun StreamRow(s: StreamItem, badge: String, lang: String, best: Boolean,
             border = Border(BorderStroke(if (best) 2.dp else 1.dp, idle), shape = shape),
             focusedBorder = Border(BorderStroke(3.dp, Color.White), shape = shape)),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = androidx.compose.ui.graphics.lerp(TvoColors.Surface, TvoColors.Blue, if (best) 0.14f else 0.07f), contentColor = TvoColors.Text,
+            containerColor = androidx.compose.ui.graphics.lerp(TvoColors.Surface, TvoColors.Blue, if (best) 0.14f else 0.07f).copy(alpha = 0.88f), contentColor = TvoColors.Text,
             focusedContainerColor = androidx.compose.ui.graphics.lerp(TvoColors.Surface, TvoColors.Blue, 0.24f), focusedContentColor = Color.White,
         ),
     ) {
@@ -448,7 +463,7 @@ private fun StreamRow(s: StreamItem, badge: String, lang: String, best: Boolean,
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 val file = s.title.lines().map { it.trim() }.firstOrNull { it.isNotEmpty() && !it.equals(s.name.trim(), true) } ?: s.name.replace("\n", " ")
-                Text(file.replace(Regex("(?<=\\w)[._](?=\\w)"), " "), fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(file.replace(FILE_SEP, " "), fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     val chip = Color(0x22FFFFFF); val chipTx = Color(0xFFE6EEFF)
                     if (lang.isNotEmpty()) Pill(lang, when (lang) { "VF" -> Color(0xFF2563EB); "VFQ" -> Color(0xFF0891B2); "MULTI" -> Color(0xFF7C3AED); else -> Color(0xFFB45309) }, Color.White)
