@@ -1,197 +1,257 @@
 package app.tvo.tv.ui
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.tv.material3.Border
-import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.tv.material3.Surface
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.tv.material3.Border
+import androidx.tv.material3.ClickableSurfaceDefaults
+import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import app.tvo.tv.Tvo
 import app.tvo.tv.data.MetaPreview
 import app.tvo.tv.data.Tmdb
+import coil.compose.AsyncImage
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/**
- * « Quoi regarder ? » : un ou plusieurs genres + une durée maximale, et TVO propose 10 films
- * en petites cartes (TMDB, français d'abord). Un appui sur un film ouvre sa fiche,
- * comme partout ailleurs dans l'appli.
- */
-private class Mood(val label: String, val sub: String, val genre: String, val c1: Color, val c2: Color, val adult: Boolean = false)
+/** Une envie : une tuile colorée. [genre] vide = tuile spéciale (au hasard ou sur mesure). */
+private class Mood(val label: String, val sub: String, val genre: String, val emoji: String, val c1: Color, val c2: Color)
 
 private val MOODS = listOf(
-    Mood("Rire", "Comédie", "Comedy", Color(0xFFF59E0B), Color(0xFFEF4444)),
-    Mood("En famille", "Pour tous", "Family", Color(0xFF22C55E), Color(0xFF0EA5E9)),
-    Mood("Action", "Ça bouge", "Action", Color(0xFFEF4444), Color(0xFF7C3AED)),
-    Mood("Romance", "À deux", "Romance", Color(0xFFEC4899), Color(0xFF8B5CF6)),
-    Mood("Évasion", "Science-fiction", "Sci-Fi", Color(0xFF3B82F6), Color(0xFF06B6D4)),
-    Mood("Dessins animés", "Animation", "Animation", Color(0xFF14B8A6), Color(0xFF84CC16)),
-    Mood("Aventure", "En route", "Adventure", Color(0xFFF97316), Color(0xFFEAB308)),
-    Mood("Frissons", "Thriller", "Thriller", Color(0xFF475569), Color(0xFF0F172A), adult = true),
+    Mood("Rire", "Comédie", "Comedy", "😂", Color(0xFFF59E0B), Color(0xFFEF4444)),
+    Mood("En famille", "Pour tous", "Family", "🏠", Color(0xFF22C55E), Color(0xFF0EA5E9)),
+    Mood("Action", "Ça bouge", "Action", "💥", Color(0xFFEF4444), Color(0xFF7C3AED)),
+    Mood("Romance", "À deux", "Romance", "❤️", Color(0xFFEC4899), Color(0xFF8B5CF6)),
+    Mood("Évasion", "Science-fiction", "Sci-Fi", "🚀", Color(0xFF3B82F6), Color(0xFF06B6D4)),
+    Mood("Dessins animés", "Animation", "Animation", "🎨", Color(0xFF14B8A6), Color(0xFF65A30D)),
+    Mood("Aventure", "En route", "Adventure", "🗺️", Color(0xFFF97316), Color(0xFFCA8A04)),
+    Mood("Frissons", "Thriller", "Thriller", "🔦", Color(0xFF475569), Color(0xFF0F172A)),
 )
-private val KIDS_OK = setOf("Family", "Animation", "Comedy", "Adventure", "Fantasy")
+private val KIDS_MOODS = listOf(MOODS[0], MOODS[1], MOODS[5], MOODS[6],
+    Mood("Magie", "Fantastique", "Fantasy", "✨", Color(0xFF8B5CF6), Color(0xFFDB2777)))
+private val SURPRISE = Mood("Surprends-moi", "Au hasard", "", "🎲", Color(0xFF1D4ED8), Color(0xFF0EA5E9))
+private val CUSTOM = Mood("Sur mesure", "À composer", "", "🎛️", Color(0xFF334155), Color(0xFF64748B))
+
+private val DURATIONS = listOf(null to "Peu importe", 90 to "1 h 30 max", 120 to "2 h max", 150 to "2 h 30 max", 180 to "3 h max")
 
 @Composable
-private fun MoodTile(m: Mood?, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val c1 = m?.c1 ?: Color(0xFF1D4ED8); val c2 = m?.c2 ?: Color(0xFF0EA5E9)
+private fun MoodTile(m: Mood, width: Dp, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(22.dp)
     Surface(
-        onClick = onClick, modifier = modifier.width(168.dp).height(62.dp),
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(20.dp)),
+        onClick = onClick, modifier = modifier.width(width).height(124.dp),
+        shape = ClickableSurfaceDefaults.shape(shape),
         colors = ClickableSurfaceDefaults.colors(containerColor = Color.Transparent, focusedContainerColor = Color.Transparent),
-        border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(3.dp, Color.White), shape = RoundedCornerShape(20.dp))),
+        border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(3.dp, Color.White), shape = shape)),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.06f),
     ) {
-        Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(c1, c2)), RoundedCornerShape(20.dp)).padding(horizontal = 14.dp, vertical = 8.dp), contentAlignment = Alignment.CenterStart) {
-            Column {
-                Text(m?.label ?: "Surprends-moi", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1)
-                Text(m?.sub ?: "Un film au hasard", fontSize = 11.sp, color = Color(0xE6FFFFFF), maxLines = 1)
+        Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(m.c1, m.c2)), shape).padding(horizontal = 14.dp, vertical = 14.dp)) {
+            Text(m.emoji, Modifier.align(Alignment.TopStart), fontSize = 28.sp, lineHeight = 34.sp)
+            Column(Modifier.align(Alignment.BottomStart)) {
+                Text(m.label, fontSize = if (width < 170.dp) 15.sp else 18.sp, lineHeight = 21.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1)
+                Text(m.sub, fontSize = 13.sp, lineHeight = 16.sp, color = Color(0xE6FFFFFF), maxLines = 1)
             }
         }
     }
 }
 
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+/** Proposition gardée le temps d'aller voir une fiche ou un film : au retour, on la retrouve au lieu de tout recommencer. */
+private object SoireeMemory {
+    var profile: String? = null; var results: List<Pair<MetaPreview, Int?>> = emptyList(); var shown: Pair<MetaPreview, Int?>? = null
+    var title = ""; var asked: List<String> = emptyList(); var custom = false; var mood = 0
+    fun clear() { profile = null; results = emptyList(); shown = null }
+}
+
+private fun runtimeText(m: Int) = if (m >= 60) "${m / 60} h ${"%02d".format(m % 60)}" else "$m min"
+
+/**
+ * « Quoi regarder ? » en deux temps : on choisit une envie (tuiles), puis le film proposé prend tout l'écran avec
+ * « Regarder » tout de suite sous la main et d'autres idées en bas. Retour ramène aux envies.
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SoireeScreen(nav: Nav) {
+fun SoireeScreen(navOut: Nav, inset: Dp = 0.dp) {
     val kidsMode = Tvo.store.currentProfile.value?.kids == true
-    val genres = remember { if (kidsMode) listOf("Family", "Animation", "Comedy", "Adventure", "Fantasy") else Tmdb.MOVIE_GENRES.keys.toList() }
-    val durations = remember { listOf(60 to "1 h max", 90 to "1 h 30 max", 120 to "2 h max", 150 to "2 h 30 max", 180 to "3 h max", null to "Peu importe") }
-    var genresSel by remember { mutableStateOf(listOf(if (kidsMode) "Family" else "Comedy")) }
-    var maxMin by remember { mutableStateOf<Int?>(120) }
-    var results by remember { mutableStateOf<List<Pair<MetaPreview, Int?>>?>(null) }
+    val me = Tvo.store.currentProfile.value?.id
+    val kept = remember { SoireeMemory.shown != null && SoireeMemory.profile == me }
+    val moods = remember { if (kidsMode) KIDS_MOODS + SURPRISE else MOODS + SURPRISE + CUSTOM }
+    val pool = remember { (if (kidsMode) KIDS_MOODS else MOODS).map { it.genre } }
+    var maxMin by rememberSaveable { mutableStateOf<Int?>(null) }
+    var genresSel by remember { mutableStateOf(listOf("Comedy")) }
+    var custom by remember { mutableStateOf(kept && SoireeMemory.custom) }
+    var title by remember { mutableStateOf(if (kept) SoireeMemory.title else "") }
+    var asked by remember { mutableStateOf(if (kept) SoireeMemory.asked else emptyList()) }
+    var results by remember { mutableStateOf(if (kept) SoireeMemory.results else emptyList()) }
+    var shown by remember { mutableStateOf(if (kept) SoireeMemory.shown else null) }
     var loading by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
-    var round by remember { mutableStateOf(0) }
-    var heroIdx by remember { mutableStateOf(0) }
-    val heroFr = remember { FocusRequester() }
+    var round by remember { mutableStateOf(if (kept) 1 else 0) }
+    var lastMood by remember { mutableStateOf(if (kept) SoireeMemory.mood else 0) }
+    LaunchedEffect(Unit) { SoireeMemory.clear() }
+    fun keep() { SoireeMemory.profile = me; SoireeMemory.results = results; SoireeMemory.shown = shown; SoireeMemory.title = title; SoireeMemory.asked = asked; SoireeMemory.custom = custom; SoireeMemory.mood = lastMood }
     val scope = rememberCoroutineScope()
-    val firstFr = remember { FocusRequester() }
-    val goFr = remember { FocusRequester() }
+    val moodFr = remember { List(moods.size) { FocusRequester() } }
+    val watchFr = remember { FocusRequester() }
+    val customFr = remember { FocusRequester() }
+    val railOpen = LocalRailOpen.current
 
-    fun search(gs: List<String> = genresSel) {
+    fun search(gs: List<String>, label: String) {
         if (loading) return
-        loading = true; failed = false
+        loading = true; failed = false; title = label; asked = gs
         scope.launch {
             val r = runCatching { Tmdb.soiree(gs, maxMin, kidsMode) }.getOrDefault(emptyList())
-            results = r; failed = r.isEmpty(); loading = false; heroIdx = 0; round++
+            loading = false
+            if (r.isEmpty()) failed = true else { results = r; shown = r.first(); round++ }
         }
     }
+    fun pick(i: Int) {
+        lastMood = i
+        when (val m = moods[i]) {
+            SURPRISE -> search(listOf(pool.random()), "Surprise")
+            CUSTOM -> { custom = true; failed = false }
+            else -> search(listOf(m.genre), m.label)
+        }
+    }
+    fun backToMoods() { shown = null; results = emptyList(); custom = false; failed = false }
+    BackHandler(enabled = shown != null || custom) { if (shown != null && custom) { shown = null; results = emptyList() } else backToMoods() }
 
-    Box(Modifier.fillMaxSize().padding(start = 48.dp, end = 48.dp, top = 8.dp, bottom = 32.dp)) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Quoi regarder ?", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
-            Text(if (kidsMode) "Choisis une envie : TVO te propose des films pour enfants." else "Dis-nous ton envie, TVO choisit pour toi.",
-                fontSize = 17.sp, color = TvoColors.Muted)
+    // La télécommande suit l'étape : film proposé -> « Regarder » ; sur mesure -> premier genre ; retour -> la tuile choisie
+    LaunchedEffect(round) { if (round > 0) { delay(120); runCatching { watchFr.requestFocus() } } }
+    LaunchedEffect(shown == null, custom) {
+        if (shown != null) return@LaunchedEffect
+        delay(150)
+        if (!railOpen.value) runCatching { if (custom) customFr.requestFocus() else moodFr[lastMood].requestFocus() }
+    }
 
-            // Envies en un appui (comme « Scare me » / « Quelque chose de léger » chez Netflix)
-            val moods = remember { MOODS.filter { !kidsMode || (it.genre in KIDS_OK && !it.adult) } }
-            val pool = remember { if (kidsMode) KIDS_OK.toList() else MOODS.map { it.genre } }
-            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                moods.forEachIndexed { i, m ->
-                    MoodTile(m, { genresSel = listOf(m.genre); search(listOf(m.genre)) }, if (i == 0) Modifier.focusRequester(firstFr) else Modifier)
+    Box(Modifier.fillMaxSize()) {
+        val s = shown
+        if (s != null) Result(s, results, title, inset, { keep(); navOut.openMeta(it) }, { keep(); navOut.openStreams("movie", it.id, it.id) }, watchFr, loading, onShow = { shown = it }, onOther = { search(if (title == "Surprise") listOf(pool.random()) else asked, title) }, onBack = { if (custom) { shown = null; results = emptyList() } else backToMoods() })
+        else Column(Modifier.fillMaxSize().railPushed().padding(start = inset + 48.dp, end = 48.dp, top = 28.dp)) {
+            Text("Quoi regarder ?", fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
+            Text(when { loading -> "Je cherche un bon film…"; failed -> "Rien trouvé avec cette durée. Essaie une autre envie ou « Peu importe »."
+                custom -> "Choisis un ou plusieurs genres, puis lance la recherche."; kidsMode -> "Choisis une envie, TVO trouve le film."; else -> "Dis-nous ton envie, TVO choisit pour toi." },
+                Modifier.padding(top = 2.dp), fontSize = 16.sp, lineHeight = 22.sp, color = if (failed) TvoColors.Cyan else TvoColors.Muted)
+            if (custom) {
+                val genres = remember { Tmdb.MOVIE_GENRES.keys.toList() }
+                FlowRow(Modifier.padding(top = 22.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    genres.forEachIndexed { i, g -> Chip(genreLabel(g), g in genresSel, {
+                        genresSel = if (g in genresSel) (if (genresSel.size > 1) genresSel - g else genresSel) else genresSel + g
+                    }, if (i == 0) Modifier.focusRequester(customFr) else Modifier) }
                 }
-                MoodTile(null, { val g = pool.random(); genresSel = listOf(g); search(listOf(g)) })
-            }
-
-            Text("Durée maximale", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = TvoColors.Cyan)
-            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                durations.forEach { (v, label) -> Chip(label, maxMin == v, { maxMin = v }) }
-            }
-            if (loading) Text("Recherche…", fontSize = 16.sp, color = TvoColors.Muted)
-            if (failed && !loading) Text("Aucun film trouvé. Essaie une autre envie ou une durée plus longue.", fontSize = 16.sp, color = TvoColors.Muted)
-
-            val r = results
-            if (r != null && r.isNotEmpty()) {
-                val top = r[heroIdx % r.size]
-                Text("Notre choix ce soir", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
-                Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.Top) {
-                    PosterCard(top.first, { nav.openMeta(top.first) }, width = 140.dp)
-                    Column(Modifier.width(420.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(top.first.name, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = TvoColors.Text, maxLines = 2)
-                        Text(listOfNotNull(
-                            top.first.imdbRating?.takeIf { it.isNotBlank() && it != "0" && it != "0.0" }?.let { "★ $it" },
-                            top.second?.let { if (it >= 60) "${it / 60} h ${"%02d".format(it % 60)}" else "$it min" },
-                            top.first.releaseInfo,
-                        ).joinToString(" · "), fontSize = 16.sp, color = TvoColors.Cyan)
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 8.dp)) {
-                            TvoButton("Voir la fiche", { nav.openMeta(top.first) }, Modifier.focusRequester(heroFr), primary = true)
-                            TvoButton("Un autre film", { heroIdx = (heroIdx + 1) % r.size })
-                        }
-                    }
+                Durations(maxMin) { maxMin = it }
+                Row(Modifier.padding(top = 26.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    BlueButton(if (loading) "Recherche…" else "Trouver un film", { search(genresSel, genresSel.joinToString(" + ") { genreLabel(it) }) }, filled = true, icon = Icons.Default.Search)
+                    BlueButton("Revenir aux envies", { backToMoods() }, filled = false)
                 }
-                Text("Autres idées", fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = TvoColors.Text)
-                // Grille simple (pas de LazyVerticalGrid) : la page entière défile déjà,
-                // une grille paresseuse imbriquée casserait le focus télécommande.
-                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    r.filter { it !== top }.chunked(6).forEach { rangee ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                            rangee.forEach { (m, runtime) ->
-                                Column(Modifier.width(128.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    PosterCard(m, { nav.openMeta(m) }, width = 128.dp)
-                                    Text(m.name, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text, maxLines = 2)
-                                    Text(listOfNotNull(
-                                        m.imdbRating?.takeIf { it.isNotBlank() && it != "0" && it != "0.0" }?.let { "★ $it" },
-                                        runtime?.let { if (it >= 60) "${it / 60} h ${"%02d".format(it % 60)}" else "$it min" },
-                                        m.releaseInfo,
-                                    ).joinToString(" · "), fontSize = 13.sp, color = TvoColors.Cyan)
-                                }
+            } else {
+                BoxWithConstraints(Modifier.padding(top = 22.dp).fillMaxWidth()) {
+                    val cols = if (kidsMode) 3 else 5
+                    val w = (maxWidth - 14.dp * (cols - 1)) / cols
+                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        moods.chunked(cols).forEachIndexed { r, line ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                                line.forEachIndexed { c, m -> val i = r * cols + c; MoodTile(m, w, Modifier.focusRequester(moodFr[i])) { pick(i) } }
                             }
                         }
                     }
                 }
+                Durations(maxMin) { maxMin = it }
             }
-
-            // Pour les envies précises : plusieurs genres à la fois
-            Column(Modifier.fillMaxWidth().background(TvoColors.Surface, RoundedCornerShape(22.dp)).padding(horizontal = 20.dp, vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Ou mélange plusieurs genres", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = TvoColors.Cyan)
-                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    genres.forEach { g ->
-                        Chip(genreLabel(g), genresSel.contains(g), {
-                            genresSel = if (genresSel.contains(g)) {
-                                if (genresSel.size > 1) genresSel - g else genresSel
-                            } else genresSel + g
-                        })
-                    }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    TvoButton(if (loading) "Recherche…" else "Trouver 10 films", { search() }, Modifier.focusRequester(goFr), primary = true)
-                    Text(genresSel.joinToString(", ") { genreLabel(it) } + " · " + (durations.firstOrNull { it.first == maxMin }?.second ?: ""),
-                        fontSize = 15.sp, color = TvoColors.Muted, maxLines = 1)
-                }
-            }
-            Spacer(Modifier.height(40.dp))
         }
     }
-    LaunchedEffect(Unit) { runCatching { firstFr.requestFocus() } }
-    LaunchedEffect(round) { if (round > 0) runCatching { heroFr.requestFocus() } }
+}
+
+@Composable
+private fun Durations(value: Int?, onPick: (Int?) -> Unit) {
+    Row(Modifier.padding(top = 26.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("Durée", Modifier.padding(end = 8.dp), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
+        DURATIONS.forEach { (v, label) -> Chip(label, value == v, { onPick(v) }) }
+    }
+}
+
+/** Le film proposé en plein écran, et les autres idées en bas (passer dessus change l'affiche). */
+@Composable
+private fun Result(s: Pair<MetaPreview, Int?>, all: List<Pair<MetaPreview, Int?>>, mood: String, inset: Dp, openMeta: (MetaPreview) -> Unit, watch: (MetaPreview) -> Unit, watchFr: FocusRequester, loading: Boolean,
+                   onShow: (Pair<MetaPreview, Int?>) -> Unit, onOther: () -> Unit, onBack: () -> Unit) {
+    val m = s.first
+    Crossfade(heroImage(m.background ?: m.poster), Modifier.fillMaxSize(), animationSpec = tween(450), label = "soireeHero") { u ->
+        if (u != null) AsyncImage(u, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = Alignment.TopCenter)
+    }
+    Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color(0xE605070C), 0.5f to Color(0x8005070C), 0.85f to Color.Transparent)))
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.35f to Color.Transparent, 0.72f to Color(0xCC05070C), 1f to Color(0xF505070C))))
+    Column(Modifier.fillMaxSize().railPushed(), verticalArrangement = Arrangement.Bottom) {
+        Column(Modifier.padding(start = inset + 48.dp).width(640.dp)) {
+            Text("Pour toi · $mood", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = TvoColors.Cyan, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(m.name, Modifier.padding(top = 4.dp), fontSize = 38.sp, lineHeight = 42.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(listOfNotNull(m.imdbRating?.takeIf { it.isNotBlank() && it.toDoubleOrNull() != 0.0 }?.let { "★ $it" }, s.second?.let { runtimeText(it) }, m.releaseInfo,
+                m.genres.take(2).joinToString(", ") { genreLabel(it) }.ifEmpty { null }).joinToString("  ·  "),
+                Modifier.padding(top = 6.dp), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Color.White.copy(alpha = 0.9f), maxLines = 1)
+            if (!m.description.isNullOrBlank()) Text(m.description, Modifier.padding(top = 8.dp).width(500.dp), fontSize = 14.sp, lineHeight = 20.sp, color = Color.White.copy(alpha = 0.78f), maxLines = 3, overflow = TextOverflow.Ellipsis)
+            Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                BlueButton("Regarder", { watch(m) }, filled = true, modifier = Modifier.focusRequester(watchFr), icon = Icons.Default.PlayArrow)
+                BlueButton("Voir la fiche", { openMeta(m) }, filled = false)
+                BlueButton(if (loading) "Recherche…" else "Autres films", onOther, filled = false, icon = Icons.Default.Refresh)
+                BlueButton("Changer d'envie", onBack, filled = false)
+            }
+        }
+        Text("Autres idées", Modifier.padding(start = inset + 48.dp, top = 18.dp), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
+        val rf = rememberRowFocus()
+        LazyRow(Modifier.rowEnter(rf), contentPadding = PaddingValues(start = inset + 48.dp, end = 48.dp, top = 10.dp, bottom = 26.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            itemsIndexed(all, key = { i, x -> "${x.first.id}#$i" }) { i, x -> RowItem(rf, i) {
+                val shape = SquircleShape(12.dp)
+                Surface(onClick = { openMeta(x.first) }, modifier = Modifier.width(150.dp).height(84.dp).onFocused { onShow(x) },
+                    shape = ClickableSurfaceDefaults.shape(shape), scale = ClickableSurfaceDefaults.scale(focusedScale = 1.06f),
+                    colors = ClickableSurfaceDefaults.colors(containerColor = TvoColors.Surface, focusedContainerColor = TvoColors.Surface),
+                    border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(3.dp, Color.White), shape = shape))) {
+                    Box(Modifier.fillMaxSize()) {
+                        AsyncImage(x.first.background ?: x.first.poster, x.first.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.35f to Color.Transparent, 1f to Color(0xE605070C))))
+                        Text(x.first.name, Modifier.align(Alignment.BottomStart).padding(horizontal = 10.dp, vertical = 7.dp), fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            } }
+        }
+    }
 }

@@ -214,7 +214,7 @@ private fun UniversePage(
         SagaBackdrop(bg, brand)
         Column(Modifier.fillMaxSize()) {
             // En-tête fixe : jamais coupé, toujours visible
-            Row(Modifier.padding(start = 56.dp, top = 30.dp, end = 56.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.padding(start = 46.dp, top = 30.dp, end = 46.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (logo != null) {
                     coil.compose.AsyncImage(logo, title, Modifier.size(60.dp).clip(SquircleShape(16.dp)).background(Color.Black))
                     Spacer(Modifier.width(16.dp))
@@ -224,24 +224,26 @@ private fun UniversePage(
                     Text(subtitle, fontSize = 15.sp, color = Color.White.copy(alpha = 0.82f), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 }
             }
-            if (tabs) Row(Modifier.padding(start = 56.dp, top = 16.dp, bottom = 2.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (tabs) Row(Modifier.padding(start = 46.dp, top = 16.dp, bottom = 2.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                 TvoButton("Films", { onType("movie") }, Modifier.focusRequester(tabFocus).onFocusChanged { if (it.isFocused) onType("movie") }, primary = type == "movie")
                 TvoButton("Séries", { onType("series") }, Modifier.onFocusChanged { if (it.isFocused) onType("series") }, primary = type == "series")
                 Text("◀ ▶  pour changer", Modifier.padding(start = 10.dp), fontSize = 14.sp, color = Color.White.copy(alpha = 0.55f))
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 if (items.isEmpty()) Text(if (loading) "Chargement…" else "Aucun titre trouvé pour le moment.",
-                    Modifier.padding(start = 56.dp, top = 20.dp), fontSize = 17.sp, color = Color.White.copy(alpha = 0.7f))
+                    Modifier.padding(start = 46.dp, top = 20.dp), fontSize = 17.sp, color = Color.White.copy(alpha = 0.7f))
                 else androidx.compose.runtime.key(type) {
                     androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides GridCenterSpec) {
                     val gs2 = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
                     val gFirst = remember { FocusRequester() }
                     val deep2 by remember { androidx.compose.runtime.derivedStateOf { gs2.firstVisibleItemIndex > 8 } }
                     BackToTop(deep2) { gs2.scrollToItem(0); androidx.compose.runtime.withFrameNanos { }; androidx.compose.runtime.withFrameNanos { }; runCatching { gFirst.requestFocus() } }
+                    // Page sans onglets : la première affiche est choisie à l'arrivée (sauf retour d'une fiche, où l'on retrouve la sienne)
+                    if (!tabs) LaunchedEffect(Unit) { delay(150); if (!FocusMemory.pending) runCatching { gFirst.requestFocus() } }
                     LazyVerticalGrid(
                         state = gs2,
                         columns = GridCells.FixedSize(GridCardWidth),
-                        contentPadding = PaddingValues(start = 56.dp, end = 56.dp, top = 14.dp, bottom = 40.dp),
+                        contentPadding = PaddingValues(start = 46.dp, end = 46.dp, top = 14.dp, bottom = 40.dp),
                         horizontalArrangement = Arrangement.spacedBy(GridGap),
                         verticalArrangement = Arrangement.spacedBy(GridRowGap),
                     ) {
@@ -314,12 +316,39 @@ private fun CollectionScreen(id: String, nav: Nav) {
     }
 }
 
+/** Page complète d'un raccourci (Au cinéma, Tendances, Les mieux notés…) : se remplit en descendant. */
+@Composable
+private fun CatalogGrid(type: String, id: String, nav: Nav) {
+    val label = CAT_LABELS["$type|$id"] ?: CAT_LABELS[id] ?: "Sélection"
+    val items = remember { mutableStateListOf<MetaPreview>() }
+    var loading by remember { mutableStateOf(false) }
+    var end by remember { mutableStateOf(false) }
+    var page by remember { mutableStateOf(0) }
+    val scope = rememberCoroutineScope()
+    fun more() {
+        if (loading || end) return
+        loading = true
+        scope.launch {
+            val got = runCatching { app.tvo.tv.data.Tmdb.catalog(app.tvo.tv.data.CatalogDef(type, id, label), mapOf("skip" to "${page * 20}")) }.getOrDefault(emptyList())
+            val fresh = got.filter { p -> p.poster != null && items.none { it.id == p.id } }
+            page++; if (got.isEmpty() || page >= 15) end = true
+            items.addAll(fresh); loading = false
+        }
+    }
+    LaunchedEffect(Unit) { more() }
+    LaunchedEffect(items.size) { if (items.isNotEmpty()) TrailerPool.add(items.toList()) }
+    UniversePage(label, if (type == "series") "Séries" else "Films", null, items.firstOrNull()?.background?.let { heroImage(it) }, TvoColors.Blue, type, {}, items, loading, nav, tabs = false) { more() }
+}
+private val CAT_LABELS = mapOf("now_playing" to "Au cinéma", "trending" to "Tendances", "recent_pop" to "Nouveautés", "top_rated" to "Les mieux notés", "series|top_rated" to "Les mieux notées",
+    "upcoming" to "Bientôt", "latest_tv" to "Nouvelles séries", "on_the_air" to "En cours", "anime" to "Animés")
+
 @Composable
 fun GenreScreen(type: String, genre: String, nav: Nav) {
     if (genre == "platforms") return PlatformsGrid(type, nav)
     if (genre.startsWith("prov:")) return ProviderGrid(genre.removePrefix("prov:"), nav, type)
     if (genre == "sagas") return SagasScreen(nav)
     if (genre.startsWith("col:")) return CollectionScreen(genre.removePrefix("col:"), nav)
+    if (genre.startsWith("cat:")) return CatalogGrid(type, genre.removePrefix("cat:"), nav)
     val rawAddons by Tvo.store.addons.collectAsState()
     val tmdbKey by Tvo.store.tmdbKey.collectAsState()
     val kids = Tvo.store.currentProfile.value?.kids == true

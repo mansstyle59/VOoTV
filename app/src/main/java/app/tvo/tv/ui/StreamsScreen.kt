@@ -44,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -66,7 +67,6 @@ import kotlinx.coroutines.launch
 
 // Compilées une seule fois (le tri des sources les utilisait à chaque comparaison)
 private val THREE_D = Regex("(^|[^a-z0-9])(3d|h-?sbs|half[ ._-]?sbs|f-?sbs|sbs|h-?ou|half[ ._-]?ou|over[ ._-]?under|anaglyph)([^a-z0-9]|$)", RegexOption.IGNORE_CASE)
-private val FILE_SEP = Regex("(?<=\\w)[._](?=\\w)")
 
 @Composable
 fun StreamsScreen(type: String, metaId: String, videoId: String) {
@@ -179,28 +179,29 @@ fun StreamsScreen(type: String, metaId: String, videoId: String) {
             coil.request.ImageRequest.Builder(ctx).data(bg).size(960, 540).crossfade(false).build(), null,
             Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
     } }
-    Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color(0xF2060A12), Color(0xD9060A12), Color(0xB3060A12)))))
+    Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color(0xF205070C), Color(0xD905070C), Color(0xBF05070C)))))
     Row(Modifier.fillMaxSize()) {
-        Column(Modifier.width(320.dp).padding(start = 48.dp, top = 48.dp, end = 24.dp)) {
+        Column(Modifier.width(300.dp).padding(start = 48.dp, top = 40.dp, end = 24.dp)) {
             val p = meta?.preview
-            AsyncImage(p?.poster, p?.name, Modifier.width(220.dp).aspectRatio(2f / 3f).clip(SquircleShape(12.dp)).background(TvoColors.Surface), contentScale = ContentScale.Crop)
-            Spacer(Modifier.height(16.dp))
-            Text(p?.name ?: "", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text, maxLines = 2)
-            val facts = listOfNotNull(p?.releaseInfo?.takeIf { it.isNotBlank() }, p?.imdbRating?.takeIf { it.isNotBlank() }?.let { "★ $it" }, p?.genres?.take(2)?.joinToString(" · ")?.takeIf { it.isNotBlank() }).joinToString("  ·  ")
-            if (facts.isNotEmpty()) Text(facts, Modifier.padding(top = 2.dp), fontSize = 14.sp, color = TvoColors.Muted, maxLines = 2)
-            if (video?.season != null) Text("Saison ${video.season} · Épisode ${video.episode}", fontSize = 15.sp, color = TvoColors.Cyan)
-            if (video != null && video.title.isNotBlank()) Text(video.title, fontSize = 15.sp, color = TvoColors.Muted, maxLines = 2)
-            Text("Appui long sur une source pour la signaler si elle ne marche pas", Modifier.padding(top = 14.dp), fontSize = 13.sp, color = TvoColors.Muted)
+            AsyncImage(p?.poster, p?.name, Modifier.width(172.dp).aspectRatio(2f / 3f).clip(SquircleShape(14.dp)).background(TvoColors.Surface), contentScale = ContentScale.Crop)
+            Text(p?.name ?: "", Modifier.padding(top = 14.dp), fontSize = 22.sp, lineHeight = 26.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (video?.season != null) Text("Saison ${video.season} · Épisode ${video.episode}", Modifier.padding(top = 2.dp), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = TvoColors.Cyan)
+            if (video != null && video.title.isNotBlank()) Text(video.title, fontSize = 14.sp, color = TvoColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val facts = listOfNotNull(p?.releaseInfo?.takeIf { it.isNotBlank() }, meta?.runtime?.takeIf { it.isNotBlank() }, p?.imdbRating?.takeIf { it.isNotBlank() }?.let { "★ $it" }).joinToString("  ·  ")
+            if (facts.isNotEmpty()) Text(facts, Modifier.padding(top = 4.dp), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = TvoColors.Text.copy(alpha = 0.85f), maxLines = 1)
+            p?.genres?.take(3)?.joinToString(", ") { genreLabel(it) }?.takeIf { it.isNotBlank() }?.let { Text(it, Modifier.padding(top = 2.dp), fontSize = 13.sp, color = TvoColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            val story = (video?.overview?.takeIf { it.isNotBlank() } ?: p?.description).orEmpty()
+            if (story.isNotBlank()) Text(story, Modifier.padding(top = 8.dp), fontSize = 13.sp, lineHeight = 18.sp, color = TvoColors.Muted, maxLines = 4, overflow = TextOverflow.Ellipsis)
         }
-        Column(Modifier.fillMaxSize().padding(top = 48.dp, end = 48.dp)) {
-            Text("Choisis une source", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
+        Column(Modifier.fillMaxSize().padding(top = 40.dp, end = 48.dp)) {
+            Text("Sources", fontSize = 28.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
             val pendingNames = if (done < total) Tvo.client.streamAddons(addons, type, videoId).filter { it.url !in responded }.map { it.manifest.name } else emptyList()
             val status = when {
                 total == 0 -> "Aucun add-on de sources installé."
                 done < total -> "Recherche en cours… ($done/$total add-ons)" +
                     (if (all.isNotEmpty()) " · d'autres sources peuvent encore arriver" else if (hiddenLang > 0) " · pas encore de version française" else "") +
                     (if (pendingNames.isNotEmpty()) " · en cours : " + pendingNames.take(3).joinToString(", ") + (if (pendingNames.size > 3) "…" else "") else "")
-                else -> "${all.size} source(s) utilisable(s)" + (if (locked.isNotEmpty()) " · ${locked.size} bloquée(s) 🔒" else "") + if (torrents > 0) " · $torrents torrent(s) non pris en charge" else ""
+                else -> "${all.size} source${if (all.size > 1) "s" else ""} prête${if (all.size > 1) "s" else ""} à lire" + (if (locked.isNotEmpty()) " · ${locked.size} indisponible${if (locked.size > 1) "s" else ""}" else "") + (if (torrents > 0) " · $torrents torrent${if (torrents > 1) "s" else ""} non pris en charge" else "") + "  ·  appui long : signaler une source"
             }
             Text(status + (if (qprefV.v != "all") " · qualité : " + (mapOf("4k" to "4K", "1080" to "1080p", "720" to "720p et moins")[qprefV.v] ?: "") + (if (qFallback) " (aucune source, toutes affichées)" else "") else ""), Modifier.padding(top = 4.dp, bottom = 4.dp), fontSize = 14.sp, color = if (total > 0 && done < total) TvoColors.Cyan else TvoColors.Muted)
             // Barre d'avancement de la recherche : visible tant que des add-ons n'ont pas répondu
@@ -211,9 +212,9 @@ fun StreamsScreen(type: String, metaId: String, videoId: String) {
             if (all.isNotEmpty()) {
                 val pending = tests.values.count { it.ms < 0 }
                 if (pending > 0) Text("Test des liens… ($pending en cours)", fontSize = 13.sp, color = TvoColors.Cyan, modifier = Modifier.padding(bottom = 8.dp))
-                Row(Modifier.padding(bottom = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                Row(Modifier.padding(top = 8.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     val b0 = all.first()
-                    TvoButton("Lecture rapide · ${AddonClient.qualityLabel(b0.quality)}${langOf(b0).let { if (it.isNotEmpty()) " $it" else "" }}", { start(b0) },
+                    TvoButton("Regarder en ${if (b0.quality > 0) AddonClient.qualityLabel(b0.quality) else langOf(b0).ifEmpty { "direct" }}", { start(b0) },
                         Modifier.focusRequester(firstFr), androidx.compose.material.icons.Icons.Default.PlayArrow, primary = true)
                     androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
                         item { Chip("Tout (${all.size})", qFilter == null, { qFilter = null }) }
@@ -233,23 +234,19 @@ fun StreamsScreen(type: String, metaId: String, videoId: String) {
                     fontSize = 16.sp, color = TvoColors.Text, modifier = Modifier.width(560.dp),
                 )
             }
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 40.dp)) {
-                if (playable.isNotEmpty() && qFilter == null) item(key = "besthead") { BestHeader() }
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 40.dp)) {
+                if (playable.isNotEmpty()) item(key = "besthead") { SectionHead("Meilleure source", "via ${playable.first().addonName} · choisie pour sa langue, sa qualité et sa rapidité") }
                 fun badgeOf(s: StreamItem): String { val r = s.url?.let { tests[it] }
-                    return when { s.url == null -> "Lien externe"; r == null || r.ms < 0 -> "Test…"
-                        r.ms < 1000 -> "⚡ ${r.ms} ms"; else -> "⚡ ${"%.1f".format(r.ms / 1000.0)} s" } }
+                    return when { s.url == null -> "Lien externe"; r == null || r.ms < 0 -> "Test…"; r.ms < 500 -> "Très rapide"; r.ms < 1500 -> "Rapide"; else -> "Lente" } }
                 // Meilleure source en tête, puis : Version française (VF, MULTI) › VOSTFR › Autres langues, rangées par add-on (logo + nom)
                 playable.firstOrNull()?.let { b -> item(key = "best|${b.url}") {
                     StreamRow(b, badgeOf(b), langOf(b), qFilter == null, Modifier, onLongClick = { if (b.url != null) reportFor = b }) { start(b) } } }
-                val sections = listOf(Triple("fr", "Version française", "VF, VFQ et MULTI · français vérifié à la lecture"), Triple("vost", "VOSTFR", "VO sous-titrée en français"), Triple("vo", "Autres langues", "Version originale ou langue non précisée"))
+                val sections = listOf(Triple("fr", "Version française", "VF, VFQ et MULTI"), Triple("vost", "VOSTFR", "VO sous-titrée en français"), Triple("vo", "Autres langues", "Version originale ou langue non précisée"))
                 sections.forEach { (key, title, sub) ->
                     val l = playable.drop(1).filter { x -> val lg = langOf(x); when (key) { "fr" -> lg == "VF" || lg == "MULTI" || lg == "VFQ"; "vost" -> lg == "VOSTFR"; else -> lg.isEmpty() || lg == "VO" } }
                     if (l.isEmpty()) return@forEach
                     item(key = "sec|$key") {
-                        Column(Modifier.padding(top = 14.dp, bottom = 2.dp)) {
-                            Text(title, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
-                            Text("${l.size} lien${if (l.size > 1) "s" else ""} · $sub", fontSize = 14.sp, color = TvoColors.Muted)
-                        }
+                        SectionHead(title, "${l.size} lien${if (l.size > 1) "s" else ""} · $sub")
                     }
                     l.groupBy { it.addonName }.forEach { (addon, xs) ->
                         item(key = "addon|$key|$addon") { AddonHeader(addon, xs.size) }
@@ -262,10 +259,10 @@ fun StreamsScreen(type: String, metaId: String, videoId: String) {
                     Chip(if (showOther) "Masquer les autres langues" else "Afficher les autres langues ($hiddenLang) · VOSTFR, VO", showOther, { showOther = !showOther }, Modifier.focusRequester(altFr))
                 }
                 if (locked.isNotEmpty()) item(key = "lockhead") {
-                    Chip(if (showLocked) "🔒 Masquer les sources bloquées (${locked.size})" else "🔒 Sources bloquées (${locked.size}) · voir pourquoi", showLocked, { showLocked = !showLocked })
+                    Chip(if (showLocked) "Masquer les sources indisponibles (${locked.size})" else "Sources indisponibles (${locked.size}) · voir pourquoi", showLocked, { showLocked = !showLocked })
                 }
                 if (showLocked) itemsIndexed(locked, key = { i, s -> "L|${s.addonName}|${s.url}|$i" }) { _, s ->
-                    StreamRow(s, "🔒 " + (lockOf(s) ?: "Indisponible"), langOf(s), false, Modifier, locked = true) {
+                    StreamRow(s, lockOf(s) ?: "Indisponible", langOf(s), false, Modifier, locked = true) {
                         android.widget.Toast.makeText(ctx, "Source bloquée : ${lockOf(s)}", android.widget.Toast.LENGTH_SHORT).show()
                     }
                 }
@@ -359,50 +356,9 @@ fun openExternal(ctx: Context, uri: Uri, title: String?) {
 
 /** Couronne bleue + « Meilleure source » (même en-tête que sur le téléphone) */
 @Composable
-private fun BestHeader() {
-    Row(Modifier.padding(top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-        androidx.compose.foundation.Canvas(Modifier.width(24.dp).height(24.dp)) {
-            val w = size.width; val h = size.height
-            val path = androidx.compose.ui.graphics.Path().apply {
-                moveTo(w * .12f, h * .30f); lineTo(w * .31f, h * .47f); lineTo(w * .5f, h * .17f); lineTo(w * .69f, h * .47f)
-                lineTo(w * .88f, h * .30f); lineTo(w * .79f, h * .75f); lineTo(w * .21f, h * .75f); close()
-                addRect(androidx.compose.ui.geometry.Rect(w * .21f, h * .83f, w * .79f, h * .91f))
-            }
-            drawPath(path, TvoColors.Blue)
-        }
-        Spacer(Modifier.width(10.dp))
-        Text("Meilleure source", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = TvoColors.Text)
-    }
-}
-
-private fun sizeOf(s: StreamItem): String {
-    val m = Regex("""(\d+(?:[.,]\d+)?)\s?(GB|Go|MB|Mo)\b""", RegexOption.IGNORE_CASE).find(s.name + " " + s.title) ?: return ""
-    return m.groupValues[1].replace(",", ".") + " " + (if (m.groupValues[2].startsWith("G", true)) "Go" else "Mo")
-}
-
-/** Image et son : Dolby Vision / HDR, codec, Atmos / TrueHD / 5.1 (comme sur le téléphone). */
-private fun techOf(s: StreamItem): List<String> {
-    val t = s.name + " " + s.title; val o = mutableListOf<String>()
-    if (Regex("dolby vision|\\bdv\\b", RegexOption.IGNORE_CASE).containsMatchIn(t)) o += "Dolby Vision" else if (t.contains("hdr", true)) o += "HDR"
-    if (Regex("hevc|x265|h\\.?265", RegexOption.IGNORE_CASE).containsMatchIn(t)) o += "HEVC" else if (Regex("x264|h\\.?264|avc", RegexOption.IGNORE_CASE).containsMatchIn(t)) o += "H.264"
-    if (t.contains("atmos", true)) o += "Atmos" else if (Regex("\\b(dts-?hd|truehd)\\b", RegexOption.IGNORE_CASE).containsMatchIn(t)) o += (if (t.contains("truehd", true)) "TrueHD" else "DTS-HD")
-    else if (Regex("5\\.1|ddp|eac3", RegexOption.IGNORE_CASE).containsMatchIn(t)) o += "5.1"
-    return o
-}
-
-private fun detailOf(s: StreamItem): String {
-    val t = s.name + " " + s.title; val tags = mutableListOf<String>()
-    if (Regex("hevc|x265|h\\.?265", RegexOption.IGNORE_CASE).containsMatchIn(t)) tags += "HEVC" else if (Regex("x264|h\\.?264|avc", RegexOption.IGNORE_CASE).containsMatchIn(t)) tags += "H.264"
-    if (Regex("dolby vision|\\bdv\\b", RegexOption.IGNORE_CASE).containsMatchIn(t)) tags += "Dolby Vision" else if (t.contains("hdr", true)) tags += "HDR"
-    if (t.contains("atmos", true)) tags += "Atmos" else if (t.contains("5.1")) tags += "5.1"
-    val line = s.title.lines().map { it.trim() }.firstOrNull { it.isNotEmpty() && !it.equals(s.name.trim(), true) }?.take(90) ?: ""
-    return listOf(line, tags.joinToString(" · ")).filter { it.isNotEmpty() }.joinToString("  |  ")
-}
-
-@Composable
 private fun Pill(text: String, bg: Color, fg: Color) {
-    Box(Modifier.clip(RoundedCornerShape(50)).background(bg).padding(horizontal = 12.dp, vertical = 4.dp)) {
-        Text(text, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = fg, maxLines = 1)
+    Box(Modifier.clip(RoundedCornerShape(50)).background(bg).padding(horizontal = 10.dp, vertical = 3.dp)) {
+        Text(text, fontSize = 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.Bold, color = fg, maxLines = 1)
     }
 }
 
@@ -438,53 +394,66 @@ private fun AddonHeader(name: String, count: Int) {
     }
 }
 
+/** Titre d'un groupe de sources, avec une explication courte sur la même ligne. */
+@Composable
+private fun SectionHead(title: String, sub: String) {
+    Row(Modifier.padding(top = 10.dp, bottom = 2.dp), verticalAlignment = Alignment.Bottom) {
+        Text(title, Modifier.alignByBaseline(), fontSize = 19.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
+        Text(sub, Modifier.alignByBaseline().padding(start = 12.dp), fontSize = 13.sp, color = TvoColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/**
+ * Une source sur une ligne : qualité à gauche, ce que contient le fichier au milieu (type, langue, image, son, nom),
+ * poids et rapidité à droite. Pas de bouton dans la ligne : la ligne entière se lance avec OK, et « Lire » apparaît quand elle est choisie.
+ */
 @Composable
 private fun StreamRow(s: StreamItem, badge: String, lang: String, best: Boolean, modifier: Modifier, locked: Boolean = false, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
-    val shape = SquircleShape(20.dp)
-    val idle = if (best) TvoColors.Blue else TvoColors.Blue.copy(alpha = 0.28f)
+    val shape = SquircleShape(16.dp)
+    val info = remember(s) { app.tvo.tv.data.SourceInfo.of(s) }
+    var focused by remember { mutableStateOf(false) }
     Surface(
         onClick = onClick,
         onLongClick = onLongClick,
-        modifier = modifier.fillMaxWidth().then(if (locked) Modifier.alpha(0.55f) else Modifier),
+        modifier = modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused }.then(if (locked) Modifier.alpha(0.6f) else Modifier),
         shape = ClickableSurfaceDefaults.shape(shape),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.02f),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.01f),
         border = ClickableSurfaceDefaults.border(
-            border = Border(BorderStroke(if (best) 2.dp else 1.dp, idle), shape = shape),
+            border = if (best) Border(BorderStroke(1.5.dp, TvoColors.Blue), shape = shape) else Border.None,
             focusedBorder = Border(BorderStroke(3.dp, Color.White), shape = shape)),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = androidx.compose.ui.graphics.lerp(TvoColors.Surface, TvoColors.Blue, if (best) 0.14f else 0.07f).copy(alpha = 0.88f), contentColor = TvoColors.Text,
-            focusedContainerColor = androidx.compose.ui.graphics.lerp(TvoColors.Surface, TvoColors.Blue, 0.24f), focusedContentColor = Color.White,
+            containerColor = Color.White.copy(alpha = if (best) 0.12f else 0.07f), contentColor = TvoColors.Text,
+            focusedContainerColor = Color.White.copy(alpha = 0.18f), focusedContentColor = Color.White,
         ),
     ) {
-        Row(Modifier.padding(start = 14.dp, end = 16.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            // Pastille de qualité (4K or, 1080p bleu, 720p vert) avec le poids du fichier
-            val q = s.quality
-            val qBg = when (q) { 4 -> listOf(Color(0xFFF5B301), Color(0xFFFF7A00)); 3 -> listOf(Color(0xFF3D7CFF), Color(0xFF6A5CFF)); 2 -> listOf(Color(0xFF1F6F43), Color(0xFF1B5E3A)); else -> listOf(TvoColors.Surface2, TvoColors.Surface2) }
-            val qFg = if (q == 4) Color(0xFF1A1100) else Color.White
-            Column(Modifier.width(80.dp).height(66.dp).clip(SquircleShape(14.dp))
-                .background(androidx.compose.ui.graphics.Brush.linearGradient(qBg)), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(if (q > 0) AddonClient.qualityLabel(q) else "SD", fontSize = 19.sp, fontWeight = FontWeight.Black, color = qFg)
-                sizeOf(s).takeIf { it.isNotEmpty() }?.let { Text(it, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = qFg.copy(alpha = 0.75f)) }
+        Row(Modifier.padding(start = 18.dp, end = 18.dp, top = 11.dp, bottom = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.width(82.dp)) {
+                Text(if (s.quality > 0) AddonClient.qualityLabel(s.quality) else "Auto", fontSize = 21.sp, lineHeight = 24.sp, fontWeight = FontWeight.Black, maxLines = 1,
+                    color = if (s.quality == 4) TvoColors.Cyan else Color.White)
+                Text(when (s.quality) { 4 -> "Ultra HD"; 3 -> "Full HD"; 2 -> "HD"; 1 -> "Basique"; else -> "Qualité" }, fontSize = 11.sp, lineHeight = 14.sp, color = TvoColors.Muted, maxLines = 1)
             }
-            Spacer(Modifier.width(16.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                val file = s.title.lines().map { it.trim() }.firstOrNull { it.isNotEmpty() && !it.equals(s.name.trim(), true) } ?: s.name.replace("\n", " ")
-                Text(file.replace(FILE_SEP, " "), fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Box(Modifier.width(1.dp).height(46.dp).background(Color.White.copy(alpha = 0.14f)))
+            Column(Modifier.weight(1f).padding(start = 18.dp, end = 12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    val chip = Color(0x22FFFFFF); val chipTx = Color(0xFFE6EEFF)
-                    if (lang.isNotEmpty()) Pill(lang, when (lang) { "VF" -> Color(0xFF2563EB); "VFQ" -> Color(0xFF0891B2); "MULTI" -> Color(0xFF7C3AED); else -> Color(0xFFB45309) }, Color.White)
-                    techOf(s).forEach { Pill(it, chip, chipTx) }
-                    val bc = when { badge.startsWith("🔒") -> Color(0xFFF87171); badge.startsWith("⚡") -> Color(0xFF4ADE80); else -> chipTx }
-                    Pill(badge, chip, bc)
-                    if (best) Pill(s.addonName, chip, chipTx)
+                    if (lang.isNotEmpty()) Pill(when (lang) { "VF" -> "Français"; "VFQ" -> "Québécois"; "MULTI" -> "Multi · français"; else -> lang },
+                        when (lang) { "VF" -> Color(0xFF2563EB); "VFQ" -> Color(0xFF0E7490); "MULTI" -> Color(0xFF6D3FE0); else -> Color(0xFF92400E) }, Color.White)
+                    Text(info.release.ifEmpty { info.file }, fontSize = 17.sp, lineHeight = 21.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                val tech = (info.video + info.audio).filter { it.isNotEmpty() }
+                if (tech.isNotEmpty()) Text(tech.joinToString("  ·  "), fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, color = TvoColors.Text.copy(alpha = 0.88f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (info.release.isNotEmpty() && info.file.isNotEmpty()) Text(info.file, fontSize = 12.sp, lineHeight = 15.sp, color = TvoColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Column(Modifier.width(if (locked) 190.dp else 104.dp), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                if (focused && !locked) Row(Modifier.clip(RoundedCornerShape(50)).background(Color.White).padding(start = 10.dp, end = 14.dp, top = 5.dp, bottom = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                    androidx.tv.material3.Icon(androidx.compose.material.icons.Icons.Default.PlayArrow, null, Modifier.width(18.dp).height(18.dp), tint = Color.Black)
+                    Text("Lire", Modifier.padding(start = 4.dp), fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+                } else if (info.size.isNotEmpty()) Text(info.size, fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    val dot = when (badge) { "Très rapide", "Rapide" -> Color(0xFF4ADE80); "Lente" -> Color(0xFFFBBF24); "Test…", "Lien externe" -> Color(0xFF9CA3AF); else -> Color(0xFFF87171) }
+                    Box(Modifier.width(7.dp).height(7.dp).clip(RoundedCornerShape(50)).background(dot))
+                    Text(if (focused && !locked && info.size.isNotEmpty()) info.size else badge, Modifier.padding(start = 6.dp), fontSize = 12.sp, lineHeight = 15.sp, color = TvoColors.Muted, maxLines = if (locked) 2 else 1)
                 }
             }
-            Spacer(Modifier.width(16.dp))
-            Box(Modifier.width(56.dp).height(56.dp).clip(RoundedCornerShape(50))
-                .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFF3D9BFF), TvoColors.Blue))), contentAlignment = Alignment.Center) {
-                androidx.tv.material3.Icon(androidx.compose.material.icons.Icons.Default.PlayArrow, null, Modifier.width(30.dp).height(30.dp), tint = Color.White)
-            }
-            if (onLongClick != null) { Spacer(Modifier.width(8.dp)); Text("⚑", fontSize = 15.sp, color = Color(0x99FF9A8A)) } // appui long : signaler
         }
     }
 }

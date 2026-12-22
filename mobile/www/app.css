@@ -2007,11 +2007,6 @@ html[data-mode="light"]:root .acc-row[open]{background:rgba(15,23,42,0.012)}
 html[data-mode="light"]:root .acc-dur button{background:rgba(15,23,42,0.032)}
 html[data-mode="light"]:root .acc-link.danger{color:#960303}
 html[data-mode="light"]:root .acc-empty{background:rgba(15,23,42,0.012)}
-@media (min-width: 1024px) {
-
-
-
-}
 html[data-mode="light"]:root .sect-group details.sect + details.sect{border-top:1px solid rgba(15,23,42,0.08)}
 html[data-mode="light"]:root .field{background:rgba(15,23,42,0.024);box-shadow:inset 0 1px 2px rgba(15,23,42,0.095)}
 html[data-mode="light"]:root .field:focus{box-shadow:0 0 0 3px rgba(var(--acc-rgb,61,124,255),.28), inset 0 1px 2px rgba(15,23,42,0.095)}
@@ -2661,42 +2656,10 @@ html[data-mode="light"] .nv-play.soon { color: #b45309; background: #fef3c7; bor
 .best-src .src-h { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-weight: 800; }
 .best-src .src-h small { font-weight: 500; font-size: 12px; color: var(--muted); }
 
-#list .card.source.src2 { display: flex; align-items: center; gap: 12px; min-height: 76px; padding: 10px 12px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); }
-#list .card.source.src2:active { transform: scale(.985); }
-#list .src2 .s2-q { flex: none; width: 62px; height: 56px; border-radius: 12px; display: grid; place-content: center; text-align: center; gap: 1px; background: var(--surface-2, #2a2c35); }
-#list .src2 .s2-q b { font-size: 15px; font-weight: 900; letter-spacing: -.02em; line-height: 1; }
-#list .src2 .s2-q small { font-size: 10.5px; color: var(--muted); font-weight: 600; }
-#list .src2 .s2-q.q4 { background: linear-gradient(135deg, #f5b301, #ff7a00); color: #1a1100; }
-#list .src2 .s2-q.q4 small { color: rgba(26,17,0,.7); }
-#list .src2 .s2-q.q3 { background: linear-gradient(135deg, #3d7cff, #6a5cff); color: #fff; }
-#list .src2 .s2-q.q3 small { color: rgba(255,255,255,.8); }
-#list .src2 .s2-q.q2 { background: color-mix(in srgb, #22c55e 30%, var(--surface-2, #2a2c35)); }
-#list .src2 .s2-main { flex: 1; min-width: 0; display: grid; gap: 6px; }
-#list .src2 .name { font-size: 13.5px; font-weight: 600; line-height: 1.25; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; }
-#list .src2 .s2-chips { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
-#list .src2 .s2-chips > span { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; line-height: 1.5; }
-#list .src2 .s2-l { color: #fff; }
-#list .src2 .s2-l.l-vf { background: #2563eb; }
-#list .src2 .s2-l.l-multi { background: #7c3aed; }
-#list .src2 .s2-l.l-vostfr { background: #b45309; }
-#list .src2 .s2-c { background: color-mix(in srgb, var(--text, #fff) 10%, transparent); color: var(--text); }
-#list .src2 .s2-from { background: transparent; color: var(--muted); padding-left: 2px; }
-#list .src2 .playic { width: 42px; height: 42px; box-shadow: 0 4px 14px rgba(61,124,255,.35); }
-#list .src2 .srep { width: 30px; height: 30px; margin: 0; border-radius: 10px; font-size: 14px; box-shadow: none; background: transparent; color: var(--muted); }
-#list .best-src .src2.is-best { min-height: 92px; padding: 14px; border: 1.5px solid var(--blue); background: color-mix(in srgb, var(--blue) 16%, var(--surface)); box-shadow: 0 10px 30px rgba(61,124,255,.18); }
-#list .best-src .src2.is-best .s2-q { width: 70px; height: 64px; }
-#list .best-src .src2.is-best .s2-q b { font-size: 17px; }
-#list .best-src .src2.is-best .playic { width: 50px; height: 50px; }
-html[data-mode="light"] #list .src2 .s2-q:not(.q4):not(.q3) { background: #e8eaf0; }
 html[data-mode="light"] .src-hero .sh-t b { color: #fff; }
 @media (min-width: 1024px) {
   .src-hero { min-height: 170px; padding: 22px; } .src-hero .sh-po { width: 96px; } .src-hero .sh-t b { font-size: 26px; }
-  #list .card.source.src2 { min-height: 80px; }
-  #list .src2 .name { -webkit-line-clamp: 1; }
 }
-#list .card.source.src2 { position: relative; padding-right: 14px; }
-#list .src2 .srep { position: absolute; top: 4px; right: 4px; width: 26px; height: 26px; font-size: 12px; opacity: .7; }
-#list .src2 .playic { margin-right: 14px; }
 
 /* ===== Harmonisation clair / sombre (mêmes formes, mêmes reliefs dans les deux thèmes) ===== */
 /* Boutons secondaires (Ma liste, Modifier, Changer…) : en clair, blancs avec un filet et une ombre douce, au lieu d'un gris plat */
@@ -3042,14 +3005,14 @@ html[data-mode="light"]:root .nv-dl { background: #fff; border-color: #e3e6ec; c
 .dlic svg { width: 22px; height: 22px; }
 .dlic.ok { color: #34d399; } html[data-mode="light"]:root .dlic.ok { color: #059669; }
 /* Sources : bouton télécharger, mode « choisir la source à télécharger » */
-.src2 { position: relative; }
+.src3 { position: relative; }
 .sdl { flex: none; display: grid; place-items: center; width: 40px; height: 40px; margin-left: 2px; border-radius: 50%; background: rgba(255,255,255,.08); color: var(--text); }
 .sdl svg { width: 20px; height: 20px; }
 html[data-mode="light"]:root .sdl { background: #eef1f6; color: #0f172a; }
 .dl-mode { display: flex; align-items: center; gap: 12px; padding: 12px 14px; margin-top: 10px; border-radius: 14px; background: rgba(61,124,255,.15); border: 1px solid rgba(61,124,255,.4); }
 .dl-mode > svg { flex: none; width: 24px; height: 24px; color: var(--blue); }
 .dl-mode span { display: grid; gap: 2px; } .dl-mode small { font-size: 12.5px; opacity: .75; }
-.src2.no-dl { opacity: .4; }
+.src3.no-dl { opacity: .4; }
 .ep:has(.ep-dl) { grid-template-columns: clamp(120px, 36vw, 190px) 1fr auto; }
 .dl-th img { width: 100%; height: 100%; max-width: none; object-fit: cover; }
 .dl-opts { padding-left: var(--pad); padding-right: var(--pad); }
@@ -4569,17 +4532,11 @@ html:root body #app .card.addon .actions .btn { min-height: 44px; }
    - en-tête d'add-on : nom et compteur sur une seule ligne stable.
    - drapeau « signaler » : cible portée à 30 px, toujours en haut à droite.
    - fin de liste : 24 px de respiration sous la dernière carte. */
-#list .best-src .src2.is-best { min-height: 76px; padding: 10px 12px; }
-#list .best-src .src2.is-best .s2-q { width: 62px; height: 56px; }
-#list .best-src .src2.is-best .s2-q b { font-size: 15px; }
-#list .best-src .src2.is-best .playic { width: 42px; height: 42px; }
-#list .src2 .s2-chips > span, #list .src2 .sp { white-space: nowrap; flex: none; }
 #list details.qgroup > summary { flex-wrap: wrap; row-gap: 2px; }
 #list details.qgroup > summary b { flex: 1 1 auto; }
 #list details.qgroup > summary span.small { flex: 1 1 100%; order: 3; }
 #list details.qgroup > summary .chev { margin-left: auto; }
 #list .lgroup > .src-addon b { flex: 1 1 auto; }
-#list .src2 .srep { width: 30px; height: 30px; }
 #list { padding-bottom: 24px; }
 
 /* ===== Lot F (19/12/2026) : écran Soirée mobile — design =====
@@ -4653,9 +4610,6 @@ html:root body #tabs.tabs[hidden], html.glass:root body #tabs.tabs[hidden] { dis
 }
 
 /* Design v2 : Sources — bouton lecture en carré arrondi (plus de cercle), même famille que « Lire » */
-@media (max-width: 1023px) {
-  html:root body #list .src2 .playic, html:root body #list .best-src .src2.is-best .playic { border-radius: 14px; }
-}
 
 /* Design v2 : Sources — on aplatit : le groupe de langue devient un simple titre, seules les sources restent des cartes */
 @media (max-width: 1023px) {
@@ -4766,3 +4720,25 @@ html:root body #tabs.tabs[hidden], html.glass:root body #tabs.tabs[hidden] { dis
 .soi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 8px; }
 .soi-card b { font-size: 13px; } .soi-card span { font-size: 11.5px; }
 @media (max-width: 400px) { .soi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Sources : qualité, contenu, poids et rapidité sur une ligne claire (même contenu que sur la télé) */
+#list .card.source.src3 { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 72px; padding: 11px 14px 11px 12px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); text-align: left; }
+#list .card.source.src3:active { background: color-mix(in srgb, var(--text, #fff) 12%, var(--surface)); }
+#list .src3.is-best { border: 1.5px solid var(--blue); background: color-mix(in srgb, var(--blue) 14%, var(--surface)); }
+#list .src3 .s3-q { display: grid; gap: 2px; padding-right: 8px; border-right: 1px solid var(--line); }
+#list .src3 .s3-q b { font-size: 16px; line-height: 1.1; font-weight: 900; letter-spacing: -.02em; }
+#list .src3 .s3-q.uhd b { font-size: 20px; color: var(--acc-hi, var(--blue)); }
+#list .src3 .s3-q small { font-size: 10.5px; color: var(--muted); white-space: nowrap; }
+#list .src3 .s3-main { min-width: 0; display: grid; gap: 3px; }
+#list .src3 .s3-top { display: flex; align-items: center; gap: 7px; min-width: 0; }
+#list .src3 .s3-top b { font-size: 15px; font-weight: 700; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#list .src3 .s3-l { flex: none; padding: 1px 7px; border-radius: 999px; font-size: 11px; line-height: 1.55; font-weight: 800; color: #fff; background: #92400e; }
+#list .src3 .s3-l.l-vf { background: #2563eb; } #list .src3 .s3-l.l-vfq { background: #0e7490; } #list .src3 .s3-l.l-multi { background: #6d3fe0; }
+#list .src3 .s3-tech { font-size: 12.5px; line-height: 1.35; font-weight: 600; color: var(--text); opacity: .9; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+#list .src3 .s3-file { font-size: 11.5px; line-height: 1.35; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#list .src3 .s3-end { display: grid; justify-items: end; gap: 5px; }
+#list .src3 .s3-end b { font-size: 14px; font-weight: 700; white-space: nowrap; }
+#list .src3 .s3-end .sp { margin: 0; white-space: nowrap; }
+#list .src3 .srep { position: absolute; top: 4px; right: 4px; width: 30px; height: 30px; margin: 0; border-radius: 10px; font-size: 13px; box-shadow: none; background: transparent; color: var(--muted); }
+#list .card.source.src3:has(.srep) { padding-right: 36px; }
+@media (min-width: 1024px) { #list .card.source.src3 { grid-template-columns: 76px minmax(0, 1fr) auto; padding: 14px 20px; } #list .src3 .s3-top b { font-size: 17px; } #list .src3 .s3-tech { font-size: 14px; } #list .src3 .s3-file { font-size: 13px; } }

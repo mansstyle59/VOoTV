@@ -3434,13 +3434,13 @@ var qrcode = function() {
     }
     return null;
   }
-  const quality = (t) => {
-    t = (t || "").toLowerCase();
-    if (/2160|4k|uhd/.test(t)) return 4;
-    if (/1080|fhd/.test(t)) return 3;
-    if (/720/.test(t)) return 2;
-    if (/480|\bsd\b/.test(t)) return 1;
-    return 0;
+  // Même règle que sur la télé : le nom du fichier (« 1080p ») passe avant l'étiquette de l'add-on (« 4K »), un chiffre avant « UHD »
+  const quality = (name, title) => {
+    const lv = { 2160: 4, 1080: 3, 720: 2, 576: 1, 480: 1 }, exp = /(?<![0-9a-z])(2160|1080|720|576|480)\s?[pi](?![a-z0-9])/i;
+    for (const t of [title || "", name || ""]) { const m = t.match(exp); if (m) return lv[m[1]]; }
+    const all = `${title || ""} ${name || ""}`, bare = all.match(/(?<![0-9a-z])(2160|1080|720|576|480)(?![0-9a-z])(?!\s?(?:MB|Mo|GB|Go|ms|kb))/i);
+    if (bare) return lv[bare[1]];
+    return /(?<![0-9a-z])(4k|uhd)(?![0-9a-z])/i.test(all) ? 4 : /(?<![0-9a-z])(fhd|full\s?hd)(?![0-9a-z])/i.test(all) ? 3 : /(?<![0-9a-z])sd(?![0-9a-z])/i.test(all) ? 1 : 0;
   };
   const qLabel = (q) => ["Auto", "SD", "720p", "1080p", "4K"][q];
   // Qualité souhaitée (réglage) : all | 4k | 1080 | 720 ; synchronisée avec la télé
@@ -3470,7 +3470,7 @@ var qrcode = function() {
     if (isNoResult(name, title)) return null;
     return { addonName, name, title, url, externalUrl: ext, infoHash: o.infoHash || null, headers,
       needsHeaders: Object.keys(headers).length > 0, subtitles: (o.subtitles || []).filter((s) => s && s.url).map((s) => ({ url: s.url, lang: s.lang || "und" })),
-      bingeGroup: hints.bingeGroup || null, quality: quality(name + " " + title) };
+      bingeGroup: hints.bingeGroup || null, quality: quality(name, title) };
   }
   // Sources anticipées : chaque add-on n'est interrogé qu'une fois par titre (fiche, page Sources et épisode suivant partagent
   // la même recherche), elle continue en tâche de fond si on change d'écran, et le résultat reste en mémoire un moment.
@@ -6252,24 +6252,33 @@ var qrcode = function() {
     };
     let raf = 0; const schedule = () => { if (raf) return; raf = setTimeout(() => { raf = 0; if (document.body.contains($("#list") || document.body)) draw(st.total); }, 400); };
     const badge = (s) => { if (!s.url) return `<span class="sp ext">Lien externe</span>`;
-      if (iosBad(s)) return `<span class="sp bad">${isIOS ? "Pas lisible sur iPhone (VLC)" : "Son ou langue incertains dans ce navigateur"}</span>`;
+      if (iosBad(s)) return `<span class="sp bad">${isIOS ? "Avec VLC" : "À vérifier"}</span>`;
       const r = test.get(s.url); if (!r) return `<span class="sp wait">Test…</span>`;
       if (!r.ok) return `<span class="sp bad">Hors ligne</span>`;
-      return `<span class="sp ${r.ms < 400 ? "fast" : r.ms < 1200 ? "mid" : "slow"}">⚡ ${r.ms < 1000 ? r.ms + " ms" : (r.ms / 1000).toFixed(1) + " s"}</span>`; };
+      return `<span class="sp ${r.ms < 500 ? "fast" : r.ms < 1500 ? "mid" : "slow"}">${r.ms < 500 ? "Très rapide" : r.ms < 1500 ? "Rapide" : "Lente"}</span>`; };
     // Carte d'une source : pastille de qualité à gauche, nom du fichier, langue (couleur), poids, codec, vitesse, bouton lecture
     const fileLine = (s) => String(s.title || "").replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, " ").split("\n").map((x) => x.trim()).filter(Boolean)
       .filter((x) => x.toLowerCase() !== String(s.name).trim().toLowerCase())[0] || String(s.name || "").replace(/\n/g, " ");
-    const techs = (s) => { const t = `${s.name} ${s.title}`, o = [];
-      if (/dolby vision|\bdv\b/i.test(t)) o.push("Dolby Vision"); else if (/hdr/i.test(t)) o.push("HDR");
-      if (/hevc|x265|h\.?265/i.test(t)) o.push("HEVC"); else if (/x264|h\.?264|avc/i.test(t)) o.push("H.264");
-      if (/atmos/i.test(t)) o.push("Atmos"); else if (/\b(dts-?hd|truehd)\b/i.test(t)) o.push(/truehd/i.test(t) ? "TrueHD" : "DTS-HD"); else if (/5\.1|ddp|eac3|e-ac-3/i.test(t)) o.push("5.1");
+    // Ce que contient le fichier, lu dans son nom (rien n'est inventé) : type, image, son
+    const release = (s) => { const t = `${s.name} ${s.title}`;
+      return ([[/remux/i, "Remux"], [/web[ ._-]?dl/i, "WEB-DL"], [/web[ ._-]?rip/i, "WEBRip"], [/hd[ ._-]?light|4k[ ._-]?light/i, "HDLight"], [/blu[ ._-]?ray|\bbd[ ._-]?rip|\bbr[ ._-]?rip/i, "BluRay"],
+        [/dvd[ ._-]?rip|\bdvd\b/i, "DVD"], [/hdtv|tv[ ._-]?rip/i, "TV"], [/(?<![a-z])web(?![a-z])/i, "WEB"], [/(?<![a-z])(cam|hd[ ._-]?cam|telesync|hd[ ._-]?ts)(?![a-z])/i, "Filmé en salle"]].find(([re]) => re.test(t)) || [])[1] || ""; };
+    const techs = (s) => { const t = `${s.name} ${s.title}`, o = [], ch = (t.match(/(?<![0-9])([257])[. ]([01])(?![0-9])/) || []).slice(1).join(".");
+      if (/dolby[ ._-]?vision|\bdovi\b|\bdv\b/i.test(t)) o.push("Dolby Vision");
+      if (/hdr10(\+|plus)/i.test(t)) o.push("HDR10+"); else if (/\bhdr(10)?\b/i.test(t)) o.push("HDR");
+      if (/\bav1\b/i.test(t)) o.push("AV1"); else if (/hevc|x265|h[ .]?265/i.test(t)) o.push("HEVC"); else if (/x264|h[ .]?264|\bavc\b/i.test(t)) o.push("H.264"); else if (/\bvc-?1\b/i.test(t)) o.push("VC-1");
+      const a = /atmos/i.test(t) ? "Dolby Atmos" : /truehd/i.test(t) ? "TrueHD" : /dts[ ._:-]?x\b/i.test(t) ? "DTS:X" : /dts[ ._-]?hd/i.test(t) ? "DTS-HD" : /\bdts\b/i.test(t) ? "DTS"
+        : /e-?ac-?3|ddp|dd\+/i.test(t) ? "Dolby Digital+" : /\bac-?3\b|\bdd5/i.test(t) ? "Dolby Digital" : /\baac/i.test(t) ? "AAC" : "";
+      if (a || ch) o.push([a, ch].filter(Boolean).join(" "));
       return o; };
-    const row = (s, best) => { const q = s.quality || 0, l = lang(s);
-      return `<button class="card source src2 ${best ? "is-best" : ""} ${dlMode && !dlOk(s) ? "no-dl" : ""}" data-k="${esc(s._k)}">
-        <span class="s2-q q${q}"><b>${q ? qLabel(q) : "SD"}</b>${size(s) ? `<small>${size(s)}</small>` : ""}</span>
-        <span class="s2-main"><span class="name">${esc(fileLine(s).replace(/(?<=\w)[._](?=\w)/g, " ").slice(0, 110))}</span>
-          <span class="s2-chips">${l ? `<span class="s2-l l-${l.toLowerCase()}">${l}</span>` : ""}${techs(s).map((x) => `<span class="s2-c">${esc(x)}</span>`).join("")}${badge(s)}${best ? `<span class="s2-from">${esc(s.addonName)}</span>` : ""}</span></span>
-        <span class="playic">${ICON.play}</span></button>`; };
+    // Une source : qualité à gauche, contenu au milieu, poids et rapidité à droite. Toute la ligne se touche, sans bouton rond.
+    const row = (s, isBest) => { const best = isBest === true, q = s.quality || 0, l = lang(s), rel = release(s), sz = size(s).replace(".", ",");
+      const file = fileLine(s).replace(/\.(mkv|mp4|avi|m4v|ts|webm)$/i, "").replace(/(?<=\w)[._](?=\w)/g, " ").slice(0, 110), tech = [...techs(s), ...(best ? [s.addonName] : [])].filter(Boolean);
+      return `<button class="card source src3 ${best ? "is-best" : ""} ${dlMode && !dlOk(s) ? "no-dl" : ""}" data-k="${esc(s._k)}">
+        <span class="s3-q${q === 4 ? " uhd" : ""}"><b>${q ? qLabel(q) : "Auto"}</b><small>${["Qualité", "Basique", "HD", "Full HD", "Ultra HD"][q]}</small></span>
+        <span class="s3-main"><span class="s3-top">${l ? `<span class="s3-l l-${l.toLowerCase()}">${l}</span>` : ""}<b>${esc(rel || file)}</b></span>
+          ${tech.length ? `<span class="s3-tech">${tech.map(esc).join(" · ")}</span>` : ""}${rel && file ? `<span class="s3-file">${esc(file)}</span>` : ""}</span>
+        <span class="s3-end">${sz ? `<b>${sz}</b>` : ""}${badge(s)}</span></button>`; };
     const pendTxt = () => pendingNames.size ? ` · en cours : ${[...pendingNames].slice(0, 3).join(", ")}${pendingNames.size > 3 ? "…" : ""}` : "";
     const draw = (total) => {
       const usable = found.filter((s) => (s.url || s.externalUrl) && !isBad(s));

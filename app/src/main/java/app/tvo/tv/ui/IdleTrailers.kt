@@ -2,7 +2,12 @@ package app.tvo.tv.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -35,8 +40,9 @@ import kotlinx.coroutines.delay
  * - Recherche de bande-annonce : Tmdb.trailerFamilyFr — français uniquement et tout public (pas d'horreur, thriller, crime, guerre ; classification FR -10 maximum).
  *   Un titre sans bande-annonce est sauté ; jamais d'écran noir bloqué : après 6 échecs, le mode s'arrête
  *   et réessaie au plus tôt 1 minute plus tard.
- * - La moindre touche arrête tout : MainActivity.dispatchKeyEvent intercepte la touche AVANT la page
- *   (voir IdleTrailerState) — la page derrière ne reçoit rien, le focus reste exactement à sa place.
+ * - Une touche n'arrête plus la bande-annonce : elle affiche les boutons Regarder, Voir la fiche, Suivante et Quitter.
+ *   Retour quitte. MainActivity.dispatchKeyEvent intercepte les touches AVANT la page (voir IdleTrailerState) :
+ *   la page derrière ne reçoit rien, le focus reste exactement à sa place.
  * - Jamais pendant une lecture : le lecteur est une autre activité, MainActivity passe en arrière-plan
  *   (IdleTrailerState.foreground = false) et le mode ne démarre pas / s'arrête.
  * - Jamais en profil enfant, ni sur les écrans profils / code / démarrage (routes non autorisées).
@@ -54,10 +60,31 @@ object IdleTrailerState {
     var stopRequests by mutableStateOf(0)
         private set
     fun requestStop() { stopRequests++ }
-    /** Incrémenté quand OK est pressé pendant une bande-annonce : on ouvre la fiche du titre pour pouvoir le regarder. */
-    var openRequests by mutableStateOf(0)
+    /** Boutons affichés, bouton choisi, et moment de la dernière touche (les boutons se cachent après 10 s). */
+    var menu by mutableStateOf(false)
+    var choice by mutableStateOf(0)
+    var touched by mutableStateOf(0L)
+    /** Bouton validé : le numéro de l'action et un compteur pour la déclencher. */
+    var actions by mutableStateOf(0)
         private set
-    fun requestOpen() { openRequests++ }
+    val labels = listOf("Regarder", "Voir la fiche", "Bande-annonce suivante", "Quitter")
+    /** Une touche de la télécommande pendant une bande-annonce. Faux = touche laissée à la télé (volume, muet…). */
+    fun onKey(code: Int, down: Boolean): Boolean {
+        when (code) {
+            android.view.KeyEvent.KEYCODE_VOLUME_UP, android.view.KeyEvent.KEYCODE_VOLUME_DOWN, android.view.KeyEvent.KEYCODE_VOLUME_MUTE, android.view.KeyEvent.KEYCODE_MUTE -> return false
+        }
+        if (!down) return true
+        touched = android.os.SystemClock.uptimeMillis()
+        when (code) {
+            android.view.KeyEvent.KEYCODE_BACK, android.view.KeyEvent.KEYCODE_ESCAPE, android.view.KeyEvent.KEYCODE_MEDIA_STOP -> requestStop()
+            android.view.KeyEvent.KEYCODE_DPAD_LEFT -> if (menu) choice = (choice - 1).coerceAtLeast(0) else menu = true
+            android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> if (menu) choice = (choice + 1).coerceAtMost(labels.lastIndex) else menu = true
+            android.view.KeyEvent.KEYCODE_DPAD_CENTER, android.view.KeyEvent.KEYCODE_ENTER, android.view.KeyEvent.KEYCODE_NUMPAD_ENTER, android.view.KeyEvent.KEYCODE_BUTTON_A,
+            android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, android.view.KeyEvent.KEYCODE_MEDIA_PLAY -> if (menu) actions++ else menu = true
+            else -> menu = true
+        }
+        return true
+    }
 }
 
 /** Titres déjà chargés par les écrans (rangées de l'accueil, fiche, genres) : le réservoir du mode. */
@@ -74,7 +101,7 @@ object TrailerPool {
 private const val IDLE_MS = 180_000L
 
 @Composable
-fun IdleTrailerHost(route: String?, onOpen: (MetaPreview) -> Unit = {}) {
+fun IdleTrailerHost(route: String?, onOpen: (MetaPreview) -> Unit = {}, onWatch: (MetaPreview) -> Unit = {}) {
     val store = Tvo.store
     val enabled by store.idleTrailers.collectAsState()
     val profile by store.currentProfile.collectAsState()
@@ -87,10 +114,10 @@ fun IdleTrailerHost(route: String?, onOpen: (MetaPreview) -> Unit = {}) {
     val tried = remember { mutableSetOf<String>() }
     val active = IdleTrailerState.active
     val stops = IdleTrailerState.stopRequests
-    val opens = IdleTrailerState.openRequests
+    val actions = IdleTrailerState.actions
 
     fun stop() {
-        IdleTrailerState.active = false
+        IdleTrailerState.active = false; IdleTrailerState.menu = false; IdleTrailerState.choice = 0
         current = null
         tried.clear()
         // Le compteur repart de zéro : il faudra de nouveau 3 minutes calmes pour relancer le mode
@@ -121,8 +148,19 @@ fun IdleTrailerHost(route: String?, onOpen: (MetaPreview) -> Unit = {}) {
         return false
     }
 
-    // OK pendant une bande-annonce : le mode s'arrête et la fiche du titre s'ouvre (bouton Regarder dedans)
-    LaunchedEffect(opens) { if (opens > 0 && IdleTrailerState.active) { val t = current?.first; stop(); if (t != null) onOpen(t) } }
+    // Bouton validé à la télécommande
+    LaunchedEffect(actions) {
+        if (actions == 0 || !IdleTrailerState.active) return@LaunchedEffect
+        val t = current?.first
+        when (IdleTrailerState.choice) {
+            0 -> { stop(); if (t != null) onWatch(t) }
+            1 -> { stop(); if (t != null) onOpen(t) }
+            2 -> { IdleTrailerState.menu = false; IdleTrailerState.choice = 0; chainTick++ }
+            else -> stop()
+        }
+    }
+    // Sans nouvelle touche pendant 10 s, les boutons se cachent et la bande-annonce continue
+    LaunchedEffect(IdleTrailerState.menu, IdleTrailerState.touched) { if (IdleTrailerState.menu) { delay(10_000); IdleTrailerState.menu = false; IdleTrailerState.choice = 0 } }
     // Arrêt demandé par une touche (MainActivity intercepte et consomme la touche)
     LaunchedEffect(stops) { if (stops > 0 && IdleTrailerState.active) stop() }
     // Arrêt si le contexte change pendant le mode : autre page, profil enfant, appli en arrière-plan, réglage coupé
@@ -163,12 +201,37 @@ fun IdleTrailerHost(route: String?, onOpen: (MetaPreview) -> Unit = {}) {
         Box(Modifier.fillMaxSize().background(Color.Black)) {
             // Plein écran, sans boucle : à la fin, on enchaîne sur une autre bande-annonce au hasard
             TrailerView(cur.second, Modifier.fillMaxSize(), cover = true, loop = false, onEnded = { chainTick++ })
-            Column(Modifier.align(Alignment.BottomStart).padding(start = 48.dp, bottom = 40.dp)) {
-                Text(cur.first.name, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                Text("Bande-annonce · une touche pour revenir", fontSize = 15.sp, color = Color(0xFFB9C0CF))
-                // OK = ouvrir la fiche (avec « Regarder »)
-                Text("▶  OK : voir la fiche et regarder", Modifier.padding(top = 12.dp).background(Color(0xFF1F7AE0), androidx.compose.foundation.shape.RoundedCornerShape(10.dp)).padding(horizontal = 16.dp, vertical = 9.dp),
-                    fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+            IdleTrailerPanel(cur.first)
+        }
+    }
+}
+
+/** Titre du film et boutons, posés sur la bande-annonce. */
+@Composable
+internal fun IdleTrailerPanel(m: MetaPreview) {
+    val menu = IdleTrailerState.menu
+    Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color(if (menu) 0xF205070C else 0xB305070C))))
+        TopClock(Modifier.align(Alignment.TopEnd).padding(top = 28.dp, end = 48.dp))
+        Column(Modifier.align(Alignment.BottomStart).padding(start = 48.dp, end = 48.dp, bottom = 40.dp)) {
+            Text(m.name, fontSize = if (menu) 34.sp else 24.sp, lineHeight = if (menu) 38.sp else 28.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1)
+            val facts = listOfNotNull(if (m.type == "series") "Série" else "Film", m.releaseInfo?.takeIf { it.isNotBlank() }, m.genres.take(2).joinToString(", ") { genreLabel(it) }.ifEmpty { null },
+                m.imdbRating?.takeIf { it.isNotBlank() }?.let { "★ $it" }).joinToString("  ·  ")
+            Text(facts, Modifier.padding(top = 4.dp), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Color.White.copy(alpha = 0.88f), maxLines = 1)
+            if (!menu) Text("Il te plaît ? Appuie sur OK", Modifier.padding(top = 10.dp), fontSize = 15.sp, color = Color.White.copy(alpha = 0.8f))
+            else {
+                if (!m.description.isNullOrBlank()) Text(m.description, Modifier.padding(top = 8.dp).widthIn(max = 560.dp), fontSize = 14.sp, lineHeight = 20.sp, color = Color.White.copy(alpha = 0.8f), maxLines = 2,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    IdleTrailerState.labels.forEachIndexed { i, l ->
+                        val on = i == IdleTrailerState.choice
+                        Row(Modifier.height(44.dp).background(if (on) Color.White else if (i == 0) TvoColors.Blue else Color.White.copy(alpha = 0.18f), androidx.compose.foundation.shape.RoundedCornerShape(50)).padding(horizontal = 22.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            if (i == 0) androidx.tv.material3.Icon(androidx.compose.material.icons.Icons.Default.PlayArrow, null, Modifier.padding(end = 8.dp), tint = if (on) Color.Black else Color.White)
+                            Text(l, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold, color = if (on) Color.Black else Color.White, maxLines = 1)
+                        }
+                    }
+                }
             }
         }
     }

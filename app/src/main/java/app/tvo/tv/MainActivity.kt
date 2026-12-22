@@ -79,17 +79,11 @@ object TvoKeys { @Volatile var last = 0L; @Volatile var pageStart = 0L; @Volatil
 
 class MainActivity : ComponentActivity() {
     override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
-        // Bandes-annonces automatiques en cours : la première touche arrête tout et n'atteint pas la page
-        // (le focus reste exactement à sa place, la fiche derrière ne réagit pas).
+        // Bande-annonce automatique en cours : les touches commandent ses boutons (Regarder, fiche, suivante, quitter)
+        // et n'atteignent jamais la page derrière. Le volume reste à la télé.
         if (app.tvo.tv.ui.IdleTrailerState.active) {
-            if (event.action == android.view.KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
-                // OK : on ouvre la fiche du titre (bouton Regarder) ; toute autre touche arrête simplement le mode
-                val ok = event.keyCode == android.view.KeyEvent.KEYCODE_DPAD_CENTER || event.keyCode == android.view.KeyEvent.KEYCODE_ENTER ||
-                    event.keyCode == android.view.KeyEvent.KEYCODE_NUMPAD_ENTER || event.keyCode == android.view.KeyEvent.KEYCODE_BUTTON_A
-                if (ok) app.tvo.tv.ui.IdleTrailerState.requestOpen() else app.tvo.tv.ui.IdleTrailerState.requestStop()
-                TvoKeys.last = android.os.SystemClock.uptimeMillis()
-            }
-            return true
+            val first = event.action == android.view.KeyEvent.ACTION_DOWN && event.repeatCount == 0
+            if (app.tvo.tv.ui.IdleTrailerState.onKey(event.keyCode, first)) return true
         }
         if (event.action == android.view.KeyEvent.ACTION_DOWN) TvoKeys.last = android.os.SystemClock.uptimeMillis()
         // Retour maintenu : seul le premier appui compte (sinon les répétitions enchaînent plusieurs retours, voire quittent l'appli)
@@ -231,7 +225,9 @@ private fun AppNav(testTarget: Pair<String, String>? = null) {
     }
     // Bandes-annonces automatiques après 3 minutes sans télécommande (pages de navigation seulement)
     val backEntry by nc.currentBackStackEntryAsState()
-    app.tvo.tv.ui.IdleTrailerHost(backEntry?.destination?.route) { navFor(nc).openMeta(it) }
+    // « Regarder » : un film ouvre directement ses sources ; une série ouvre sa fiche, pour choisir l'épisode
+    app.tvo.tv.ui.IdleTrailerHost(backEntry?.destination?.route, onOpen = { navFor(nc).openMeta(it) },
+        onWatch = { val n = navFor(nc); if (it.type == "movie") n.openStreams("movie", it.id, it.id) else n.openMeta(it) })
 }
 
 private fun navFor(nc: NavHostController) = Nav(

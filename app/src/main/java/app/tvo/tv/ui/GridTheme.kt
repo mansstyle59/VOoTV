@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -22,8 +23,13 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -81,7 +87,7 @@ fun GridTopBar(current: Section, profile: Profile?, onSelect: (Section) -> Unit,
     var barHasFocus by remember { mutableStateOf(false) }
     BackHandler(enabled = barHasFocus) { runCatching { contentFr?.requestFocus() } }
     val currentFr = remember { FocusRequester() }
-    val tabs = if (kidsOnly) listOf(Section.KIDS, Section.LIST) else Section.entries.filter { it.inRail && it != Section.LIVE }
+    val tabs = if (kidsOnly) listOf(Section.HOME, Section.KIDS, Section.LIST) else Section.entries.filter { it.inRail && it != Section.LIVE }
     val time by produceState("") {
         while (true) {
             val d = java.util.Date()
@@ -139,7 +145,23 @@ fun GridTopBar(current: Section, profile: Profile?, onSelect: (Section) -> Unit,
     }
 }
 
-private class GridTile(val label: String, val image: String?, val onClick: () -> Unit)
+/** Une tuile de l'accueil. [emoji] et [tint] : tuiles colorées du profil enfant. */
+internal class GridTile(val label: String, val image: String?, val icon: androidx.compose.ui.graphics.vector.ImageVector? = null, val res: Int = 0,
+    val emoji: String? = null, val tint: Color? = null, val onClick: () -> Unit)
+
+/** Texte de l'affiche : il s'efface quand le menu s'ouvre, pour ne jamais se retrouver dessous. Les tuiles, elles, ne bougent pas. */
+@Composable
+private fun Modifier.fadeWithRail(): Modifier {
+    val open = LocalRailOpen.current.value
+    val a by androidx.compose.animation.core.animateFloatAsState(if (open) 0f else 1f, androidx.compose.animation.core.tween(180), label = "railFade")
+    return this.graphicsLayer { alpha = a }
+}
+/** Contenu décalé d'un bloc quand le menu s'ouvre, sans changer de taille. */
+@Composable
+internal fun Modifier.railPushed(): Modifier { val push = LocalRailPush.current; return this.offset { androidx.compose.ui.unit.IntOffset(push().roundToPx(), 0) } }
+
+/** Taille d'une tuile de l'accueil : fixe, calculée pour la largeur de la télé menu replié. */
+private fun homeTileWidth(maxWidth: androidx.compose.ui.unit.Dp, inset: androidx.compose.ui.unit.Dp) = ((maxWidth - inset - 48.dp - 300.dp - 28.dp - 48.dp - 24.dp) / 3).coerceIn(120.dp, 190.dp)
 
 /** Accueil « Grille » : affiche à la une à gauche (qui change toute seule), tuiles de rubriques à droite. */
 @Composable
@@ -182,23 +204,24 @@ fun GridHome(nav: Nav, inset: androidx.compose.ui.unit.Dp = 0.dp, go: (Section) 
 
     fun img(m: MetaPreview?) = m?.let { heroImage(it.background ?: it.poster) }
     val tiles = listOf(
-        GridTile("Les plus populaires", img(top.getOrNull(1))) { pageLabel = "Les plus populaires"; page = "Les plus populaires" to popular.ifEmpty { top } },
-        GridTile("Films du moment", img(movies.firstOrNull())) { pageLabel = "Films du moment"; page = "Films du moment" to movies },
-        GridTile("Séries du moment", img(shows.firstOrNull())) { pageLabel = "Séries du moment"; page = "Séries du moment" to shows },
-        GridTile("Films", img(top.firstOrNull { it.type == "movie" } ?: movies.getOrNull(1))) { go(Section.MOVIES) },
-        GridTile("Séries", img(top.firstOrNull { it.type == "series" } ?: shows.getOrNull(1))) { go(Section.SERIES) },
-        GridTile("Ma liste", library.firstOrNull()?.let { heroImage(it.background ?: it.poster) } ?: img(top.getOrNull(2))) { go(Section.LIST) },
-        GridTile("Reprendre", cont.firstOrNull()?.let { heroImage(it.background ?: it.poster) } ?: img(top.getOrNull(3))) {
+        GridTile("Les plus populaires", img(top.getOrNull(1)), Icons.Default.ThumbUp) { pageLabel = "Les plus populaires"; page = "Les plus populaires" to popular.ifEmpty { top } },
+        GridTile("Films du moment", img(movies.firstOrNull()), Icons.Default.PlayArrow) { pageLabel = "Films du moment"; page = "Films du moment" to movies },
+        GridTile("Séries du moment", img(shows.firstOrNull()), Icons.Default.PlayArrow) { pageLabel = "Séries du moment"; page = "Séries du moment" to shows },
+        GridTile("Films", img(top.firstOrNull { it.type == "movie" } ?: movies.getOrNull(1)), res = app.tvo.tv.R.drawable.ic_movie) { go(Section.MOVIES) },
+        GridTile("Séries", img(top.firstOrNull { it.type == "series" } ?: shows.getOrNull(1)), res = app.tvo.tv.R.drawable.ic_series) { go(Section.SERIES) },
+        GridTile("Ma liste", library.firstOrNull()?.let { heroImage(it.background ?: it.poster) } ?: img(top.getOrNull(2)), Icons.Default.Favorite) { go(Section.LIST) },
+        GridTile("Reprendre", cont.firstOrNull()?.let { heroImage(it.background ?: it.poster) } ?: img(top.getOrNull(3)), Icons.Default.Refresh) {
             pageLabel = "Reprendre"; page = "Reprendre" to cont.map { MetaPreview(it.metaId, it.type, it.name, it.poster, it.background) }
         },
-        GridTile("Recherche", img(top.lastOrNull())) { go(Section.SEARCH) },
+        GridTile("Quoi regarder ?", img(top.getOrNull(4)), Icons.Default.Star) { go(Section.SOIREE) },
+        GridTile("Recherche", img(top.lastOrNull()), Icons.Default.Search) { go(Section.SEARCH) },
     )
 
     // Retour d'une fiche : rouvrir la page de tuile quittée
     LaunchedEffect(tiles.map { it.label }, pageLabel) { val l = pageLabel; if (page == null && l != null) tiles.firstOrNull { it.label == l }?.onClick?.invoke() }
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
-        // Les tuiles se resserrent si la place manque (menu à gauche en mode classique)
-        val tileW = ((maxWidth - inset - 44.dp - 48.dp - 330.dp - 36.dp - 24.dp) / 3).coerceIn(104.dp, 176.dp)
+        // Taille fixe : les tuiles ne changent plus quand le menu s'ouvre
+        val tileW = homeTileWidth(maxWidth, inset)
         // Affiche à la une : fondue vers la droite et vers le bas dans le fond indigo
         Box(Modifier.fillMaxHeight().fillMaxWidth(0.66f).align(Alignment.TopStart)
             .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
@@ -216,33 +239,34 @@ fun GridHome(nav: Nav, inset: androidx.compose.ui.unit.Dp = 0.dp, go: (Section) 
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to TvoColors.Bg.copy(alpha = 0.6f), 0.45f to Color.Transparent)))
 
         // Texte et boutons de l'affiche (retirés quand une page est ouverte : sinon ils gardent le focus de la télécommande)
-        if (page == null) Column(Modifier.align(Alignment.BottomStart).enterFade("hero").padding(start = inset + 48.dp, bottom = 56.dp).width(330.dp)) {
+        if (page == null) Column(Modifier.align(Alignment.BottomStart).enterFade("hero").fadeWithRail().padding(start = inset + 48.dp, bottom = 52.dp).width(300.dp)) {
             // Le texte change en fondu avec l'affiche (plus de titres superposés) ; les boutons restent en place
             androidx.compose.animation.Crossfade(hero, Modifier.fillMaxWidth(), animationSpec = androidx.compose.animation.core.tween(380), label = "heroText") { h ->
                 if (h != null) Column {
-                    Text("TENDANCE", fontSize = 12.sp, letterSpacing = 2.sp, color = if (UiStyle.grid) Color(0xFFB9A8FF) else TvoColors.Cyan, fontWeight = FontWeight.SemiBold)
-                    Text(h.name.uppercase(), Modifier.padding(top = 6.dp), fontSize = 32.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold,
+                    Text("Tendance cette semaine", fontSize = 14.sp, color = if (UiStyle.grid) Color(0xFFB9A8FF) else TvoColors.Cyan, fontWeight = FontWeight.SemiBold)
+                    Text(h.name, Modifier.padding(top = 6.dp), fontSize = 34.sp, lineHeight = 38.sp, fontWeight = FontWeight.ExtraBold,
                         color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     val meta = listOfNotNull(h.genres.take(3).takeIf { it.isNotEmpty() }?.joinToString(", ") { genreLabel(it) },
                         h.releaseInfo?.takeIf { it.isNotBlank() }, h.imdbRating?.takeIf { it.isNotBlank() }?.let { "★ $it" }).joinToString("  ·  ")
-                    if (meta.isNotBlank()) Text(meta.uppercase(), Modifier.padding(top = 8.dp), fontSize = 12.sp, letterSpacing = 1.sp, color = Color(0xFFC9C3EE), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (meta.isNotBlank()) Text(meta, Modifier.padding(top = 6.dp), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color.White.copy(alpha = 0.88f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (!h.description.isNullOrBlank()) Text(h.description, Modifier.padding(top = 6.dp), fontSize = 13.sp, lineHeight = 18.sp, color = Color.White.copy(alpha = 0.75f), maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
             if (hero != null) {
                 Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    GridButton("REGARDER", true) { if (hero.type == "movie") nav.openStreams("movie", hero.id, hero.id) else nav.openMeta(hero) }
-                    GridButton("PLUS D'INFOS", false) { nav.openMeta(hero) }
+                    BlueButton("Regarder", filled = true, icon = Icons.Default.PlayArrow, onClick = { if (hero.type == "movie") nav.openStreams("movie", hero.id, hero.id) else nav.openMeta(hero) })
+                    BlueButton("Plus d'infos", filled = false, onClick = { nav.openMeta(hero) })
                 }
             }
         }
 
         // Tuiles : 3 colonnes
-        if (page == null) Column(Modifier.align(Alignment.CenterEnd).enterFade("tiles").padding(end = 44.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (page == null) Column(Modifier.align(Alignment.BottomEnd).enterFade("tiles").padding(end = 48.dp, bottom = 52.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             tiles.chunked(3).forEachIndexed { r, row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     row.forEachIndexed { c, t ->
                         val i = r * 3 + c
-                        GridTileView(GridTile(t.label, t.image) { lastTile = i; t.onClick() }, Modifier.width(tileW).focusRequester(tileFr[i]))
+                        GridTileView(GridTile(t.label, t.image, t.icon, t.res) { lastTile = i; t.onClick() }, Modifier.width(tileW).focusRequester(tileFr[i]))
                     }
                 }
             }
@@ -252,7 +276,7 @@ fun GridHome(nav: Nav, inset: androidx.compose.ui.unit.Dp = 0.dp, go: (Section) 
         if (!UiStyle.grid && page == null) TopClock(Modifier.align(Alignment.TopEnd).padding(top = 28.dp, end = 48.dp))
 
         val p = page
-        if (p != null) Column(Modifier.fillMaxSize().enterFade(p.first).imageBackdrop(TvoColors.Blue, p.second.firstOrNull()?.let { heroImage(it.background ?: it.poster) }).padding(top = 18.dp)) {
+        if (p != null) Column(Modifier.fillMaxSize().enterFade(p.first).imageBackdrop(TvoColors.Blue, p.second.firstOrNull()?.let { heroImage(it.background ?: it.poster) }).railPushed().padding(top = 18.dp)) {
             // En-tête de la page : titre, nombre de titres et rappel du bouton Retour
             Row(Modifier.padding(start = inset + 48.dp, end = 48.dp, top = 14.dp, bottom = 14.dp), verticalAlignment = Alignment.Bottom) {
                 Text(p.first, fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Color.White)
@@ -293,41 +317,33 @@ fun GridHome(nav: Nav, inset: androidx.compose.ui.unit.Dp = 0.dp, go: (Section) 
 }
 
 @Composable
-private fun GridButton(text: String, primary: Boolean, onClick: () -> Unit) {
-    Surface(
-        onClick = onClick,
-        shape = ClickableSurfaceDefaults.shape(SquircleShape(6.dp)),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.02f),
-        colors = ClickableSurfaceDefaults.colors(
-            containerColor = if (primary) gAccent else if (UiStyle.grid) Color(0xFF3A3560) else TvoColors.Surface2, contentColor = Color.White,
-            focusedContainerColor = Color.White, focusedContentColor = TvoColors.Bg,
-        ),
-    ) { Text(text, Modifier.padding(horizontal = 20.dp, vertical = 11.dp), fontSize = 12.sp, letterSpacing = 1.2.sp, fontWeight = FontWeight.Bold) }
-}
-
-@Composable
-private fun GridTileView(t: GridTile, modifier: Modifier) {
+internal fun GridTileView(t: GridTile, modifier: Modifier) {
+    val shape = SquircleShape(14.dp)
     Surface(
         onClick = t.onClick,
-        modifier = modifier.aspectRatio(16f / 9f),
-        shape = ClickableSurfaceDefaults.shape(SquircleShape(10.dp)),
+        modifier = modifier.aspectRatio(1.5f),
+        shape = ClickableSurfaceDefaults.shape(shape),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.06f),
         colors = ClickableSurfaceDefaults.colors(containerColor = TvoColors.Surface, focusedContainerColor = TvoColors.Surface),
         border = ClickableSurfaceDefaults.border(
-            border = Border(BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)), shape = SquircleShape(10.dp)),
-            focusedBorder = Border(BorderStroke(2.dp, gAccent), shape = SquircleShape(10.dp)),
+            border = Border(BorderStroke(1.dp, Color.White.copy(alpha = 0.10f)), shape = shape),
+            focusedBorder = Border(BorderStroke(3.dp, Color.White), shape = shape),
         ),
     ) {
         Box(Modifier.fillMaxSize()) {
+            val tint = t.tint
             // Sans image : dégradé de la couleur d'accent, pour que la tuile ne soit jamais vide
             if (t.image != null) AsyncImage(t.image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            else Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(gAccent.copy(alpha = 0.35f), TvoColors.Surface2))))
-            // Dégradé de lecture : plus sombre en bas, là où se trouve le titre
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.3f to Color.Transparent, 0.7f to Color(0xCC05030D), 1f to Color(0xF205030D))))
-            Column(Modifier.align(Alignment.BottomStart).padding(start = 12.dp, end = 10.dp, bottom = 10.dp)) {
-                Box(Modifier.size(width = 18.dp, height = 3.dp).clip(SquircleShape(2.dp)).background(gAccent))
-                Text(t.label.uppercase(), Modifier.padding(top = 6.dp), fontSize = 13.sp, letterSpacing = 0.8.sp,
-                    fontWeight = FontWeight.Bold, color = Color.White, maxLines = 2, lineHeight = 15.sp)
+            else Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf((tint ?: gAccent).copy(alpha = 0.55f), TvoColors.Surface2))))
+            // Dégradé de lecture sous le titre ; aux couleurs de la tuile pour les enfants
+            if (tint != null) Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.15f to tint.copy(alpha = 0.25f), 0.62f to tint.copy(alpha = 0.88f), 1f to tint)))
+            else Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.25f to Color.Transparent, 0.7f to Color(0xB805030D), 1f to Color(0xF005030D))))
+            if (t.emoji != null) Text(t.emoji, Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 10.dp), fontSize = 30.sp)
+            Row(Modifier.align(Alignment.BottomStart).padding(start = 12.dp, end = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (t.icon != null) androidx.tv.material3.Icon(t.icon, null, Modifier.size(18.dp), tint = TvoColors.Cyan)
+                else if (t.res != 0) androidx.tv.material3.Icon(androidx.compose.ui.res.painterResource(t.res), null, Modifier.size(18.dp), tint = TvoColors.Cyan)
+                Text(t.label, Modifier.padding(start = if (t.icon != null || t.res != 0) 8.dp else 0.dp), fontSize = if (t.emoji != null) 17.sp else 15.sp,
+                    lineHeight = 18.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -346,28 +362,28 @@ fun TopClock(modifier: Modifier = Modifier) {
     }
     val parts = time.split("|")
     if (parts.size == 2) Column(modifier, horizontalAlignment = Alignment.End) {
-        Text(parts[0], fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color.White)
-        Text(parts[1], fontSize = 11.sp, letterSpacing = 1.sp, color = Color(0xFFB9B3DD))
+        val sh = androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(Color(0xB3000000), androidx.compose.ui.geometry.Offset(0f, 1f), 8f))
+        Text(parts[0], fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color.White, style = sh)
+        Text(parts[1], fontSize = 11.sp, letterSpacing = 1.sp, color = Color.White.copy(alpha = 0.85f), style = sh)
     }
 }
 
 
-/** Un thème de la page Kids : un catalogue enfants (films ou séries). */
-private class KidsCat(val label: String, val type: String, val id: String)
+/** Un thème de l'accueil enfant : un catalogue enfants (films ou séries), sa couleur et son dessin. */
+private class KidsCat(val label: String, val type: String, val id: String, val emoji: String, val color: Color)
 private val KIDS_CATS = listOf(
-    KidsCat("Nouveautés", "movie", "kids_new"), KidsCat("Animation", "movie", "kids_anim"), KidsCat("Dessins animés", "series", "kids_tv"),
-    KidsCat("Tout-petits", "series", "kids_tiny"), KidsCat("Comédies", "movie", "kids_fun"), KidsCat("Aventures", "movie", "kids_adv"),
-    KidsCat("Séries enfants", "series", "kids"), KidsCat("Disney+", "movie", "kids_disney"), KidsCat("Netflix", "movie", "kids_netflix"),
-    KidsCat("Prime Video", "movie", "kids_prime"),
+    KidsCat("Nouveautés", "movie", "kids_new", "🎬", Color(0xFFDC2626)), KidsCat("Dessins animés", "series", "kids_tv", "🎨", Color(0xFF7C3AED)),
+    KidsCat("Tout-petits", "series", "kids_tiny", "🧸", Color(0xFFDB2777)), KidsCat("Films d'animation", "movie", "kids_anim", "🍿", Color(0xFF2563EB)),
+    KidsCat("Aventures", "movie", "kids_adv", "🗺️", Color(0xFF0F766E)), KidsCat("Pour rire", "movie", "kids_fun", "😄", Color(0xFFC2410C)),
+    KidsCat("Disney+", "movie", "kids_disney", "🏰", Color(0xFF1E40AF)),
 )
 
 /**
- * Page Kids : même présentation que l'accueil (grande affiche à gauche, tuiles à droite), mais tout en catalogues enfants.
+ * Accueil du profil enfant : même présentation que l'accueil (grande affiche à gauche, 9 tuiles à droite), mais tout en catalogues enfants.
  * Pensée pour un enfant : un thème = une tuile, un appui ouvre tous les titres du thème.
  */
 @Composable
 fun KidsHome(nav: Nav, inset: androidx.compose.ui.unit.Dp = 0.dp, go: (Section) -> Unit) {
-    val library by Tvo.store.library.collectAsState()
     val epoch = Tvo.refreshEpoch.intValue
     // Premier lot de chaque thème, chargé en parallèle (images des tuiles et affiche à la une)
     val lists by produceState<Map<String, List<MetaPreview>>>(emptyMap(), epoch) {
@@ -387,18 +403,29 @@ fun KidsHome(nav: Nav, inset: androidx.compose.ui.unit.Dp = 0.dp, go: (Section) 
     LaunchedEffect(top.size) { while (top.size > 1) { delay(9000); idx = (idx + 1) % top.size } }
     val hero = top.getOrNull(idx)
 
-    var page by remember { mutableStateOf<KidsCat?>(null) }
-    var all by remember { mutableStateOf(false) }
-    BackHandler(enabled = page != null || all) { page = null; all = false }
-    if (all) { BrowseSection("kids", nav); return }
+    // Thème ouvert, gardé quand on va voir une fiche : au retour, l'enfant retrouve sa page
+    var pageKey by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+    val page = KIDS_CATS.firstOrNull { it.type + it.id == pageKey }
+    BackHandler(enabled = page != null) { pageKey = null }
+    val progress by Tvo.store.progress.collectAsState()
+    val cont = remember(progress) { Tvo.store.continueWatching(progress) }
+    val kctx = androidx.compose.ui.platform.LocalContext.current
+    val kscope = rememberCoroutineScope()
+    // Au retour d'un thème, la télécommande revient sur sa tuile
+    var lastTile by remember { mutableStateOf(-1) }
+    val tileFr = remember { List(9) { FocusRequester() } }
+    LaunchedEffect(page) { if (page == null && lastTile >= 0) { delay(200); runCatching { tileFr[lastTile].requestFocus() } } }
 
     fun img(c: KidsCat) = lists[c.type + c.id]?.firstOrNull { it.background != null }?.let { heroImage(it.background) }
-    val tiles = KIDS_CATS.map { c -> GridTile(c.label, img(c)) { page = c } } +
-        GridTile("Ma liste", library.firstOrNull()?.let { heroImage(it.background ?: it.poster) }) { go(Section.LIST) } +
-        GridTile("Tout le catalogue", top.lastOrNull()?.let { heroImage(it.background) }) { all = true }
+    // « Reprendre » relance directement le dernier dessin animé ; s'il n'y en a pas, la tuile propose « Quoi regarder ? »
+    val last = cont.firstOrNull()
+    val tiles = KIDS_CATS.map { c -> GridTile(c.label, img(c), emoji = c.emoji, tint = c.color) { pageKey = c.type + c.id } } +
+        (if (last != null) GridTile("Reprendre", heroImage(last.background ?: last.poster), emoji = "⏯️", tint = Color(0xFF15803D)) { resumeFast(kctx, kscope, nav, last.type, last.metaId, last.videoId) }
+        else GridTile("Quoi regarder ?", null, emoji = "🎲", tint = Color(0xFF15803D)) { go(Section.SOIREE) }) +
+        GridTile("Tout voir", top.lastOrNull()?.let { heroImage(it.background) }, emoji = "🌈", tint = Color(0xFF334155)) { go(Section.KIDS) }
 
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
-        val tileW = ((maxWidth - inset - 44.dp - 48.dp - 330.dp - 36.dp - 24.dp) / 3).coerceIn(104.dp, 168.dp)
+        val tileW = homeTileWidth(maxWidth, inset)
         Box(Modifier.fillMaxHeight().fillMaxWidth(0.66f).align(Alignment.TopStart)
             .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
             .drawWithContent {
@@ -407,24 +434,29 @@ fun KidsHome(nav: Nav, inset: androidx.compose.ui.unit.Dp = 0.dp, go: (Section) 
                 drawRect(Brush.verticalGradient(0.5f to Color.Black, 1f to Color.Transparent), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
             }) {
             val u = hero?.let { heroImage(it.background ?: it.poster) }
-            if (u != null) AsyncImage(u, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = Alignment.TopCenter)
+            androidx.compose.animation.Crossfade(u, Modifier.fillMaxSize(), animationSpec = androidx.compose.animation.core.tween(700), label = "kidsHero") { x ->
+                if (x != null) AsyncImage(x, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = Alignment.TopCenter)
+            }
         }
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to TvoColors.Bg.copy(alpha = 0.6f), 0.45f to Color.Transparent)))
 
-        if (page == null) Column(Modifier.align(Alignment.BottomStart).enterFade("hero").padding(start = inset + 48.dp, bottom = 56.dp).width(330.dp)) {
+        if (page == null) Column(Modifier.align(Alignment.BottomStart).enterFade("hero").fadeWithRail().padding(start = inset + 48.dp, bottom = 52.dp).width(300.dp)) {
             if (hero != null) {
-                Text(if (hero.type == "series") "DESSIN ANIMÉ" else "FILM POUR ENFANTS", fontSize = 12.sp, letterSpacing = 2.sp, color = if (UiStyle.grid) Color(0xFFB9A8FF) else TvoColors.Cyan, fontWeight = FontWeight.SemiBold)
-                Text(hero.name.uppercase(), Modifier.padding(top = 6.dp), fontSize = 32.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold,
+                Text(if (hero.type == "series") "Dessin animé" else "Film pour enfants", fontSize = 14.sp, color = if (UiStyle.grid) Color(0xFFB9A8FF) else TvoColors.Cyan, fontWeight = FontWeight.SemiBold)
+                Text(hero.name, Modifier.padding(top = 6.dp), fontSize = 34.sp, lineHeight = 38.sp, fontWeight = FontWeight.ExtraBold,
                     color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    GridButton("REGARDER", true) { if (hero.type == "movie") nav.openStreams("movie", hero.id, hero.id) else nav.openMeta(hero) }
-                    GridButton("PLUS D'INFOS", false) { nav.openMeta(hero) }
+                    BlueButton("Regarder", filled = true, icon = Icons.Default.PlayArrow, onClick = { if (hero.type == "movie") nav.openStreams("movie", hero.id, hero.id) else nav.openMeta(hero) })
+                    BlueButton("Plus d'infos", filled = false, onClick = { nav.openMeta(hero) })
                 }
             }
         }
-        if (page == null) Column(Modifier.align(Alignment.CenterEnd).enterFade("tiles").padding(end = 44.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            tiles.chunked(3).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { row.forEach { t -> GridTileView(t, Modifier.width(tileW)) } }
+        if (page == null) Column(Modifier.align(Alignment.BottomEnd).enterFade("tiles").padding(end = 48.dp, bottom = 52.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            tiles.chunked(3).forEachIndexed { r, row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { row.forEachIndexed { c, t ->
+                    val i = r * 3 + c
+                    GridTileView(GridTile(t.label, t.image, emoji = t.emoji, tint = t.tint) { lastTile = i; t.onClick() }, Modifier.width(tileW).focusRequester(tileFr[i]))
+                } }
             }
         }
         if (!UiStyle.grid && page == null) TopClock(Modifier.align(Alignment.TopEnd).padding(top = 28.dp, end = 48.dp))
@@ -440,7 +472,7 @@ fun KidsHome(nav: Nav, inset: androidx.compose.ui.unit.Dp = 0.dp, go: (Section) 
                 }
             }
             val items = (lists[p.type + p.id].orEmpty() + more).distinctBy { it.type + it.id }
-            Column(Modifier.fillMaxSize().enterFade(p.id).imageBackdrop(TvoColors.Blue, items.firstOrNull()?.let { heroImage(it.background ?: it.poster) }).padding(top = 18.dp)) {
+            Column(Modifier.fillMaxSize().enterFade(p.id).imageBackdrop(TvoColors.Blue, items.firstOrNull()?.let { heroImage(it.background ?: it.poster) }).railPushed().padding(top = 18.dp)) {
                 Row(Modifier.padding(start = inset + 48.dp, end = 48.dp, top = 14.dp, bottom = 14.dp), verticalAlignment = Alignment.Bottom) {
                     Text(p.label, fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Color.White)
                     if (items.isNotEmpty()) Text("  ${items.size} titres", fontSize = 15.sp, color = TvoColors.Muted)

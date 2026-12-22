@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -32,6 +33,8 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Face
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Favorite
@@ -126,6 +129,8 @@ val LocalSelect = androidx.compose.runtime.staticCompositionLocalOf<(MetaPreview
 /** Barre du haut masquée quand on parcourt les rangées (elle revient en remontant). */
 /** Menu de gauche ouvert : les écrans ne prennent pas la sélection pendant qu'on parcourt le menu. */
 val LocalRailOpen = androidx.compose.runtime.staticCompositionLocalOf { androidx.compose.runtime.mutableStateOf(false) }
+/** Décalage de la page quand le menu s'ouvre (0 menu replié). Lu au dessin : la page n'est pas recalculée. */
+val LocalRailPush = androidx.compose.runtime.staticCompositionLocalOf<() -> androidx.compose.ui.unit.Dp> { { 0.dp } }
 val LocalNavHidden = androidx.compose.runtime.staticCompositionLocalOf { androidx.compose.runtime.mutableStateOf(false) }
 
 /** Défilement vertical : la rangée choisie se place toujours en haut de la liste (titre compris), jamais coupée. */
@@ -204,18 +209,19 @@ val NavBarHeight = 28.dp
 /** Largeur de la colonne de menu repliée (icônes seules). */
 val RailWidth = 84.dp
 /** Largeur du menu ouvert (icônes + noms) : la page est poussée d'autant. */
-val RailOpenWidth = 200.dp
+val RailOpenWidth = 216.dp
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun HomeScreen(nav: Nav) {
     // Profil enfant : seulement la page Kids (son accueil) et Ma liste ; ni Films, ni Séries, ni Recherche, ni Réglages
+    // Profil enfant : son propre accueil (affiche + tuiles pour enfants), puis Kids (tout le catalogue enfants), Quoi regarder et Ma liste
     val kidsOnly = Tvo.store.currentProfile.value?.kids == true
-    val start = if (kidsOnly) Section.KIDS else Section.HOME
+    val start = Section.HOME
     var section by rememberSaveable { mutableStateOf(start) }
     // Réglages : réservés au profil administrateur
-    LaunchedEffect(section, Tvo.store.currentProfile.value?.id) { if (section == Section.SETTINGS && !Tvo.store.isAdmin(Tvo.store.currentProfile.value)) section = if (kidsOnly) Section.KIDS else Section.HOME }
-    LaunchedEffect(kidsOnly) { if (kidsOnly && section != Section.KIDS && section != Section.LIST && section != Section.SEARCH && section != Section.SOIREE) section = Section.KIDS }
+    LaunchedEffect(section, Tvo.store.currentProfile.value?.id) { if (section == Section.SETTINGS && !Tvo.store.isAdmin(Tvo.store.currentProfile.value)) section = Section.HOME }
+    LaunchedEffect(kidsOnly) { if (kidsOnly && section != Section.HOME && section != Section.KIDS && section != Section.LIST && section != Section.SEARCH && section != Section.SOIREE) section = Section.HOME }
     val profile by Tvo.store.currentProfile.collectAsState()
     BackHandler(enabled = section != start) { section = start }
     // Accueil : Retour une fois = message, Retour une 2e fois (dans les 3 s) = quitter TVO. Jamais de sortie par erreur.
@@ -242,8 +248,10 @@ fun HomeScreen(nav: Nav) {
     LaunchedEffect(section) { navHidden.value = false }
     val contentFr = remember { FocusRequester() }
     val railOpen = remember { mutableStateOf(false) }
-    // Menu ouvert : la page se décale vers la droite (elle n'est pas recouverte)
+    // Menu ouvert : la page glisse d'un bloc vers la droite. Elle garde sa taille : rien ne rétrécit et rien n'est recouvert.
     val railW by androidx.compose.animation.core.animateDpAsState(if (railOpen.value) RailOpenWidth else RailWidth, androidx.compose.animation.core.tween(260, easing = androidx.compose.animation.core.FastOutSlowInEasing), label = "railPush")
+    // Accueil et Quoi regarder : l'image passe sous le menu, ces pages gèrent elles-mêmes le décalage de leur contenu
+    val underRail = section == Section.HOME || section == Section.SOIREE
     // Filet de sécurité : si plus rien n'a la sélection (rangée supprimée, carte recyclée…), la télécommande ne répond plus.
     // On rend alors la sélection au contenu au bout d'un instant, au lieu de laisser l'écran figé.
     var anyFocus by remember { mutableStateOf(true) }
@@ -259,10 +267,11 @@ fun HomeScreen(nav: Nav) {
     Box(Modifier.fillMaxSize().onFocusChanged { anyFocus = it.hasFocus }) {
       // Fond commun sous toutes les pages : quand le menu pousse la page, la bande découverte garde le même fond (plus de coupure)
       Box(Modifier.fillMaxSize().imageBackdrop(TvoColors.Blue, null))
-      androidx.compose.runtime.CompositionLocalProvider(LocalNavHidden provides navHidden, LocalRailOpen provides railOpen) {
+      androidx.compose.runtime.CompositionLocalProvider(LocalNavHidden provides navHidden, LocalRailOpen provides railOpen, LocalRailPush provides { railW - RailWidth }) {
         // En revenant du menu (flèche droite), on retrouve l'élément où l'on était, pas le plus proche à l'écran
         val grid = UiStyle.grid
-        Box(Modifier.fillMaxSize().padding(start = if (grid || (section == Section.HOME && !kidsOnly)) 0.dp else railW, top = if (grid) GridBarHeight else if (immersive) 0.dp else NavBarHeight).focusRequester(contentFr)) {
+        Box(Modifier.fillMaxSize().padding(start = if (grid || underRail) 0.dp else RailWidth, top = if (grid) GridBarHeight else if (immersive || section == Section.SOIREE) 0.dp else NavBarHeight)
+            .offset { androidx.compose.ui.unit.IntOffset(if (grid || underRail) 0 else (railW - RailWidth).roundToPx(), 0) }.focusRequester(contentFr)) {
             // Passage d'une page à l'autre : fondu court et léger zoom (rapide, sans saccade, l'ancienne page part tout de suite)
             androidx.compose.animation.AnimatedContent(
                 targetState = section,
@@ -274,18 +283,20 @@ fun HomeScreen(nav: Nav) {
                 label = "section",
             ) { s ->
                 when (s) {
-                    Section.HOME -> if (!kidsOnly) GridHome(nav, if (grid) 0.dp else railW) { section = it } else BrowseSection(null, nav)
+                    Section.HOME -> if (kidsOnly) KidsHome(nav, if (grid) 0.dp else RailWidth) { section = it } else GridHome(nav, if (grid) 0.dp else RailWidth) { section = it }
                     Section.MOVIES -> BrowseSection("movie", nav)
                     Section.SERIES -> BrowseSection("series", nav)
                     Section.KIDS -> BrowseSection("kids", nav)
                     Section.LIVE -> LiveSection(nav)
                     Section.LIST -> LibrarySection(nav)
-                    Section.SOIREE -> SoireeScreen(nav)
+                    Section.SOIREE -> SoireeScreen(nav, if (grid) 0.dp else RailWidth)
                     Section.SEARCH -> SearchSection(nav)
                     Section.SETTINGS -> SettingsSection(nav)
                 }
             }
         }
+        // Heure et date en haut à droite sur toutes les pages à grande affiche (l'accueil affiche déjà la sienne)
+        if (!grid && section != Section.HOME && (immersive || section == Section.SOIREE)) TopClock(Modifier.align(Alignment.TopEnd).padding(top = 28.dp, end = 48.dp))
         if (grid) GridTopBar(section, profile, onSelect = { section = it }, onProfile = nav.switchProfile, kidsOnly = kidsOnly, modifier = Modifier.align(Alignment.TopStart), contentFr = contentFr)
         else SideRail(section, profile, onSelect = { section = it }, onProfile = nav.switchProfile, showLive = hasTv, contentFr = contentFr, railOpen = railOpen, kidsOnly = kidsOnly, exitAtRoot = if (section == start) ({ rootBack() }) else null, railFr = railFr)
         if (exitAsk > 0) Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 36.dp).clip(SquircleShape(28.dp))
@@ -312,7 +323,7 @@ private fun SideRail(current: Section, profile: Profile?, onSelect: (Section) ->
     val currentFr = remember { FocusRequester() }
     val scope = rememberCoroutineScope()
     val w by androidx.compose.animation.core.animateDpAsState(if (open) RailOpenWidth else RailWidth, androidx.compose.animation.core.tween(260, easing = androidx.compose.animation.core.FastOutSlowInEasing), label = "rail")
-    val items = if (kidsOnly) listOf(Section.SEARCH, Section.KIDS, Section.SOIREE, Section.LIST)
+    val items = if (kidsOnly) listOf(Section.SEARCH, Section.HOME, Section.KIDS, Section.SOIREE, Section.LIST)
         else listOf(Section.SEARCH) + Section.entries.filter { it.inRail && (it != Section.LIVE || showLive) }
     // On ne quitte le menu que volontairement : flèche droite, OK ou Retour. Si un écran « vole » la sélection
     // (en se chargeant), on la remet tout de suite sur l'élément du menu.
@@ -334,7 +345,7 @@ private fun SideRail(current: Section, profile: Profile?, onSelect: (Section) ->
         Box(Modifier.fillMaxSize().background(if (open) Brush.horizontalGradient(0f to Color(0x3303050C), 1f to Color.Transparent)
             else Brush.horizontalGradient(0f to Color(0x1A03050C), 1f to Color.Transparent)))
         // Sur l'accueil l'affiche passe sous le menu : le menu ouvert se pose dessus (fond plus dense pour rester lisible)
-        if (open && current == Section.HOME) Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color(0xB303050C), 1f to Color.Transparent)))
+        if (open && (current == Section.HOME || current == Section.SOIREE)) Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color(0xB303050C), 1f to Color.Transparent)))
         Column(
             (if (railFr != null) Modifier.focusRequester(railFr) else Modifier).fillMaxHeight().fillMaxWidth().padding(vertical = 26.dp)
                 .onFocusChanged { f ->
@@ -573,21 +584,20 @@ fun Immersive(hero: List<MetaPreview>, nav: Nav, key: Any?, rows: androidx.compo
                         colorFilter = if (logoDark) WhiteLogoFilter else null, onError = { bannerLogoFail = true })
                     else StyledTitle(m.name, 34)
                     Spacer(Modifier.height(10.dp))
-                    Text(if (m.type == "genre") "Catégorie  •  Films et séries" else if (m.type == "platform") "Plateforme  •  Films et séries" else if (m.type == "collection") "Saga  •  Tous les films" else if (m.type == "person") listOfNotNull("Acteur / actrice", m.releaseInfo).joinToString("  •  ")
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(if (m.type == "genre") "Catégorie  •  Films et séries" else if (m.type == "platform") "Plateforme  •  Films et séries" else if (m.type == "collection") "Saga  •  Tous les films" else if (m.type == "person") listOfNotNull("Acteur / actrice", m.releaseInfo).joinToString("  •  ")
                         else listOfNotNull(typeLabel(m.type, plural = false), m.genres.firstOrNull()?.let { genreLabel(it) }, m.releaseInfo).joinToString("  •  "),
                         fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = TvoColors.Text.copy(alpha = 0.9f), maxLines = 1)
-                    if (m.imdbRating != null) Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("TMDB", Modifier.clip(SquircleShape(4.dp)).background(TvoColors.Blue).padding(horizontal = 5.dp, vertical = 1.dp), fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
-                        Text("  ★ ${m.imdbRating}", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = TvoColors.Cyan)
+                        if (m.imdbRating != null) Text("★ ${m.imdbRating}", Modifier.padding(start = 12.dp), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = TvoColors.Cyan)
                     }
                     if (!m.description.isNullOrBlank()) Text(m.description, Modifier.padding(top = 8.dp), fontSize = 13.sp,
-                        color = TvoColors.Text.copy(alpha = 0.85f), maxLines = 1, overflow = TextOverflow.Ellipsis, lineHeight = 18.sp)
+                        color = TvoColors.Text.copy(alpha = 0.85f), maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 18.sp)
                     val inList = library.any { it.id == m.id }
                     if (!inRows) Row(Modifier.padding(top = 12.dp).onFocusChanged { heroOn = it.hasFocus }, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        BlueButton("▶  Regarder", { nav.openMeta(m) }, filled = true, modifier = Modifier.focusRequester(watchFr))
-                        BlueButton(if (inList) "✓  Dans ma liste" else "+  Ma liste", {
+                        BlueButton("Regarder", { nav.openMeta(m) }, filled = true, icon = Icons.Default.PlayArrow, modifier = Modifier.focusRequester(watchFr))
+                        BlueButton(if (inList) "Dans ma liste" else "Ma liste", {
                             Tvo.store.toggleLibrary(app.tvo.tv.data.LibraryItem(m.id, m.type, m.name, m.poster, m.background))
-                        }, filled = false)
+                        }, filled = false, icon = if (inList) Icons.Default.Check else Icons.Default.Add)
                     }
                 }
             }
@@ -655,24 +665,47 @@ fun Immersive(hero: List<MetaPreview>, nav: Nav, key: Any?, rows: androidx.compo
     }
 }
 
+/** Bouton des grandes affiches (accueil, films, séries, Kids) : même forme et mêmes couleurs partout. Choisi = blanc. */
 @Composable
-fun BlueButton(text: String, onClick: () -> Unit, filled: Boolean, modifier: Modifier = Modifier) {
-    val shape = SquircleShape(6.dp)
-    androidx.tv.material3.Button(
+fun BlueButton(text: String, onClick: () -> Unit, filled: Boolean, modifier: Modifier = Modifier, icon: ImageVector? = null) {
+    val shape = RoundedCornerShape(50)
+    Surface(
         onClick = onClick, modifier = modifier,
-        shape = androidx.tv.material3.ButtonDefaults.shape(shape),
-        colors = androidx.tv.material3.ButtonDefaults.colors(
-            containerColor = if (filled) TvoColors.Blue else Color(0xFF6D7691).copy(alpha = 0.45f),
-            contentColor = Color.White,
-            focusedContainerColor = if (filled) TvoColors.Cyan else Color.White,
-            focusedContentColor = if (filled) Color.White else Color.Black,
-        ),
-        border = androidx.tv.material3.ButtonDefaults.border(
-            border = Border(BorderStroke(0.dp, Color.Transparent), shape = shape),
-            // Pas de liseré au focus : seul le fond change, plus discret
-            focusedBorder = Border(BorderStroke(0.dp, Color.Transparent), shape = shape)),
-        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 9.dp),
-    ) { Text(text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
+        shape = ClickableSurfaceDefaults.shape(shape),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = if (filled) TvoColors.Blue else Color.White.copy(alpha = 0.16f), contentColor = Color.White,
+            focusedContainerColor = Color.White, focusedContentColor = Color.Black),
+    ) {
+        Row(Modifier.height(42.dp).padding(start = if (icon != null) 16.dp else 22.dp, end = 22.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (icon != null) { Icon(icon, null, Modifier.size(22.dp)); Spacer(Modifier.width(8.dp)) }
+            Text(text, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        }
+    }
+}
+
+/** Raccourcis des pages Films et Séries : mêmes tuiles que l'accueil. */
+@Composable
+private fun ExploreTiles(type: String, nav: Nav) {
+    val cats = if (type == "movie") listOf("now_playing" to "Au cinéma", "trending" to "Tendances", "recent_pop" to "Nouveautés", "top_rated" to "Les mieux notés", "upcoming" to "Bientôt")
+        else listOf("latest_tv" to "Nouvelles séries", "trending" to "Tendances", "on_the_air" to "En cours", "top_rated" to "Les mieux notées", "anime" to "Animés")
+    if (!app.tvo.tv.data.Tmdb.enabled) return
+    val images by produceState<Map<String, String>>(emptyMap(), type, Tvo.refreshEpoch.intValue) {
+        val used = HashSet<String>(); val out = HashMap<String, String>()
+        for ((id, label) in cats) {
+            // Une image différente par tuile (le même film est souvent premier partout)
+            val m = runCatching { app.tvo.tv.data.Tmdb.catalog(CatalogDef(type, id, label), emptyMap()) }.getOrDefault(emptyList()).firstOrNull { it.background != null && used.add(it.id) }
+            if (m != null) { out[id] = m.background!!; value = HashMap(out) }
+        }
+    }
+    PanelSection("Explorer") {
+        val rf = rememberRowFocus()
+        LazyRow(Modifier.rowEnter(rf), contentPadding = PaddingValues(horizontal = 48.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            itemsIndexed(cats, key = { _, c -> c.first }) { i, c -> RowItem(rf, i) {
+                GridTileView(GridTile(c.second, images[c.first]) { nav.openGenre(type, "cat:${c.first}") }, Modifier.width(156.dp))
+            } }
+        }
+    }
 }
 
 fun applyHome(rows: List<RowSource>, h: app.tvo.tv.data.HomeLayout): List<RowSource> =
@@ -779,6 +812,8 @@ fun BrowseSection(type: String?, nav: Nav) {
         if (kidsPage && (kidsFilter == "all" || kidsFilter == "sagas")) item(key = "sagas") { SagaTiles(nav, kids = true) }
         // Profil enfant : pas de Top 10 ni de plateformes (titres pour adultes) ; sagas pour enfants seulement
         val kidsProf = prof?.kids == true
+        // Raccourcis en tuiles, comme sur l'accueil : chacun ouvre sa page complète
+        if (!kidsProf && (type == "movie" || type == "series")) item(key = "explore") { ExploreTiles(type, nav) }
         if (!kidsPage && !kidsProf && "top10" !in hidden) item(key = "top10") { Top10Row(type, nav) }
         if (!kidsPage && (type != null || "genres" !in hidden)) item(key = "genres") { GenreTiles(nav, type ?: "movie", all = type == "movie" || type == "series") { } }
         if (!kidsPage && !kidsProf && (type != null || "platforms" !in hidden)) item(key = "platforms") { PlatformTiles(nav, type) }
@@ -794,7 +829,7 @@ internal fun titleIcon(t: String): ImageVector? = when {
     Regex("top 10", RegexOption.IGNORE_CASE).containsMatchIn(t) -> Icons.Default.Star
     Regex("halloween|no[eë]l|nouvel an|p[aâ]ques|valentin|vacances|ma liste", RegexOption.IGNORE_CASE).containsMatchIn(t) -> Icons.Default.Favorite
     Regex("saga|collection", RegexOption.IGNORE_CASE).containsMatchIn(t) -> Icons.Default.Menu
-    Regex("cat[eé]gor", RegexOption.IGNORE_CASE).containsMatchIn(t) -> Icons.AutoMirrored.Filled.List
+    Regex("cat[eé]gor|explorer", RegexOption.IGNORE_CASE).containsMatchIn(t) -> Icons.AutoMirrored.Filled.List
     Regex("mini", RegexOption.IGNORE_CASE).containsMatchIn(t) -> Icons.Default.DateRange
     Regex("^(Nouv|Dernier|Continuer|Actuellement|Bient)", RegexOption.IGNORE_CASE).containsMatchIn(t) -> Icons.Default.Notifications
     else -> Icons.Default.PlayArrow

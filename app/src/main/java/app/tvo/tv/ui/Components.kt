@@ -307,9 +307,9 @@ fun TvoButton(
     ) {
         // Contenu toujours centré (même quand le bouton est plus large que son texte)
         // « wide » seulement pour un bouton qui occupe toute la largeur : sinon le bouton s'étirerait (et écraserait ses voisins)
-        Row(if (wide) Modifier.fillMaxWidth() else Modifier.widthIn(min = 102.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+        Row((if (wide) Modifier.fillMaxWidth() else Modifier.widthIn(min = 102.dp)).height(48.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
             if (icon != null) { Icon(icon, null, Modifier.size(24.dp)); Spacer(Modifier.width(10.dp)) }
-            Text(text, fontSize = 19.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            Text(text, fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
     }
 }
@@ -476,7 +476,7 @@ fun Top10Card(item: MetaPreview, rank: Int, onClick: () -> Unit, modifier: Modif
             Row(Modifier.align(Alignment.BottomStart).padding(start = 12.dp, end = 14.dp, bottom = 4.dp), verticalAlignment = Alignment.Bottom) {
                 Text("$rank", fontWeight = FontWeight.Black, letterSpacing = (-5).sp, maxLines = 1,
                     style = androidx.compose.ui.text.TextStyle(fontSize = 92.sp, lineHeight = 92.sp,
-                        brush = Brush.verticalGradient(listOf(Color.White, Color(0xFF8FC2FF))),
+                        brush = Brush.verticalGradient(listOf(Color.White, TvoColors.Cyan)),
                         shadow = androidx.compose.ui.graphics.Shadow(Color(0x99000000), androidx.compose.ui.geometry.Offset(0f, 6f), 18f)))
                 Text(item.name, Modifier.padding(start = 10.dp, bottom = 14.dp), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White,
                     maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 19.sp)

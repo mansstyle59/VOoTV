@@ -354,20 +354,10 @@ class AddonClient(private val http: OkHttpClient) {
         // Faux « résultat » d'add-on (« Aucun résultat pour ce titre… ») : ce n'est pas une source, on l'ignore
         if (NO_RESULT.containsMatchIn(((name) + " " + (o.s("title") ?: o.s("description") ?: "")).take(200))) return null
         val title = o.s("title") ?: o.s("description") ?: ""
-        return StreamItem(addonName, name, title, url, ext, infoHash, headers, subs, hints?.s("bingeGroup"), qualityOf("$name $title"))
+        return StreamItem(addonName, name, title, url, ext, infoHash, headers, subs, hints?.s("bingeGroup"), SourceInfo.quality(name, title))
     }
 
     companion object {
-        fun qualityOf(text: String): Int {
-            val t = text.lowercase()
-            return when {
-                "2160" in t || "4k" in t || "uhd" in t -> 4
-                "1080" in t || "fhd" in t -> 3
-                "720" in t -> 2
-                "480" in t || "sd" in t.split(' ', '\n', '|', '-') -> 1
-                else -> 0
-            }
-        }
         fun qualityLabel(q: Int) = when (q) { 4 -> "4K"; 3 -> "1080p"; 2 -> "720p"; 1 -> "SD"; else -> "Auto" }
     }
 }
