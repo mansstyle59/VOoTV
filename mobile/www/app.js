@@ -2711,14 +2711,6 @@ var qrcode = function() {
       tcat("series", "prov_8", "Nouvelles séries sur Netflix"), tcat("series", "prov_119", "Nouvelles séries sur Prime Video"),
       tcat("series", "prov_381", "Nouveautés Canal+"), tcat("series", "prov_350", "Nouveautés Apple TV+"),
       // Catalogues par mood (films et séries)
-      tcat("movie", "mood_rires", "😂 Mood : envie de rire"), tcat("series", "mood_rires", "😂 Mood : séries pour rire"),
-      tcat("movie", "mood_frissons", "😱 Mood : frissons garantis"), tcat("series", "mood_frissons", "😱 Mood : séries à frissons"),
-      tcat("movie", "mood_emotion", "🥹 Mood : émotions"), tcat("series", "mood_emotion", "🥹 Mood : séries émouvantes"),
-      tcat("movie", "mood_action", "💥 Mood : adrénaline"), tcat("series", "mood_action", "💥 Mood : séries d'action"),
-      tcat("movie", "mood_detente", "🛋️ Mood : soirée détente"), tcat("series", "mood_detente", "🛋️ Mood : séries détente"),
-      tcat("movie", "mood_famille", "👨‍👩‍👧 Mood : en famille"), tcat("series", "mood_famille", "👨‍👩‍👧 Mood : séries en famille"),
-      tcat("movie", "mood_romance", "❤️ Mood : soirée romantique"), tcat("series", "mood_romance", "❤️ Mood : séries romantiques"),
-      tcat("movie", "mood_cerveau", "🧠 Mood : ça fait réfléchir"), tcat("series", "mood_cerveau", "🧠 Mood : séries qui font réfléchir"),
       // Page Kids (jamais mélangés au reste) : beaucoup de films récents, peu de séries
       tcat("movie", "kids_new", "Nouveaux films pour enfants"), tcat("movie", "kids", "Films pour enfants du moment"),
       tcat("movie", "kids_anim", "Films d'animation récents"), tcat("movie", "kids_fun", "Comédies en famille"),
@@ -2728,6 +2720,8 @@ var qrcode = function() {
   // Catalogues à jour sans réinstaller : liste publiée sur GitHub (docs/catalogs.json), lue en arrière-plan
   const REMOTE_URL = "https://raw.githubusercontent.com/mansstyle59/VOoTV/main/docs/catalogs.json";
   const REMOTE = {};
+  /** Humeurs publiées en ligne (docs/catalogs.json, « moods ») : montrées en tuiles, pas en rangées. */
+  let MOOD_CATS = [];
   // Ordre logique des catalogues (nouveautés d'abord, puis tendances, plateformes, genres, classiques) ; surchargeable par catalogs.json
   const DEFAULT_ORDER = ["ev:new", "ev:tv", "now_playing", "recent_pop", "trending", "series:trending", "latest", "latest_tv", "prov_8", "prov_119", "prov_337", "r_m_toprated", "on_the_air", "r_s_toprated", "r_m_action", "r_s_action", "r_m_comedy", "r_s_comedy", "r_m_scifi", "r_s_scifi", "r_m_thriller", "r_s_crime", "r_m_crime", "r_m_drama", "r_s_drama", "r_m_romance", "r_m_fantasy", "r_m_anim", "r_s_anime", "r_m_horror", "r_m_french", "r_s_french", "r_m_apple", "prov_381", "prov_350", "r_s_disney", "r_m_doc", "r_s_doc", "r_s_mystery", "r_m_war", "popular", "ev:old", "movie:kids_new", "movie:kids", "movie:kids_anim", "kids_fun", "kids_adv", "kids_disney", "kids_netflix", "kids_prime", "kids_r_toprated", "kids_tv", "kids_r_tv_disney", "kids_r_tv_netflix", "series:kids", "kids_tiny", "kids_r_tv_family", "kids_r_fantasy", "kids_r_music", "kids_r_french"];
   let ORDER = DEFAULT_ORDER;
@@ -2748,6 +2742,8 @@ var qrcode = function() {
     const hide = new Set(o.hide || []);
     const add = [];
     o.catalogs.forEach((c) => { if (c && c.id && c.type && c.name && c.path && !hide.has(c.id)) { REMOTE[c.id] = c; add.push(tcat(c.type, c.id, c.name)); } });
+    MOOD_CATS = (Array.isArray(o.moods) ? o.moods : []).filter((c) => c && c.id && c.type && c.name && c.path);
+    MOOD_CATS.forEach((c) => { REMOTE[c.id] = c; });
     TMDB.addon.manifest.catalogs = BASE_CATS.filter((c) => !hide.has(c.id) && !REMOTE[c.id]).concat(add);
     return true;
   }
@@ -2843,9 +2839,6 @@ var qrcode = function() {
       : c.id === "kids_tv" ? await tget("/discover/tv", { page, with_genres: "16|10762", without_genres: "18,10768", sort_by: "popularity.desc", "first_air_date.gte": monthsAgo(30), "first_air_date.lte": today(), "vote_count.gte": "10" })
       : c.id.startsWith("kids_") && ["disney", "netflix", "prime"].includes(c.id.slice(5)) ? await tget("/discover/movie", { page, watch_region: "FR", with_watch_providers: { disney: "337", netflix: "8", prime: "119" }[c.id.slice(5)], with_watch_monetization_types: "flatrate",
           with_genres: "10751|16", without_genres: "27,53,80,10749", sort_by: "popularity.desc", "primary_release_date.gte": monthsAgo(36), "primary_release_date.lte": today(), "vote_count.gte": "20" })
-      : c.id.startsWith("mood_") ? await tget(`/discover/${k}`, { page, sort_by: "popularity.desc", "vote_count.gte": "80",
-          with_genres: { mood_rires: "35", mood_frissons: k === "tv" ? "9648" : "27|53", mood_emotion: "18", mood_action: k === "tv" ? "10759" : "28|12", mood_detente: k === "tv" ? "35|10751" : "35|10751|16", mood_famille: k === "tv" ? "10751" : "10751", mood_romance: k === "tv" ? "18" : "10749", mood_cerveau: k === "tv" ? "9648|18" : "9648|878" }[c.id] || "18",
-          ...(c.id === "mood_detente" || c.id === "mood_famille" ? { without_genres: "27,53,80" } : {}) })
       : c.id === "recent_pop" ? await tget("/discover/movie", { page, region: "FR", sort_by: "popularity.desc", "primary_release_date.gte": monthsAgo(8), "primary_release_date.lte": today(), "vote_count.gte": "40" })
       : c.id === "latest_tv" ? await tget("/discover/tv", { page, sort_by: "popularity.desc", "first_air_date.gte": monthsAgo(8), "first_air_date.lte": today(), "vote_count.gte": "15" })
       : c.id.startsWith("ev_") ? await (async () => { const [, q, kind] = c.id.split("_"); const kw = await eventKeywords(q); if (!kw) return { results: [] };
@@ -4607,6 +4600,26 @@ var qrcode = function() {
     })();
     return sec;
   }
+  /** « Selon ton humeur » : tuiles colorées (Films et Séries), chacune ouvre son catalogue complet. */
+  const moodRow = (c) => ({ key: "mood|" + c.id, title: c.name, a: TMDB.addon, c: tcat(c.type, c.id, c.name), extra: {} });
+  function moodSection(type) {
+    const list = MOOD_CATS.filter((c) => c.type === type); if (!list.length || !tmdbOn()) return null;
+    const sec = document.createElement("section"); sec.className = "section";
+    sec.innerHTML = `<h2 class="section-title"><span class="st">${ICON.star || ICON.heart}Selon ton humeur</span></h2><div class="moods">${list.map((c) =>
+      `<a class="mood" href="#/catalog/${enc("mood|" + c.id)}" data-mood="${esc(c.id)}" style="--c:${/^#[0-9a-f]{6}$/i.test(c.color || "") ? c.color : "#334155"}"><span class="mshade"></span><i aria-hidden="true">${esc(c.emoji || "")}</i><b>${esc(c.name)}</b></a>`).join("")}</div>`;
+    // Images : chargées seulement quand la rangée approche, une différente par tuile
+    const io = new IntersectionObserver(async (e) => {
+      if (!e[0].isIntersecting) return; io.disconnect();
+      const used = new Set();
+      for (const c of list) {
+        if (!sec.isConnected) return;
+        try { const m = (await catalog(TMDB.addon, moodRow(c).c, {})).find((x) => x.background && !used.has(x.id)); if (!m) continue; used.add(m.id);
+          sec.querySelector(`[data-mood="${c.id}"]`).insertAdjacentHTML("afterbegin", `<img src="${esc(m.background)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">`); } catch { /* tuile sans image */ }
+      }
+    }, { rootMargin: "300px 0px" });
+    io.observe(sec);
+    return sec;
+  }
   /** Catégories (tuiles) avec bascule Films / Séries. */
   function categoriesSection() {
     const sec = document.createElement("section"); sec.className = "section";
@@ -4679,6 +4692,7 @@ var qrcode = function() {
     }
     // Profil enfant : pas de Top 10 (titres pour adultes), comme sur la télé
     if (type && type !== "none" && !hidden.includes("top10") && !(S.profile && S.profile.kids)) rowsEl.appendChild(top10Section(type));
+    if (type && !(S.profile && S.profile.kids)) { const ms = moodSection(type); if (ms) rowsEl.appendChild(ms); }
     if (false && !hidden.includes("genres")) rowsEl.appendChild(categoriesSection());
     // Plateformes (Netflix, Prime Video, Disney+…) : ouvre le catalogue de la plateforme ; pas pour les profils enfants
     if (false && tmdbOn() && !hidden.includes("platforms") && !(S.profile && S.profile.kids)) {
@@ -5633,7 +5647,7 @@ var qrcode = function() {
   // « Voir tout » d'une rangée
   async function screenCatalog(key) {
     setTabs("home");
-    const row = String(key).startsWith("prov|") ? provRowFromKey(key) : [...buildRows(null, true), ...buildRows("movie"), ...buildRows("series")].find((r) => r.key === key);
+    const row = String(key).startsWith("prov|") ? provRowFromKey(key) : String(key).startsWith("mood|") ? MOOD_CATS.filter((c) => "mood|" + c.id === key).map(moodRow)[0] : [...buildRows(null, true), ...buildRows("movie"), ...buildRows("series")].find((r) => r.key === key);
     app.innerHTML = header(row ? row.title : "Catalogue", `<button class="icon-btn" onclick="history.back()" aria-label="Retour">${ICON.back}</button>`, row ? rowIcon(row.title) : "")
       + `<div class="grid" id="g" style="margin-top:8px"></div><div id="more" class="empty small">Chargement…</div>`;
     if (!row) { $("#more").textContent = "Catalogue introuvable."; return; }

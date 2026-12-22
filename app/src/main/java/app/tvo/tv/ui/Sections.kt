@@ -319,7 +319,7 @@ private fun CollectionScreen(id: String, nav: Nav) {
 /** Page complète d'un raccourci (Au cinéma, Tendances, Les mieux notés…) : se remplit en descendant. */
 @Composable
 private fun CatalogGrid(type: String, id: String, nav: Nav) {
-    val label = CAT_LABELS["$type|$id"] ?: CAT_LABELS[id] ?: "Sélection"
+    val label = CAT_LABELS["$type|$id"] ?: CAT_LABELS[id] ?: app.tvo.tv.data.Tmdb.remoteName(id) ?: "Sélection"
     val items = remember { mutableStateListOf<MetaPreview>() }
     var loading by remember { mutableStateOf(false) }
     var end by remember { mutableStateOf(false) }

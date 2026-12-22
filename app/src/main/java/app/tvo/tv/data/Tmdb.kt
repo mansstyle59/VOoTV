@@ -113,7 +113,12 @@ object Tmdb {
 
     // ---- Catalogues à jour sans réinstaller : liste publiée sur GitHub (docs/catalogs.json), lue en arrière-plan ----
     private const val REMOTE_URL = "https://raw.githubusercontent.com/mansstyle59/VOoTV/main/docs/catalogs.json"
-    private class RC(val cat: CatalogDef, val path: String, val params: Map<String, String>)
+    /** Humeur (« mood ») : catalogue montré en tuile colorée, pas en rangée. */
+    class MoodCat(val id: String, val label: String, val emoji: String, val color: Long)
+    private class RC(val cat: CatalogDef, val path: String, val params: Map<String, String>, val mood: MoodCat?)
+    fun moods(type: String): List<MoodCat> = remote.values.filter { it.cat.type == type && it.cat.id !in hidden }.mapNotNull { it.mood }
+    /** Nom d'un catalogue publié en ligne (page complète ouverte depuis une tuile). */
+    fun remoteName(id: String): String? = remote[id]?.cat?.name
     @Volatile private var remote: Map<String, RC> = emptyMap()
     @Volatile private var hidden: Set<String> = emptySet()
     // Ordre logique des catalogues (nouveautés, tendances, plateformes, genres, classiques) ; surchargeable par catalogs.json
@@ -129,12 +134,15 @@ object Tmdb {
     private fun applyRemote(o: JsonObject) {
         order = o.arr("order")?.mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }?.takeIf { it.isNotEmpty() } ?: DEFAULT_ORDER
         hidden = o.arr("hide")?.mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }?.toSet() ?: emptySet()
-        remote = o.arr("catalogs")?.mapNotNull { it as? JsonObject }?.mapNotNull { c ->
+        fun list(k: String) = o.arr(k)?.mapNotNull { it as? JsonObject }?.mapNotNull { c ->
             val id = c.s("id") ?: return@mapNotNull null; val type = c.s("type") ?: return@mapNotNull null
             val name = c.s("name") ?: return@mapNotNull null; val path = c.s("path") ?: return@mapNotNull null
             val params = (c["params"] as? JsonObject)?.mapValues { (_, v) -> (v as? kotlinx.serialization.json.JsonPrimitive)?.content ?: "" } ?: emptyMap()
-            id to RC(cat(type, id, name), path, params)
-        }?.toMap() ?: emptyMap()
+            val mood = if (k != "moods") null else MoodCat(id, name, c.s("emoji").orEmpty(), c.s("color")?.removePrefix("#")?.toLongOrNull(16)?.or(0xFF000000L) ?: 0xFF334155L)
+            id to RC(cat(type, id, name), path, params, mood)
+        } ?: emptyList()
+        // « moods » est une liste à part : les anciennes versions de l'appli l'ignorent au lieu d'en faire des rangées
+        remote = (list("catalogs") + list("moods")).toMap()
     }
     private fun expand(v: String): String = when {
         v == "{today}" -> today()
@@ -143,15 +151,17 @@ object Tmdb {
     }
     /** Dernière liste connue (au démarrage), puis mise à jour en arrière-plan pour le prochain affichage. */
     fun loadRemoteCached() { Tvo.store.remoteCats()?.let { s -> runCatching { applyRemote(kotlinx.serialization.json.Json.parseToJsonElement(s) as JsonObject) } } }
+    /** Change seulement quand la liste en ligne a vraiment changé : les pages ouvertes se mettent alors à jour. */
+    val remoteRev = androidx.compose.runtime.mutableIntStateOf(0)
     suspend fun refreshRemote() {
         runCatching {
             val o = Tvo.client.getJson(REMOTE_URL)
-            if (o.arr("catalogs") != null) { applyRemote(o); Tvo.store.setRemoteCats(o.toString()) }
+            if (o.arr("catalogs") != null) { val s = o.toString(); if (s != Tvo.store.remoteCats()) { applyRemote(o); Tvo.store.setRemoteCats(s); remoteRev.intValue++ } }
         }
     }
     internal fun live(): Addon {
         val base = addon.manifest.catalogs.filter { it.id !in hidden && it.id !in remote }
-        return addon.copy(manifest = addon.manifest.copy(catalogs = base + remote.values.map { it.cat }.filter { it.id !in hidden }))
+        return addon.copy(manifest = addon.manifest.copy(catalogs = base + remote.values.filter { it.mood == null }.map { it.cat }.filter { it.id !in hidden }))
     }
 
     /** Add-ons as seen by catalogs: TMDB first, Cinemeta catalogs hidden (Cinemeta still provides episodes). */

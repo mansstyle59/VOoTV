@@ -687,17 +687,12 @@ fun BlueButton(text: String, onClick: () -> Unit, filled: Boolean, modifier: Mod
 /** Raccourcis des pages Films et Séries : mêmes tuiles que l'accueil. */
 @Composable
 private fun ExploreTiles(type: String, nav: Nav) {
-    val cats = if (type == "movie") listOf("now_playing" to "Au cinéma", "trending" to "Tendances", "recent_pop" to "Nouveautés", "top_rated" to "Les mieux notés", "upcoming" to "Bientôt")
-        else listOf("latest_tv" to "Nouvelles séries", "trending" to "Tendances", "on_the_air" to "En cours", "top_rated" to "Les mieux notées", "anime" to "Animés")
+    val cats = if (type == "movie") listOf("now_playing" to "Au cinéma", "c_m_box" to "Box-office", "trending" to "Tendances", "recent_pop" to "Nouveautés", "top_rated" to "Les mieux notés", "upcoming" to "Bientôt")
+        else listOf("latest_tv" to "Nouvelles séries", "trending" to "Tendances", "on_the_air" to "En cours", "f_s_mini" to "Mini-séries", "top_rated" to "Les mieux notées", "anime" to "Animés")
+        // Box-office et mini-séries viennent du fichier en ligne : pas de tuile tant qu'il n'est pas chargé
+        .filter { (id, _) -> id !in setOf("c_m_box", "f_s_mini") || app.tvo.tv.data.Tmdb.remoteName(id) != null }
     if (!app.tvo.tv.data.Tmdb.enabled) return
-    val images by produceState<Map<String, String>>(emptyMap(), type, Tvo.refreshEpoch.intValue) {
-        val used = HashSet<String>(); val out = HashMap<String, String>()
-        for ((id, label) in cats) {
-            // Une image différente par tuile (le même film est souvent premier partout)
-            val m = runCatching { app.tvo.tv.data.Tmdb.catalog(CatalogDef(type, id, label), emptyMap()) }.getOrDefault(emptyList()).firstOrNull { it.background != null && used.add(it.id) }
-            if (m != null) { out[id] = m.background!!; value = HashMap(out) }
-        }
-    }
+    val images = tileImages(type, cats)
     PanelSection("Explorer") {
         val rf = rememberRowFocus()
         LazyRow(Modifier.rowEnter(rf), contentPadding = PaddingValues(horizontal = 48.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -706,6 +701,35 @@ private fun ExploreTiles(type: String, nav: Nav) {
             } }
         }
     }
+}
+
+/** « Selon ton humeur » : les moods en tuiles colorées ; chacun ouvre sa page complète. */
+@Composable
+private fun MoodTiles(type: String, nav: Nav) {
+    val moods = remember(type, app.tvo.tv.data.Tmdb.remoteRev.intValue) { app.tvo.tv.data.Tmdb.moods(type) }
+    if (moods.isEmpty() || !app.tvo.tv.data.Tmdb.enabled) return
+    val images = tileImages(type, moods.map { it.id to it.label })
+    PanelSection("Selon ton humeur") {
+        val rf = rememberRowFocus()
+        LazyRow(Modifier.rowEnter(rf), contentPadding = PaddingValues(horizontal = 48.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            itemsIndexed(moods, key = { _, m -> m.id }) { i, m -> RowItem(rf, i) {
+                GridTileView(GridTile(m.label, images[m.id], emoji = m.emoji, tint = Color(m.color)) { nav.openGenre(type, "cat:${m.id}") }, Modifier.width(156.dp))
+            } }
+        }
+    }
+}
+
+/** Une image différente par tuile (le même film est souvent premier partout). */
+@Composable
+private fun tileImages(type: String, cats: List<Pair<String, String>>): Map<String, String> {
+    val images by produceState<Map<String, String>>(emptyMap(), type, cats, Tvo.refreshEpoch.intValue) {
+        val used = HashSet<String>(); val out = HashMap<String, String>()
+        for ((id, label) in cats) {
+            val m = runCatching { app.tvo.tv.data.Tmdb.catalog(CatalogDef(type, id, label), emptyMap()) }.getOrDefault(emptyList()).firstOrNull { it.background != null && used.add(it.id) }
+            if (m != null) { out[id] = m.background!!; value = HashMap(out) }
+        }
+    }
+    return images
 }
 
 fun applyHome(rows: List<RowSource>, h: app.tvo.tv.data.HomeLayout): List<RowSource> =
@@ -746,7 +770,8 @@ fun BrowseSection(type: String?, nav: Nav) {
     val rawAddons by store.addons.collectAsState()
     val tmdbKey by store.tmdbKey.collectAsState()
     val prof by store.currentProfile.collectAsState()
-    val addons = remember(rawAddons, tmdbKey, prof) { app.tvo.tv.data.Tmdb.withTmdb(store.allowed(rawAddons), tmdbKey, prof?.kids == true) }
+    val catsRev = app.tvo.tv.data.Tmdb.remoteRev.intValue
+    val addons = remember(rawAddons, tmdbKey, prof, catsRev) { app.tvo.tv.data.Tmdb.withTmdb(store.allowed(rawAddons), tmdbKey, prof?.kids == true) }
     val progress by store.progress.collectAsState()
     val library by store.library.collectAsState()
     val home by store.home.collectAsState()
@@ -815,6 +840,7 @@ fun BrowseSection(type: String?, nav: Nav) {
         // Raccourcis en tuiles, comme sur l'accueil : chacun ouvre sa page complète
         if (!kidsProf && (type == "movie" || type == "series")) item(key = "explore") { ExploreTiles(type, nav) }
         if (!kidsPage && !kidsProf && "top10" !in hidden) item(key = "top10") { Top10Row(type, nav) }
+        if (!kidsProf && (type == "movie" || type == "series")) item(key = "moods") { MoodTiles(type, nav) }
         if (!kidsPage && (type != null || "genres" !in hidden)) item(key = "genres") { GenreTiles(nav, type ?: "movie", all = type == "movie" || type == "series") { } }
         if (!kidsPage && !kidsProf && (type != null || "platforms" !in hidden)) item(key = "platforms") { PlatformTiles(nav, type) }
         if (!kidsPage && ((type == null && "collections" !in hidden) || type == "movie")) item(key = "sagas") { SagaTiles(nav, kids = kidsProf) }
@@ -826,7 +852,7 @@ fun BrowseSection(type: String?, nav: Nav) {
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 /** Petite icône devant chaque titre de rangée, cohérente avec le contenu. */
 internal fun titleIcon(t: String): ImageVector? = when {
-    Regex("top 10", RegexOption.IGNORE_CASE).containsMatchIn(t) -> Icons.Default.Star
+    Regex("top 10|box-office|mieux not|humeur", RegexOption.IGNORE_CASE).containsMatchIn(t) -> Icons.Default.Star
     Regex("halloween|no[eë]l|nouvel an|p[aâ]ques|valentin|vacances|ma liste", RegexOption.IGNORE_CASE).containsMatchIn(t) -> Icons.Default.Favorite
     Regex("saga|collection", RegexOption.IGNORE_CASE).containsMatchIn(t) -> Icons.Default.Menu
     Regex("cat[eé]gor|explorer", RegexOption.IGNORE_CASE).containsMatchIn(t) -> Icons.AutoMirrored.Filled.List
@@ -869,7 +895,10 @@ private fun CatalogRow(row: RowSource, nav: Nav, seen: SeenRows = SeenRows()) {
     // Valeur de départ = rangée déjà chargée (sinon, en revenant dessus, elle redevenait « en chargement » un instant et la flèche la sautait)
     val state by produceState<List<MetaPreview>?>(seen.byRow[row.key], row.key, Tvo.refreshEpoch.intValue) {
         value = seen.byRow[row.key] ?: run {
-            val all = runCatching { Tvo.client.catalog(row.addon, row.cat, row.extra) }.getOrDefault(emptyList())
+            var all = runCatching { Tvo.client.catalog(row.addon, row.cat, row.extra) }.getOrDefault(emptyList())
+            // Beaucoup de titres déjà montrés plus haut : on complète avec la page suivante au lieu de laisser une rangée presque vide
+            if (row.addon.manifest.id == "tmdb" && all.size >= 18 && all.count { it.id !in seen.ids } < 12)
+                all = (all + runCatching { Tvo.client.catalog(row.addon, row.cat, row.extra + ("skip" to "20")) }.getOrDefault(emptyList())).distinctBy { it.id }
             val fresh = all.filter { it.id !in seen.ids }
             // Trop de doublons : on masque la rangée plutôt que d'en afficher 1 ou 2
             val kept = if (fresh.size >= 4 || (all.size < 4 && fresh.size == all.size)) fresh else emptyList()
