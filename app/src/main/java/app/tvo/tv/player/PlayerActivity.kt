@@ -180,7 +180,11 @@ class PlayerActivity : ComponentActivity() {
                 .setEnableDecoderFallback(true)
                 .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON),
 ).setLoadControl(androidx.media3.exoplayer.DefaultLoadControl.Builder()
-            .setBufferDurationsMs(30_000, 120_000, 2_500, 8_000).build())
+            .setBufferDurationsMs(30_000, 120_000, 2_500, 8_000)
+            // Sans plafond, le lecteur réserve jusqu'à 138 Mo : plus que toute la mémoire de l'appli sur certaines télés (128 Mo), donc plantage.
+            // On prend environ un tiers de la mémoire disponible, entre 40 et 100 Mo.
+            .setTargetBufferBytes((Runtime.getRuntime().maxMemory() * 35 / 100).coerceIn(40L * 1024 * 1024, 100L * 1024 * 1024).toInt())
+            .build())
             .setSeekBackIncrementMs(10_000).setSeekForwardIncrementMs(10_000).build()
         player.setAudioAttributes(androidx.media3.common.AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
         player.setHandleAudioBecomingNoisy(true)

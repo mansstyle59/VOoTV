@@ -84,6 +84,7 @@ fun StreamsScreen(type: String, metaId: String, videoId: String) {
     var done by remember(videoId) { mutableIntStateOf(0) }
     var starting by remember { mutableStateOf(false) }
     val firstFr = remember { FocusRequester() }
+    val altFr = remember { FocusRequester() }
     var focusedOnce by remember(videoId) { mutableStateOf(false) }
 
     LaunchedEffect(videoId, addons) {
@@ -153,7 +154,8 @@ fun StreamsScreen(type: String, metaId: String, videoId: String) {
     val badMap by Tvo.store.badSources.collectAsState()
     val verifiedAudio by Tvo.store.verifiedAudio.collectAsState()
     val qprefV by Tvo.store.qpref.collectAsState()
-    val usableAll = streams.filter { it.playable && !Tvo.store.isBad(it.url) }.sortedByDescending { score(it) }
+    val usableAll = streams.filter { it.playable && !Tvo.store.isBad(it.url) }
+        .map { it to score(it) }.sortedByDescending { it.second }.map { it.first } // note calculée une seule fois par source
     val qOk = usableAll.filter { Tvo.store.qpass(it.quality) }
     val qFallback = qprefV.v != "all" && qOk.isEmpty() && usableAll.isNotEmpty()
     val sorted = if (qFallback) usableAll else qOk
@@ -257,7 +259,7 @@ fun StreamsScreen(type: String, metaId: String, videoId: String) {
                     }
                 }
                 if (hiddenLang > 0 || showOther) item(key = "otherlang") {
-                    Chip(if (showOther) "Masquer les autres langues" else "Afficher les autres langues ($hiddenLang) · VOSTFR, VO", showOther, { showOther = !showOther })
+                    Chip(if (showOther) "Masquer les autres langues" else "Afficher les autres langues ($hiddenLang) · VOSTFR, VO", showOther, { showOther = !showOther }, Modifier.focusRequester(altFr))
                 }
                 if (locked.isNotEmpty()) item(key = "lockhead") {
                     Chip(if (showLocked) "🔒 Masquer les sources bloquées (${locked.size})" else "🔒 Sources bloquées (${locked.size}) · voir pourquoi", showLocked, { showLocked = !showLocked })
@@ -285,6 +287,10 @@ fun StreamsScreen(type: String, metaId: String, videoId: String) {
                 TvoButton("Annuler", { reportFor = null }, Modifier.fillMaxWidth(), wide = true)
             }
         }
+    }
+    // Rien en français : la télécommande arrive directement sur « Afficher les autres langues » (avant, rien n'était sélectionné)
+    LaunchedEffect(done >= total && all.isEmpty() && hiddenLang > 0) {
+        if (done >= total && all.isEmpty() && hiddenLang > 0) { delay(80); runCatching { altFr.requestFocus() } }
     }
     LaunchedEffect(all.isNotEmpty()) {
         if (all.isNotEmpty() && !focusedOnce) { focusedOnce = true; delay(60); runCatching { firstFr.requestFocus() } }

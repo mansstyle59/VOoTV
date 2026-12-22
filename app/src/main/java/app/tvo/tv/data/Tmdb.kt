@@ -106,7 +106,7 @@ object Tmdb {
         proxyOk = runCatching { Tvo.client.getJson("$PROXY?path=/configuration"); true }.getOrDefault(false)
         return proxyOk
     }
-    private val cache = ConcurrentHashMap<String, JsonObject>()
+    private val cache = BoundedCache<String, JsonObject>(150) // réponses complètes, lourdes : nombre limité
     fun clearCache() = cache.clear()
     private fun today() = java.time.LocalDate.now().toString()
     private fun monthsAgo(n: Long) = java.time.LocalDate.now().minusMonths(n).toString()

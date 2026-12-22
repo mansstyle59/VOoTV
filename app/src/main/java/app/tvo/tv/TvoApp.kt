@@ -67,6 +67,13 @@ class TvoApp : Application(), ImageLoaderFactory {
         app.tvo.tv.data.Sync.start()
     }
 
+    /** La télé manque de mémoire : on vide ce qui peut être rechargé, au lieu de laisser l'appli se fermer. */
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        @Suppress("DEPRECATION")
+        if (level == TRIM_MEMORY_RUNNING_CRITICAL || level >= TRIM_MEMORY_MODERATE) runCatching { Tvo.client.clearCaches() }
+    }
+
     override fun newImageLoader(): ImageLoader =
         // Mémoire des images plafonnée (40 Mo) et en 16 bits quand l'image n'a pas de transparence : moitié moins de mémoire
         // par affiche, pour ne plus manquer de mémoire sur les télés qui n'en donnent que 128 Mo à l'appli.

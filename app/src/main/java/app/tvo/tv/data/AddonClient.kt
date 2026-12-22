@@ -24,7 +24,6 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.IOException
 import java.net.URLEncoder
-import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
 const val USER_AGENT = "Mozilla/5.0 (Linux; Android 10; TVO) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
@@ -46,8 +45,8 @@ data class AddonStreams(val addon: Addon, val items: List<StreamItem>, val error
 
 class AddonClient(private val http: OkHttpClient) {
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
-    private val catalogCache = ConcurrentHashMap<String, List<MetaPreview>>()
-    val metaCache = ConcurrentHashMap<String, MetaDetail>()
+    private val catalogCache = BoundedCache<String, List<MetaPreview>>(150)
+    val metaCache = BoundedCache<String, MetaDetail>(80)
 
     // Client patient, réservé aux recherches de sources : certains add-ons (ex. WebStreamr) fouillent des sites
     // en direct et mettent plus de 30 s à répondre — le client normal les couperait avant la fin.
@@ -145,7 +144,7 @@ class AddonClient(private val http: OkHttpClient) {
     }
 
     /** Cartes des catalogues déjà chargés, pour faire une fiche quand l'add-on n'en fournit pas. */
-    private val previewCache = java.util.concurrent.ConcurrentHashMap<String, MetaPreview>()
+    private val previewCache = BoundedCache<String, MetaPreview>(3000)
 
     fun clearCaches() { catalogCache.clear(); metaCache.clear(); streamCache.clear(); Tmdb.clearCache() }
 
