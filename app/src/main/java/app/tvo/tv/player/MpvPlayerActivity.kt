@@ -354,11 +354,10 @@ class MpvPlayerActivity : ComponentActivity() {
         var v by remember { mutableIntStateOf(0) }
         val audio = remember(v) { tracks("audio") }
         val subs = remember(v) { listOf(Track("no", "sub", "Désactivés", MPVLib.getPropertyString("sid") == "no")) + tracks("sub") }
-        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0.45f to Color.Transparent, 1f to Color(0xEE000000)))) {
-            LazyColumn(Modifier.align(Alignment.CenterEnd).width(520.dp).fillMaxHeight().padding(end = 40.dp, top = 40.dp, bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                item { Text("Options de lecture", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.White) }
+        PlayerSidePanel("Options de lecture", "Audio, sous-titres, sources et image", 600.dp) {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp)) {
                 if (req.type == "series") item { TvoButton("Épisodes", { options = false; episodes = true }, primary = true) }
-                item { Text("Audio", fontSize = 15.sp, color = TvoColors.Cyan) }
+                item { PanelSection("Audio") }
                 item {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(audio.size) { i -> val t = audio[i]
@@ -367,7 +366,7 @@ class MpvPlayerActivity : ComponentActivity() {
                 }
                 // Sources : changer de lien sans quitter (reprise au même endroit)
                 if (req.type != "tv" && req.type != "channel") {
-                    item { Text("Sources", fontSize = 15.sp, color = TvoColors.Cyan) }
+                    item { PanelSection("Sources") }
                     item {
                         var list by remember { mutableStateOf<List<app.tvo.tv.data.StreamItem>?>(null) }
                         LaunchedEffect(Unit) { list = TvSources.load(req) }
@@ -382,7 +381,7 @@ class MpvPlayerActivity : ComponentActivity() {
                         }
                     }
                 }
-                item { Text("Sous-titres", fontSize = 15.sp, color = TvoColors.Cyan) }
+                item { PanelSection("Sous-titres") }
                 item {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(subs.size) { i -> val t = subs[i]
@@ -390,23 +389,23 @@ class MpvPlayerActivity : ComponentActivity() {
                         if (subs.isEmpty()) item { Text("Aucun", color = TvoColors.Muted, fontSize = 14.sp) }
                     }
                 }
-                item { Text("Décalage des sous-titres", fontSize = 15.sp, color = TvoColors.Cyan) }
+                item { PanelSection("Décalage des sous-titres") }
                 item {
                     fun shift(d: Double) { val cur = runCatching { MPVLib.getPropertyDouble("sub-delay") ?: 0.0 }.getOrDefault(0.0); MPVLib.setPropertyDouble("sub-delay", if (d == 0.0) 0.0 else cur + d); v++ }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                         Chip("− 0,5 s", false, { shift(-0.5) }); Chip("− 0,1 s", false, { shift(-0.1) })
                         Text(if (v >= 0) "%+.1f s".format(java.util.Locale.FRANCE, runCatching { MPVLib.getPropertyDouble("sub-delay") ?: 0.0 }.getOrDefault(0.0)) else "", fontSize = 16.sp, color = Color.White)
-                        Chip("+ 0,1 s", false, { shift(0.1) }); Chip("+ 0,5 s", false, { shift(0.5) }); Chip("Réinitialiser", false, { shift(0.0) })
+                        Chip("+ 0,1 s", false, { shift(0.1) }); Chip("+ 0,5 s", false, { shift(0.5) }); Chip("À zéro", false, { shift(0.0) })
                     }
                 }
-                item { Text("Taille des sous-titres", fontSize = 15.sp, color = TvoColors.Cyan) }
+                item { PanelSection("Taille des sous-titres") }
                 item { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("Petite" to 0.8, "Normale" to 1.0, "Grande" to 1.25, "Très grande" to 1.5).forEach { (l, k) -> Chip(l, false, { MPVLib.setPropertyDouble("sub-scale", k); v++ }) } } }
-                item { Text("Format de l'image", fontSize = 15.sp, color = TvoColors.Cyan) }
+                item { PanelSection("Format de l'image") }
                 item { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { scales.forEachIndexed { i, (l, sc) -> Chip(l, scaleIdx == i, { scaleIdx = i
                     MPVLib.setPropertyDouble("panscan", if (sc == 1) 1.0 else 0.0)
                     MPVLib.setPropertyString("keepaspect", if (sc == 2) "no" else "yes") }) } } }
-                item { Text("Vitesse", fontSize = 15.sp, color = TvoColors.Cyan) }
+                item { PanelSection("Vitesse") }
                 item { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf(0.75f, 1f, 1.25f, 1.5f, 2f).forEach { r -> Chip(if (r == 1f) "Normale" else "x${r.toString().removeSuffix(".0")}", rate == r, { rate = r; MPVLib.setPropertyDouble("speed", r.toDouble()) }) } } }
                 item { Spacer(Modifier.height(8.dp)); TvoButton("Fermer", { options = false }, primary = true) }
             }

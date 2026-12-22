@@ -14,7 +14,7 @@ object TvSources {
         return all.filter { s ->
             val t = (s.name + " " + s.title).lowercase()
             s.url != null && !Tvo.store.isBad(s.url) && "⬇" !in t && "uncached" !in t && "non en cache" !in t && "[dl]" !in t
-        }.distinctBy { it.url }.sortedByDescending { app.tvo.tv.ui.langRank(lang(it)) * 10 + it.quality }
+        }.distinctBy { it.url }.map { it to app.tvo.tv.ui.langRank(lang(it)) * 10 + it.quality }.sortedByDescending { it.second }.map { it.first }
     }
 
     fun lang(s: StreamItem): String = app.tvo.tv.ui.srcLang(s)

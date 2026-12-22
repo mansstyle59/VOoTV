@@ -482,7 +482,7 @@ class PlayerActivity : ComponentActivity() {
 
     // ------------------------------------------------------------ options (audio, sous-titres, format, vitesse)
 
-    private data class TrackChoice(val label: String, val group: androidx.media3.common.TrackGroup?, val index: Int, val selected: Boolean, val lang: String = "")
+    private data class TrackChoice(val label: String, val group: androidx.media3.common.TrackGroup?, val index: Int, val selected: Boolean, val lang: String = "", val ui: TrackUi)
 
     private fun trackChoices(type: Int): List<TrackChoice> {
         val out = mutableListOf<TrackChoice>()
@@ -490,26 +490,28 @@ class PlayerActivity : ComponentActivity() {
             for (i in 0 until g.length) {
                 if (!g.isTrackSupported(i)) continue
                 val f = g.getTrackFormat(i)
-                val lang = f.language?.let { langLabel(it) } ?: f.label?.takeIf { it.isNotBlank() } ?: "Piste ${out.size + 1}"
-                val tags = mutableListOf<String>()
-                if (type == C.TRACK_TYPE_AUDIO) {
-                    when { f.channelCount >= 8 -> tags += "7.1"; f.channelCount >= 6 -> tags += "5.1"; f.channelCount == 2 -> tags += "Stéréo"; f.channelCount == 1 -> tags += "Mono" }
-                    codecName(f.sampleMimeType)?.let { tags += it }
-                    if (f.roleFlags and C.ROLE_FLAG_DESCRIBES_VIDEO != 0) tags += "Audiodescription"
+                val code = f.language.orEmpty(); val raw = f.label.orEmpty(); val l = raw.lowercase()
+                val on = g.isTrackSelected(i)
+                val ui = if (type == C.TRACK_TYPE_AUDIO) {
+                    val tags = listOfNotNull(codecName(f.sampleMimeType),
+                        when { f.channelCount >= 8 -> "7.1"; f.channelCount >= 6 -> "5.1"; f.channelCount == 2 -> "Stéréo"; f.channelCount == 1 -> "Mono"; else -> null },
+                        if (f.roleFlags and C.ROLE_FLAG_DESCRIBES_VIDEO != 0 || "audiodesc" in l) "Audiodescription" else null,
+                        if ("comment" in l) "Commentaires" else null)
+                    TrackUi(TrackNames.language(code, raw), TrackNames.audio(code, raw), tags.joinToString("  ·  "), on)
                 } else {
-                    if (f.selectionFlags and C.SELECTION_FLAG_FORCED != 0) tags += "Forcés"
-                    if (f.roleFlags and (C.ROLE_FLAG_DESCRIBES_MUSIC_AND_SOUND or C.ROLE_FLAG_CAPTION) != 0) tags += "Sourds et malentendants"
-                    val l = f.label.orEmpty().lowercase()
-                    if ("forc" in l && "Forcés" !in tags) tags += "Forcés"
-                    if (("sdh" in l || "malentend" in l) && "Sourds et malentendants" !in tags) tags += "Sourds et malentendants"
-                    if (f.id?.contains(":") == true || f.sampleMimeType?.contains("vtt") == true) tags += "externe"
+                    val forced = f.selectionFlags and C.SELECTION_FLAG_FORCED != 0 || "forc" in l
+                    val sdh = f.roleFlags and (C.ROLE_FLAG_DESCRIBES_MUSIC_AND_SOUND or C.ROLE_FLAG_CAPTION) != 0 || "sdh" in l || "malentend" in l
+                    // Fichier + sous-titres ajoutés : les pistes du film portent le numéro 0 (« 0:3 »), les ajoutées 1, 2…
+                    val added = (f.id?.takeIf { ":" in it }?.substringBefore(':')?.toIntOrNull() ?: 0) > 0
+                    TrackUi(TrackNames.language(code, raw), if (forced) "Forcés" else if (sdh) "Malentendants" else "Complets",
+                        (if (forced) "Seulement les passages en langue étrangère" else if (sdh) "Paroles et sons" else "Toutes les paroles") + "  ·  " + (if (added) "en ligne" else "dans le film"), on, forced, sdh)
                 }
-                val label = (listOf(lang) + tags).joinToString(" · ")
-                out += TrackChoice(label, g.mediaTrackGroup, i, g.isTrackSelected(i), f.language ?: "")
+                out += TrackChoice(ui.title, g.mediaTrackGroup, i, on, code, ui)
             }
         }
         // Français d'abord, puis anglais, puis le reste
-        return out.sortedBy { c -> when (c.lang.lowercase().take(2)) { "fr" -> 0; "en" -> 1; else -> 2 } }
+        val sorted = out.sortedWith(compareBy({ c -> when (c.ui.lang) { "Français" -> 0; "Anglais" -> 1; else -> 2 } }, { it.ui.lang }))
+        return TrackNames.number(sorted.map { it.ui }).mapIndexed { i, u -> sorted[i].copy(label = u.title, ui = u) }
     }
 
     private fun codecName(m: String?): String? = when {
@@ -569,33 +571,8 @@ class PlayerActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun SourcesPanel() {
-        val list = sourceList
-        val fr = remember { FocusRequester() }
-        val lst = androidx.compose.foundation.lazy.rememberLazyListState()
-        PanelScrim("Sources") {
-            when {
-                list == null -> Text("Recherche des sources…", fontSize = 18.sp, color = TvoColors.Muted)
-                list.isEmpty() -> Text("Aucune autre source disponible.", fontSize = 18.sp, color = TvoColors.Muted)
-                else -> androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxWidth(0.7f), state = lst, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(list.size) { i -> val s = list[i]
-                        val cur = s.url == req.url
-                        PanelRow(TvSources.label(s),
-                            cur, detail = (s.title.ifBlank { s.name }).lines().firstOrNull { it.isNotBlank() }, badge = if (cur) "En cours" else null,
-                            modifier = if ((cur || (i == 0 && list.none { it.url == req.url }))) Modifier.focusRequester(fr) else Modifier) { switchSource(s) }
-                    }
-                }
-            }
-        }
-        // Focus sur la source en cours (ou la première) : on fait défiler jusqu'à elle, puis on réessaie tant que la ligne n'est pas prête
-        LaunchedEffect(list) {
-            val l = list ?: return@LaunchedEffect
-            if (l.isEmpty()) return@LaunchedEffect
-            val target = l.indexOfFirst { it.url == req.url }.takeIf { it >= 0 } ?: 0
-            runCatching { lst.scrollToItem(target) }
-            repeat(25) { delay(60); if (runCatching { fr.requestFocus() }.isSuccess) return@LaunchedEffect }
-        }
-    }
+    private fun SourcesPanel() = SourcesPanelUi(sourceList, req.url) { switchSource(it) }
+
     private fun openEpisodes() { if (req.type != "series") return; hideControls(); episodesMenu = true; options = false; overlayView.requestFocus() }
     private fun closeEpisodes() { episodesMenu = false; showControls() }
 
@@ -606,38 +583,11 @@ class PlayerActivity : ComponentActivity() {
     }
     private fun closeOptions() { options = false; showControls() }
 
-    /** Plus d'options : même panneau que Audio et Sous-titres (colonnes, titres gris, lignes avec ✓). */
     @Composable
     private fun OptionsPanel() {
-        val fr = remember { FocusRequester() }
         @Suppress("UNUSED_VARIABLE") val v = tracksVersion
-        PanelScrim("Plus d'options") {
-            Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
-                Column(Modifier.weight(1f)) {
-                    Text("Format de l'image", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = TvoColors.Muted, modifier = Modifier.padding(bottom = 8.dp))
-                    androidx.compose.foundation.lazy.LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(resizeModes.size) { i -> val (label, mode) = resizeModes[i]
-                            PanelRow(label, resizeIdx == i, modifier = if (i == 0) Modifier.focusRequester(fr) else Modifier) { resizeIdx = i; playerView.resizeMode = mode }
-                        }
-                    }
-                }
-                Column(Modifier.weight(1f)) {
-                    Text("Vitesse", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = TvoColors.Muted, modifier = Modifier.padding(bottom = 8.dp))
-                    androidx.compose.foundation.lazy.LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        val speeds = listOf(0.75f, 1f, 1.25f, 1.5f, 2f)
-                        items(speeds.size) { i -> val sp = speeds[i]
-                            PanelRow(if (sp == 1f) "Normale" else "x${sp.toString().removeSuffix(".0")}", speed == sp) { speed = sp; player.setPlaybackSpeed(sp) }
-                        }
-                    }
-                }
-                Spacer(Modifier.weight(1f))
-            }
-        }
-        LaunchedEffect(Unit) { delay(120); runCatching { fr.requestFocus() } }
+        OptionsPanelUi(resizeModes.map { it.first }, resizeIdx, { resizeIdx = it; playerView.resizeMode = resizeModes[it].second }, speed) { speed = it; player.setPlaybackSpeed(it) }
     }
-
-    @Composable
-    private fun OptTitle(t: String) = Text(t, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = TvoColors.Cyan, modifier = Modifier.padding(top = 8.dp))
 
     private fun seekBy(ms: Long) {
         val dur = player.duration.takeIf { it > 0 } ?: return
@@ -754,56 +704,13 @@ class PlayerActivity : ComponentActivity() {
         }
     }
 
-    // ------------------------------------------------------------ fenêtres Audio et Sous-titres
-
-    @Composable
-    private fun PanelRow(title: String, selected: Boolean, detail: String? = null, badge: String? = null, modifier: Modifier = Modifier, onClick: () -> Unit) {
-        androidx.tv.material3.Surface(
-            onClick = onClick, modifier = modifier.fillMaxWidth(),
-            shape = androidx.tv.material3.ClickableSurfaceDefaults.shape(RoundedCornerShape(8.dp)),
-            scale = androidx.tv.material3.ClickableSurfaceDefaults.scale(focusedScale = 1.02f),
-            colors = androidx.tv.material3.ClickableSurfaceDefaults.colors(
-                containerColor = if (selected) TvoColors.Blue.copy(alpha = 0.85f) else Color.Transparent, contentColor = Color.White,
-                focusedContainerColor = Color.White, focusedContentColor = Color.Black),
-        ) {
-            Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(title, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
-                    detail?.takeIf { it.isNotBlank() }?.let { Text(it, fontSize = 13.sp, maxLines = 1, modifier = Modifier.padding(top = 2.dp)) }
-                }
-                badge?.let { Box(Modifier.clip(androidx.compose.foundation.shape.CircleShape).background(TvoColors.Blue).padding(horizontal = 9.dp, vertical = 3.dp)) { Text(it, fontSize = 12.sp, color = Color.White, fontWeight = FontWeight.Bold) } }
-                if (selected) androidx.tv.material3.Icon(Icons.Filled.Check, null, Modifier.size(24.dp).padding(start = 6.dp))
-            }
-        }
-    }
-
-    @Composable
-    private fun PanelScrim(title: String, content: @Composable () -> Unit) {
-        Box(Modifier.fillMaxSize().background(Color(0xE6050810)).padding(horizontal = 64.dp, vertical = 36.dp)) {
-            Column(Modifier.fillMaxSize()) {
-                Text(title, fontSize = 30.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                Spacer(Modifier.height(18.dp))
-                content()
-            }
-        }
-    }
+    // ------------------------------------------------------------ fenêtres Audio et Sous-titres (dessin : TrackPanels.kt)
 
     @Composable
     private fun AudioPanel() {
         @Suppress("UNUSED_VARIABLE") val v = tracksVersion
         val audio = trackChoices(C.TRACK_TYPE_AUDIO)
-        val fr = remember { FocusRequester() }
-        PanelScrim("Audio") {
-            if (audio.isEmpty()) Text("Une seule piste audio dans cette vidéo.", color = TvoColors.Muted, fontSize = 17.sp)
-            androidx.compose.foundation.lazy.LazyColumn(Modifier.width(620.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(audio.size) { i ->
-                    val c = audio[i]; val parts = c.label.split(" · ")
-                    PanelRow(parts.first() + parts.getOrNull(1)?.let { " ($it)" }.orEmpty(), c.selected, parts.drop(1).joinToString(" | "), null,
-                        if (i == 0) Modifier.focusRequester(fr) else Modifier) { selectTrack(C.TRACK_TYPE_AUDIO, c); tracksVersion++ }
-                }
-            }
-        }
-        LaunchedEffect(Unit) { delay(120); runCatching { fr.requestFocus() } }
+        AudioPanelUi(audio.map { it.ui }) { selectTrack(C.TRACK_TYPE_AUDIO, audio[it]); tracksVersion++ }
     }
 
     @Composable
@@ -811,59 +718,8 @@ class PlayerActivity : ComponentActivity() {
         @Suppress("UNUSED_VARIABLE") val v = tracksVersion
         val text = trackChoices(C.TRACK_TYPE_TEXT)
         val off = player.trackSelectionParameters.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT) || text.none { it.selected }
-        val langs = text.map { it.lang.lowercase() }.distinct()
-        var sel by remember { mutableStateOf(text.firstOrNull { it.selected }?.lang?.lowercase() ?: langs.firstOrNull()) }
-        val fr = remember { FocusRequester() }
-        PanelScrim("Sous-titres") {
-            Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
-                Column(Modifier.weight(0.8f)) {
-                    Text("Langues", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = TvoColors.Muted, modifier = Modifier.padding(bottom = 8.dp))
-                    androidx.compose.foundation.lazy.LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        item { PanelRow("Aucun", off, modifier = Modifier.focusRequester(fr)) { selectTrack(C.TRACK_TYPE_TEXT, null); tracksVersion++ } }
-                        items(langs.size) { i ->
-                            val l = langs[i]
-                            PanelRow(if (l.isBlank()) "Autre" else langLabel(l), sel == l && !off, null, text.count { it.lang.lowercase() == l }.toString()) { sel = l }
-                        }
-                    }
-                }
-                Column(Modifier.weight(1.2f)) {
-                    Text("Sous-titres", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = TvoColors.Muted, modifier = Modifier.padding(bottom = 8.dp))
-                    androidx.compose.foundation.lazy.LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        val list = text.filter { it.lang.lowercase() == sel }
-                        items(list.size) { i ->
-                            val c = list[i]; val parts = c.label.split(" · ")
-                            PanelRow(parts.first(), c.selected && !off, parts.drop(1).joinToString(" · ").replace("externe", "Externe")) { selectTrack(C.TRACK_TYPE_TEXT, c); tracksVersion++ }
-                        }
-                    }
-                }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Style des sous-titres", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = TvoColors.Muted)
-                    Text("Taille de la police", fontSize = 15.sp, color = Color.White)
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Chip("−", false, { subSize = (subSize - 0.1f).coerceAtLeast(0.6f); applySubStyle() })
-                        Text("${(subSize * 100).toInt()}%", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                        Chip("+", false, { subSize = (subSize + 0.1f).coerceAtMost(2f); applySubStyle() })
-                    }
-                    Text("Fond noir", fontSize = 15.sp, color = Color.White)
-                    Chip(if (subBox) "Activé" else "Désactivé", subBox, { subBox = !subBox; applySubStyle() })
-                    Text("Couleur du texte", fontSize = 15.sp, color = Color.White)
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        listOf(0xFFFFFFFF, 0xFFFFE14D, 0xFF5CD6FF, 0xFFFF8FA3, 0xFF7CF29A).forEach { col ->
-                            val ci = col.toInt()
-                            androidx.tv.material3.Surface(onClick = { subColor = ci; applySubStyle() }, Modifier.size(36.dp),
-                                shape = androidx.tv.material3.ClickableSurfaceDefaults.shape(androidx.compose.foundation.shape.CircleShape),
-                                scale = androidx.tv.material3.ClickableSurfaceDefaults.scale(focusedScale = 1.15f),
-                                colors = androidx.tv.material3.ClickableSurfaceDefaults.colors(containerColor = Color(col), focusedContainerColor = Color(col)),
-                                border = androidx.tv.material3.ClickableSurfaceDefaults.border(
-                                    border = androidx.tv.material3.Border(androidx.compose.foundation.BorderStroke(if (subColor == ci) 3.dp else 0.dp, TvoColors.Blue), shape = androidx.compose.foundation.shape.CircleShape),
-                                    focusedBorder = androidx.tv.material3.Border(androidx.compose.foundation.BorderStroke(3.dp, Color.White), shape = androidx.compose.foundation.shape.CircleShape)),
-                            ) {}
-                        }
-                    }
-                }
-            }
-        }
-        LaunchedEffect(Unit) { delay(120); runCatching { fr.requestFocus() } }
+        SubsPanelUi(text.map { it.ui }, off, { selectTrack(C.TRACK_TYPE_TEXT, null); tracksVersion++ }, { selectTrack(C.TRACK_TYPE_TEXT, text[it]); tracksVersion++ },
+            subSize, { subSize = it; applySubStyle() }, subBox, { subBox = it; applySubStyle() }, subColor, { subColor = it; applySubStyle() })
     }
 
     // ------------------------------------------------------------ lifecycle

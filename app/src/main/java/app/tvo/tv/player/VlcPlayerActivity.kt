@@ -249,11 +249,10 @@ class VlcPlayerActivity : ComponentActivity() {
         var v by remember { mutableIntStateOf(0) }
         val audio = remember(v) { mp.audioTracks?.toList() ?: emptyList() }
         val subs = remember(v) { mp.spuTracks?.toList() ?: emptyList() }
-        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0.45f to Color.Transparent, 1f to Color(0xEE000000)))) {
-            LazyColumn(Modifier.align(Alignment.CenterEnd).width(520.dp).fillMaxHeight().padding(end = 40.dp, top = 40.dp, bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                item { Text("Options de lecture", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.White) }
+        PlayerSidePanel("Options de lecture", "Audio, sous-titres, sources et image", 600.dp) {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp)) {
                 if (req.type == "series") item { TvoButton("Épisodes", { options = false; episodes = true }, primary = true) }
-                item { Text("Audio", fontSize = 15.sp, color = TvoColors.Cyan) }
+                item { PanelSection("Audio") }
                 item {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(audio.size) { i -> val t = audio[i]
@@ -262,7 +261,7 @@ class VlcPlayerActivity : ComponentActivity() {
                 }
                 // Sources : changer de lien sans quitter (reprise au même endroit)
                 if (req.type != "tv" && req.type != "channel") {
-                    item { Text("Sources", fontSize = 15.sp, color = TvoColors.Cyan) }
+                    item { PanelSection("Sources") }
                     item {
                         var list by remember { mutableStateOf<List<app.tvo.tv.data.StreamItem>?>(null) }
                         LaunchedEffect(Unit) { list = TvSources.load(req) }
@@ -277,7 +276,7 @@ class VlcPlayerActivity : ComponentActivity() {
                         }
                     }
                 }
-                item { Text("Sous-titres", fontSize = 15.sp, color = TvoColors.Cyan) }
+                item { PanelSection("Sous-titres") }
                 item {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(subs.size) { i -> val t = subs[i]
@@ -285,7 +284,7 @@ class VlcPlayerActivity : ComponentActivity() {
                         if (subs.isEmpty()) item { Text("Aucun", color = TvoColors.Muted, fontSize = 14.sp) }
                     }
                 }
-                item { Text("Décalage des sous-titres", fontSize = 15.sp, color = TvoColors.Cyan) }
+                item { PanelSection("Décalage des sous-titres") }
                 item {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                         Chip("− 0,5 s", false, { mp.spuDelay = mp.spuDelay - 500_000; v++ })
@@ -293,13 +292,13 @@ class VlcPlayerActivity : ComponentActivity() {
                         Text(if (v >= 0) "%+.1f s".format(java.util.Locale.FRANCE, mp.spuDelay / 1_000_000.0) else "", fontSize = 16.sp, color = Color.White)
                         Chip("+ 0,1 s", false, { mp.spuDelay = mp.spuDelay + 100_000; v++ })
                         Chip("+ 0,5 s", false, { mp.spuDelay = mp.spuDelay + 500_000; v++ })
-                        Chip("Réinitialiser", false, { mp.spuDelay = 0; v++ })
+                        Chip("À zéro", false, { mp.spuDelay = 0; v++ })
                     }
                 }
                 item { Text("Négatif : les sous-titres arrivent plus tôt. Positif : plus tard.", fontSize = 12.sp, color = TvoColors.Muted) }
-                item { Text("Format de l'image", fontSize = 15.sp, color = TvoColors.Cyan) }
+                item { PanelSection("Format de l'image") }
                 item { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { scales.forEachIndexed { i, (l, sc) -> Chip(l, scaleIdx == i, { scaleIdx = i; mp.videoScale = sc }) } } }
-                item { Text("Vitesse", fontSize = 15.sp, color = TvoColors.Cyan) }
+                item { PanelSection("Vitesse") }
                 item { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf(0.75f, 1f, 1.25f, 1.5f, 2f).forEach { r -> Chip(if (r == 1f) "Normale" else "x${r.toString().removeSuffix(".0")}", rate == r, { rate = r; mp.rate = r }) } } }
                 item { Spacer(Modifier.height(8.dp)); TvoButton("Fermer", { options = false }, primary = true) }
             }

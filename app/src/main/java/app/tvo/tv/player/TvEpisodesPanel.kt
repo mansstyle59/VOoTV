@@ -34,15 +34,7 @@ fun TvEpisodesPanel(req: app.tvo.tv.data.PlayRequest, onClose: () -> Unit, onPic
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     val eps = remember(all, season) { all.filter { it.season == season } }
     LaunchedEffect(eps) { val i = eps.indexOfFirst { it.id == req.videoId }; if (i > 0) listState.scrollToItem(i) }
-    Box(Modifier.fillMaxSize().background(Color(0x66000000))) {
-        // Panneau à droite (comme Nuvio) : titre, saisons en pastilles, épisodes avec image
-        Column(Modifier.align(Alignment.CenterEnd).width(560.dp).fillMaxHeight()
-            .clip(app.tvo.tv.ui.SquircleShape(26.dp)).background(Color(0xFF15181D)).padding(start = 28.dp, end = 28.dp, top = 28.dp, bottom = 20.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Épisodes", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.weight(1f))
-                TvoButton("Fermer", onClose)
-            }
-            Spacer(Modifier.height(14.dp))
+    PlayerSidePanel("Épisodes", meta?.preview?.name, 580.dp) {
             if (meta == null) Text("Chargement des épisodes…", color = TvoColors.Muted)
             else if (seasons.isEmpty()) Text("Aucun épisode trouvé.", color = TvoColors.Muted)
             else {
@@ -60,7 +52,6 @@ fun TvEpisodesPanel(req: app.tvo.tv.data.PlayRequest, onClose: () -> Unit, onPic
                     }
                 }
             }
-        }
     }
 }
 

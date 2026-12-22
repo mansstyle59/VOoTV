@@ -408,7 +408,7 @@ private fun SectionHead(title: String, sub: String) {
  * poids et rapidité à droite. Pas de bouton dans la ligne : la ligne entière se lance avec OK, et « Lire » apparaît quand elle est choisie.
  */
 @Composable
-private fun StreamRow(s: StreamItem, badge: String, lang: String, best: Boolean, modifier: Modifier, locked: Boolean = false, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
+internal fun StreamRow(s: StreamItem, badge: String, lang: String, best: Boolean, modifier: Modifier, locked: Boolean = false, plainNote: Boolean = false, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
     val shape = SquircleShape(16.dp)
     val info = remember(s) { app.tvo.tv.data.SourceInfo.of(s) }
     var focused by remember { mutableStateOf(false) }
@@ -446,12 +446,12 @@ private fun StreamRow(s: StreamItem, badge: String, lang: String, best: Boolean,
             Column(Modifier.width(if (locked) 190.dp else 104.dp), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 if (focused && !locked) Row(Modifier.clip(RoundedCornerShape(50)).background(Color.White).padding(start = 10.dp, end = 14.dp, top = 5.dp, bottom = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                     androidx.tv.material3.Icon(androidx.compose.material.icons.Icons.Default.PlayArrow, null, Modifier.width(18.dp).height(18.dp), tint = Color.Black)
-                    Text("Lire", Modifier.padding(start = 4.dp), fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+                    Text(if (plainNote && best) "Continuer" else "Lire", Modifier.padding(start = 4.dp), fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold, color = Color.Black)
                 } else if (info.size.isNotEmpty()) Text(info.size, fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     val dot = when (badge) { "Très rapide", "Rapide" -> Color(0xFF4ADE80); "Lente" -> Color(0xFFFBBF24); "Test…", "Lien externe" -> Color(0xFF9CA3AF); else -> Color(0xFFF87171) }
-                    Box(Modifier.width(7.dp).height(7.dp).clip(RoundedCornerShape(50)).background(dot))
-                    Text(if (focused && !locked && info.size.isNotEmpty()) info.size else badge, Modifier.padding(start = 6.dp), fontSize = 12.sp, lineHeight = 15.sp, color = TvoColors.Muted, maxLines = if (locked) 2 else 1)
+                    if (!plainNote) Box(Modifier.width(7.dp).height(7.dp).clip(RoundedCornerShape(50)).background(dot))
+                    Text(if (focused && !locked && info.size.isNotEmpty()) info.size else badge, Modifier.padding(start = 6.dp), fontSize = 12.sp, lineHeight = 15.sp, color = TvoColors.Muted, maxLines = if (locked) 2 else 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }

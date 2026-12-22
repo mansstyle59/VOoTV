@@ -6259,18 +6259,7 @@ var qrcode = function() {
     // Carte d'une source : pastille de qualité à gauche, nom du fichier, langue (couleur), poids, codec, vitesse, bouton lecture
     const fileLine = (s) => String(s.title || "").replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, " ").split("\n").map((x) => x.trim()).filter(Boolean)
       .filter((x) => x.toLowerCase() !== String(s.name).trim().toLowerCase())[0] || String(s.name || "").replace(/\n/g, " ");
-    // Ce que contient le fichier, lu dans son nom (rien n'est inventé) : type, image, son
-    const release = (s) => { const t = `${s.name} ${s.title}`;
-      return ([[/remux/i, "Remux"], [/web[ ._-]?dl/i, "WEB-DL"], [/web[ ._-]?rip/i, "WEBRip"], [/hd[ ._-]?light|4k[ ._-]?light/i, "HDLight"], [/blu[ ._-]?ray|\bbd[ ._-]?rip|\bbr[ ._-]?rip/i, "BluRay"],
-        [/dvd[ ._-]?rip|\bdvd\b/i, "DVD"], [/hdtv|tv[ ._-]?rip/i, "TV"], [/(?<![a-z])web(?![a-z])/i, "WEB"], [/(?<![a-z])(cam|hd[ ._-]?cam|telesync|hd[ ._-]?ts)(?![a-z])/i, "Filmé en salle"]].find(([re]) => re.test(t)) || [])[1] || ""; };
-    const techs = (s) => { const t = `${s.name} ${s.title}`, o = [], ch = (t.match(/(?<![0-9])([257])[. ]([01])(?![0-9])/) || []).slice(1).join(".");
-      if (/dolby[ ._-]?vision|\bdovi\b|\bdv\b/i.test(t)) o.push("Dolby Vision");
-      if (/hdr10(\+|plus)/i.test(t)) o.push("HDR10+"); else if (/\bhdr(10)?\b/i.test(t)) o.push("HDR");
-      if (/\bav1\b/i.test(t)) o.push("AV1"); else if (/hevc|x265|h[ .]?265/i.test(t)) o.push("HEVC"); else if (/x264|h[ .]?264|\bavc\b/i.test(t)) o.push("H.264"); else if (/\bvc-?1\b/i.test(t)) o.push("VC-1");
-      const a = /atmos/i.test(t) ? "Dolby Atmos" : /truehd/i.test(t) ? "TrueHD" : /dts[ ._:-]?x\b/i.test(t) ? "DTS:X" : /dts[ ._-]?hd/i.test(t) ? "DTS-HD" : /\bdts\b/i.test(t) ? "DTS"
-        : /e-?ac-?3|ddp|dd\+/i.test(t) ? "Dolby Digital+" : /\bac-?3\b|\bdd5/i.test(t) ? "Dolby Digital" : /\baac/i.test(t) ? "AAC" : "";
-      if (a || ch) o.push([a, ch].filter(Boolean).join(" "));
-      return o; };
+    const release = srcRelease, techs = srcTechs;
     // Une source : qualité à gauche, contenu au milieu, poids et rapidité à droite. Toute la ligne se touche, sans bouton rond.
     const row = (s, isBest) => { const best = isBest === true, q = s.quality || 0, l = lang(s), rel = release(s), sz = size(s).replace(".", ",");
       const file = fileLine(s).replace(/\.(mkv|mp4|avi|m4v|ts|webm)$/i, "").replace(/(?<=\w)[._](?=\w)/g, " ").slice(0, 110), tech = [...techs(s), ...(best ? [s.addonName] : [])].filter(Boolean);
@@ -7615,7 +7604,8 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
       const isFrench = /^(fr|fre|fra)([-_]|$)/i.test(c) ||
         /\b(french|francais|vf(?:f|q|i|2)?|true[ ._-]?french)\b/i.test(normalizedLabel);
       const isEnglish = /^(en|eng)([-_]|$)/i.test(c) || /\b(english|anglais)\b/i.test(normalizedLabel);
-      const base = isFrench ? "Français" : LANG[c] || LANG[c.slice(0, 2)] || (l && l.length < 30 ? l : "") || "Inconnue";
+      const variant = /\bvfq\b|queb|canad/.test(normalizedLabel) || /^fr[-_]ca/.test(c) ? " (Québec)" : /\bvff\b|true[ ._-]?french|\bfrance\b/.test(normalizedLabel) ? " (France)" : "";
+      const base = isFrench ? "Français" + variant : LANG[c] || LANG[c.slice(0, 2)] || (l && l.length < 30 ? l : "") || "Inconnue";
       const tags = [];
       if (/forc/i.test(l)) tags.push("Forcés");
       if (/sdh|malentend|cc\b/i.test(l)) tags.push("Sourds et malentendants");
@@ -7632,9 +7622,11 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
       const audioItems = (hlsAudio.length > 1 ? hlsAudio.map((t, i) => [`ha${i}`, langName(t.lang, t.name), hls.audioTrack === i])
         : at.map((t, i) => [`a${i}`, langName(t.language, t.label), t.enabled])).sort((x, y) => x[1].rank - y[1].rank);
       // Pistes de même nom (ex. 2 × « Français 5.1 ») : on les numérote pour pouvoir les distinguer
-      { const seen = {}, tot = {}; audioItems.forEach((x) => { tot[x[1].name] = (tot[x[1].name] || 0) + 1; });
-        audioItems.forEach((x) => { if (tot[x[1].name] > 1) { seen[x[1].name] = (seen[x[1].name] || 0) + 1; x[1] = { ...x[1], name: `${x[1].name} (${seen[x[1].name]})` }; } }); }
-      const subItems = tt.map((t, i) => [`t${i}`, langName(t.language, t.label), t.mode === "showing"]).sort((x, y) => x[1].rank - y[1].rank);
+      const number = (items) => { const id = (n) => n.name + n.tags.join(), seen = {}, tot = {}; items.forEach((x) => { tot[id(x[1])] = (tot[id(x[1])] || 0) + 1; });
+        items.forEach((x) => { const k = id(x[1]); if (tot[k] > 1) { seen[k] = (seen[k] || 0) + 1; x[1] = { ...x[1], name: `${x[1].name} · piste ${seen[k]}` }; } }); };
+      number(audioItems);
+      const subItems = tt.map((t, i) => [`t${i}`, langName(t.language, t.label), t.mode === "showing"]).sort((x, y) => x[1].rank - y[1].rank || x[1].name.localeCompare(y[1].name, "fr"));
+      number(subItems);
       const off = tt.every((t) => t.mode !== "showing");
       const row = ([k, n, on]) => `<button data-k="${k}" class="sd-opt${on ? " cur" : ""}"><span class="ck">${on ? "✓" : ""}</span><b>${esc(n.name)}</b>${n.tags.map((g) => `<i>${esc(g)}</i>`).join("")}</button>`;
       const tabs = `<div class="sd-seasons"><button class="${mode === "audio" ? "on" : ""}" data-tab="audio">Audio</button><button class="${mode === "subs" ? "on" : ""}" data-tab="subs">Sous-titres</button></div>`;
@@ -7846,23 +7838,32 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
     const subs = mergeSubs([pick.subtitles, await subtitles(m.type, next.id).catch(() => [])]);
     openPlayer({ m, s: pick, v: next, videoId: next.id, start: 0, subs });
   }
+  // Ce que contient le fichier, lu dans son nom (rien n'est inventé) : type, image, son
+  const srcRelease = (s) => { const t = `${s.name} ${s.title}`;
+    return ([[/remux/i, "Remux"], [/web[ ._-]?dl/i, "WEB-DL"], [/web[ ._-]?rip/i, "WEBRip"], [/hd[ ._-]?light|4k[ ._-]?light/i, "HDLight"], [/blu[ ._-]?ray|\bbd[ ._-]?rip|\bbr[ ._-]?rip/i, "BluRay"],
+      [/dvd[ ._-]?rip|\bdvd\b/i, "DVD"], [/hdtv|tv[ ._-]?rip/i, "TV"], [/(?<![a-z])web(?![a-z])/i, "WEB"], [/(?<![a-z])(cam|hd[ ._-]?cam|telesync|hd[ ._-]?ts)(?![a-z])/i, "Filmé en salle"]].find(([re]) => re.test(t)) || [])[1] || ""; };
+  const srcTechs = (s) => { const t = `${s.name} ${s.title}`, o = [], ch = (t.match(/(?<![0-9])([257])[. ]([01])(?![0-9])/) || []).slice(1).join(".");
+    if (/dolby[ ._-]?vision|\bdovi\b|\bdv\b/i.test(t)) o.push("Dolby Vision");
+    if (/hdr10(\+|plus)/i.test(t)) o.push("HDR10+"); else if (/\bhdr(10)?\b/i.test(t)) o.push("HDR");
+    if (/\bav1\b/i.test(t)) o.push("AV1"); else if (/hevc|x265|h[ .]?265/i.test(t)) o.push("HEVC"); else if (/x264|h[ .]?264|\bavc\b/i.test(t)) o.push("H.264"); else if (/\bvc-?1\b/i.test(t)) o.push("VC-1");
+    const a = /atmos/i.test(t) ? "Dolby Atmos" : /truehd/i.test(t) ? "TrueHD" : /dts[ ._:-]?x\b/i.test(t) ? "DTS:X" : /dts[ ._-]?hd/i.test(t) ? "DTS-HD" : /\bdts\b/i.test(t) ? "DTS"
+      : /e-?ac-?3|ddp|dd\+/i.test(t) ? "Dolby Digital+" : /\bac-?3\b|\bdd5/i.test(t) ? "Dolby Digital" : /\baac/i.test(t) ? "AAC" : "";
+    if (a || ch) o.push([a, ch].filter(Boolean).join(" "));
+    return o; };
+  const srcSize = (s) => { const r = `${s.name || ""} ${s.title || ""}`.match(/(\d+(?:[.,]\d+)?)\s?(TB|To|GB|Go|MB|Mo)\b/i); return r ? r[1].replace(".", ",") + " " + ({ t: "To", g: "Go", m: "Mo" })[r[2][0].toLowerCase()] : ""; };
   /** Sources dans le lecteur : passer à une autre source à la même seconde. */
   function sourcesSheet(ctx, at) {
     const sh = $("#pSheet"); if (!sh) return;
     const list = (SRC_QUEUE && SRC_QUEUE.videoId === ctx.videoId ? SRC_QUEUE.list : [ctx.s]).filter((x) => x.url).slice(0, 30);
-    const txt = (x) => `${x.name || ""} ${x.title || ""}`;
-    const lang = srcLang;
-    const size = (x) => { const r = txt(x).match(/(\d+(?:[.,]\d+)?)\s?(GB|Go|MB|Mo)\b/i); return r ? r[1].replace(",", ".") + " " + (/g/i.test(r[2]) ? "Go" : "Mo") : ""; };
-    const codec = (x) => { const t = txt(x); return [/hevc|x265|h\.?265/i.test(t) ? "HEVC" : /x264|h\.?264|avc/i.test(t) ? "H.264" : "", /dolby vision|\bdv\b/i.test(t) ? "Dolby Vision" : /hdr/i.test(t) ? "HDR" : ""].filter(Boolean).join(" · "); };
     const isCur = (x) => x === ctx.s || x.url === ctx.s.url;
     sh.hidden = false; sh.className = "nf-sheet nv2-side";
     sh.innerHTML = `<div class="sd-head"><h2>Sources</h2><button class="sd-close" id="sdClose">Fermer</button></div>
-      <div class="sd-list">${list.map((x, i) => `<button class="sd-src${isCur(x) ? " cur" : ""}" data-i="${i}">
-          <span class="tx"><b>${esc(String(x.name || "").replace(/\n/g, " ").slice(0, 70))}</b>
-          ${codec(x) || qLabel(x.quality) ? `<small>${esc([qLabel(x.quality), codec(x)].filter((y) => y && y !== "Auto").join(" | "))}</small>` : ""}
-          <span class="chips">${isCur(x) ? `<i class="now">En cours</i>` : ""}${lang(x) ? `<i>${lang(x)}</i>` : ""}${size(x) ? `<i>${size(x)}</i>` : ""}</span>
-          <em>${esc(x.addonName || "")}</em></span>
-          <span class="pl">${ICON.play}</span></button>`).join("")}</div>`;
+      <div class="sd-list">${[["En cours", isCur], ["Autres sources", (x) => !isCur(x)]].map(([t, f]) => { const g = list.map((x, i) => [x, i]).filter(([x]) => f(x)); if (!g.length) return "";
+        return `<h3 class="sd-sub">${t}${g.length > 1 ? ` (${g.length})` : ""}</h3>` + g.map(([x, i]) => { const q = x.quality || 0, l = srcLang(x), rel = srcRelease(x), tech = srcTechs(x);
+          const file = String(x.title || x.name || "").split("\n").find((y) => y.trim()) || "";
+          return `<button class="sd-src${isCur(x) ? " cur" : ""}" data-i="${i}"><span class="q${q === 4 ? " uhd" : ""}"><b>${q ? qLabel(q) : "Auto"}</b><small>${srcSize(x)}</small></span>
+          <span class="tx"><span class="t1">${l ? `<i class="l-${l.toLowerCase()}">${l}</i>` : ""}<b>${esc(rel || x.addonName || "")}</b></span>
+          ${tech.length ? `<small>${tech.map(esc).join(" · ")}</small>` : ""}<em>${esc([rel ? x.addonName : "", file.replace(/\.(mkv|mp4|avi|m4v|ts|webm)$/i, "").replace(/(?<=\w)[._](?=\w)/g, " ")].filter(Boolean).join(" · ").slice(0, 120))}</em></span></button>`; }).join(""); }).join("")}</div>`;
     sh.onclick = (ev) => { if (ev.target === sh) sh.hidden = true; ev.stopPropagation(); };
     $("#sdClose").onclick = (ev) => { ev.stopPropagation(); sh.hidden = true; };
     sh.querySelectorAll("[data-i]").forEach((b) => b.addEventListener("click", (ev) => { ev.stopPropagation(); const x = list[+b.dataset.i];
