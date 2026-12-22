@@ -190,6 +190,16 @@ class AddonClient(private val http: OkHttpClient) {
         }
     }
 
+    /** Oublie les sources gardées d'un titre : la prochaine recherche redemande des liens neufs aux add-ons. */
+    fun forgetStreams(addons: List<Addon>, type: String, videoId: String) = addons.forEach { streamCache.remove(streamKey(it, type, videoId)) }
+
+    /** Sources reçues dans le temps imparti : un add-on lent ne fait plus perdre celles des autres. */
+    suspend fun streamsWithin(ms: Long, addons: List<Addon>, type: String, videoId: String): List<StreamItem> {
+        val got = java.util.concurrent.ConcurrentLinkedQueue<StreamItem>()
+        withTimeoutOrNull(ms) { streams(addons, type, videoId).collect { got.addAll(it.items) } }
+        return got.toList()
+    }
+
     /** Lance en avance la recherche de sources d'un film ou d'un épisode, sans rien afficher. */
     fun prefetchStreams(addons: List<Addon>, type: String, videoId: String) {
         addons.filter { supports(it, "stream", type, videoId) }.forEach { fetchStreams(it, type, videoId) }

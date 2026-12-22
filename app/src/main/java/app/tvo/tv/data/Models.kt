@@ -172,6 +172,10 @@ data class PlayRequest(
     val startPosition: Long = 0,
     val bingeGroup: String? = null,
     val addonName: String? = null,
+    /** Nom complet de la source : sert à retrouver le même fichier quand son lien a expiré. */
+    val sourceName: String? = null,
+    /** Source choisie par TVO (reprise, épisode suivant) et non à la main : seule celle-ci peut être remplacée toute seule. */
+    val auto: Boolean = false,
 )
 
 // ---------- sync document (same JSON shape on TV, Android and iPhone) ----------

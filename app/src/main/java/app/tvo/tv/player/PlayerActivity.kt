@@ -180,21 +180,24 @@ class PlayerActivity : ComponentActivity() {
                 .setEnableDecoderFallback(true)
                 .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON),
 ).setLoadControl(androidx.media3.exoplayer.DefaultLoadControl.Builder()
-            .setBufferDurationsMs(30_000, 120_000, 2_500, 8_000)
+            .setBufferDurationsMs(50_000, 120_000, 2_500, 5_000)
             // Sans plafond, le lecteur réserve jusqu'à 138 Mo : plus que toute la mémoire de l'appli sur certaines télés (128 Mo), donc plantage.
-            // On prend environ un tiers de la mémoire disponible, entre 40 et 100 Mo.
-            .setTargetBufferBytes((Runtime.getRuntime().maxMemory() * 35 / 100).coerceIn(40L * 1024 * 1024, 100L * 1024 * 1024).toInt())
+            // On prend environ un tiers de la mémoire disponible, entre 40 et 160 Mo.
+            .setTargetBufferBytes((Runtime.getRuntime().maxMemory() * 35 / 100).coerceIn(40L * 1024 * 1024, 160L * 1024 * 1024).toInt())
+            // Les dernières secondes vues restent en mémoire : reculer de 10 s ne recharge rien (seulement si la télé a assez de mémoire)
+            .setBackBuffer(if (Runtime.getRuntime().maxMemory() >= 384L * 1024 * 1024) 12_000 else 0, true)
             .build())
             .setSeekBackIncrementMs(10_000).setSeekForwardIncrementMs(10_000).build()
         player.setAudioAttributes(androidx.media3.common.AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
         player.setHandleAudioBecomingNoisy(true)
+        player.setWakeMode(C.WAKE_MODE_NETWORK) // le Wi-Fi ne se met pas en veille pendant le film
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
             .setPreferredAudioLanguages("fr", "fre", "fra")
             .build()
         player.addListener(object : Player.Listener {
             override fun onPlaybackStateChanged(state: Int) {
                 if (state == Player.STATE_READY) {
-                    watchdog.removeCallbacks(stuck)
+                    watchdog.removeCallbacks(stuck); stalled = 0
                     player.videoFormat?.frameRate?.takeIf { it > 0f }?.let { Afr.apply(this@PlayerActivity, it) }
                     val d = player.duration
                     // Lien « de démonstration » (quelques secondes) : la source demande un service payant (débrideur).
@@ -252,10 +255,12 @@ class PlayerActivity : ComponentActivity() {
                     fallbackPlayer(req.copy(startPosition = player.currentPosition.coerceAtLeast(req.startPosition)))
                     finish(); return
                 }
-                if (netRetries < 2 && e.errorCode in listOf(PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
-                        PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT, PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW)) {
-                    netRetries++; val at = player.currentPosition
-                    watchdog.postDelayed({ player.prepare(); if (at > 0) player.seekTo(at); player.play() }, 1500); return
+                if (e.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW && netRetries < Recovery.MAX_RECONNECT) {
+                    netRetries++; player.seekToDefaultPosition(); player.prepare(); return
+                }
+                // Réseau : codes 2000 à 2999 (coupure, délai dépassé, lien expiré…)
+                if (e.errorCode in 2000..2999) {
+                    recover(generateSequence(e as Throwable) { it.cause }.filterIsInstance<androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException>().firstOrNull()?.responseCode); return
                 }
                 Tvo.store.clearLastStream(req.videoId)
                 error = when (e.errorCode) {
@@ -313,7 +318,10 @@ class PlayerActivity : ComponentActivity() {
 
     private val watchdog = android.os.Handler(android.os.Looper.getMainLooper())
     private val stuck = Runnable {
-        if (!isFinishing && player.playbackState != Player.STATE_READY && error == null) {
+        if (!isFinishing && player.playbackState != Player.STATE_READY && error == null && recovering?.isActive != true) {
+            if (req.auto && Recovery.next(null, false, true, Recovery.MAX_RECONNECT, true, triedUrls.size) == Recovery.Step.NextSource) {
+                netRetries = Recovery.MAX_RECONNECT; linkRefreshed = true; recover(null); return@Runnable
+            }
             player.stop()
             Tvo.store.clearLastStream(req.videoId)
             error = "La source ne répond pas (rien après 25 secondes). Choisis une autre source."
@@ -322,13 +330,98 @@ class PlayerActivity : ComponentActivity() {
     }
 
     private var netRetries = 0
+    // Reprise automatique (voir Recovery)
+    private var linkRefreshed = false
+    private var started = false
+    private var stalled = 0
+    private var healthy = 0
+    private var bufferedAt = -1L
+    private var recovering: Job? = null
+    private val triedUrls = HashSet<String>()
+
+    /** Coupure, lien expiré ou source muette : reconnexion, puis lien neuf, puis source suivante ; message seulement si rien n'a marché. */
+    private fun recover(http: Int?) {
+        if (recovering?.isActive == true || isFinishing) return
+        val at = player.currentPosition.coerceAtLeast(if (started) 0L else req.startPosition)
+        val failed = req
+        recovering = lifecycleScope.launch {
+            when (Recovery.next(http, started, failed.auto, netRetries, linkRefreshed, triedUrls.size)) {
+                Recovery.Step.Reconnect -> {
+                    delay(Recovery.reconnectDelayMs(netRetries)); netRetries++
+                    if (req !== failed) return@launch
+                    player.stop(); player.seekTo(at); player.prepare() // pause conservée si l'utilisateur a mis en pause
+                    if (!started) { watchdog.removeCallbacks(stuck); watchdog.postDelayed(stuck, 25_000) }
+                }
+                Recovery.Step.RefreshLink -> {
+                    linkRefreshed = true; watchdog.removeCallbacks(stuck); player.stop()
+                    nextUp = NextUp("Le lien a expiré, reconnexion…", loading = true)
+                    // Seul l'add-on de cette source est redemandé : bien plus rapide
+                    val same = Recovery.sameFile(failed, TvSources.load(failed, onlyAddon = failed.addonName))
+                    if (req !== failed) return@launch
+                    if (same != null) reload(TvSources.switched(failed, same, at).copy(auto = failed.auto)) else if (failed.auto && !started) nextOrFail(failed, sourceList ?: TvSources.load(failed).also { sourceList = it }, at)
+                    else sourceFailed()
+                }
+                Recovery.Step.NextSource -> {
+                    watchdog.removeCallbacks(stuck); player.stop()
+                    nextUp = NextUp("Cette source ne répond pas, essai de la suivante…", loading = true)
+                    val list = sourceList ?: TvSources.load(failed)
+                    if (req !== failed) return@launch
+                    sourceList = list
+                    nextOrFail(failed, list, at)
+                }
+                Recovery.Step.GiveUp -> sourceFailed()
+            }
+        }
+    }
+
+    private fun nextOrFail(failed: PlayRequest, list: List<StreamItem>, at: Long) {
+        triedUrls += failed.url
+        val lang = failed.sourceName?.let { n -> list.firstOrNull { it.url == failed.url }?.let(TvSources::lang)
+            ?: TvSources.lang(StreamItem(failed.addonName.orEmpty(), n, "", failed.url, null, null, emptyMap(), emptyList(), null, 0)) }.orEmpty()
+        val next = if (failed.auto && !started && triedUrls.size <= Recovery.MAX_SOURCES) Recovery.nextSource(list, triedUrls, lang, TvSources::lang) else null
+        if (next == null) { sourceFailed(); return }
+        reload(TvSources.switched(failed, next, at).copy(auto = true))
+        Tvo.store.saveLastStream(failed.videoId, next)
+    }
+
+    private fun reload(r: PlayRequest) {
+        val wantsPlay = player.playWhenReady
+        val tries = HashSet(triedUrls); val refreshed = linkRefreshed && r.sourceName == req.sourceName
+        load(r)
+        triedUrls += tries; linkRefreshed = refreshed; player.playWhenReady = wantsPlay
+    }
+
+    private fun sourceFailed() {
+        watchdog.removeCallbacks(stuck); player.stop(); nextUp = null
+        Tvo.store.clearLastStream(req.videoId)
+        error = "La source ne répond pas. Essaie une autre source."
+        showOverlayFocus()
+    }
+
+    /** Toutes les 5 s : image figée alors que rien n'arrive plus (15 s) = reconnexion ; 30 s de lecture normale = compteurs remis à zéro. */
+    private fun checkStall() {
+        if (player.isPlaying) {
+            started = true; stalled = 0
+            if (++healthy >= 6) { netRetries = 0; linkRefreshed = false }
+            return
+        }
+        healthy = 0
+        val b = player.bufferedPosition
+        if (started && player.playbackState == Player.STATE_BUFFERING && player.playWhenReady && b == bufferedAt) {
+            if (++stalled >= 3) { stalled = 0; recover(null) }
+        } else stalled = 0
+        bufferedAt = b
+    }
+
     private fun load(r: PlayRequest) {
         if (::req.isInitialized && r.videoId != req.videoId) sourceList = null
         req = r; netRetries = 0; frPicked = false
+        recovering?.cancel(); recovering = null
+        linkRefreshed = false; started = false; stalled = 0; healthy = 0; triedUrls.clear()
         if (::player.isInitialized) player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().clearOverridesOfType(C.TRACK_TYPE_AUDIO).build()
         error = null; nextUp = null; nextDismissed = false
         watchdog.removeCallbacks(stuck); watchdog.postDelayed(stuck, 25_000)
-        val dsf = OkHttpDataSource.Factory(Tvo.http).setUserAgent(r.headers["User-Agent"] ?: USER_AGENT)
+        val dsf = OkHttpDataSource.Factory(PlaybackHttp.client).setUserAgent(r.headers["User-Agent"] ?: USER_AGENT)
             .setDefaultRequestProperties(r.headers.filterKeys { it != "User-Agent" })
         val subs = r.subtitles.map { s ->
             MediaItem.SubtitleConfiguration.Builder(Uri.parse(s.url))
@@ -343,7 +436,7 @@ class PlayerActivity : ComponentActivity() {
             .setSubtitleConfigurations(subs)
             .setMediaMetadata(MediaMetadata.Builder().setTitle(r.title).build())
             .build()
-        player.setMediaSource(DefaultMediaSourceFactory(dsf).createMediaSource(item))
+        player.setMediaSource(DefaultMediaSourceFactory(dsf).setLoadErrorHandlingPolicy(DeadLinkPolicy).createMediaSource(item))
         if (r.startPosition > 0) player.seekTo(r.startPosition)
         player.prepare()
         player.playWhenReady = true
@@ -353,6 +446,7 @@ class PlayerActivity : ComponentActivity() {
                 delay(5_000)
                 saveProgress()
                 checkNextUp()
+                checkStall()
             }
         }
         playerView.requestFocus()
@@ -421,9 +515,7 @@ class PlayerActivity : ComponentActivity() {
             val d = player.duration
             saveProgress(finished = d > 0 && d - player.currentPosition < 120_000)
             val addons = Tvo.store.allowed(Tvo.store.addons.value)
-            val all = withTimeoutOrNull(20_000) {
-                Tvo.client.streams(addons, req.type, next.id).toList().flatMap { it.items }
-            } ?: emptyList()
+            val all = Tvo.client.streamsWithin(20_000, addons, req.type, next.id)
             val playable = all.filter { it.url != null }
             val pick: StreamItem? = playable.firstOrNull { req.bingeGroup != null && it.bingeGroup == req.bingeGroup }
                 ?: playable.filter { it.addonName == req.addonName }.maxByOrNull { it.quality }
@@ -441,7 +533,7 @@ class PlayerActivity : ComponentActivity() {
                 subtitles = (pick.subtitles + subs).distinctBy { it.url }.take(40),
                 videoId = next.id, season = next.season, episode = next.episode, episodeTitle = next.title,
                 subtitle = "S${next.season} : É${next.episode} · ${next.title}",
-                startPosition = 0, bingeGroup = pick.bingeGroup, addonName = pick.addonName,
+                startPosition = 0, bingeGroup = pick.bingeGroup, addonName = pick.addonName, sourceName = pick.name + pick.title, auto = true,
             ))
         }
     }
@@ -771,6 +863,7 @@ class PlayerActivity : ComponentActivity() {
     override fun onDestroy() {
         Afr.reset(this)
         watchdog.removeCallbacks(stuck)
+        recovering?.cancel()
         progressJob?.cancel()
         if (::player.isInitialized) player.release()
         super.onDestroy()

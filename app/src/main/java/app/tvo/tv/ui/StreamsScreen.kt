@@ -294,7 +294,7 @@ fun StreamsScreen(type: String, metaId: String, videoId: String) {
     }
 }
 
-suspend fun play(ctx: Context, meta: MetaDetail, s: StreamItem, videoId: String, addons: List<app.tvo.tv.data.Addon>) {
+suspend fun play(ctx: Context, meta: MetaDetail, s: StreamItem, videoId: String, addons: List<app.tvo.tv.data.Addon>, auto: Boolean = false) {
     val store = Tvo.store
     val p = meta.preview
     if (s.url == null && s.externalUrl != null) {
@@ -329,6 +329,8 @@ suspend fun play(ctx: Context, meta: MetaDetail, s: StreamItem, videoId: String,
         startPosition = start,
         bingeGroup = s.bingeGroup,
         addonName = s.addonName,
+        sourceName = s.name + s.title,
+        auto = auto,
     )
     PlayerActivity.start(ctx, req)
 }
@@ -340,7 +342,7 @@ fun resumeFast(ctx: Context, scope: kotlinx.coroutines.CoroutineScope, nav: Nav,
         val addons = Tvo.store.allowed(Tvo.store.addons.value)
         val m = Tvo.client.metaCache["$type/$metaId"] ?: runCatching { Tvo.client.meta(addons, type, metaId) }.getOrNull()
         if (m == null) { nav.openStreams(type, metaId, videoId); return@launch }
-        play(ctx, m, StreamItem(ls.addon, ls.name, "", ls.url, null, null, ls.headers, emptyList(), ls.bingeGroup, 0), videoId, addons)
+        play(ctx, m, StreamItem(ls.addon, ls.name, "", ls.url, null, null, ls.headers, emptyList(), ls.bingeGroup, 0), videoId, addons, auto = true)
     }
 }
 
