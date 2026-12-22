@@ -134,6 +134,7 @@ class MpvPlayerActivity : ComponentActivity() {
         MPVLib.setOptionString("demuxer-max-back-bytes", "64MiB")
         MPVLib.setOptionString("demuxer-readahead-secs", "20")
         MPVLib.setOptionString("network-timeout", "30")
+        MPVLib.setOptionString("stream-lavf-o", "reconnect=1,reconnect_streamed=1,reconnect_delay_max=8") // petites coupures rattrapées sans rien afficher
         MPVLib.setOptionString("slang", "fr,fre,fra,en")
         MPVLib.setOptionString("alang", "fr,fre,fra,fr-FR,en,en-GB,en-US,eng")
         MPVLib.setOptionString("sub-font-size", "46")
@@ -182,12 +183,41 @@ class MpvPlayerActivity : ComponentActivity() {
             while (isActive) {
                 delay(5000)
                 save()
+                checkStall()
                 if (System.currentTimeMillis() - lastInput > 5000 && playing && !options && !episodes) uiVisible = false
             }
         }
     }
 
     private var loaded = false
+
+    private var recovering = false
+    private var playedTicks = 0
+    private var stuckTicks = 0
+    private var lastPos = -1L
+
+    /** Coupure en plein film : on relance au même endroit au lieu d'un écran noir ou d'un film marqué « vu ». */
+    private fun recover(message: String) {
+        if (recovering || isFinishing || error != null) return
+        recovering = true
+        val at = maxOf(position, if (playedTicks > 0) 0L else req.startPosition)
+        save()
+        if (playedTicks > 0 || req.rec > 0) android.widget.Toast.makeText(this, "Connexion perdue, reprise…", android.widget.Toast.LENGTH_SHORT).show()
+        lifecycleScope.launch {
+            val r = TvSources.afterCut(req, at, playedTicks > 0 || req.rec > 0, playedTicks >= 12)
+            if (isFinishing) return@launch
+            if (r != null) { MpvPlayerActivity.start(this@MpvPlayerActivity, r); finish() }
+            else { recovering = false; Tvo.store.clearLastStream(req.videoId); error = message }
+        }
+    }
+
+    /** Toutes les 5 s : lecture demandée mais image figée depuis 30 s = reprise. */
+    private fun checkStall() {
+        if (length <= 0 || !playing || error != null) { stuckTicks = 0; lastPos = position; return }
+        if (position != lastPos) { playedTicks++; stuckTicks = 0 }
+        else if (playedTicks > 0 && ++stuckTicks >= 6) { stuckTicks = 0; recover("La source ne répond plus. Essaie une autre source.") }
+        lastPos = position
+    }
     private var subsAdded = false
 
     /** Sélectionne la piste française réelle, même si l'add-on n'a nommé la source que MULTI. */
@@ -243,7 +273,8 @@ class MpvPlayerActivity : ComponentActivity() {
                 }
                 MPVLib.MPV_EVENT_END_FILE -> runOnUiThread {
                     if (length > 0 && position >= length - 15_000) { save(finished = true); NextEpisode.playOrFinish(this@MpvPlayerActivity, req) }
-                    else if (position < 1000) { Tvo.store.clearLastStream(req.videoId); error = "Cette source ne peut pas être lue avec MPV." }
+                    else if (position < 1000 && playedTicks == 0 && req.rec == 0 && length <= 0) recover("Cette source ne peut pas être lue avec MPV.")
+                    else recover("La source ne répond plus. Essaie une autre source.")
                 }
             }
         }

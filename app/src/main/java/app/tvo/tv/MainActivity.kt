@@ -248,8 +248,10 @@ private suspend fun refreshAddons() {
     val store = Tvo.store
     // Les chaînes Free-TV sont retirées (remplacées par Freebox TV).
     if (store.addons.value.any { app.tvo.tv.data.NoTv.isTv(it) }) store.setAddons(store.addons.value)
-    val fresh = store.addons.value.map { a -> runCatching { Tvo.client.install(a.url) }.getOrDefault(a) }
-    store.setAddons(fresh, userChange = false)
+    // Réponse vide ou abîmée : on garde l'add-on tel qu'il était (sinon ses sources disparaissaient)
+    val fresh = store.addons.value.associate { a -> a.url to (runCatching { Tvo.client.install(a.url) }.getOrNull()?.takeIf { it.manifest.resources.isNotEmpty() } ?: a) }
+    // Un add-on ajouté ou retiré pendant l'actualisation reste ajouté ou retiré
+    store.setAddons(store.addons.value.map { fresh[it.url] ?: it }, userChange = false)
 }
 
 /** Bannière commune (mise à jour, AllDebrid) : barre pleine largeur collée en haut, comme une barre d'annonce de site.

@@ -2668,11 +2668,11 @@ var qrcode = function() {
   const cache = new Map();
   const metaCache = new Map();
 
-  async function getJson(url, timeout = 20000, headers = {}) {
+  async function getJson(url, timeout = 20000, headers = {}, cache = "default") {
     const ctl = new AbortController();
     const t = setTimeout(() => ctl.abort(), timeout);
     try {
-      const r = await fetch(url, { signal: ctl.signal, headers: { Accept: "application/json", ...headers } });
+      const r = await fetch(url, { signal: ctl.signal, cache, headers: { Accept: "application/json", ...headers } });
       if (!r.ok) throw new Error("HTTP " + r.status);
       const data = await r.json();
       return typeof data === "string" ? JSON.parse(data) : data;
@@ -3468,7 +3468,7 @@ var qrcode = function() {
   // Sources anticipées : chaque add-on n'est interrogé qu'une fois par titre (fiche, page Sources et épisode suivant partagent
   // la même recherche), elle continue en tâche de fond si on change d'écran, et le résultat reste en mémoire un moment.
   const srcCache = new Map();
-  const srcFetch = (a, type, videoId) => {
+  const srcFetch = (a, type, videoId, fresh) => {
     const key = `${a.url}|${type}|${videoId}`, c = srcCache.get(key);
     if (c) {
       if (c.p) return c.p;
@@ -3478,7 +3478,7 @@ var qrcode = function() {
     const p = (async () => {
       let items = [], ok = true;
       if (a.url === FREETV.URL || a.url.startsWith(M3U.P)) { try { items = a.url === FREETV.URL ? await freeStreams(videoId) : await m3uStreams(videoId); } catch { ok = false; } }
-      else { try { items = ((await getJson(`${a.url}/stream/${type}/${enc(videoId)}.json`, 60000)).streams || []).map((s) => parseStream(s, a.manifest.name)).filter(Boolean); } catch { ok = false; } } // 60 s : certains add-ons (ex. WebStreamr) fouillent des sites en direct et répondent lentement
+      else { try { items = ((await getJson(`${a.url}/stream/${type}/${enc(videoId)}.json`, 60000, {}, fresh ? "reload" : "default")).streams || []).map((s) => parseStream(s, a.manifest.name)).filter(Boolean); } catch { ok = false; } } // 60 s : certains add-ons (ex. WebStreamr) fouillent des sites en direct et répondent lentement
       if (ok) { srcCache.set(key, { at: Date.now(), items }); if (srcCache.size > 300) [...srcCache.keys()].slice(0, 60).forEach((k) => srcCache.delete(k)); }
       else srcCache.delete(key);
       return items;
@@ -3529,8 +3529,9 @@ var qrcode = function() {
 
   async function refreshAddons() {
     if (S.addons.some(isTvAddon)) { S.addons = cleanAddons(S.addons); saveAddons(); }
-    const fresh = await Promise.all(S.addons.map(async (a) => { try { const n = await installAddon(a.url); return a.off ? { ...n, off: true } : n; } catch { return a; } })); // garder l'interrupteur général après actualisation
-    S.addons = fresh; saveAddons(false);
+    const fresh = await Promise.all(S.addons.map(async (a) => { try { const n = await installAddon(a.url); if (!n.manifest.resources.length) return a; /* réponse vide ou abîmée : on garde l'add-on tel qu'il était */ return a.off ? { ...n, off: true } : n; } catch { return a; } })); // garder l'interrupteur général après actualisation
+    // Un add-on ajouté ou retiré pendant l'actualisation reste ajouté ou retiré
+    const by = new Map(fresh.map((a) => [a.url, a])); S.addons = S.addons.map((a) => by.get(a.url) || a); saveAddons(false);
   }
 
 
@@ -7318,6 +7319,31 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
     }
   }
 
+  /** Lien expiré : on redemande le même fichier à son add-on. Null si introuvable ou si l'add-on redonne le même lien. */
+  async function freshLink(ctx) {
+    const { m, s } = ctx, n = (x) => String(x || "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+    const all = myAddons().filter((x) => supports(x, "stream", m.type, ctx.videoId)), own = all.filter((x) => x.manifest.name === s.addonName);
+    const got = []; // add-on renommé depuis : on les redemande tous
+    await Promise.race([sleep(10000), Promise.all((own.length ? own : all).map(async (a) => {
+      srcCache.delete(`${a.url}|${m.type}|${ctx.videoId}`);
+      got.push(...await srcFetch(a, m.type, ctx.videoId, true).catch(() => []));
+    }))]);
+    const items = got.slice();
+    const same = items.filter((x) => x.url && n(x.name + x.title) === n(s.name + (s.title || "")));
+    if (same.some((x) => x.url === s.url)) return null;
+    return same.length === 1 ? same[0] : same.find((x) => s.bingeGroup && x.bingeGroup === s.bingeGroup) || null;
+  }
+  /** Coupure : quelle source relancer ? Même lien, puis lien neuf, puis encore le même ; null = on affiche le message. */
+  async function recoverSource(ctx) {
+    const R = ctx.rec; if (ctx.offline || ctx.m.type === "tv" || !/^https?:/i.test(ctx.s.url || "")) return null;
+    const step = R.n++;
+    if (!R.started) return step === 0 ? freshLink(ctx) : null;
+    if (step === 0) { await sleep(1000); return ctx.s; }
+    if (step === 1) return (await freshLink(ctx)) || ctx.s;
+    if (step === 2) { await sleep(4000); return ctx.s; }
+    return null;
+  }
+
   let hls = null;
   function closePlayer() {
     if (mpvVid) { mpvVid.destroy(); mpvVid = null; }
@@ -7424,6 +7450,12 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
       season: v ? v.season : null, episode: v ? v.episode : null, episodeTitle: v ? v.title : null,
       position: Math.round(r.position * 1000), duration: Math.round(r.duration * 1000), updatedAt: Date.now() });
     if (DLP()) setTimeout(() => dlSmart(), 800);
+    // Coupure dans le lecteur du téléphone : même reprise automatique
+    if (r && r.error) {
+      const R = ctx.rec || (ctx.rec = { n: 0, started: false }); if (r.position > 5) R.started = true; if (r.position - (ctx.start || 0) > 60) R.n = 0;
+      const s2 = await recoverSource(ctx).catch(() => null);
+      if (s2) return openExo1({ ...ctx, s: s2, start: r.position > 5 ? r.position : ctx.start });
+    }
     if (r && r.ended && m.type === "series") playNext(ctx);
     else if (typeof route === "function") route();
   }
@@ -7761,6 +7793,27 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
     } catch { /* */ } }, { once: true });
 
 
+    // Reprise automatique : dernière position vraiment lue, compteur remis à zéro après 1 min de lecture normale
+    const REC = ctx.rec || (ctx.rec = { n: 0, started: false });
+    const alive = () => (useMpv ? video.alive : document.body.contains(video));
+    let livePos = ctx.start || 0, seenPos = -1, okTicks = 0, stuck = 0;
+    video.addEventListener("timeupdate", () => { if (video.currentTime > 1 && !video.ended && !video._ended) livePos = video.currentTime; });
+    const beat = setInterval(() => {
+      if (!alive()) return clearInterval(beat);
+      if (failed || document.hidden || video.paused || m.type === "tv") { stuck = 0; return; }
+      if (livePos !== seenPos) { if (seenPos >= 0) { REC.started = true; if (++okTicks >= 12) REC.n = 0; } stuck = 0; }
+      else if (okTicks > 0 && ++stuck >= 5) { stuck = 0; fail("La vidéo s'est arrêtée"); } // image figée depuis 25 s
+      seenPos = livePos;
+    }, 5000);
+    const restart = async (why) => {
+      failed = true; const ld = $("#pLoad"); if (ld) ld.hidden = false; if (REC.started) toast("Connexion perdue, reprise…");
+      const at = livePos > 1 ? livePos : ctx.start;
+      const s2 = await recoverSource(ctx).catch(() => null);
+      if (!alive()) return; // lecteur fermé entre-temps
+      if (!s2) { failed = false; return fail(why, true); }
+      closePlayer(); openPlayer({ ...ctx, s: s2, start: at, nextShown: false });
+    };
+
     let lastSave = 0;
     const save = (done = false) => {
       if (!video.duration || !isFinite(video.duration)) return;
@@ -7774,11 +7827,16 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
       if (m.type === "series" && !ctx.nextShown && video.duration - video.currentTime < 25 && video.duration > 60) { ctx.nextShown = true; showNext(ctx, video); }
     });
     video.addEventListener("pause", () => save());
-    video.addEventListener("ended", () => { save(true); if (m.type === "series" && !ctx.nextCancelled) playNext(ctx); else closePlayer(); });
+    video.addEventListener("ended", () => {
+      // Certains lecteurs annoncent « fin » quand le réseau coupe : loin de la vraie fin, on reprend au lieu de marquer « vu »
+      if (REC.started && m.type !== "tv" && video.duration > 120 && livePos < video.duration - 60) return fail("La source ne répond plus");
+      save(true); if (m.type === "series" && !ctx.nextCancelled) playNext(ctx); else closePlayer(); });
     let failed = false;
-    const fail = (why) => {
+    const fail = (why, final) => {
       if (failed || (useMpv ? !video.alive : !document.body.contains(video))) return;
+      if (REC.started && !final) return restart(why);
       if (!useMpv && MPV() && m.type !== "tv" && !ctx.forceMpv) { failed = true; const t = video.currentTime || 0; closePlayer(); openPlayer({ ...ctx, forceMpv: true, forceNative: false, start: t > 5 ? t : ctx.start }); return; }
+      if (!final && !/^Format/.test(why)) return restart(why);
       failed = true;
       if (useMpv) { video.alive = false; clearInterval(video._poll); }
       const nx = nextSource(s);

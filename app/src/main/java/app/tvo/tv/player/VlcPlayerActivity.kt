@@ -146,8 +146,11 @@ class VlcPlayerActivity : ComponentActivity() {
                 MediaPlayer.Event.Paused -> playing = false
                 MediaPlayer.Event.LengthChanged -> length = mp.length
                 MediaPlayer.Event.TimeChanged -> position = mp.time
-                MediaPlayer.Event.EndReached -> { save(finished = true); NextEpisode.playOrFinish(this@VlcPlayerActivity, req) }
-                MediaPlayer.Event.EncounteredError -> { Tvo.store.clearLastStream(req.videoId); error = "Cette source ne peut pas être lue, même avec VLC. Essaie une autre source." }
+                MediaPlayer.Event.EndReached ->
+                    // VLC annonce aussi « fin » quand le réseau coupe : loin de la vraie fin, on reprend au lieu de marquer le film comme vu
+                    if (length > 0 && position < length - 60_000) recover("La source ne répond plus. Essaie une autre source.")
+                    else { save(finished = true); NextEpisode.playOrFinish(this@VlcPlayerActivity, req) }
+                MediaPlayer.Event.EncounteredError -> recover("Cette source ne peut pas être lue, même avec VLC. Essaie une autre source.")
             }
         }
         mp.play()
@@ -156,16 +159,45 @@ class VlcPlayerActivity : ComponentActivity() {
             while (isActive) {
                 delay(5000)
                 save()
+                checkStall()
                 if (System.currentTimeMillis() - lastInput > 5000 && playing && !options && !episodes) uiVisible = false
             }
         }
+    }
+
+    private var recovering = false
+    private var playedTicks = 0
+    private var stuckTicks = 0
+    private var lastPos = -1L
+
+    /** Coupure en plein film : on relance au même endroit au lieu d'un écran noir ou d'un film marqué « vu ». */
+    private fun recover(message: String) {
+        if (recovering || isFinishing || error != null) return
+        recovering = true
+        val at = maxOf(position, if (playedTicks > 0) 0L else req.startPosition)
+        save()
+        if (playedTicks > 0 || req.rec > 0) android.widget.Toast.makeText(this, "Connexion perdue, reprise…", android.widget.Toast.LENGTH_SHORT).show()
+        lifecycleScope.launch {
+            val r = TvSources.afterCut(req, at, playedTicks > 0 || req.rec > 0, playedTicks >= 12)
+            if (isFinishing) return@launch
+            if (r != null) { VlcPlayerActivity.start(this@VlcPlayerActivity, r); finish() }
+            else { recovering = false; Tvo.store.clearLastStream(req.videoId); error = message }
+        }
+    }
+
+    /** Toutes les 5 s : lecture demandée mais image figée depuis 30 s = reprise. */
+    private fun checkStall() {
+        if (length <= 0 || !playing || error != null) { stuckTicks = 0; lastPos = position; return }
+        if (position != lastPos) { playedTicks++; stuckTicks = 0 }
+        else if (playedTicks > 0 && ++stuckTicks >= 6) { stuckTicks = 0; recover("La source ne répond plus. Essaie une autre source.") }
+        lastPos = position
     }
 
     private fun save(finished: Boolean = false) {
         val len = mp.length
         if (len <= 0) return
         Tvo.store.saveProgress(req.profileId, Progress(req.videoId, req.metaId, req.type, req.title, req.poster, req.background,
-            req.season, req.episode, req.episodeTitle, if (finished) len else mp.time, len, System.currentTimeMillis()))
+            req.season, req.episode, req.episodeTitle, if (finished) len else maxOf(mp.time, if (recovering) position else 0L), len, System.currentTimeMillis()))
     }
 
     private fun seekBy(ms: Long) {

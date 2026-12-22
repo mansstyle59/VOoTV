@@ -6,9 +6,7 @@ import app.tvo.tv.data.PlayRequest
 import app.tvo.tv.data.StreamItem
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 
 /** Épisode suivant pour les lecteurs MPV et VLC : même choix de source que le lecteur principal. */
 object NextEpisode {
@@ -24,7 +22,7 @@ object NextEpisode {
                 val meta = Tvo.client.meta(addons, req.type, req.metaId) ?: return@runCatching null
                 val eps = meta.episodes
                 val ep = target ?: eps.getOrNull(eps.indexOfFirst { it.id == req.videoId } + 1) ?: return@runCatching null
-                val all = withTimeoutOrNull(20_000) { Tvo.client.streams(addons, req.type, ep.id).toList().flatMap { it.items } } ?: emptyList()
+                val all = Tvo.client.streamsWithin(20_000, addons, req.type, ep.id)
                 val playable = all.filter { it.url != null }
                 val pick: StreamItem = playable.firstOrNull { req.bingeGroup != null && it.bingeGroup == req.bingeGroup }
                     ?: playable.filter { it.addonName == req.addonName }.maxByOrNull { it.quality }
@@ -32,7 +30,8 @@ object NextEpisode {
                 val subs = runCatching { Tvo.client.subtitles(addons, req.type, ep.id) }.getOrDefault(emptyList())
                 req.copy(url = pick.url!!, headers = pick.headers, subtitles = (pick.subtitles + subs).distinctBy { it.url }.take(40),
                     videoId = ep.id, season = ep.season, episode = ep.episode, episodeTitle = ep.title,
-                    subtitle = "S${ep.season} : É${ep.episode} · ${ep.title}", startPosition = 0, bingeGroup = pick.bingeGroup, addonName = pick.addonName)
+                    subtitle = "S${ep.season} : É${ep.episode} · ${ep.title}", startPosition = 0, bingeGroup = pick.bingeGroup, addonName = pick.addonName,
+                    sourceName = pick.name + pick.title, auto = true, rec = 0)
             }.getOrNull()
             if (next != null && !act.isFinishing) PlayerActivity.start(act, next)
             act.finish()

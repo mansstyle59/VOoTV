@@ -176,6 +176,8 @@ data class PlayRequest(
     val sourceName: String? = null,
     /** Source choisie par TVO (reprise, épisode suivant) et non à la main : seule celle-ci peut être remplacée toute seule. */
     val auto: Boolean = false,
+    /** Reprises automatiques déjà faites à la suite (lecteurs MPV et VLC). */
+    val rec: Int = 0,
 )
 
 // ---------- sync document (same JSON shape on TV, Android and iPhone) ----------

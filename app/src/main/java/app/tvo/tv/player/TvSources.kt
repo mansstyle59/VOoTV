@@ -24,5 +24,22 @@ object TvSources {
     /** Même film / épisode avec une autre source, reprise à [at] ms. */
     fun switched(req: PlayRequest, s: StreamItem, at: Long): PlayRequest =
         req.copy(url = s.url ?: req.url, headers = s.headers, subtitles = (s.subtitles + req.subtitles).distinctBy { it.url }.take(40),
-            startPosition = at, bingeGroup = s.bingeGroup, addonName = s.addonName, sourceName = s.name + s.title, auto = false)
+            startPosition = at, bingeGroup = s.bingeGroup, addonName = s.addonName, sourceName = s.name + s.title, auto = false, rec = 0)
+
+    /**
+     * MPV et VLC : que relancer après une coupure à [at] ms ? Même lien, puis lien neuf, puis encore le même lien ; null = on prévient.
+     * [healthy] : le film tournait normalement depuis une minute, on repart de zéro.
+     */
+    suspend fun afterCut(req: PlayRequest, at: Long, started: Boolean, healthy: Boolean): PlayRequest? {
+        val n = if (healthy) 0 else req.rec
+        val again = req.copy(startPosition = at, rec = n + 1)
+        suspend fun fresh() = Recovery.sameFile(req, load(req, onlyAddon = req.addonName))?.let { switched(req, it, at).copy(rec = n + 1) }
+        if (!started && n == 0) return fresh()
+        return when (n) {
+            0 -> { kotlinx.coroutines.delay(1_000); again }
+            1 -> fresh() ?: again
+            2 -> { kotlinx.coroutines.delay(4_000); again }
+            else -> null
+        }
+    }
 }
