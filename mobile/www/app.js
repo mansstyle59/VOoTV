@@ -2386,7 +2386,7 @@ var qrcode = function() {
    * avec un zoom régulier à l'œil (chaque étape multiplie la taille), puis le bleu du triangle s'efface sur l'accueil.
    */
   function spDive(sp) {
-    const logo = sp.querySelector(".sp-logo") || sp.querySelector(".splash-logo");
+    const logo = sp.querySelector(".sp-logo");
     sp.classList.add("zoom");
     if (!logo || !logo.animate) { document.body.classList.add("app-reveal"); return; }
     const r = logo.getBoundingClientRect();
@@ -2439,12 +2439,35 @@ var qrcode = function() {
       });
     } catch { /* */ }
   }
-  // Écran de démarrage : créé ici s'il manque (anciennes installations dont la page d'origine ne l'avait pas)
+  // Affiches gardées pour l'ouverture, la connexion et « Qui regarde ? » (liste à part pour les profils enfants)
+  const wallKey = (kids) => (kids ? "tvo.authwall_kids" : "tvo.authwall");
+  const wallHTML = (posters, rows, per) => {
+    const mix = posters.slice().sort(() => Math.random() - .5);
+    return Array.from({ length: rows }, (_, r) => `<div>${Array.from({ length: per }, (_, i) => `<img src="https://image.tmdb.org/t/p/w185${mix[(r * per + i) % mix.length]}" alt="" decoding="async" onload="this.className='on'">`).join("")}</div>`).join("");
+  };
+  /**
+   * Écran d'ouverture : le logo se pose sur le mur d'affiches, puis on plonge dans le rond « lecture » vers l'accueil.
+   * Créé ici (l'ancienne page d'origine peut ne pas l'avoir). Tout vient du téléphone : rien n'attend Internet.
+   */
+  const SP_HOLD = 1300, SP_T0 = performance.now();
   (() => {
     let sp = document.getElementById("splash");
-    if (!sp) { sp = document.createElement("div"); sp.id = "splash"; sp.className = "splash"; document.body.prepend(sp); }
-    // Logo en deux morceaux pour l'animation : « TV » glisse, le rond « lecture » tourne et se pose, puis un reflet passe
-    sp.innerHTML = `<span class="splash-logo sp-logo" role="img" aria-label="TVO"><img class="sp-tv" src="logo-tvo.png" alt=""><img class="sp-o" src="logo-tvo.png" alt=""><i class="sp-shine"></i></span><span class="stag">Films, séries et TV en direct</span><span class="sbar"><i></i></span><p id="splashMsg">Recherche de mise à jour…</p><small id="splashVer"></small>`;
+    if (!sp) { sp = document.createElement("div"); sp.id = "splash"; document.body.prepend(sp); }
+    const rd = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
+    const ps = rd("tvo.profiles"), cur = rd("tvo.current"), p = Array.isArray(ps) ? ps.find((x) => x && x.id === cur) : null;
+    const wall = ((rd(wallKey(p && p.kids)) || {}).p) || [];
+    const h = new Date().getHours(), hello = (h >= 18 || h < 6 ? "Bonsoir" : "Bonjour") + (p && p.name ? " " + p.name : "");
+    // iPhone : l'image de lancement montre déjà le logo à cette place, il ne doit pas repartir de zéro
+    const still = !!(window.Capacitor && window.Capacitor.getPlatform && window.Capacitor.getPlatform() === "ios");
+    sp.className = "splash" + (still ? " still" : "");
+    if (p && typeof p.color === "number") sp.style.setProperty("--sp-c", "#" + (p.color & 0xffffff).toString(16).padStart(6, "0"));
+    else if (p && /^#[0-9a-f]{6}$/i.test(p.color || "")) sp.style.setProperty("--sp-c", p.color);
+    // Logo déjà affiché par la page : on ne le recrée pas, son entrée continue sans à-coup
+    if (!sp.querySelector(".sp-o")) sp.innerHTML = '<span class="sp-logo" role="img" aria-label="TVO"><img class="sp-tv" src="logo-tvo.png" alt=""><img class="sp-o" src="logo-tvo.png" alt=""></span>';
+    sp.insertAdjacentHTML("beforeend", `<div class="sp-wall" aria-hidden="true">${wall.length > 8 ? wallHTML(wall, 5, 7) : ""}</div><div class="sp-shade" aria-hidden="true"></div>
+      <div class="sp-txt"><b id="spHello"></b><span>Films et séries</span></div>
+      <div class="sp-foot"><span class="sp-bar"><i></i></span><small id="splashMsg"></small></div>`);
+    sp.querySelector("#spHello").textContent = hello;
     introWhoosh();
   })();
   const MARK = BIMG("logo-mark.png", "mark", "TVO");
@@ -3624,6 +3647,18 @@ var qrcode = function() {
     start();
     setTimeout(() => { const b = $("#tvlCode"); if (b) b.focus(); }, 200);
   }
+  /** Affiches du mur, renouvelées une fois par jour. Jamais de films d'horreur ; profil enfant : seulement des titres pour enfants. */
+  async function wallRefresh(kids) {
+    const k = kids ? "authwall_kids" : "authwall", c = LS.get(k, { t: 0, p: [] });
+    if (c.v === 2 && Date.now() - c.t < 864e5 && c.p.length) return null;
+    const ds = await Promise.all((kids
+      ? [1, 2].map((page) => tget("/discover/movie", { with_genres: "16,10751", without_genres: "27,53,80,18", sort_by: "popularity.desc", "vote_count.gte": "200", page }))
+      : [tget("/trending/movie/week"), tget("/trending/tv/week"), tget("/movie/popular"), tget("/tv/popular")]).map((q) => q.catch(() => ({}))));
+    const p = [...new Set(ds.flatMap((d) => (d.results || []).filter((x) => !(x.genre_ids || []).includes(27)).map((x) => x.poster_path)).filter(Boolean))].slice(0, 60);
+    if (!p.length) return null;
+    LS.set(k, { v: 2, t: Date.now(), p });
+    return p;
+  }
   /** Fond de l'écran de connexion : mur d'affiches de films tendance qui défile doucement. */
   function authWall() {
     const draw = (posters) => {
@@ -3635,12 +3670,7 @@ var qrcode = function() {
     };
     const cached = LS.get("authwall", { t: 0, p: [] });
     setTimeout(() => draw(cached.p), 0); // l'élément n'existe pas encore au moment où le HTML est construit
-    if (Date.now() - cached.t > 864e5 || !cached.p.length) {
-      Promise.all([tget("/trending/movie/week"), tget("/trending/tv/week"), tget("/movie/popular"), tget("/tv/popular")].map((q) => q.catch(() => ({})))).then((ds) => {
-        const p = [...new Set(ds.flatMap((d) => (d.results || []).map((x) => x.poster_path)).filter(Boolean))].slice(0, 60);
-        if (p.length) { LS.set("authwall", { t: Date.now(), p }); if (!cached.p.length) draw(p); }
-      }).catch(() => {});
-    }
+    wallRefresh(false).then((p) => { if (p && !cached.p.length) draw(p); }).catch(() => {});
     return `<div class="auth-wall" id="authWall" aria-hidden="true"></div><div class="auth-shade" aria-hidden="true"></div>`;
   }
   const AU_ICON = {
@@ -8393,32 +8423,37 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
   // L'accueil s'ouvre immédiatement : aucune requête réseau ne doit retenir le splash.
   (() => {
     const sp = $("#splash"), msg = $("#splashMsg"), t0 = Date.now();
-    const sv = $("#splashVer"); if (sv) sv.textContent = "Version " + VERSION.name;
+    if (msg) msg.textContent = "Version " + VERSION.name;
     const finishSplash = (status) => {
       if (window.TVO_BOOT_READY) return;
       window.TVO_BOOT_READY = true;
       if (window.TVO_BOOT_FAILSAFE) clearTimeout(window.TVO_BOOT_FAILSAFE);
-      if (msg) msg.textContent = status || "TVO est prêt ✓";
-      if (sp) sp.classList.add("done");
+      if (msg && status) msg.textContent = status;
       const seen = LS.get("seen_code", null);
       if (VERSION.code) {
         if (seen !== null && VERSION.code > seen) releaseNotes(seen, VERSION.code).then((l) => showWhatsNew(l, VERSION.name)).catch(() => {});
         LS.set("seen_code", VERSION.code);
       }
-      setTimeout(() => {
-        if (!sp || !sp.isConnected) return;
+      // Le logo a le temps de se poser avant la plongée ; un appui sur l'écran passe directement à la suite
+      let left = false;
+      const leave = () => {
+        if (left || !sp || !sp.isConnected) return;
+        left = true;
         const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
         if (calm) { sp.classList.add("hide"); setTimeout(() => sp.remove(), 500); return; }
         introBoom(); spDive(sp);
         setTimeout(() => sp.remove(), 1300);
         setTimeout(() => document.body.classList.remove("app-reveal"), 1700);
-      }, 450);
+      };
+      if (sp) sp.addEventListener("pointerdown", leave, { once: true });
+      setTimeout(leave, Math.max(0, SP_HOLD - (performance.now() - SP_T0)));
+      setTimeout(() => wallRefresh(!!(S.profile && S.profile.kids)).catch(() => {}), 6000);
       setTimeout(adExpiryAlert, 3500);
     };
     const watchdog = setTimeout(() => finishSplash("Connexion lente — ouverture de TVO"), 8000);
     // Les données distantes sont facultatives et ne bloquent jamais l'écran d'accueil.
     refreshRemote().catch(() => {});
-    finishSplash("TVO est prêt ✓");
+    finishSplash();
 
     // Recherche et téléchargement des mises à jour en arrière-plan, après affichage de l'accueil.
     (async () => {

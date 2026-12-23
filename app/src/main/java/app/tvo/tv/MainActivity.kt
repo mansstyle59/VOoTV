@@ -9,6 +9,9 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.layout.heightIn
 import androidx.lifecycle.lifecycleScope
 import android.net.Uri
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.foundation.focusable
+import kotlinx.coroutines.flow.first
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.offset
@@ -197,12 +200,13 @@ private fun AppNav(testTarget: Pair<String, String>? = null) {
                 else nc.navigate("detail/${e(t)}/${e(id)}") { popUpTo("test") { inclusive = true } }
             } }
         }
-        composable("splash") { SplashScreen { nc.navigate("gate") { popUpTo("splash") { inclusive = true } } } }
-        composable("gate") { AccountGate {
+        // Ouverture → compte → « Qui regarde ? » : le mur d'affiches ne bouge pas, donc pas de fondu entre ces écrans
+        composable("splash", exitTransition = { androidx.compose.animation.ExitTransition.None }) { SplashScreen { nc.navigate("gate") { popUpTo("splash") { inclusive = true } } } }
+        composable("gate", enterTransition = { androidx.compose.animation.EnterTransition.None }, exitTransition = { androidx.compose.animation.ExitTransition.None }) { AccountGate {
             // À chaque ouverture, on demande qui regarde (enfants, adultes…)
             nc.navigate("profiles") { popUpTo("gate") { inclusive = true } }
         } }
-        composable("profiles") {
+        composable("profiles", enterTransition = { if (initialState.destination.route == "gate") androidx.compose.animation.EnterTransition.None else null }) {
             ProfilesScreen(
                 onSelected = { nc.navigate("home") { popUpTo("profiles") { inclusive = true } } },
                 onEdit = { nc.navigate("profileEdit/${e(it)}") },
@@ -427,6 +431,16 @@ private fun AccountGate(onOk: () -> Unit) {
         req = app.tvo.tv.data.Sync.loginStart()
     }
     val fr = remember { FocusRequester() }
+    // Vérification du compte, le plus souvent invisible : on garde le mur d'affiches, le message ne vient que si c'est long
+    if (status == "checking" && !entering) {
+        var slow by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) { delay(1200); slow = true }
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(app.tvo.tv.ui.PosterWall.Dark), contentAlignment = androidx.compose.ui.Alignment.Center) {
+            app.tvo.tv.ui.PosterWallBackdrop()
+            if (slow) Text("Vérification du compte…", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
+        }
+        return
+    }
     androidx.activity.compose.BackHandler(enabled = entering) { entering = false; codeMsg = null; typed = "" }
     androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.radialGradient(listOf(androidx.compose.ui.graphics.Color(0xFF1F1F1F), TvoColors.Bg), radius = 1300f)),
         contentAlignment = androidx.compose.ui.Alignment.Center) {
@@ -551,36 +565,50 @@ object PendingUpdate {
     }
     private var wantInstall = false
 
+    /** Recherche en arrière-plan : l'ouverture de TVO ne l'attend jamais. */
+    fun lookup(ctx: android.content.Context) { val app = ctx.applicationContext; scope.launch { runCatching { Updater.check() }.getOrNull()?.let { found(app, it) } } }
+
     /** Monte d'un cran pour ouvrir la fenêtre de mise à jour (ouverture de TVO, bouton « Mise à jour » de l'accueil). */
     val reopen = androidx.compose.runtime.mutableIntStateOf(0)
 }
 
-/** Écran d'accueil : logo + recherche de mise à jour (4 s maximum). */
+/**
+ * Ouverture de TVO : le logo se pose sur le mur d'affiches, puis on plonge dans le rond « lecture » et l'écran
+ * « Qui regarde ? » apparaît sur le même mur. Environ 3 s, sans attendre Internet ; OK passe directement à la suite.
+ */
 @Composable
 private fun SplashScreen(onDone: () -> Unit) {
     val splashCtx = LocalContext.current
-    var status by remember { mutableStateOf("Recherche de mise à jour…") }
+    val update by PendingUpdate.release
+    val skip = remember { mutableStateOf(false) }
+    val keys = remember { FocusRequester() }
+    val wall = remember { androidx.compose.animation.core.Animatable(0f) }
+    val bar = remember { androidx.compose.animation.core.Animatable(0f) }
+    val greet = remember { val h = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY); if (h >= 18 || h < 6) "Bonsoir" else "Bonjour" }
     val dive = remember { androidx.compose.animation.core.Animatable(0f) } // avancée de la plongée, de 0 à 1
     var logoBox by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
     var screen by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
-    val textAlpha = remember { androidx.compose.animation.core.Animatable(1f) }
+    val textAlpha = remember { androidx.compose.animation.core.Animatable(0f) }
     val screenAlpha = remember { androidx.compose.animation.core.Animatable(1f) }
     val tvIn = remember { androidx.compose.animation.core.Animatable(0f) }
     val oIn = remember { androidx.compose.animation.core.Animatable(0f) }
     // Entrée : « TV » glisse, le rond « lecture » tourne et se pose
     LaunchedEffect(Unit) {
-        launch { delay(150); tvIn.animateTo(1f, androidx.compose.animation.core.tween(900, easing = androidx.compose.animation.core.CubicBezierEasing(.2f, .8f, .2f, 1f))) }
-        launch { delay(50); oIn.animateTo(1f, androidx.compose.animation.core.tween(1250, easing = androidx.compose.animation.core.CubicBezierEasing(.16f, 1f, .3f, 1f))) }
+        launch { delay(100); tvIn.animateTo(1f, androidx.compose.animation.core.tween(700, easing = androidx.compose.animation.core.CubicBezierEasing(.2f, .8f, .2f, 1f))) }
+        launch { oIn.animateTo(1f, androidx.compose.animation.core.tween(950, easing = androidx.compose.animation.core.CubicBezierEasing(.16f, 1f, .3f, 1f))) }
     }
     LaunchedEffect(Unit) {
-        val t0 = System.currentTimeMillis()
-        val r = kotlinx.coroutines.withTimeoutOrNull(5000) { Updater.check() }
-        if (r != null) { status = "Mise à jour ${r.versionName} trouvée"; PendingUpdate.found(splashCtx, r) }
-        else status = "TVO est à jour ✓"
-        delay((2400 - (System.currentTimeMillis() - t0)).coerceAtLeast(500))
+        app.tvo.tv.ui.PosterWall.restore(splashCtx)
+        PendingUpdate.lookup(splashCtx)
+        runCatching { keys.requestFocus() }
+        launch { app.tvo.tv.ui.PosterWall.refresh(splashCtx) }
+        launch { wall.animateTo(1f, androidx.compose.animation.core.tween(900, delayMillis = 250)) }
+        launch { textAlpha.animateTo(1f, androidx.compose.animation.core.tween(450, delayMillis = 550)) }
+        launch { bar.animateTo(1f, androidx.compose.animation.core.tween(SPLASH_HOLD, easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
+        kotlinx.coroutines.withTimeoutOrNull(SPLASH_HOLD.toLong()) { androidx.compose.runtime.snapshotFlow { skip.value }.first { it } }
         // Sortie cinéma : on plonge dans le rond « lecture » du logo, qui ouvre l'appli (avec son, si activé)
         if (Tvo.store.introSound.value) IntroSound.play()
-        delay(250)
+        delay(150)
         kotlinx.coroutines.coroutineScope {
             launch { textAlpha.animateTo(0f, androidx.compose.animation.core.tween(220)) }
             launch { dive.animateTo(1f, androidx.compose.animation.core.tween(1050, easing = androidx.compose.animation.core.LinearEasing)) }
@@ -589,14 +617,22 @@ private fun SplashScreen(onDone: () -> Unit) {
         onDone()
     }
     androidx.compose.foundation.layout.Box(
-        Modifier.fillMaxSize().onSizeChanged { screen = it }.graphicsLayer { alpha = screenAlpha.value }
-            .background(androidx.compose.ui.graphics.Brush.radialGradient(listOf(androidx.compose.ui.graphics.Color(0xFF1F1F1F), TvoColors.Bg), radius = 1100f)),
+        Modifier.fillMaxSize().background(app.tvo.tv.ui.PosterWall.Dark).onSizeChanged { screen = it }
+            .onKeyEvent { e ->
+                val ok = e.nativeKeyEvent.keyCode in listOf(android.view.KeyEvent.KEYCODE_DPAD_CENTER, android.view.KeyEvent.KEYCODE_ENTER, android.view.KeyEvent.KEYCODE_NUMPAD_ENTER)
+                if (ok) skip.value = true; ok
+            }.focusRequester(keys).focusable(),
         contentAlignment = androidx.compose.ui.Alignment.Center,
     ) {
-        Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(22.dp)) {
+        app.tvo.tv.ui.PosterWallBackdrop(Modifier.graphicsLayer { alpha = wall.value })
+        // Halo à la couleur du profil derrière le logo (dessiné en dégradé, sans flou)
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().graphicsLayer { alpha = textAlpha.value }
+            .background(androidx.compose.ui.graphics.Brush.radialGradient(listOf(TvoColors.Glow.copy(alpha = .30f), TvoColors.Glow.copy(alpha = .10f), androidx.compose.ui.graphics.Color.Transparent), radius = with(androidx.compose.ui.platform.LocalDensity.current) { 330.dp.toPx() })))
+        // Plein écran : un calque transparent coupe le dessin à sa taille, le logo agrandi doit pouvoir remplir tout l'écran
+        Column(Modifier.fillMaxSize().graphicsLayer { alpha = screenAlpha.value }, verticalArrangement = Arrangement.Center, horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
             // Centre du rond « lecture » du logo : 80 % de la largeur, au milieu de la hauteur ; le rond commence à 60,4 %
             // Plongée : le triangle (79 % de la largeur du logo) vient au centre de l'écran pendant un zoom régulier
-            androidx.compose.foundation.layout.Box(Modifier.height(110.dp).aspectRatio(1436f / 576f).zIndex(1f)
+            androidx.compose.foundation.layout.Box(Modifier.height(128.dp).aspectRatio(1436f / 576f).zIndex(1f)
                 .onGloballyPositioned { logoBox = it.boundsInRoot() }
                 .graphicsLayer {
                     val t = dive.value
@@ -628,18 +664,19 @@ private fun SplashScreen(onDone: () -> Unit) {
                         // Seulement le cercle du rond « lecture » (aucun morceau du V)
                         clipPath(androidx.compose.ui.graphics.Path().apply { addOval(androidx.compose.ui.geometry.Rect(androidx.compose.ui.geometry.Offset(size.width * .7993f, size.height * .4983f), size.height * .4913f)) }) { this@drawWithContent.drawContent() } })
             }
-            androidx.tv.material3.Text("Films, séries et TV en direct", Modifier.graphicsLayer { alpha = textAlpha.value }, fontSize = 18.sp, color = androidx.compose.ui.graphics.Color(0xFFC9D8FF))
-            androidx.tv.material3.Text(status, Modifier.graphicsLayer { alpha = textAlpha.value }, fontSize = 16.sp, color = TvoColors.Muted)
-            androidx.compose.foundation.layout.Box(Modifier.graphicsLayer { alpha = textAlpha.value }.width(180.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(TvoColors.Surface2)) {
-                val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "s")
-                val x: Float by t.animateFloat(
-                    initialValue = 0f, targetValue = 1f,
-                    animationSpec = androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween<Float>(1100)), label = "x")
-                androidx.compose.foundation.layout.Box(Modifier.fillMaxHeight().width(60.dp).offset(x = (120f * x).dp).background(TvoColors.Blue))
+            Text(greet, Modifier.padding(top = 26.dp).graphicsLayer { alpha = textAlpha.value }, fontSize = 26.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
+            // Barre pleine quand TVO s'ouvre : elle avance vraiment, au lieu de tourner en boucle
+            androidx.compose.foundation.layout.Box(Modifier.padding(top = 22.dp).graphicsLayer { alpha = textAlpha.value }.width(200.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(androidx.compose.ui.graphics.Color(0x33FFFFFF))) {
+                androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().graphicsLayer { scaleX = bar.value; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, .5f) }.background(TvoColors.Blue))
             }
         }
+        Text(update?.takeIf { it.versionCode > BuildConfig.VERSION_CODE }?.let { "Mise à jour ${it.versionName} disponible" } ?: "Version ${BuildConfig.VERSION_NAME}",
+            Modifier.align(androidx.compose.ui.Alignment.BottomCenter).padding(bottom = 30.dp).graphicsLayer { alpha = textAlpha.value }, fontSize = 14.sp, color = TvoColors.Muted)
     }
 }
+
+/** Temps où le logo reste posé avant la plongée (ms). */
+private const val SPLASH_HOLD = 1700
 
 /** Résumé lisible d'un plantage : version, message, puis surtout les lignes de TVO (là où se trouve la cause). */
 private fun crashSummary(raw: String): String {
