@@ -2858,6 +2858,11 @@ var qrcode = function() {
           return tget(`/discover/${k}`, { page, watch_region: "FR", with_watch_providers: pid, with_watch_monetization_types: "flatrate", ...(genre ? { with_genres: genre } : {}),
             sort_by: sort === "new" ? (k === "tv" ? "first_air_date.desc" : "primary_release_date.desc") : sort === "top" ? "vote_average.desc" : "popularity.desc",
             [k === "tv" ? "first_air_date.lte" : "primary_release_date.lte"]: today(), "vote_count.gte": sort === "top" ? "200" : "5" }); })()
+      : /^(comp|net)_\d+/.test(c.id) ? await (() => { // studio ou chaîne : comp_12, comp_12_new, comp_12_top
+          const [kd, sid, how] = c.id.split("_"), dt = k === "tv" ? "first_air_date" : "primary_release_date";
+          return tget(`/discover/${k}`, { page, [kd === "net" ? "with_networks" : "with_companies"]: sid, [dt + ".lte"]: today(),
+            sort_by: how === "new" ? dt + ".desc" : how === "top" ? "vote_average.desc" : "popularity.desc", "vote_count.gte": how === "top" ? "150" : "3" });
+        })()
       : c.id.startsWith("prov_") ? await tget(`/discover/${k}`, { page, watch_region: "FR", with_watch_providers: c.id.slice(5), with_watch_monetization_types: "flatrate",
           sort_by: k === "tv" ? "first_air_date.desc" : "primary_release_date.desc", [k === "tv" ? "first_air_date.lte" : "primary_release_date.lte"]: today(), "vote_count.gte": "5" })
       : await tget(`/${k}/${c.id}`, { page });
@@ -3013,7 +3018,9 @@ var qrcode = function() {
       // Fiche complète façon Nuvio : scénaristes, sociétés de production (logos), pays et langue en toutes lettres
       const crewAll = (d.credits && d.credits.crew) || [];
       m.writers = [...new Set(crewAll.filter((c) => /^(Screenplay|Writer|Story|Novel|Author|Teleplay|Characters)$/.test(c.job)).map((c) => c.name))].slice(0, 3);
-      m.companies = (d.production_companies || []).filter((c) => c.logo_path).slice(0, 5).map((c) => ({ name: c.name, logo: timg(c.logo_path, "w185") }));
+      const makers = (l, kind) => [...new Map((l || []).filter((c) => c.id && c.name).map((c) => [c.id, c])).values()].sort((a, b) => !a.logo_path - !b.logo_path)
+        .map((c) => ({ key: `${kind}_${c.id}`, name: c.name, logo: c.logo_path ? timg(c.logo_path, "w300") : "" }));
+      m.companies = [...(k === "tv" ? makers(d.networks, "net").slice(0, 3) : []), ...makers(d.production_companies, "comp").slice(0, 8)]; // studios, et chaînes pour une série
       const dn = (t, c) => { try { const v = new Intl.DisplayNames(["fr"], { type: t }).of(c); return v ? v.charAt(0).toUpperCase() + v.slice(1) : c; } catch (e) { return c; } };
       const iso = ((d.production_countries || [])[0] || {}).iso_3166_1 || (d.origin_country || [])[0];
       m.extra.countryName = iso ? dn("region", iso) : m.extra.country;
@@ -4688,7 +4695,7 @@ var qrcode = function() {
     const lib = S.lib.filter((x) => !type || x.type === type);
     if (type && lib.length && !hidden.includes("library")) {
       const sec = document.createElement("section"); sec.className = "section";
-      sec.innerHTML = `<h2 class="section-title"><span class="st">${ICON.heart}Ma liste</span><a href="#/list">Voir tout ›</a></h2><div class="row">${lib.map(portraitHTML).join("")}</div>`;
+      sec.innerHTML = `<h2 class="section-title"><span class="st">${ICON.heart}Ma liste</span><a href="#/list">Voir tout ›</a></h2><div class="row">${lib.map(landHTML).join("")}</div>`;
       rowsEl.appendChild(sec);
     }
     // Profil enfant : pas de Top 10 (titres pour adultes), comme sur la télé
@@ -5339,6 +5346,23 @@ var qrcode = function() {
       provPool(id).then(apply).catch(() => {});
     });
   }
+  /** Page d'un studio ou d'une chaîne, ouverte depuis « Productions » sur une fiche. */
+  const studioRow = (id, type, title) => ({ key: `studio|${id}|${type}|${title}`, title, a: TMDB.addon, c: tcat(type, id, title), extra: {} });
+  function screenStudio(key, name, type0) {
+    setTabs("home");
+    if (!/^(comp|net)_\d+$/.test(key || "")) return go("#/home");
+    const net = key.startsWith("net_"); let t = net || type0 === "series" ? "series" : "movie";
+    app.innerHTML = header(name, `<button class="icon-btn" onclick="history.back()" aria-label="Retour">${ICON.back}</button>`)
+      + `<h1 class="page-title st-title">${esc(name)}</h1>` + (net ? "" : `<div class="seg pv-seg" id="stk" role="tablist"><button data-k="movie" role="tab">Films</button><button data-k="series" role="tab">Séries</button></div>`) + `<div id="rows"></div>`;
+    const draw = () => {
+      document.querySelectorAll("#stk button").forEach((b) => b.classList.toggle("on", b.dataset.k === t));
+      const f = t === "movie"; $("#rows").innerHTML = "";
+      lazyRows($("#rows"), [studioRow(key, t, f ? "Films populaires" : "Séries populaires"), studioRow(key + "_new", t, f ? "Derniers films" : "Dernières séries"), studioRow(key + "_top", t, f ? "Films les mieux notés" : "Séries les mieux notées")]);
+    };
+    const seg = $("#stk"); if (seg) seg.addEventListener("click", (e) => { const b = e.target.closest("[data-k]"); if (b && b.dataset.k !== t) { t = b.dataset.k; draw(); } });
+    draw();
+  }
+
   async function screenProvider(pid) {
     setTabs("home");
     const pr = PROVIDERS.find((x) => x[0] === pid) || [pid, provName(pid), "#2f5bff"];
@@ -5648,7 +5672,7 @@ var qrcode = function() {
   // « Voir tout » d'une rangée
   async function screenCatalog(key) {
     setTabs("home");
-    const row = String(key).startsWith("prov|") ? provRowFromKey(key) : String(key).startsWith("mood|") ? MOOD_CATS.filter((c) => "mood|" + c.id === key).map(moodRow)[0] : [...buildRows(null, true), ...buildRows("movie"), ...buildRows("series")].find((r) => r.key === key);
+    const row = String(key).startsWith("prov|") ? provRowFromKey(key) : String(key).startsWith("studio|") ? studioRow(...String(key).split("|").slice(1)) : String(key).startsWith("mood|") ? MOOD_CATS.filter((c) => "mood|" + c.id === key).map(moodRow)[0] : [...buildRows(null, true), ...buildRows("movie"), ...buildRows("series")].find((r) => r.key === key);
     app.innerHTML = header(row ? row.title : "Catalogue", `<button class="icon-btn" onclick="history.back()" aria-label="Retour">${ICON.back}</button>`, row ? rowIcon(row.title) : "")
       + `<div class="grid" id="g" style="margin-top:8px"></div><div id="more" class="empty small">Chargement…</div>`;
     if (!row) { $("#more").textContent = "Catalogue introuvable."; return; }
@@ -5990,6 +6014,8 @@ var qrcode = function() {
       ${seasons.length ? `<section class="nv-sec" id="nvEps"></section>` : ""}
       ${m.people && m.people.length ? `<section class="nv-sec"><h2 class="nv-h">Casting</h2><div class="nv-row">${m.people.map((pp) => `<a class="nv-cast" href="#/person/${enc(pp.id)}"><span class="ph">${pp.photo ? `<img src="${esc(pp.photo)}" alt="" loading="lazy" decoding="async">` : esc(pp.name.slice(0, 1))}</span>
           <b>${esc(pp.name)}</b>${pp.role ? `<small>${esc(pp.role)}</small>` : ""}</a>`).join("")}</div></section>` : ""}
+      ${(m.companies = (m.companies || []).filter((c) => c.key)).length && !(S.profile && S.profile.kids) ? `<section class="nv-sec"><h2 class="nv-h">${m.companies.some((c) => c.key.startsWith("net_")) ? "Chaînes et productions" : "Productions"}</h2><div class="nv-row nv-makers">${m.companies.map((c) =>
+        `<a class="nv-maker" href="#/studio/${esc(c.key)}/${enc(c.name)}/${series ? "series" : "movie"}"><span class="${c.logo ? "lg" : "tx"}">${c.logo ? `<img src="${esc(c.logo)}" alt="" loading="lazy" decoding="async">` : esc(c.name)}</span>${c.logo ? `<small>${esc(c.name)}</small>` : ""}</a>`).join("")}</div></section>` : ""}
       <section class="nv-sec" id="nvVids" hidden></section>
       <section class="nv-sec"><h2 class="nv-h">Détails ${series ? "de la série" : "du film"}</h2><div class="nv-kvs">
         ${row("Statut", x.statusFr)}${row(series ? "Première diffusion" : "Date de sortie", x.date || m.releaseInfo)}
@@ -8247,6 +8273,7 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
       case "soiree": return screenSoiree();
       case "person": return screenPerson(a);
       case "provider": return screenProvider(a);
+      case "studio": return screenStudio(a, b, c);
       case "platforms": return screenPlatforms();
       case "collections": return screenCollections(a);
       case "collection": return screenCollection(a);

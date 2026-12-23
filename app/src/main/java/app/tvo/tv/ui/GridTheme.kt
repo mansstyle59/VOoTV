@@ -241,7 +241,9 @@ fun GridHome(nav: Nav, inset: androidx.compose.ui.unit.Dp = 0.dp, go: (Section) 
         // Texte et boutons de l'affiche (retirés quand une page est ouverte : sinon ils gardent le focus de la télécommande)
         if (page == null) Column(Modifier.align(Alignment.BottomStart).enterFade("hero").fadeWithRail().padding(start = inset + 48.dp, bottom = 52.dp).width(300.dp)) {
             // Le texte change en fondu avec l'affiche (plus de titres superposés) ; les boutons restent en place
-            androidx.compose.animation.Crossfade(hero, Modifier.fillMaxWidth(), animationSpec = androidx.compose.animation.core.tween(380), label = "heroText") { h ->
+            androidx.compose.animation.AnimatedContent(hero, Modifier.fillMaxWidth(), transitionSpec = {
+                androidx.compose.animation.ContentTransform(androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(260, delayMillis = 170)), androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(160)), sizeTransform = null)
+            }, contentAlignment = Alignment.BottomStart, label = "heroText") { h ->
                 if (h != null) Column {
                     Text("Tendance cette semaine", fontSize = 14.sp, color = if (UiStyle.grid) Color(0xFFB9A8FF) else TvoColors.Cyan, fontWeight = FontWeight.SemiBold)
                     Text(h.name, Modifier.padding(top = 6.dp), fontSize = 34.sp, lineHeight = 38.sp, fontWeight = FontWeight.ExtraBold,
@@ -290,7 +292,7 @@ fun GridHome(nav: Nav, inset: androidx.compose.ui.unit.Dp = 0.dp, go: (Section) 
                 val ctx = androidx.compose.ui.platform.LocalContext.current
                 val firstCard = remember(p.first) { androidx.compose.ui.focus.FocusRequester() }
                 LaunchedEffect(p.first) { delay(120); runCatching { firstCard.requestFocus() } }
-                LazyVerticalGrid(GridCells.Adaptive(250.dp), contentPadding = PaddingValues(start = inset + 48.dp, end = 48.dp, top = 8.dp, bottom = 48.dp),
+                CenteredGrid(GridCells.Adaptive(250.dp), contentPadding = PaddingValues(start = inset + 48.dp, end = 48.dp, top = 8.dp, bottom = 48.dp),
                     horizontalArrangement = Arrangement.spacedBy(18.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
                     itemsIndexed(cont, key = { _, c -> c.metaId + c.videoId }) { i, c ->
                         WideCard(
@@ -305,7 +307,7 @@ fun GridHome(nav: Nav, inset: androidx.compose.ui.unit.Dp = 0.dp, go: (Section) 
             else {
                 val firstCard = remember(p.first) { androidx.compose.ui.focus.FocusRequester() }
                 LaunchedEffect(p.first) { delay(120); runCatching { firstCard.requestFocus() } }
-                LazyVerticalGrid(GridCells.Adaptive(112.dp), contentPadding = PaddingValues(start = inset + 48.dp, end = 48.dp, top = 8.dp, bottom = 48.dp),
+                CenteredGrid(GridCells.Adaptive(112.dp), contentPadding = PaddingValues(start = inset + 48.dp, end = 48.dp, top = 8.dp, bottom = 48.dp),
                     horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
                     itemsIndexed(p.second, key = { _, m -> m.type + m.id }) { i, m ->
                         PosterCard(m, onClick = { nav.openMeta(m) }, modifier = if (i == 0) Modifier.focusRequester(firstCard) else Modifier, width = 112.dp)
@@ -483,7 +485,7 @@ fun KidsHome(nav: Nav, inset: androidx.compose.ui.unit.Dp = 0.dp, go: (Section) 
                 else {
                     val firstCard = remember(p.id) { androidx.compose.ui.focus.FocusRequester() }
                     LaunchedEffect(p.id) { delay(120); runCatching { firstCard.requestFocus() } }
-                    LazyVerticalGrid(GridCells.Adaptive(112.dp), contentPadding = PaddingValues(start = inset + 48.dp, end = 48.dp, top = 8.dp, bottom = 48.dp),
+                    CenteredGrid(GridCells.Adaptive(112.dp), contentPadding = PaddingValues(start = inset + 48.dp, end = 48.dp, top = 8.dp, bottom = 48.dp),
                         horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
                         itemsIndexed(items, key = { _, m -> m.type + m.id }) { i, m ->
                             PosterCard(m, onClick = { nav.openMeta(m) }, modifier = if (i == 0) Modifier.focusRequester(firstCard) else Modifier, width = 112.dp)
@@ -503,3 +505,12 @@ fun Modifier.enterFade(key: Any): Modifier {
     LaunchedEffect(key) { a.animateTo(1f, androidx.compose.animation.core.tween(320, easing = TvoEaseOut)) }
     return this.graphicsLayer { alpha = a.value; translationY = (1f - a.value) * 22f }
 }
+
+/** Grille dont la carte choisie reste entière à l'écran (la dernière rangée était coupée en bas). */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun CenteredGrid(columns: GridCells, contentPadding: PaddingValues, horizontalArrangement: Arrangement.Horizontal, verticalArrangement: Arrangement.Vertical,
+                         content: androidx.compose.foundation.lazy.grid.LazyGridScope.() -> Unit) =
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides GridCenterSpec) {
+        LazyVerticalGrid(columns, contentPadding = contentPadding, horizontalArrangement = horizontalArrangement, verticalArrangement = verticalArrangement, content = content)
+    }

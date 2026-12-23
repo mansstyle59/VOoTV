@@ -2217,7 +2217,7 @@ img.logo-white { filter: contrast(.36) brightness(1.53); } /* éclaircit en gard
 .nv-hrow { display: flex; align-items: center; gap: 12px; padding-right: var(--pad); } .nv-hrow .nv-h { margin-bottom: 12px; }
 .nv-sel select { appearance: none; -webkit-appearance: none; background: var(--surface-2); color: #fff; border: 0; border-radius: 999px; padding: 8px 30px 8px 14px; font: inherit; font-size: 16px; font-weight: 700; margin-bottom: 12px;
   background-image: linear-gradient(45deg, transparent 50%, #fff 50%), linear-gradient(135deg, #fff 50%, transparent 50%); background-position: right 14px center, right 9px center; background-size: 5px 5px; background-repeat: no-repeat; }
-.nv-row { display: flex; gap: 12px; overflow-x: auto; padding: 0 var(--pad) 4px; scrollbar-width: none; scroll-snap-type: x proximity; }
+.nv-row { display: flex; gap: 12px; overflow-x: auto; padding: 0 var(--pad) 4px; scrollbar-width: none; scroll-snap-type: x proximity; scroll-padding-inline: var(--pad); }
 .nv-row::-webkit-scrollbar { display: none; }
 .nv-row > * { flex: none; scroll-snap-align: start; }
 .nv-prod { width: 120px; height: 64px; border-radius: 14px; background: #e6e6e6; display: grid; place-items: center; padding: 10px; }
@@ -4762,3 +4762,19 @@ html:root body #tabs.tabs[hidden], html.glass:root body #tabs.tabs[hidden] { dis
   .mood i { font-size: 24px; } .mood b { font-size: 17px; }
 }
 @media (min-width: 1200px) { .moods { grid-template-columns: repeat(9, minmax(0, 1fr)); } .mood { padding: 12px; } .mood b { font-size: 16px; } }
+
+/* Productions (fiche film ou série) : logo sur fond clair, car beaucoup de logos sont noirs */
+.nv-makers { gap: 12px; }
+.nv-maker { flex: 0 0 132px; min-width: 0; text-decoration: none; color: inherit; touch-action: manipulation; }
+.nv-maker > span { display: flex; align-items: center; justify-content: center; height: 72px; border-radius: 14px; padding: 12px 14px; }
+.nv-maker .lg { background: #e9ebf0; }
+.nv-maker .lg img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.nv-maker .tx { background: #262a36; color: #fff; font-size: 14px; font-weight: 700; text-align: center; line-height: 1.25; }
+.nv-maker small { display: block; margin-top: 8px; font-size: 12px; text-align: center; opacity: .75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nv-maker:active > span { opacity: .8; }
+.nv-maker:focus-visible > span { outline: 3px solid var(--accent, #fff); outline-offset: 2px; }
+@media (min-width: 900px) { .nv-maker { flex-basis: 172px; } .nv-maker > span { height: 92px; } .nv-maker small { font-size: 13px; } }
+
+/* Page studio : le nom est dans la barre du haut sur téléphone, en grand titre sur ordinateur (cette barre y est masquée) */
+.st-title { display: none; }
+@media (min-width: 1024px) { .st-title { display: block; margin-bottom: 14px; } }

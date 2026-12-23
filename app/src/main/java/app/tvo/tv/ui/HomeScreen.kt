@@ -44,6 +44,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.runtime.Composable
@@ -175,7 +176,9 @@ class RowFocus {
     var last by androidx.compose.runtime.mutableIntStateOf(0)
     val reqs = mutableMapOf<Int, FocusRequester>()
 }
-@Composable fun rememberRowFocus() = remember { RowFocus() }
+/** Gardée quand on ouvre une fiche : au retour, la rangée se souvient de la carte quittée (avant : la carte d'à côté). */
+private val RowFocusSaver = androidx.compose.runtime.saveable.Saver<RowFocus, Int>({ it.last }, { v -> RowFocus().apply { last = v } })
+@Composable fun rememberRowFocus() = rememberSaveable(saver = RowFocusSaver) { RowFocus() }
 @OptIn(ExperimentalComposeUiApi::class)
 fun Modifier.rowEnter(rf: RowFocus) = this.focusProperties { enter = { rf.reqs[rf.last] ?: rf.reqs.entries.minByOrNull { it.key }?.value ?: FocusRequester.Default } }
 @Composable
@@ -255,11 +258,12 @@ fun HomeScreen(nav: Nav) {
     // Filet de sécurité : si plus rien n'a la sélection (rangée supprimée, carte recyclée…), la télécommande ne répond plus.
     // On rend alors la sélection au contenu au bout d'un instant, au lieu de laisser l'écran figé.
     var anyFocus by remember { mutableStateOf(true) }
+    var pageFocus by remember { mutableStateOf(false) }
     val winFocused = androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused
     val guardFm = androidx.compose.ui.platform.LocalFocusManager.current
     LaunchedEffect(anyFocus, winFocused) {
         if (anyFocus || !winFocused) return@LaunchedEffect
-        delay(700)
+        delay(if (FocusMemory.pending) 2200 else 700) // retour d'une fiche : la carte quittée reprend d'abord la sélection
         runCatching { contentFr.requestFocus() }
         delay(300)
         if (!anyFocus) guardFm.moveFocus(androidx.compose.ui.focus.FocusDirection.Next)
@@ -271,7 +275,7 @@ fun HomeScreen(nav: Nav) {
         // En revenant du menu (flèche droite), on retrouve l'élément où l'on était, pas le plus proche à l'écran
         val grid = UiStyle.grid
         Box(Modifier.fillMaxSize().padding(start = if (grid || underRail) 0.dp else RailWidth, top = if (grid) GridBarHeight else if (immersive || section == Section.SOIREE) 0.dp else NavBarHeight)
-            .offset { androidx.compose.ui.unit.IntOffset(if (grid || underRail) 0 else (railW - RailWidth).roundToPx(), 0) }.focusRequester(contentFr)) {
+            .offset { androidx.compose.ui.unit.IntOffset(if (grid || underRail) 0 else (railW - RailWidth).roundToPx(), 0) }.onFocusChanged { pageFocus = it.hasFocus }.focusRequester(contentFr)) {
             // Passage d'une page à l'autre : fondu court et léger zoom (rapide, sans saccade, l'ancienne page part tout de suite)
             androidx.compose.animation.AnimatedContent(
                 targetState = section,
@@ -298,7 +302,7 @@ fun HomeScreen(nav: Nav) {
         // Heure et date en haut à droite sur toutes les pages à grande affiche (l'accueil affiche déjà la sienne)
         if (!grid && section != Section.HOME && (immersive || section == Section.SOIREE)) TopClock(Modifier.align(Alignment.TopEnd).padding(top = 28.dp, end = 48.dp))
         if (grid) GridTopBar(section, profile, onSelect = { section = it }, onProfile = nav.switchProfile, kidsOnly = kidsOnly, modifier = Modifier.align(Alignment.TopStart), contentFr = contentFr)
-        else SideRail(section, profile, onSelect = { section = it }, onProfile = nav.switchProfile, showLive = hasTv, contentFr = contentFr, railOpen = railOpen, kidsOnly = kidsOnly, exitAtRoot = if (section == start) ({ rootBack() }) else null, railFr = railFr)
+        else SideRail(section, profile, onSelect = { section = it }, onProfile = nav.switchProfile, showLive = hasTv, contentFr = contentFr, railOpen = railOpen, kidsOnly = kidsOnly, exitAtRoot = if (section == start) ({ rootBack() }) else null, railFr = railFr, pageHasFocus = { pageFocus })
         if (exitAsk > 0) Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 36.dp).clip(SquircleShape(28.dp))
             .background(Color(0xF0101626)).border(1.dp, Color.White.copy(alpha = 0.14f), SquircleShape(28.dp)).padding(horizontal = 22.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically) {
@@ -317,7 +321,7 @@ fun HomeScreen(nav: Nav) {
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun SideRail(current: Section, profile: Profile?, onSelect: (Section) -> Unit, onProfile: () -> Unit, showLive: Boolean = true, contentFr: FocusRequester? = null,
-                     railOpen: androidx.compose.runtime.MutableState<Boolean>, kidsOnly: Boolean = false, exitAtRoot: (() -> Unit)? = null, railFr: FocusRequester? = null) {
+                     railOpen: androidx.compose.runtime.MutableState<Boolean>, kidsOnly: Boolean = false, exitAtRoot: (() -> Unit)? = null, railFr: FocusRequester? = null, pageHasFocus: () -> Boolean = { false }) {
     val ctxUp = androidx.compose.ui.platform.LocalContext.current
     val open = railOpen.value
     val currentFr = remember { FocusRequester() }
@@ -330,7 +334,8 @@ private fun SideRail(current: Section, profile: Profile?, onSelect: (Section) ->
     var leaving by remember { mutableStateOf(false) }
     // À l'ouverture, le menu reste réduit : le focus part sur la page, le menu ne s'ouvre qu'en y allant exprès
     var settled by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { delay(500); if (!railOpen.value) runCatching { contentFr?.requestFocus() }; settled = true }
+    // Sauf si la page a déjà repris la sélection : au retour d'une fiche, elle était volée à l'affiche quittée
+    LaunchedEffect(Unit) { delay(500); if (!railOpen.value && !pageHasFocus()) runCatching { contentFr?.requestFocus() }; settled = true }
     fun leave() { leaving = true; runCatching { contentFr?.requestFocus() } }
     // Passer sur Films, Séries, Kids, Ma liste… affiche la page directement (petit délai pour ne pas tout charger en descendant vite)
     var hover by remember { mutableStateOf<Section?>(null) }
@@ -375,10 +380,10 @@ private fun SideRail(current: Section, profile: Profile?, onSelect: (Section) ->
         ) {
             if (profile != null) Surface(
                 onClick = onProfile, modifier = Modifier.padding(start = 20.dp).size(44.dp).onFocusChanged { if (it.hasFocus) railFocus = null },
-                shape = ClickableSurfaceDefaults.shape(SquircleShape(12.dp)),
+                shape = ClickableSurfaceDefaults.shape(SquircleShape(44.dp * 0.23f)),
                 scale = ClickableSurfaceDefaults.scale(focusedScale = 1.02f),
                 colors = ClickableSurfaceDefaults.colors(containerColor = Color.Transparent, focusedContainerColor = Color.Transparent),
-                border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(3.dp, Color.White), shape = SquircleShape(12.dp))),
+                border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(3.dp, Color.White), shape = SquircleShape(44.dp * 0.23f))),
             ) { Avatar(profile.name, profile.color, 44.dp, icon = profile.icon) }
             Spacer(Modifier.weight(1f))
             items.forEach { s -> RailItem(s, s == current && (railFocus == null || railFocus == s), open, (if (s == current) Modifier.focusRequester(currentFr) else Modifier).onFocusChanged { if (it.hasFocus) { hover = s; railFocus = s } }) {
@@ -608,7 +613,9 @@ fun Immersive(hero: List<MetaPreview>, nav: Nav, key: Any?, rows: androidx.compo
                     val fm = androidx.compose.ui.platform.LocalFocusManager.current
                     val deepRows by remember { androidx.compose.runtime.derivedStateOf { listState.firstVisibleItemIndex > 1 } }
                     // Retour depuis une rangée du bas : on remonte en haut sur « Regarder » (comme Netflix) ; le Retour suivant garde son rôle
-                    BackToTop(deepRows && inRows) { listState.scrollToItem(0); androidx.compose.runtime.withFrameNanos { }; androidx.compose.runtime.withFrameNanos { }; runCatching { watchFr.requestFocus() } }
+                    BackToTop(deepRows && inRows) {
+                        // « Regarder » n'existe que hors des rangées : on le fait réapparaître d'abord, sinon la sélection restait perdue plus bas
+                        listState.scrollToItem(0); inRows = false; androidx.compose.runtime.withFrameNanos { }; androidx.compose.runtime.withFrameNanos { }; runCatching { watchFr.requestFocus() } }
                     LazyColumn(
                         // Haut : remonte d'une seule rangée à la fois ; l'en-tête n'est atteint qu'en étant sur la première rangée
                         // Haut : la télécommande cherche d'abord normalement la rangée du dessus (fonctionne partout, même tout en bas).
@@ -832,7 +839,7 @@ fun BrowseSection(type: String?, nav: Nav) {
                 }
             }
         }
-        if (lib.isNotEmpty() && "library" !in hidden) item(key = "library") { PortraitPanel("Ma liste", lib.map { it.toPreview() }, nav) }
+        if (lib.isNotEmpty() && "library" !in hidden) item(key = "library") { LandscapePanel("Ma liste", lib.map { it.toPreview() }, nav) }
         if (kidsPage) item(key = "kidstiles") { KidsTiles(kidsFilter) { kidsFilter = it } }
         if (kidsPage && (kidsFilter == "all" || kidsFilter == "sagas")) item(key = "sagas") { SagaTiles(nav, kids = true) }
         // Profil enfant : pas de Top 10 ni de plateformes (titres pour adultes) ; sagas pour enfants seulement
@@ -852,6 +859,7 @@ fun BrowseSection(type: String?, nav: Nav) {
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 /** Petite icône devant chaque titre de rangée, cohérente avec le contenu. */
 internal fun titleIcon(t: String): ImageVector? = when {
+    t.startsWith("Continuer", ignoreCase = true) -> Icons.Default.Refresh
     Regex("top 10|box-office|mieux not|humeur", RegexOption.IGNORE_CASE).containsMatchIn(t) -> Icons.Default.Star
     Regex("halloween|no[eë]l|nouvel an|p[aâ]ques|valentin|vacances|ma liste", RegexOption.IGNORE_CASE).containsMatchIn(t) -> Icons.Default.Favorite
     Regex("saga|collection", RegexOption.IGNORE_CASE).containsMatchIn(t) -> Icons.Default.Menu
@@ -883,6 +891,18 @@ fun PortraitPanel(title: String, items: List<MetaPreview>, nav: Nav) {
         val rf = rememberRowFocus()
         LazyRow(Modifier.rowEnter(rf), contentPadding = PaddingValues(horizontal = 48.dp, vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             itemsIndexed(items, key = { ki, it -> "${it.id}#$ki" }) { i, m -> RowItem(rf, i) { PortraitCard(m, { nav.openMeta(m) }, onFocus = { select(m) }, width = 128.dp) } }
+        }
+    }
+}
+
+/** Même rangée en cartes paysage, à la taille de « Continuer à regarder ». */
+@Composable
+fun LandscapePanel(title: String, items: List<MetaPreview>, nav: Nav) {
+    val select = LocalSelect.current
+    PanelSection(title) {
+        val rf = rememberRowFocus()
+        LazyRow(Modifier.rowEnter(rf), contentPadding = PaddingValues(horizontal = 48.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            itemsIndexed(items, key = { ki, it -> "${it.id}#$ki" }) { i, m -> RowItem(rf, i) { LandscapeCard(m, { nav.openMeta(m) }, onFocus = { select(m) }, width = 216.dp) } }
         }
     }
 }

@@ -234,7 +234,9 @@ private fun DetailContent(meta: MetaDetail, nav: Nav) {
     // Série : saisons à droite et épisodes en bas, sur le même écran que le titre (maquette)
     val seriesLayout = p.type == "series" && seasons.isNotEmpty()
     val heroFull = if (seriesLayout) (screenH - 12).coerceAtLeast(380).dp else (screenH - 72).coerceAtLeast(340).dp
-    Box(Modifier.fillMaxSize()) {
+    var anyFocus by remember { mutableStateOf(false) }
+    var opened by remember { mutableStateOf(!onHero) }
+    Box(Modifier.fillMaxSize().onFocusChanged { anyFocus = it.hasFocus }) {
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         // Visuel plein écran (image fixe), voilé à gauche et en bas pour garder le texte lisible
         Box(Modifier.fillMaxSize()) {
@@ -303,7 +305,7 @@ private fun DetailContent(meta: MetaDetail, nav: Nav) {
                                 p.genres.take(4).forEach { InfoPill(genreLabel(it)) }
                             }
                         }
-                        if (!p.description.isNullOrBlank()) Text(p.description, Modifier.padding(top = 16.dp), fontSize = 17.sp,
+                        if (!p.description.isNullOrBlank()) Text(p.description, Modifier.padding(top = 16.dp).widthIn(max = if (seriesLayout) 650.dp else 760.dp), fontSize = 17.sp,
                             color = Color.White.copy(alpha = 0.95f), maxLines = if (seriesLayout) 3 else 4, overflow = TextOverflow.Ellipsis, lineHeight = 25.sp, style = shadow)
                         if (p.description.isNullOrBlank() && !app.tvo.tv.data.Tmdb.enabled) Text("Ajoute ta clé TMDB (Réglages) pour les résumés en français.", Modifier.padding(top = 10.dp), fontSize = 13.sp, color = TvoColors.Cyan)
                         if (seriesLayout) {
@@ -357,10 +359,18 @@ private fun DetailContent(meta: MetaDetail, nav: Nav) {
                                 if (idx >= 0) { listState.scrollToItem(idx); delay(60); runCatching { epReqs[idx].requestFocus() } }
                                 jump = null
                             }
+                            // Autre saison choisie à droite : la rangée repart de son 1er épisode (elle restait décalée au milieu)
+                            var shownSeason by remember { mutableStateOf(season) }
+                            LaunchedEffect(season) { if (shownSeason != season) { shownSeason = season; if (jump == null) listState.scrollToItem(0) } }
                             val si = seasons.indexOf(season)
                             Text(listOfNotNull(if (season == 0) "Bonus" else "Saison $season", "${eps.size} épisode${if (eps.size > 1) "s" else ""}").joinToString("  ·  "),
                                 Modifier.padding(start = 50.dp), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color.White.copy(alpha = 0.8f))
-                            LazyRow(Modifier.onPreviewKeyEvent { e ->
+                            LazyRow(Modifier.focusProperties { enter = {
+                                // On arrive sur l'épisode déjà choisi, sinon sur le premier affiché (pas sur le plus proche à l'écran)
+                                val vis = listState.layoutInfo.visibleItemsInfo.filter { it.offset >= -4 }.map { it.index }
+                                val want = if (epAt in vis) epAt else if (startIndex in vis) startIndex else vis.firstOrNull()
+                                want?.let { epReqs.getOrNull(it) } ?: FocusRequester.Default
+                            } }.onPreviewKeyEvent { e ->
                                 if (e.type != androidx.compose.ui.input.key.KeyEventType.KeyDown) return@onPreviewKeyEvent false
                                 when {
                                     e.key == androidx.compose.ui.input.key.Key.DirectionRight && epAt == eps.lastIndex && si in 0 until seasons.lastIndex -> { season = seasons[si + 1]; jump = "first"; true }
@@ -460,6 +470,17 @@ private fun DetailContent(meta: MetaDetail, nav: Nav) {
             }
                 }
             }
+            // Productions : studios (et chaîne pour une série), avec leur logo ; OK ouvre leurs films et séries
+            val makers = if (Tvo.store.currentProfile.value?.kids == true) emptyList() else meta.extra["companies"].orEmpty().split(";;").map { it.split("|") }.filter { it.size == 3 }
+            if (makers.isNotEmpty()) item(key = "makers") {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    DetailHeading(if (makers.any { it[0].startsWith("net:") }) "Chaînes et productions" else "Productions")
+                    val rf = rememberRowFocus()
+                    LazyRow(Modifier.rowEnter(rf), contentPadding = PaddingValues(horizontal = 48.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        itemsIndexed(makers, key = { _, m -> m[0] }) { i, m -> RowItem(rf, i) { MakerTile(m[1], m[2]) { nav.openGenre(p.type, "${m[0]}:${m[1]}") } } }
+                    }
+                }
+            }
             saga?.let { sg -> item(key = "saga") {
                 val nm = sg.first.name.replace(" - Saga", "").replace(" Collection", "").trim()
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -480,7 +501,7 @@ private fun DetailContent(meta: MetaDetail, nav: Nav) {
         }
         }
         // Petite flèche discrète, au centre en bas : il y a la distribution, les similaires et la bande-annonce en dessous
-        val moreBelow = meta.people.isNotEmpty() || similar.isNotEmpty() || videos.isNotEmpty()
+        val moreBelow = meta.extra["companies"] != null || meta.people.isNotEmpty() || similar.isNotEmpty() || videos.isNotEmpty()
         if (onHero && moreBelow && trailerMode == 0) {
             val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "more")
             val dyState = t.animateFloat(0f, 5f, androidx.compose.animation.core.infiniteRepeatable(
@@ -503,7 +524,13 @@ private fun DetailContent(meta: MetaDetail, nav: Nav) {
             .clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 18.dp, vertical = 8.dp), fontSize = 15.sp, color = Color.White)
     }
     }
-    LaunchedEffect(Unit) { if (onHero) { delay(100); runCatching { playFr.requestFocus() } } }
+    // La sélection va toujours quelque part : « Regarder » à l'ouverture, et aussi si elle s'est perdue (retour d'une page, rangée rechargée…)
+    val winFocused = androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused
+    LaunchedEffect(anyFocus, winFocused, trailerMode) {
+        if (anyFocus || !winFocused || trailerMode != 0) return@LaunchedEffect
+        delay(if (opened) 600 else 100)
+        repeat(6) { opened = true; if (onHero || it > 0) mainState.scrollToItem(0); runCatching { playFr.requestFocus() }; delay(250) }
+    }
 }
 
 /** Saison dans la liste de droite (fiche série) : choisir une saison au focus, sans clic. */
@@ -584,7 +611,7 @@ private fun EpisodeCard(v: Video, fallback: String?, pr: Progress?, onClick: () 
 fun PersonBubble(person: app.tvo.tv.data.Person, onFocus: () -> Unit = {}, onClick: () -> Unit) {
     Column(Modifier.width(120.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         androidx.tv.material3.Surface(
-            onClick = onClick, modifier = Modifier.size(96.dp).onFocusChanged { if (it.isFocused) onFocus() },
+            onClick = { FocusMemory.remember("person", person.id); onClick() }, modifier = Modifier.size(96.dp).restoreFocus("person", person.id).onFocusChanged { if (it.isFocused) onFocus() },
             shape = androidx.tv.material3.ClickableSurfaceDefaults.shape(androidx.compose.foundation.shape.CircleShape),
             scale = androidx.tv.material3.ClickableSurfaceDefaults.scale(focusedScale = 1.06f),
             border = androidx.tv.material3.ClickableSurfaceDefaults.border(focusedBorder = androidx.tv.material3.Border(
@@ -633,7 +660,7 @@ fun PersonScreen(id: String, nav: Nav) {
         state = gridState,
         columns = androidx.compose.foundation.lazy.grid.GridCells.FixedSize(GridCardWidth),
         modifier = Modifier.fillMaxSize().imageBackdrop(Color(0xFF8B5CF6), p.works.firstNotNullOfOrNull { it.background }),
-        contentPadding = PaddingValues(start = 48.dp, end = 48.dp, top = 40.dp, bottom = 48.dp),
+        contentPadding = PaddingValues(start = 46.dp, end = 46.dp, top = 40.dp, bottom = 48.dp), // 46 : 7 affiches tiennent pile, la page occupe toute la largeur
         horizontalArrangement = Arrangement.spacedBy(GridGap),
         verticalArrangement = Arrangement.spacedBy(GridRowGap),
     ) {
@@ -774,6 +801,24 @@ private fun InfoPill(text: String, strong: Boolean = false) {
 }
 
 /** Titre de section de la fiche : barre de couleur + texte. */
+/** Studio ou chaîne : logo sur fond clair (les logos TMDB sont souvent noirs), nom dessous ; sans logo, le nom dans la carte. */
+@Composable
+private fun MakerTile(name: String, logo: String, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    Column(Modifier.width(168.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        androidx.tv.material3.Surface(onClick = { FocusMemory.remember("maker", name); onClick() }, modifier = Modifier.fillMaxWidth().height(84.dp).restoreFocus("maker", name).onFocusChanged { focused = it.isFocused },
+            shape = androidx.tv.material3.ClickableSurfaceDefaults.shape(RoundedCornerShape(16.dp)), scale = androidx.tv.material3.ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
+            colors = androidx.tv.material3.ClickableSurfaceDefaults.colors(containerColor = if (logo.isEmpty()) Color(0xFF262A36) else Color(0xFFE9EBF0), focusedContainerColor = if (logo.isEmpty()) Color(0xFF394052) else Color.White),
+            border = androidx.tv.material3.ClickableSurfaceDefaults.border(focusedBorder = androidx.tv.material3.Border(androidx.compose.foundation.BorderStroke(3.dp, Color.White), inset = 3.dp, shape = RoundedCornerShape(19.dp)))) {
+            Box(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 14.dp), contentAlignment = Alignment.Center) {
+                if (logo.isEmpty()) Text(name, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                else coil.compose.AsyncImage(logo, name, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+            }
+        }
+        if (logo.isNotEmpty()) Text(name, Modifier.padding(top = 10.dp), fontSize = 13.sp, color = if (focused) Color.White else TvoColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
 @Composable
 private fun DetailHeading(text: String) {
     Row(Modifier.padding(start = 48.dp), verticalAlignment = Alignment.CenterVertically) {

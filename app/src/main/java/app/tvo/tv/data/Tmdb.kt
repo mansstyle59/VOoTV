@@ -320,6 +320,10 @@ object Tmdb {
                 "primary_release_date.lte" to java.time.LocalDate.now().toString(), "vote_count.gte" to "20", "with_release_type" to "3|4|6"))
             cat.id == "latest_tv" -> get("/discover/tv", mapOf("page" to page, "sort_by" to "popularity.desc",
                 "first_air_date.gte" to monthsAgo(8), "first_air_date.lte" to today(), "vote_count.gte" to "15"))
+            // Films et séries d'un studio (comp_…) ou d'une chaîne (net_…, séries seulement)
+            cat.id.startsWith("comp_") || cat.id.startsWith("net_") -> get("/discover/$k", mapOf("page" to page, "sort_by" to "popularity.desc", "vote_count.gte" to "3",
+                (if (cat.id.startsWith("net_")) "with_networks" else "with_companies") to cat.id.substringAfter("_"),
+                (if (k == "tv") "first_air_date.lte" else "primary_release_date.lte") to today()))
             cat.id.startsWith("prov_") -> get("/discover/$k", mapOf("page" to page, "watch_region" to "FR",
                 "with_watch_providers" to cat.id.removePrefix("prov_"), "with_watch_monetization_types" to "flatrate",
                 "sort_by" to if (k == "tv") "first_air_date.desc" else "primary_release_date.desc",
@@ -713,9 +717,11 @@ object Tmdb {
             // Fiche complète (comme le téléphone) : scénaristes, sociétés, pays et langue en toutes lettres, statut en français
             val writers = crewObjs.filter { it.s("job") in setOf("Screenplay", "Writer", "Story", "Novel", "Author", "Teleplay", "Characters") }.mapNotNull { it.s("name") }.distinct().take(3)
             if (writers.isNotEmpty()) put("writers", writers.joinToString(", "))
-            val comps = d.arr("production_companies")?.mapNotNull { it as? JsonObject }?.filter { !it.s("logo_path").isNullOrBlank() }?.take(5)
-                ?.joinToString(";;") { (it.s("name") ?: "") + "|" + (img(it.s("logo_path"), "w185") ?: "") }
-            if (!comps.isNullOrBlank()) put("companies", comps)
+            // Productions (et chaînes pour une série) : « identifiant|nom|logo », celles qui ont un logo d'abord
+            fun makers(field: String, kind: String) = d.arr(field)?.mapNotNull { it as? JsonObject }.orEmpty().filter { it.i("id") != null && !it.s("name").isNullOrBlank() }
+                .distinctBy { it.i("id") }.sortedBy { it.s("logo_path").isNullOrBlank() }.map { "$kind:${it.i("id")}|${it.s("name")!!.replace("|", " ").replace(";;", " ")}|${img(it.s("logo_path"), "w300") ?: ""}" }
+            val comps = (if (k == "tv") makers("networks", "net").take(3) else emptyList()) + makers("production_companies", "comp").take(8)
+            if (comps.isNotEmpty()) put("companies", comps.joinToString(";;"))
             val iso = (d.arr("production_countries")?.firstOrNull() as? JsonObject)?.s("iso_3166_1") ?: d.arr("origin_country")?.firstOrNull()?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }
             iso?.let { java.util.Locale("", it).getDisplayCountry(java.util.Locale.FRENCH).takeIf { n -> n.isNotBlank() }?.let { n -> put("countryName", n) } }
             d.s("original_language")?.let { java.util.Locale(it).getDisplayLanguage(java.util.Locale.FRENCH).takeIf { n -> n.isNotBlank() }?.let { n -> put("langName", n.replaceFirstChar { c -> c.uppercase() }) } }

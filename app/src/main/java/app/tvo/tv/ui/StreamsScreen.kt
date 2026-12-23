@@ -216,7 +216,7 @@ fun StreamsScreen(type: String, metaId: String, videoId: String) {
                     val b0 = all.first()
                     TvoButton("Regarder en ${if (b0.quality > 0) AddonClient.qualityLabel(b0.quality) else langOf(b0).ifEmpty { "direct" }}", { start(b0) },
                         Modifier.focusRequester(firstFr), androidx.compose.material.icons.Icons.Default.PlayArrow, primary = true)
-                    androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
+                    androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)) {
                         item { Chip("Tout (${all.size})", qFilter == null, { qFilter = null }) }
                         listOf(4, 3, 2, 1, 0).forEach { q -> val n = all.count { it.quality == q }
                             if (n > 0) item { Chip("${if (q == 0) "Autres" else AddonClient.qualityLabel(q)} ($n)", qFilter == q, { qFilter = q }) } }

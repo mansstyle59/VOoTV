@@ -77,7 +77,7 @@ import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-val RowPadding = PaddingValues(horizontal = 32.dp, vertical = 10.dp)
+val RowPadding = PaddingValues(horizontal = 4.dp, vertical = 10.dp)
 
 fun Modifier.onFocused(block: () -> Unit) = this.onFocusChanged { if (it.isFocused) block() }
 
@@ -100,10 +100,13 @@ object FocusMemory {
 }
 
 @Composable
-fun Modifier.restoreFocus(item: MetaPreview): Modifier {
+fun Modifier.restoreFocus(item: MetaPreview): Modifier = restoreFocus(item.type, item.id)
+
+@Composable
+fun Modifier.restoreFocus(type: String, id: String): Modifier {
     val fr = remember { FocusRequester() }
-    LaunchedEffect(item.type, item.id) {
-        if (FocusMemory.take(item.type, item.id)) { delay(50); runCatching { fr.requestFocus() } }
+    LaunchedEffect(type, id) {
+        if (FocusMemory.take(type, id)) { delay(50); runCatching { fr.requestFocus() } }
     }
     return this.focusRequester(fr)
 }
@@ -114,7 +117,7 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
     val t = text.trimStart()
     val dot = STATUS_DOTS.entries.firstOrNull { t.startsWith(it.key) }
     val label = if (dot != null) t.removePrefix(dot.key).trim() else text
-    androidx.compose.foundation.layout.Row(modifier.padding(start = 32.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+    androidx.compose.foundation.layout.Row(modifier.padding(start = 4.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         if (dot != null) {
             Box(Modifier.size(18.dp).clip(CircleShape).background(dot.value.copy(alpha = 0.22f)), contentAlignment = Alignment.Center) {
                 Box(Modifier.size(9.dp).clip(CircleShape).background(dot.value))
@@ -316,7 +319,8 @@ fun TvoButton(
 
 @Composable
 fun Avatar(name: String, color: Long, size: Dp, modifier: Modifier = Modifier, icon: String? = null) {
-    Box(modifier.size(size).clip(RoundedCornerShape(size / 4))
+    // Mêmes coins que le cadre de sélection (sinon des coins noirs apparaissent entre l'image et le cadre)
+    Box(modifier.size(size).clip(SquircleShape(size * 0.23f))
         .background(Brush.linearGradient(listOf(Color(color), Color(color).copy(alpha = 0.55f)))),
         contentAlignment = Alignment.Center) {
         Text(icon?.takeIf { it.isNotBlank() } ?: name.take(1).uppercase(), fontSize = (size.value * (if (icon.isNullOrBlank()) 0.45f else 0.5f)).sp, fontWeight = FontWeight.Bold, color = Color.White)
@@ -530,7 +534,7 @@ fun PortraitCard(item: MetaPreview, onClick: () -> Unit, modifier: Modifier = Mo
                     contentScale = if (tv) ContentScale.Fit else ContentScale.Crop)
                 // Note en badge sur l'affiche (bas-gauche) : la rangée tient sans ligne séparée dessous (lot C)
                 if (item.poster != null) item.imdbRating?.let { r ->
-                    Text("★ $r", Modifier.align(Alignment.BottomStart).padding(8.dp).clip(SquircleShape(6.dp))
+                    Text("★ $r", Modifier.align(Alignment.TopEnd).padding(8.dp).clip(SquircleShape(6.dp))
                         .background(Color(0xCC0A0E1C)).padding(horizontal = 7.dp, vertical = 2.dp), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFFFFD60A))
                 }
                 // Les affiches portent déjà leur titre : on ne le répète que s'il n'y a pas d'affiche

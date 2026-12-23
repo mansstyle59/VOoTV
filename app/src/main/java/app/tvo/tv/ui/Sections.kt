@@ -69,6 +69,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.activity.compose.BackHandler
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.key
+import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
@@ -342,10 +343,37 @@ private fun CatalogGrid(type: String, id: String, nav: Nav) {
 private val CAT_LABELS = mapOf("now_playing" to "Au cinéma", "trending" to "Tendances", "recent_pop" to "Nouveautés", "top_rated" to "Les mieux notés", "series|top_rated" to "Les mieux notées",
     "upcoming" to "Bientôt", "latest_tv" to "Nouvelles séries", "on_the_air" to "En cours", "anime" to "Animés")
 
+/** Page d'un studio ou d'une chaîne, ouverte depuis « Productions » sur une fiche. [key] = « comp:id:nom » ou « net:id:nom ». */
+@Composable
+private fun StudioGrid(key: String, nav: Nav, initial: String) {
+    val (kind, id) = key.split(":"); val name = key.split(":", limit = 3).getOrElse(2) { "Studio" }
+    var type by rememberSaveable { mutableStateOf(if (kind == "net" || initial == "series") "series" else "movie") }
+    val items = remember { mutableStateListOf<MetaPreview>() }
+    var loading by remember { mutableStateOf(false) }
+    var end by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    fun more() {
+        if (loading || end) return
+        loading = true
+        val t = type
+        scope.launch {
+            val page = runCatching { app.tvo.tv.data.Tmdb.catalog(app.tvo.tv.data.CatalogDef(t, "${kind}_$id", name), mapOf("skip" to items.size.toString())) }.getOrDefault(emptyList())
+            if (t != type) return@launch
+            val fresh = page.filter { n -> items.none { it.id == n.id } }
+            if (fresh.isEmpty()) end = true
+            items.addAll(fresh); loading = false
+        }
+    }
+    LaunchedEffect(type) { items.clear(); end = false; loading = false; more() }
+    UniversePage(name, if (kind == "net") "Les séries de la chaîne $name" else "Les films et séries produits par $name", null,
+        items.firstOrNull { it.background != null }?.background, TvoColors.Blue, type, { type = it }, items, loading, nav, tabs = kind != "net") { more() }
+}
+
 @Composable
 fun GenreScreen(type: String, genre: String, nav: Nav) {
     if (genre == "platforms") return PlatformsGrid(type, nav)
     if (genre.startsWith("prov:")) return ProviderGrid(genre.removePrefix("prov:"), nav, type)
+    if (genre.startsWith("comp:") || genre.startsWith("net:")) return StudioGrid(genre, nav, type)
     if (genre == "sagas") return SagasScreen(nav)
     if (genre.startsWith("col:")) return CollectionScreen(genre.removePrefix("col:"), nav)
     if (genre.startsWith("cat:")) return CatalogGrid(type, genre.removePrefix("cat:"), nav)
@@ -499,7 +527,11 @@ fun SearchSection(nav: Nav) {
                 tabs.forEach { (k, label) -> Chip(label, f == k, { filter = k }, big = true) }
             }
             androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides GridCenterSpec) {
+            // De retour sur le champ : la page remonte en haut (le titre restait à moitié caché)
+            val searchGrid = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+            LaunchedEffect(barFocus) { if (barFocus) { delay(16); runCatching { searchGrid.animateScrollToItem(0) } } }
             androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
+                state = searchGrid,
                 columns = androidx.compose.foundation.lazy.grid.GridCells.Adaptive(128.dp),
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(top = 6.dp, bottom = 32.dp),
@@ -563,7 +595,16 @@ fun SearchSection(nav: Nav) {
             }
         }
     }
-    LaunchedEffect(Unit) { if (query.isEmpty()) { delay(80); runCatching { firstKey.requestFocus() } } }
+    // Retour d'une fiche : la sélection revient sur l'affiche quittée, pas sur le champ de recherche
+    LaunchedEffect(Unit) {
+        if (query.isNotEmpty()) return@LaunchedEffect
+        delay(160)
+        if (inSearch) return@LaunchedEffect
+        repeat(12) { if (FocusMemory.pending) delay(150) } // l'affiche quittée revient avec sa rangée : on lui laisse le temps
+        delay(60)
+        if (inSearch) return@LaunchedEffect
+        runCatching { firstKey.requestFocus() }
+    }
 }
 
 // ---------------------------------------------------------------- Réglages
@@ -601,11 +642,17 @@ fun SettingsSection(nav: Nav) {
     Row(Modifier.fillMaxSize().padding(start = 48.dp, end = 40.dp, top = 28.dp, bottom = 20.dp)) {
         // Rubriques : on revient toujours sur la rubrique ouverte en revenant du contenu avec ◀
         val menuFr = remember { FocusRequester() }
+        val panelFr = remember { FocusRequester() }
         var contentHasFocus by remember { mutableStateOf(false) }
         val settingsScope = rememberCoroutineScope()
         // Retour depuis le contenu : remonte d'un niveau (menu), jamais sortie directe des réglages
         BackHandler(enabled = contentHasFocus) { settingsScope.launch { runCatching { menuFr.requestFocus() } } }
-        LazyColumn(Modifier.width(250.dp).fillMaxHeight().focusProperties { enter = { menuFr } }, contentPadding = PaddingValues(bottom = 24.dp)) {
+        LazyColumn(Modifier.width(250.dp).fillMaxHeight().focusProperties { enter = { menuFr } }
+            // ▶ : toujours le premier réglage de la rubrique (avant : celui à la même hauteur, donc souvent le 2e ou le dernier)
+            .onPreviewKeyEvent { e ->
+                if (e.key != androidx.compose.ui.input.key.Key.DirectionRight || e.type != androidx.compose.ui.input.key.KeyEventType.KeyDown) false
+                else { runCatching { panelFr.requestFocus() }; true }
+            }, contentPadding = PaddingValues(bottom = 24.dp)) {
             item { Text("Réglages", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text, modifier = Modifier.padding(start = 8.dp, bottom = 12.dp)) }
             items(pages, key = { it.key }) { pg ->
                 val on = pg.key == page
@@ -633,7 +680,8 @@ fun SettingsSection(nav: Nav) {
         Spacer(Modifier.width(28.dp))
         // Contenu de la rubrique : panneau sombre, titres sobres, une ligne par réglage
         // Depuis le contenu, ◀ ramène toujours sur la rubrique (sans passer par Retour, qui fermait les réglages)
-        LazyColumn(Modifier.weight(1f).fillMaxHeight().clip(SquircleShape(24.dp)).background(Brush.verticalGradient(listOf(Color(0xB8141418), Color(0xD1090A0D))))
+        androidx.compose.runtime.CompositionLocalProvider(LocalSettingsMenu provides menuFr) {
+        LazyColumn(Modifier.weight(1f).fillMaxHeight().focusRequester(panelFr).clip(SquircleShape(24.dp)).background(Brush.verticalGradient(listOf(Color(0xB8141418), Color(0xD1090A0D))))
             .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.18f), Color.White.copy(alpha = 0.06f))), SquircleShape(24.dp)).padding(horizontal = 24.dp)
             // Le focus suit l'élément (clé stable) après une action ; ◀ seulement ramène au menu
             .onFocusChanged { contentHasFocus = it.hasFocus }
@@ -813,6 +861,7 @@ fun SettingsSection(nav: Nav) {
                 }
             }
         }
+        }
     }
 }
 
@@ -836,7 +885,7 @@ private fun SettingRow(title: String, desc: String, options: List<Pair<String, S
         Row(Modifier.padding(horizontal = 22.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(title, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                Text(desc, Modifier.padding(top = 2.dp), fontSize = 13.sp, lineHeight = 17.sp, maxLines = 2, color = androidx.tv.material3.LocalContentColor.current.copy(alpha = 0.62f))
+                Text(desc, Modifier.padding(top = 2.dp), fontSize = 13.sp, lineHeight = 17.sp, maxLines = 4, color = androidx.tv.material3.LocalContentColor.current.copy(alpha = 0.62f))
             }
             Spacer(Modifier.width(18.dp))
             // Valeur actuelle dans une pastille, et un point par choix possible (OK passe au suivant).
@@ -876,7 +925,7 @@ private fun AddonAction(text: String, icon: androidx.compose.ui.graphics.vector.
             contentColor = if (danger) Color(0xFFFF8A94) else TvoColors.Text,
             focusedContainerColor = Color.White, focusedContentColor = if (danger) Color(0xFFC62839) else Color.Black),
     ) {
-        Row(Modifier.fillMaxSize().padding(horizontal = if (iconOnly) 0.dp else 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+        Row((if (iconOnly) Modifier.fillMaxSize() else Modifier.fillMaxHeight()).padding(horizontal = if (iconOnly) 0.dp else 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, null, Modifier.size(if (iconOnly) 26.dp else 22.dp))
             if (!iconOnly) Text(text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
         }
@@ -896,7 +945,8 @@ private fun AddonSwitch(on: Boolean, onClick: () -> Unit) {
             contentColor = if (on) Color(0xFF6EE79A) else TvoColors.Muted,
             focusedContainerColor = Color.White, focusedContentColor = Color.Black),
     ) {
-        Row(Modifier.fillMaxSize().padding(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(9.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+        // Largeur du texte seulement : il prenait toute la ligne et cachait Monter, Descendre, Actualiser et Retirer
+        Row(Modifier.fillMaxHeight().padding(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(9.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(11.dp).clip(RoundedCornerShape(50)).background(if (on) Color(0xFF22C55E) else Color(0xFF8A93AB)))
             Text(if (on) "Activé" else "Désactivé", fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
         }
@@ -930,6 +980,9 @@ private fun AddonIcon(a: Addon) {
     }
 }
 
+private val LocalSettingsMenu = androidx.compose.runtime.compositionLocalOf<FocusRequester> { FocusRequester.Default }
+
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 private fun AddonRow(a: Addon, index: Int) {
     val store = Tvo.store
@@ -941,7 +994,10 @@ private fun AddonRow(a: Addon, index: Int) {
     val enabled = prof?.off?.contains(m.id) != true
     val active = enabled && !a.off // interrupteur général + réglage du profil
     val shape = SquircleShape(20.dp)
-    Row(Modifier.fillMaxWidth().clip(shape).background(Color(0xFF12172A)).border(1.dp, Color.White.copy(alpha = 0.12f), shape)) {
+    val menu = LocalSettingsMenu.current
+    // ◀ depuis la carte d'un add-on : retour à la rubrique (partait sur « Ajouter un add-on »)
+    Row(Modifier.fillMaxWidth().focusProperties { exit = { d -> if (d == androidx.compose.ui.focus.FocusDirection.Left) menu else FocusRequester.Default } }.then(Modifier.focusGroup())
+        .clip(shape).background(Color(0xFF12172A)).border(1.dp, Color.White.copy(alpha = 0.12f), shape)) {
         // Liseré d'état : vert = activé pour ce profil, gris = désactivé
         Box(Modifier.width(6.dp).fillMaxHeight().background(if (active) Color(0xFF22C55E) else Color(0xFF4A536B)))
         Column(Modifier.weight(1f).padding(horizontal = 20.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -971,15 +1027,19 @@ private fun AddonRow(a: Addon, index: Int) {
                 if (a.off) Text("Désactivé pour tout le monde : il n'est pas utilisé.", fontSize = 13.sp, color = TvoColors.Muted)
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                prof?.let { pr -> AddonSwitch(enabled) { store.setAddonForProfile(pr.id, m.id, !enabled); Tvo.client.clearCaches() } }
-                Spacer(Modifier.weight(1f))
+                prof?.let { pr -> Text("Pour ${pr.name}", fontSize = 14.sp, color = TvoColors.Muted, maxLines = 1); AddonSwitch(enabled) { store.setAddonForProfile(pr.id, m.id, !enabled); Tvo.client.clearCaches() } }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (index > 0) AddonAction("Monter", Icons.Default.KeyboardArrowUp, { store.moveAddon(a.url, -1) }, iconOnly = true)
                 if (index < store.addons.value.size - 1) AddonAction("Descendre", Icons.Default.KeyboardArrowDown, { store.moveAddon(a.url, 1) }, iconOnly = true)
                 if (a.url.startsWith("http")) {
                     val scope = rememberCoroutineScope()
                     AddonAction("Actualiser", Icons.Default.Refresh, iconOnly = true, onClick = { scope.launch { runCatching { Tvo.client.install(a.url) }.onSuccess { store.addAddon(it.copy(off = a.off)); Tvo.client.clearCaches() } } }) // garder l'interrupteur général après actualisation
                 }
-                AddonAction("Retirer", Icons.Default.Delete, { store.removeAddon(a.url) }, danger = true)
+                // Deux appuis pour retirer : un seul OK de trop effaçait l'add-on
+                var sure by remember(a.url) { mutableStateOf(false) }
+                LaunchedEffect(sure) { if (sure) { delay(4000); sure = false } }
+                AddonAction(if (sure) "Confirmer ?" else "Retirer", Icons.Default.Delete, { if (sure) store.removeAddon(a.url) else sure = true }, danger = true)
             }
         }
     }
@@ -1060,6 +1120,7 @@ fun AddonAddScreen(onDone: () -> Unit) {
 }
 
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun SyncBlock() {
     val status by app.tvo.tv.data.Sync.status.collectAsState()
@@ -1079,7 +1140,8 @@ private fun SyncBlock() {
             }
         }
         SubHeading("Relier cette télé")
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        // À la ligne quand ça ne tient pas : « Afficher un code » et « J'ai un code » étaient invisibles, écrasés hors du cadre
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             TvoButton("Connexion rapide (QR code)", {
                 code = null; entering = false; msg = null
                 scope.launch { qrCode = app.tvo.tv.data.Sync.loginStart(); if (qrCode == null) msg = "Pas de connexion." }
