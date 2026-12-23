@@ -655,42 +655,36 @@ object Tmdb {
      * Nouveautés de l'année déjà sorties en VOD (numérique ou disque, en France puis ailleurs), les plus populaires d'abord ; 2 films pour 1 série.
      * Les genres refusés par l'écran de veille (horreur, thriller, crime, guerre…) sont écartés dès la demande.
      */
-    suspend fun freshVod(): List<MetaPreview> {
+    suspend fun freshVod(kidsOnly: Boolean = false): List<MetaPreview> {
+        fun kids(g: String) = if (kidsOnly) mapOf("with_genres" to g) else emptyMap()
         val from = freshSince().toString(); val to = today()
         suspend fun page(k: String, p: Map<String, String>) = runCatching { get("/discover/$k", p + mapOf("sort_by" to "popularity.desc", "vote_count.gte" to "5")).arr("results")?.mapNotNull { (it as? JsonObject)?.let { o -> preview(o, if (k == "tv") "series" else "movie") } } ?: emptyList() }.getOrDefault(emptyList())
         val films = listOf("FR", "US").flatMap { r -> (1..3).flatMap { n -> page("movie", mapOf("page" to "$n", "region" to r, "with_release_type" to "4|5", "release_date.gte" to from, "release_date.lte" to to,
-            "primary_release_date.gte" to from, "without_genres" to "27,53,80,10752,9648,37")) } }.distinctBy { it.id }
-        val shows = (1..2).flatMap { n -> page("tv", mapOf("page" to "$n", "first_air_date.gte" to from, "first_air_date.lte" to to, "without_genres" to "80,9648,10768,37")) }.distinctBy { it.id }
+            "primary_release_date.gte" to from, "without_genres" to "27,53,80,10752,9648,37") + kids("10751|16")) } }.distinctBy { it.id }
+        val shows = (1..2).flatMap { n -> page("tv", mapOf("page" to "$n", "first_air_date.gte" to from, "first_air_date.lte" to to, "without_genres" to "80,9648,10768,37") + kids("10762|10751|16")) }.distinctBy { it.id }
         return buildList { var i = 0; var j = 0; while (i < films.size || j < shows.size) { repeat(2) { if (i < films.size) add(films[i++]) }; if (j < shows.size) add(shows[j++]) } }
     }
 
     /** Films de la fête en cours pour l'écran de veille : les plus récents d'abord à Noël, les plus populaires à Halloween. Vide le reste de l'année. */
-    suspend fun seasonFilms(ev: String): List<MetaPreview> {
+    suspend fun seasonFilms(ev: String, kidsOnly: Boolean = false): List<MetaPreview> {
         val kw = eventKeywords(ev) ?: return emptyList()
         val q = mapOf("with_keywords" to kw, "primary_release_date.lte" to today(), "sort_by" to "popularity.desc") +
-            if (ev == "christmas") mapOf("primary_release_date.gte" to monthsAgo(36), "vote_count.gte" to "5", "without_genres" to "27,53,80,10752,9648,37") else mapOf("vote_count.gte" to "100")
+            (if (ev == "christmas") mapOf("primary_release_date.gte" to monthsAgo(36), "vote_count.gte" to "5", "without_genres" to "27,53,80,10752,9648,37") else mapOf("vote_count.gte" to "100")) + (if (kidsOnly) mapOf("with_genres" to "10751|16") else emptyMap())
         return (1..3).flatMap { n -> runCatching { get("/discover/movie", q + ("page" to "$n")).arr("results")?.mapNotNull { (it as? JsonObject)?.let { o -> preview(o, "movie") } } ?: emptyList() }.getOrDefault(emptyList()) }
             .filter { it.poster != null }.distinctBy { it.id }.let { l -> if (ev == "christmas") l.sortedByDescending { it.releaseInfo?.take(4)?.toIntOrNull() ?: 0 } else l }
     }
-    /** Affiche montrable devant des enfants : classée -12 au plus en France ; sans classement connu, seulement l'animation et le familial. */
-    suspend fun posterOk(id: String): Boolean = runCatching {
-        val d = get("/movie/${id.split(":").getOrNull(2)}", mapOf("language" to "fr-FR", "append_to_response" to "release_dates"))
-        if (d.s("adult") == "true") return@runCatching false
-        val cert = d.obj("release_dates")?.arr("results")?.mapNotNull { it as? JsonObject }?.firstOrNull { it.s("iso_3166_1") == "FR" }?.arr("release_dates")?.mapNotNull { (it as? JsonObject)?.s("certification") }?.firstOrNull { it.isNotBlank() }
-        when (cert?.trim()?.uppercase()) {
-            "U", "TP", "10", "-10", "12", "-12", "0", "ALL" -> true
-            null, "" -> d.arr("genres")?.mapNotNull { (it as? JsonObject)?.i("id") }.orEmpty().any { it == 16 || it == 10751 }
-            else -> false
-        }
+    /** Affiche montrable devant des enfants (voir FamilySafe). */
+    suspend fun posterOk(id: String, kidsOnly: Boolean = false): Boolean = runCatching {
+        val d = get("/movie/${id.split(":").getOrNull(2)}", mapOf("language" to "fr-FR", "append_to_response" to "release_dates,keywords"))
+        FamilySafe.ok(d, tv = false, kidsOnly = kidsOnly, poster = true)
     }.getOrDefault(false)
 
     /**
      * Bande-annonce pour l'écran de veille : TOUT PUBLIC et en FRANÇAIS seulement (des enfants passent devant la télé).
-     * Refuse l'horreur, le thriller, le policier/crime, la guerre, le mystère, les contenus adultes et toute
-     * classification française au-dessus de « -10 ». Sans classification connue, seuls l'animation et le familial passent.
+     * Le tri (genres, classements français et étrangers, mots-clés) est dans FamilySafe. [kidsOnly] : profil enfant.
      * Null = on saute ce titre (pas de repli en anglais, pas de bande-annonce « red band »).
      */
-    suspend fun trailerFamilyFr(type: String, id: String): String? = runCatching {
+    suspend fun trailerFamilyFr(type: String, id: String, kidsOnly: Boolean = false): String? = runCatching {
         val k = kind(type)
         val tid = when {
             id.startsWith("tmdb:") -> id.split(":").getOrNull(2)
@@ -700,21 +694,8 @@ object Tmdb {
             }
             else -> null
         } ?: return@runCatching null
-        val d = get("/$k/$tid", mapOf("language" to "fr-FR", "append_to_response" to if (k == "tv") "content_ratings" else "release_dates"))
-        if (d.s("adult") == "true") return@runCatching null
-        val gids = d.arr("genres")?.mapNotNull { (it as? JsonObject)?.i("id") }.orEmpty().toSet()
-        // 27 horreur, 53 thriller, 80 crime, 10752 guerre, 9648 mystère, 10768 guerre et politique, 37 western
-        if (gids.any { it in setOf(27, 53, 80, 10752, 9648, 10768, 37) }) return@runCatching null
-        val cert = if (k == "tv") d.obj("content_ratings")?.arr("results")?.mapNotNull { it as? JsonObject }?.firstOrNull { it.s("iso_3166_1") == "FR" }?.s("rating")
-            else d.obj("release_dates")?.arr("results")?.mapNotNull { it as? JsonObject }?.firstOrNull { it.s("iso_3166_1") == "FR" }
-                ?.arr("release_dates")?.mapNotNull { (it as? JsonObject)?.s("certification") }?.firstOrNull { it.isNotBlank() }
-        val kidsGenre = 16 in gids || 10751 in gids || 10762 in gids
-        val certOk = when (cert?.trim()?.uppercase()) {
-            "U", "TP", "10", "-10", "0", "ALL" -> true
-            null, "" -> kidsGenre
-            else -> false
-        }
-        if (!certOk) return@runCatching null
+        val d = get("/$k/$tid", mapOf("language" to "fr-FR", "append_to_response" to if (k == "tv") "content_ratings,keywords" else "release_dates,keywords"))
+        if (!FamilySafe.ok(d, tv = k == "tv", kidsOnly = kidsOnly)) return@runCatching null
         val vids = ytVideos(k, tid).filter { it.s("iso_639_1") == "fr" }
             .filter { v -> val n = (v.s("name") ?: "").lowercase(); "red band" !in n && "restricted" !in n && "-16" !in n && "-18" !in n && "interdit" !in n }
             .filter { (it.i("size") ?: 0) >= 1080 } // plein écran sur une télé : Full HD minimum

@@ -40,13 +40,14 @@ import kotlinx.coroutines.delay
  *   fiche film/série, page de genre, page acteur), TVO enchaîne en plein écran des bandes-annonces
  *   de nouveautés de l'année, sorties en VOD et disponibles tout de suite en VF (voir FreshReleases). Rien de prêt = rien ne démarre.
  *   À Noël s'ajoutent les films de Noël récents ; à Halloween, les films d'Halloween en affiche seulement.
- * - Recherche de bande-annonce : Tmdb.trailerFamilyFr — français uniquement et tout public (pas d'horreur, thriller, crime, guerre ; classification FR -10 maximum).
+ * - Recherche de bande-annonce : Tmdb.trailerFamilyFr — français uniquement et tout public (voir FamilySafe).
  * - Flèche droite ou bas : titre suivant ; gauche ou haut : titre précédent. OK affiche les boutons Regarder, Voir la fiche,
  *   Suivante et Quitter (gauche et droite choisissent alors le bouton). Retour quitte toujours. MainActivity.dispatchKeyEvent intercepte les touches AVANT la page (voir IdleTrailerState) :
  *   la page derrière ne reçoit rien, le focus reste exactement à sa place.
  * - Jamais pendant une lecture : le lecteur est une autre activité, MainActivity passe en arrière-plan
  *   (IdleTrailerState.foreground = false) et le mode ne démarre pas / s'arrête.
- * - Jamais en profil enfant, ni sur les écrans profils / code / démarrage (routes non autorisées).
+ * - Profil enfant : seulement des films et dessins animés pour enfants. Autres profils : rien qui fait peur ni pour adultes non plus (FamilySafe).
+ * - Jamais sur les écrans profils / code / démarrage (routes non autorisées).
  * - Réglage dans Réglages › Apparence : « Bandes-annonces automatiques », activé par défaut.
  */
 
@@ -174,11 +175,11 @@ fun IdleTrailerHost(route: String?, onOpen: (MetaPreview) -> Unit = {}, onWatch:
     LaunchedEffect(stops) { if (stops > 0 && IdleTrailerState.active) stop() }
     // Arrêt si le contexte change pendant le mode : autre page, profil enfant, appli en arrière-plan, réglage coupé
     LaunchedEffect(route, kids, profile?.id, foreground, enabled) {
-        if (IdleTrailerState.active && (!routeOk || kids || profile == null || !foreground || !enabled)) stop()
+        if (IdleTrailerState.active && (!routeOk || profile == null || !foreground || !enabled)) stop()
     }
     val manualVideo = IdleTrailerState.manualVideo
     // Changement de profil : le réservoir repart de zéro (add-ons et réglages peuvent changer)
-    LaunchedEffect(profile?.id) { FreshReleases.clear() }
+    LaunchedEffect(profile?.id) { FreshReleases.clear(); if (IdleTrailerState.active) stop() }
 
     // Enchaînement : au démarrage du mode et à la fin de chaque bande-annonce
     LaunchedEffect(chainTick) {
@@ -190,7 +191,7 @@ fun IdleTrailerHost(route: String?, onOpen: (MetaPreview) -> Unit = {}, onWatch:
 
     // Surveillance de l'inactivité
     LaunchedEffect(enabled, kids, routeOk, profile?.id, foreground, manualVideo) {
-        if (!enabled || kids || !routeOk || profile == null || !foreground || manualVideo) return@LaunchedEffect
+        if (!enabled || !routeOk || profile == null || !foreground || manualVideo) return@LaunchedEffect
         while (true) {
             delay(4_000)
             if (IdleTrailerState.active) continue
@@ -209,12 +210,12 @@ fun IdleTrailerHost(route: String?, onOpen: (MetaPreview) -> Unit = {}, onWatch:
 
     // Vérification des nouveautés en arrière-plan, seulement quand personne ne touche la télécommande
     LaunchedEffect(enabled, kids, routeOk, profile?.id, foreground, manualVideo) {
-        if (!enabled || kids || !routeOk || profile == null || !foreground || manualVideo) return@LaunchedEffect
+        if (!enabled || !routeOk || profile == null || !foreground || manualVideo) return@LaunchedEffect
         fun calm() = android.os.SystemClock.uptimeMillis() - TvoKeys.last >= PREPARE_MS || IdleTrailerState.active
         while (true) {
             delay(5_000)
             if (!calm() || !app.tvo.tv.data.Tmdb.enabled) continue
-            runCatching { FreshReleases.prepare(go = ::calm) }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
+            runCatching { FreshReleases.prepare(kidsOnly = kids, go = ::calm) }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
             // Assez de titres, ou tour terminé : on laisse les add-ons tranquilles un moment
             if (calm()) delay(if (FreshReleases.ready().size >= 12) 30 * 60_000L else 3 * 60_000L)
         }

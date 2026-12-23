@@ -1,5 +1,6 @@
 package app.tvo.tv.ui
 
+import kotlinx.coroutines.ensureActive
 import app.tvo.tv.Tvo
 import app.tvo.tv.data.MetaPreview
 import app.tvo.tv.data.StreamItem
@@ -33,10 +34,10 @@ object FreshReleases {
     @Synchronized private fun sameAddons(key: String) { if (key != addonsKey) { seen.clear(); addonsKey = key } }
 
     /** Vérifie les nouveautés une par une, jusqu'à [target] titres prêts ou [max] essais. [go] faux = on s'arrête (quelqu'un utilise la télé). */
-    suspend fun prepare(target: Int = 12, max: Int = 30, go: () -> Boolean = { true }) {
+    suspend fun prepare(target: Int = 12, max: Int = 30, kidsOnly: Boolean = false, go: () -> Boolean = { true }) {
         val addons = Tvo.store.allowed(Tvo.store.addons.value)
         sameAddons(addons.joinToString("|") { it.url })
-        if (candidates.isEmpty() || System.currentTimeMillis() - candidatesAt > KEEP) { candidates = load(); candidatesAt = System.currentTimeMillis() }
+        if (candidates.isEmpty() || System.currentTimeMillis() - candidatesAt > KEEP) { candidates = load(kidsOnly); candidatesAt = System.currentTimeMillis() }
         var tries = 0
         for (c in candidates) {
             val m = c.item
@@ -44,16 +45,18 @@ object FreshReleases {
             if (known(m.id)) continue
             tries++
             val poster = c.event == "halloween"
-            val key = if (poster) null else Tmdb.trailerFamilyFr(m.type, m.id)
-            put(m.id, if ((if (poster) Tmdb.posterOk(m.id) else key != null) && watchableInFrench(m)) Ready(m, key, c.event) else null)
+            val key = if (poster) null else Tmdb.trailerFamilyFr(m.type, m.id, kidsOnly)
+            val ok = (if (poster) Tmdb.posterOk(m.id, kidsOnly) else key != null) && watchableInFrench(m)
+            kotlinx.coroutines.currentCoroutineContext().ensureActive() // profil changé entre-temps : ce résultat ne vaut plus
+            put(m.id, if (ok) Ready(m, key, c.event) else null)
         }
     }
 
     /** Les titres à vérifier : films de la fête et nouveautés en alternance. Un film de la fête reste un film de la fête, même s'il est aussi une nouveauté. */
-    private suspend fun load(): List<Candidate> {
+    private suspend fun load(kidsOnly: Boolean): List<Candidate> {
         val ev = Tmdb.currentEvent()?.takeIf { it == "christmas" || it == "halloween" }
-        val season = ev?.let { Tmdb.seasonFilms(it) }.orEmpty().map { Candidate(it, ev) }
-        val fresh = Tmdb.freshVod().map { Candidate(it, null) }
+        val season = ev?.let { Tmdb.seasonFilms(it, kidsOnly) }.orEmpty().map { Candidate(it, ev) }
+        val fresh = Tmdb.freshVod(kidsOnly).map { Candidate(it, null) }
         return (0 until maxOf(season.size, fresh.size)).flatMap { listOfNotNull(season.getOrNull(it), fresh.getOrNull(it)) }.let { l -> val ids = season.map { it.item.id }.toSet(); l.filter { it.event != null || it.item.id !in ids } }
     }
 
