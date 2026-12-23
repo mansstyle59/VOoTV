@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.filled.PlayArrow
@@ -19,6 +20,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -36,10 +38,9 @@ import kotlinx.coroutines.delay
  * - Après 180 s sans touche de télécommande (TvoKeys.last, mis à jour dans MainActivity.dispatchKeyEvent),
  *   sur les pages de navigation seulement (accueil et ses sections — catalogues, Ma liste, recherche —,
  *   fiche film/série, page de genre, page acteur), TVO enchaîne en plein écran des bandes-annonces
- *   choisies au hasard parmi les titres déjà chargés à l'écran (TrailerPool), sinon parmi les tendances TMDB.
+ *   de nouveautés de l'année, sorties en VOD et disponibles tout de suite en VF (voir FreshReleases). Rien de prêt = rien ne démarre.
+ *   À Noël s'ajoutent les films de Noël récents ; à Halloween, les films d'Halloween en affiche seulement.
  * - Recherche de bande-annonce : Tmdb.trailerFamilyFr — français uniquement et tout public (pas d'horreur, thriller, crime, guerre ; classification FR -10 maximum).
- *   Un titre sans bande-annonce est sauté ; jamais d'écran noir bloqué : après 6 échecs, le mode s'arrête
- *   et réessaie au plus tôt 1 minute plus tard.
  * - Une touche n'arrête plus la bande-annonce : elle affiche les boutons Regarder, Voir la fiche, Suivante et Quitter.
  *   Retour quitte. MainActivity.dispatchKeyEvent intercepte les touches AVANT la page (voir IdleTrailerState) :
  *   la page derrière ne reçoit rien, le focus reste exactement à sa place.
@@ -87,18 +88,11 @@ object IdleTrailerState {
     }
 }
 
-/** Titres déjà chargés par les écrans (rangées de l'accueil, fiche, genres) : le réservoir du mode. */
-object TrailerPool {
-    private val items = LinkedHashMap<String, MetaPreview>()
-    @Synchronized fun add(list: Collection<MetaPreview>) {
-        for (m in list) items[m.type + "|" + m.id] = m
-        while (items.size > 150) items.remove(items.keys.first())
-    }
-    @Synchronized fun snapshot(): List<MetaPreview> = items.values.toList()
-    @Synchronized fun clear() { items.clear() }
-}
-
 private const val IDLE_MS = 180_000L
+/** Durée d'une affiche seule (Halloween). */
+private const val POSTER_MS = 15_000L
+/** Une minute sans touche : on commence à vérifier les nouveautés, pour qu'elles soient prêtes à 3 minutes. */
+private const val PREPARE_MS = 60_000L
 
 @Composable
 fun IdleTrailerHost(route: String?, onOpen: (MetaPreview) -> Unit = {}, onWatch: (MetaPreview) -> Unit = {}) {
@@ -108,10 +102,11 @@ fun IdleTrailerHost(route: String?, onOpen: (MetaPreview) -> Unit = {}, onWatch:
     val kids = profile?.kids == true
     val foreground = IdleTrailerState.foreground
     val routeOk = route != null && (route == "home" || route.startsWith("detail/") || route.startsWith("genre/") || route.startsWith("person/"))
-    var current by remember { mutableStateOf<Pair<MetaPreview, String>?>(null) } // titre + clé YouTube
+    var current by remember { mutableStateOf<FreshReleases.Ready?>(null) }
+    var showing by remember { mutableStateOf(0) } // numéro du titre affiché : relance la vidéo même si c'est le même titre
     var chainTick by remember { mutableStateOf(0) } // incrémenté pour demander la bande-annonce suivante
     var snoozeUntil by remember { mutableStateOf(0L) }
-    val tried = remember { mutableSetOf<String>() }
+    val tried = remember { linkedSetOf<String>() }
     val active = IdleTrailerState.active
     val stops = IdleTrailerState.stopRequests
     val actions = IdleTrailerState.actions
@@ -124,34 +119,21 @@ fun IdleTrailerHost(route: String?, onOpen: (MetaPreview) -> Unit = {}, onWatch:
         TvoKeys.last = android.os.SystemClock.uptimeMillis()
     }
 
-    /** Choisit un titre au hasard pas encore essayé et démarre sa bande-annonce. Faux si rien à montrer. */
-    suspend fun playNext(): Boolean {
-        var pool = TrailerPool.snapshot().filter { (it.type + "|" + it.id) !in tried }
-        if (pool.size < 3) {
-            // Réservoir presque vide (ex. fiche ouverte directement) : on complète avec les tendances
-            val extra = runCatching { app.tvo.tv.data.Tmdb.trending("movie") + app.tvo.tv.data.Tmdb.trending("series") }.getOrDefault(emptyList())
-            TrailerPool.add(extra)
-            pool = TrailerPool.snapshot().filter { (it.type + "|" + it.id) !in tried }
-        }
-        var attempts = 0
-        // Plutôt des films (2 films pour 1 série), tirés au hasard
-        val movies = pool.filter { it.type == "movie" }.shuffled(); val shows = pool.filter { it.type != "movie" }.shuffled()
-        val ordered = buildList { var i = 0; var j = 0; while (i < movies.size || j < shows.size) { repeat(2) { if (i < movies.size) add(movies[i++]) }; if (j < shows.size) add(shows[j++]) } }
-        for (m in ordered) {
-            if (attempts >= 14) break
-            tried.add(m.type + "|" + m.id); attempts++
-            // Tout public et en français seulement (des enfants passent devant la télé)
-            val key = runCatching { app.tvo.tv.data.Tmdb.trailerFamilyFr(m.type, m.id) }.getOrNull() ?: continue
-            current = m to key
-            return true
-        }
-        return false
+    /** Une nouveauté prête à regarder en VF, au hasard, pas encore passée ; une fois toutes vues, on recommence. Faux si rien à montrer. */
+    fun playNext(): Boolean {
+        val all = FreshReleases.ready()
+        var pool = all.filter { it.item.id !in tried }
+        if (pool.isEmpty()) { val last = tried.lastOrNull(); tried.clear(); pool = all.filter { all.size == 1 || it.item.id != last } }
+        val r = pool.randomOrNull() ?: return false
+        tried.add(r.item.id)
+        current = r; showing++
+        return true
     }
 
     // Bouton validé à la télécommande
     LaunchedEffect(actions) {
         if (actions == 0 || !IdleTrailerState.active) return@LaunchedEffect
-        val t = current?.first
+        val t = current?.item
         when (IdleTrailerState.choice) {
             0 -> { stop(); if (t != null) onWatch(t) }
             1 -> { stop(); if (t != null) onOpen(t) }
@@ -168,14 +150,14 @@ fun IdleTrailerHost(route: String?, onOpen: (MetaPreview) -> Unit = {}, onWatch:
         if (IdleTrailerState.active && (!routeOk || kids || profile == null || !foreground || !enabled)) stop()
     }
     val manualVideo = IdleTrailerState.manualVideo
-    // Changement de profil : le réservoir ne mélange pas les titres d'un autre profil (enfant notamment)
-    LaunchedEffect(profile?.id) { TrailerPool.clear() }
+    // Changement de profil : le réservoir repart de zéro (add-ons et réglages peuvent changer)
+    LaunchedEffect(profile?.id) { FreshReleases.clear() }
 
     // Enchaînement : au démarrage du mode et à la fin de chaque bande-annonce
     LaunchedEffect(chainTick) {
         if (chainTick == 0 || !IdleTrailerState.active) return@LaunchedEffect
         current = null
-        val ok = runCatching { playNext() }.getOrDefault(false)
+        val ok = playNext()
         if (!ok && IdleTrailerState.active) { stop(); snoozeUntil = android.os.SystemClock.uptimeMillis() + 60_000 }
     }
 
@@ -190,9 +172,24 @@ fun IdleTrailerHost(route: String?, onOpen: (MetaPreview) -> Unit = {}, onWatch:
             if (now < snoozeUntil) continue
             if (now - TvoKeys.last < IDLE_MS) continue
             if (!app.tvo.tv.data.Tmdb.enabled) { snoozeUntil = now + 60_000; continue }
+            // Rien de prêt : la page reste affichée, jamais un vieux titre ou un film sans VF à la place
+            if (FreshReleases.ready().isEmpty()) continue
             tried.clear()
             IdleTrailerState.active = true
             chainTick++
+        }
+    }
+
+    // Vérification des nouveautés en arrière-plan, seulement quand personne ne touche la télécommande
+    LaunchedEffect(enabled, kids, routeOk, profile?.id, foreground, manualVideo) {
+        if (!enabled || kids || !routeOk || profile == null || !foreground || manualVideo) return@LaunchedEffect
+        fun calm() = android.os.SystemClock.uptimeMillis() - TvoKeys.last >= PREPARE_MS || IdleTrailerState.active
+        while (true) {
+            delay(5_000)
+            if (!calm() || !app.tvo.tv.data.Tmdb.enabled) continue
+            runCatching { FreshReleases.prepare(go = ::calm) }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
+            // Assez de titres, ou tour terminé : on laisse les add-ons tranquilles un moment
+            if (calm()) delay(if (FreshReleases.ready().size >= 12) 30 * 60_000L else 3 * 60_000L)
         }
     }
 
@@ -200,20 +197,32 @@ fun IdleTrailerHost(route: String?, onOpen: (MetaPreview) -> Unit = {}, onWatch:
     if (active && cur != null) {
         Box(Modifier.fillMaxSize().background(Color.Black)) {
             // Plein écran, sans boucle : à la fin, on enchaîne sur une autre bande-annonce au hasard
-            TrailerView(cur.second, Modifier.fillMaxSize(), cover = true, loop = false, onEnded = { chainTick++ })
-            IdleTrailerPanel(cur.first)
+            val key = cur.trailer
+            if (key != null) androidx.compose.runtime.key(showing) { TrailerView(key, Modifier.fillMaxSize(), cover = true, loop = false, onLowQuality = { chainTick++ }, onEnded = { chainTick++ }) }
+            else {
+                // Affiche seule : elle change toutes les 15 s, sauf pendant que les boutons sont affichés
+                LaunchedEffect(showing, IdleTrailerState.menu) { if (!IdleTrailerState.menu) { delay(POSTER_MS); chainTick++ } }
+                Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color(0xFF05070C), Color(0xFF1C1230)))))
+            }
+            IdleTrailerPanel(cur)
+            if (key == null) coil.compose.AsyncImage(cur.item.poster?.replace(Regex("(image\\.tmdb\\.org/t/p/)w\\d+/"), "$1w780/"), null,
+                Modifier.align(Alignment.BottomEnd).padding(end = 72.dp, bottom = 40.dp).height(400.dp).aspectRatio(2f / 3f).clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp)),
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop)
         }
     }
 }
 
 /** Titre du film et boutons, posés sur la bande-annonce. */
 @Composable
-internal fun IdleTrailerPanel(m: MetaPreview) {
+internal fun IdleTrailerPanel(r: FreshReleases.Ready) {
+    val m = r.item
+    val poster = r.trailer == null
     val menu = IdleTrailerState.menu
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color(if (menu) 0xF205070C else 0xB305070C))))
         TopClock(Modifier.align(Alignment.TopEnd).padding(top = 28.dp, end = 48.dp))
         Column(Modifier.align(Alignment.BottomStart).padding(start = 48.dp, end = 48.dp, bottom = 40.dp)) {
+            Text(when (r.event) { "christmas" -> "FILM DE NOËL"; "halloween" -> "HALLOWEEN"; else -> "NOUVEAUTÉ" } + "  •  DISPONIBLE EN VF", Modifier.padding(bottom = 4.dp), fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp, color = TvoColors.Cyan)
             Text(m.name, fontSize = if (menu) 34.sp else 24.sp, lineHeight = if (menu) 38.sp else 28.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1)
             val facts = listOfNotNull(if (m.type == "series") "Série" else "Film", m.releaseInfo?.takeIf { it.isNotBlank() }, m.genres.take(2).joinToString(", ") { genreLabel(it) }.ifEmpty { null },
                 m.imdbRating?.takeIf { it.isNotBlank() }?.let { "★ $it" }).joinToString("  ·  ")
@@ -223,7 +232,8 @@ internal fun IdleTrailerPanel(m: MetaPreview) {
                 if (!m.description.isNullOrBlank()) Text(m.description, Modifier.padding(top = 8.dp).widthIn(max = 560.dp), fontSize = 14.sp, lineHeight = 20.sp, color = Color.White.copy(alpha = 0.8f), maxLines = 2,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    IdleTrailerState.labels.forEachIndexed { i, l ->
+                    IdleTrailerState.labels.forEachIndexed { i, name ->
+                        val l = if (i == 2 && poster) "Film suivant" else name
                         val on = i == IdleTrailerState.choice
                         Row(Modifier.height(44.dp).background(if (on) Color.White else if (i == 0) TvoColors.Blue else Color.White.copy(alpha = 0.18f), androidx.compose.foundation.shape.RoundedCornerShape(50)).padding(horizontal = 22.dp),
                             verticalAlignment = Alignment.CenterVertically) {

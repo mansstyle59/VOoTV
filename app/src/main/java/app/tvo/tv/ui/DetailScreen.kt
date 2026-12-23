@@ -181,8 +181,6 @@ private fun DetailContent(meta: MetaDetail, nav: Nav) {
     }
     androidx.activity.compose.BackHandler(enabled = trailerMode != 0) { trailerMode = 0; videoKey = null }
     val similar by produceState(emptyList<MetaPreview>(), p.id) { value = if (app.tvo.tv.data.Tmdb.enabled) app.tvo.tv.data.Tmdb.similar(p.type, p.id) else emptyList() }
-    // Réservoir des bandes-annonces automatiques : ce titre et ses semblables peuvent passer après 3 minutes calmes
-    LaunchedEffect(similar, p.id) { TrailerPool.add(listOf(p) + similar) }
     val saga by produceState<Pair<app.tvo.tv.data.Tmdb.Saga, List<MetaPreview>>?>(null, p.id) {
         value = if (p.type == "movie" && app.tvo.tv.data.Tmdb.enabled) app.tvo.tv.data.Tmdb.sagaOf(p.type, p.id) else null
     }

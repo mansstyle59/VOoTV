@@ -24,10 +24,11 @@ import androidx.compose.ui.viewinterop.AndroidView
 @Composable
 fun TrailerView(
     youtubeKey: String, modifier: Modifier = Modifier, cover: Boolean = true,
-    muted: Boolean = false, loop: Boolean = true, onPlaying: () -> Unit = {}, onEnded: () -> Unit = {},
+    muted: Boolean = false, loop: Boolean = true, onPlaying: () -> Unit = {}, onLowQuality: () -> Unit = {}, onEnded: () -> Unit = {},
 ) {
     val ctx = LocalContext.current
     val playingCb = androidx.compose.runtime.rememberUpdatedState(onPlaying)
+    val lowCb = androidx.compose.runtime.rememberUpdatedState(onLowQuality)
     val endedCb = androidx.compose.runtime.rememberUpdatedState(onEnded)
     val web = remember(youtubeKey, cover, muted, loop) {
         WebView(ctx).apply {
@@ -48,9 +49,12 @@ fun TrailerView(
             val view = this
             addJavascriptInterface(object {
                 @android.webkit.JavascriptInterface fun playing() { view.post { playingCb.value() } }
+                @android.webkit.JavascriptInterface fun low() { view.post { lowCb.value() } }
                 @android.webkit.JavascriptInterface fun ended() { view.post { endedCb.value() } }
             }, "TVO")
-            val html = """<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
+            // YouTube choisit la qualité d'après la taille du lecteur : page à la vraie taille de la dalle (1920 px), pas à la moitié (960 px sur une télé)
+            val pageW = resources.displayMetrics.widthPixels.coerceIn(1280, 1920)
+            val html = """<!doctype html><html><head><meta name="viewport" content="width=$pageW">
 <style>html,body{margin:0;width:100%;height:100%;background:#000;overflow:hidden}#p{position:absolute;border:0;pointer-events:none}</style></head>
 <body><div id="p"></div>
 <script>
@@ -61,11 +65,14 @@ function fit(){var e=document.getElementById('p');if(!e)return;var W=innerWidth,
 addEventListener('resize',fit);fit();
 var player;
 function noCc(p){try{p.unloadModule('captions');p.unloadModule('cc');}catch(x){}}
+// Vidéo sans aucune version HD : on prévient l'appli, qui passe à la suivante
+var checked=false;
+function hd(p){if(checked)return;checked=true;setTimeout(function(){try{var q=p.getAvailableQualityLevels()||[];if(q.length&&!q.some(function(x){return x==='highres'||x.indexOf('hd')===0;}))TVO.low();}catch(x){}},3000);}
 function onYouTubeIframeAPIReady(){
  player=new YT.Player('p',{videoId:'$youtubeKey',host:'https://www.youtube-nocookie.com',
   playerVars:{autoplay:1,controls:0,rel:0,modestbranding:1,playsinline:1,iv_load_policy:3,disablekb:1,fs:0,cc_load_policy:0${if (loop) ",loop:1,playlist:'$youtubeKey'" else ""}${if (muted) ",mute:1" else ""}},
-  events:{onReady:function(e){fit();noCc(e.target);${if (muted) "e.target.mute();" else ""}try{e.target.setPlaybackQuality('hd720');}catch(x){}e.target.playVideo();},
-   onApiChange:function(e){noCc(e.target);},onStateChange:function(e){if(e.data===1){noCc(e.target);try{TVO.playing();}catch(x){}}if(e.data===0){try{TVO.ended();}catch(x){}}}}});
+  events:{onReady:function(e){fit();noCc(e.target);${if (muted) "e.target.mute();" else ""}e.target.playVideo();},
+   onApiChange:function(e){noCc(e.target);},onStateChange:function(e){if(e.data===1){noCc(e.target);hd(e.target);try{TVO.playing();}catch(x){}}if(e.data===0){try{TVO.ended();}catch(x){}}}}});
  setTimeout(fit,300);setInterval(fit,2000);}
 </script><script src="https://www.youtube.com/iframe_api"></script></body></html>"""
             loadDataWithBaseURL("https://mansstyle59.github.io/", html, "text/html", "utf-8", null)

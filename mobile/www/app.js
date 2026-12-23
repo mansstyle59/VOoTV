@@ -4672,7 +4672,7 @@ var qrcode = function() {
         <button class="icon-btn round mob-only" data-go="#/list" aria-label="Ma liste">${ICON.heart}</button>
         <button class="icon-btn round dsk-only" data-go="#/discover" aria-label="Rechercher">${ICON.search}</button>
         <button class="icon-btn round" data-go="#/settings" aria-label="Réglages">${ICON.settings}</button></header>`)
-      + `<div id="upd"></div>${!navigator.onLine && DLP() ? `<div class="pad off-wrap"><button class="off-bn" id="offBn" aria-label="Pas de connexion Internet, voir tes films et séries téléchargés">${I_DL}<span><b>Pas de connexion Internet</b><small>Regarde tes films et séries téléchargés</small></span><i>›</i></button></div>` : ""}${type ? `<div id="hero"></div><div id="rows"></div>` : `<div id="hero"></div><div id="rows"></div>${!(S.profile && S.profile.kids) ? `<div class="hometiles mob-only" id="htiles"></div>` : ""}`}`;
+      + `<div id="upd"></div>${!navigator.onLine && DLP() ? `<div class="pad off-wrap"><button class="off-bn" id="offBn" aria-label="Pas de connexion Internet, voir tes films et séries téléchargés">${I_DL}<span><b>Pas de connexion Internet</b><small>Regarde tes films et séries téléchargés</small></span><i>›</i></button></div>` : ""}${type ? `<div id="hero"></div><div id="rows"></div>` : `<div id="hero"></div><div id="rows"></div>${!(S.profile && S.profile.kids) ? `<section class="hx mob-only" id="htiles"></section>` : ""}`}`;
     // Accueil sans en-tête en mémoire : on réserve tout de suite la place exacte du héros
     // (mêmes classes et mêmes hauteurs que le carrousel final), pour que « Continuer à regarder »
     // et les tuiles ne sautent pas quand il arrive. Le rendu du héros remplace ce bloc tout seul ;
@@ -4736,11 +4736,16 @@ var qrcode = function() {
       const pick = (pred) => { for (const m of l) { if (pred && !pred(m)) continue; const s = take(m); if (s) return s; } return ""; };
       const pickAny = () => pick(null);
       let liste = ""; for (const x of S.lib) { const s = take(x); if (s) { liste = s; break; } }
-      const defs = [["#/movies", "Films", ICON.clap, pick((m) => m.type === "movie") || pickAny()], ["#/series", "Séries", ICON.series, pick((m) => m.type === "series") || pickAny()], ["#/list", "Ma liste", ICON.heart, liste || pickAny()], ["#/discover", "Découvrir", ICON.search, pickAny()], ["#/soiree", "Quoi regarder ?", ICON.moon, pick((m) => m.type === "movie") || pickAny()]];
-      t.innerHTML = defs.map(([h, n, ic, src]) => `<button class="htile" data-go="${h}">${src ? `<img src="${esc(src)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ""}<span class="hshade"></span><span class="hlab">${ic}${n}</span></button>`).join(""); };
+      const n = S.lib.length, nPl = PROVIDERS.slice(0, 3).map((x) => x[1]).join(", ");
+      const card = (h, ic, title, sub, src, wide) => `<a class="hxc${wide ? " hx-w" : ""}" href="${h}">${src ? `<img src="${esc(src)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ""}${ic}<b>${title}</b><small>${esc(sub)}</small>${wide ? '<span class="hx-go">Choisir</span>' : ""}</a>`;
+      // Films, Séries, Kids et Recherche sont déjà dans la barre du bas : ici, le reste
+      t.innerHTML = `<h2 class="hx-t">Explorer</h2><div class="hx-g">`
+        + card("#/soiree", ICON.moon, "Quoi regarder ?", "Une idée selon ton envie", pick((m) => m.type === "movie") || pickAny(), true)
+        + card("#/list", ICON.heart, "Ma liste", n ? `${n} titre${n > 1 ? "s" : ""}` : "Encore vide", liste)
+        + (tmdbOn() ? card("#/platforms", ICON.series, "Plateformes", nPl, pickAny()) + card("#/studios/movie", ICON.clap, "Studios", "Disney, Pixar, Marvel…", pickAny()) + card("#/collections", ICON.layers, "Sagas", "Les films à la suite", pickAny()) : "") + `</div>`; };
     if (!type && HERO_CACHE.home) fillTiles(HERO_CACHE.home.list);
     // Accueil : carrousel en haut, puis Continuer à regarder, puis les raccourcis
-    if (!type && HERO_CACHE.home && $("#hero")) (isDesk() ? renderHero : renderCarousel)($("#hero"), HERO_CACHE.home.list);
+    if (!type && HERO_CACHE.home && $("#hero")) (isDesk() ? renderHero : renderCarousel)($("#hero"), HERO_CACHE.home.list, HERO_CACHE.home.top);
     // Accueil : seulement « Continuer à regarder » + raccourcis (+ affiche) ; les rangées de catalogue n'y sont plus
     if (!type && !HERO_CACHE.home) fillTiles([]);
     const onRows = (list) => {
@@ -4748,11 +4753,11 @@ var qrcode = function() {
       // Films et Séries : pas d'affiche qui défile, la page commence par les rangées
       if (type) { const h = $("#hero"); if (h) h.remove(); return; }
       // Accueil : l'en-tête montre le Top 10 de la semaine (catalogue de secours si le Top 10 ne répond pas ; profil enfant : catalogues enfants)
-      const show = (l) => { if (!l.length) { const hh = $("#hero"); if (hh && hh.querySelector(".hero-skel")) hh.innerHTML = ""; return; } if (!$("#hero")) return;
+      const show = (l, top) => { if (!l.length) { const hh = $("#hero"); if (hh && hh.querySelector(".hero-skel")) hh.innerHTML = ""; return; } if (!$("#hero")) return;
         const sig = l.slice(0, 10).map((m) => m.id).join(",");
         if (HERO_CACHE.home && HERO_CACHE.home.sig === sig && $("#hero").childElementCount) return; // même en-tête : on ne le refait pas (pas de clignotement)
-        HERO_CACHE.home = { sig, list: l }; (isDesk() ? renderHero : renderCarousel)($("#hero"), l); fillTiles(l); };
-      if (tmdbOn() && !(S.profile && S.profile.kids)) top10Items(null).then((t) => show(t && t.length >= 3 ? t.slice(0, 10) : list)).catch(() => show(list));
+        HERO_CACHE.home = { sig, list: l, top }; (isDesk() ? renderHero : renderCarousel)($("#hero"), l, top); fillTiles(l); };
+      if (tmdbOn() && !(S.profile && S.profile.kids)) top10Items(null).then((t) => (t && t.length >= 3 ? show(t.slice(0, 10), true) : show(list))).catch(() => show(list));
       else show(list);
     };
     if (type || !(tmdbOn() && !(S.profile && S.profile.kids))) lazyRows(type ? rowsEl : document.createElement("div"), rows, onRows); else onRows([]);
@@ -4836,7 +4841,7 @@ var qrcode = function() {
     if (/vostfr|sous-titr/.test(n)) sc -= 15;
     if (/\bvo\b|version originale/.test(n) && vidRank(v) > 1) sc += 10;
     if (v.official) sc -= 20;
-    if ((v.size || 0) >= 1080) sc -= 8; else if ((v.size || 0) >= 720) sc -= 4;
+    if ((v.size || 0) >= 1080) sc -= 8; else if ((v.size || 0) >= 720) sc -= 4; else sc += 40; // image floue : seulement s'il n'y a rien de mieux dans cette langue
     if (/red band|restricted/.test(n)) sc += 25;
     return sc;
   };
@@ -5495,7 +5500,8 @@ var qrcode = function() {
   let discoverHeroTimer = null;
   const HERO_CACHE = {}; // dernier en-tête affiché (accueil, Kids) : réaffiché tout de suite en revenant
   const CAR_POS = {}; // affiche centrale du carrousel, par page (retrouvée en revenant)
-  function renderCarousel(el, list) {
+  /** [top] : la liste est le Top 10 de la semaine, dans l'ordre (on affiche le rang). */
+  function renderCarousel(el, list, top) {
     // Titres sans affiche ou dont le nom n'est pas traduit (écriture chinoise, japonaise, coréenne…) : pas dans l'en-tête
     const foreign = /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af\u0600-\u06ff\u0400-\u04ff]/;
     const items = (list.filter((m) => m.poster && !foreign.test(m.name || "")).length >= 3 ? list.filter((m) => m.poster && !foreign.test(m.name || "")) : list.filter((m) => m.poster)).slice(0, 10);
@@ -5527,7 +5533,7 @@ var qrcode = function() {
         requestAnimationFrame(() => img.classList.add("in")); old.forEach((o) => { o.classList.remove("in"); setTimeout(() => o.remove(), 1400); }); };
       if (instant) reveal(); else if (img.complete) reveal(); else { img.onload = reveal; img.onerror = reveal; }
       info.classList.remove("swap"); if (!instant) { void info.offsetWidth; info.classList.add("swap"); }
-      info.innerHTML = `<span class="car-badge">★ Sélection de la semaine</span><b>${esc(m.name)}</b><span class="car-meta">${[m.releaseInfo, typeLabel(m.type, false), (m.genres || []).slice(0, 2).map(genreLabel).join(", ")].filter(Boolean).map((x) => `<i>${esc(x)}</i>`).join("")}${m.imdbRating ? `<em class="car-rate">★ ${esc(m.imdbRating)}</em>` : ""}</span>${m.description ? `<p class="car-syn">${esc(m.description)}</p>` : ""}
+      info.innerHTML = `${top ? `<span class="car-rank">N° ${list.indexOf(m) + 1} cette semaine</span>` : ""}<b>${esc(m.name)}</b><span class="car-meta">${[m.releaseInfo, typeLabel(m.type, false), (m.genres || []).slice(0, 2).map(genreLabel).join(", ")].filter(Boolean).map((x) => `<i>${esc(x)}</i>`).join("")}${m.imdbRating ? `<em class="car-rate">★ ${esc(m.imdbRating)}</em>` : ""}</span>${m.description ? `<p class="car-syn">${esc(m.description)}</p>` : ""}
         <div class="car-act"><button class="btn primary sm" data-open="${esc(m.type)}|${esc(m.id)}">${ICON.play || "▶"} Regarder</button>
         <button class="btn sm car-list" id="carList" aria-label="Ma liste">${inLib(m.id) ? "✓" : "+"}<span> Ma liste</span></button></div>`;
       const cl = info.querySelector("#carList"); if (cl) cl.addEventListener("click", (e) => { e.stopPropagation(); toggleLib(m); e.currentTarget.innerHTML = (inLib(m.id) ? "✓" : "+") + "<span> Ma liste</span>"; });

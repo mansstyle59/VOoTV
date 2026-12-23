@@ -195,7 +195,6 @@ private fun rememberPager(key: String, load: suspend (Int) -> List<MetaPreview>)
     val scope = rememberCoroutineScope()
     val p = remember(key) { Pager(key, scope, load).also { if (it.items.isEmpty()) it.loading = false } }
     LaunchedEffect(p) { if (p.items.isEmpty()) p.more() }
-    LaunchedEffect(p.items.size) { if (p.items.isNotEmpty()) TrailerPool.add(p.items.toList()) }
     return p
 }
 
@@ -748,7 +747,7 @@ fun SettingsSection(nav: Nav) {
                     }
                     item {
                         val idleTr by store.idleTrailers.collectAsState()
-                        SettingRow("Bandes-annonces automatiques", "Après 3 minutes sans toucher la télécommande, TVO enchaîne des bandes-annonces au hasard. Une touche arrête tout. Jamais en profil enfant.", listOf("1" to "Activées", "0" to "Désactivées"), if (idleTr) "1" else "0") { store.setIdleTrailers(it == "1") }
+                        SettingRow("Bandes-annonces automatiques", "Après 3 minutes sans toucher la télécommande, TVO enchaîne les bandes-annonces des nouveautés sorties en VOD et déjà disponibles en VF, avec les films de Noël en fin d'année et les affiches des films d'Halloween en octobre. Une touche affiche les boutons, Retour quitte. Jamais en profil enfant.", listOf("1" to "Activées", "0" to "Désactivées"), if (idleTr) "1" else "0") { store.setIdleTrailers(it == "1") }
                     }
                 }
                 "soustitres" -> {
