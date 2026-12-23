@@ -424,6 +424,10 @@ private fun Key(label: String, onClick: () -> Unit, modifier: Modifier = Modifie
 }
 
 
+/** Pastille verte « Vu » posée sur une image. */
+@Composable
+fun SeenTag(modifier: Modifier) = Text("✓ Vu", modifier.clip(RoundedCornerShape(50)).background(TvoColors.Success).padding(horizontal = 8.dp, vertical = 1.dp), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF04150D))
+
 /** Landscape card with title + meta at the bottom (catalog rows). */
 @Composable
 fun LandscapeCard(
@@ -432,6 +436,8 @@ fun LandscapeCard(
     modifier: Modifier = Modifier,
     width: Dp = 232.dp,
     onFocus: () -> Unit = {},
+    sub: String? = null, // remplace la ligne « année · type · note » (ex. rôle joué)
+    seen: Boolean = false,
 ) {
     val shape = SquircleShape(12.dp)
     var menu by remember { mutableStateOf(false) }
@@ -451,9 +457,10 @@ fun LandscapeCard(
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color(0xF0000000))))
             Column(Modifier.align(Alignment.BottomStart).padding(horizontal = 12.dp, vertical = 10.dp)) {
                 Text(item.name, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                val meta = listOfNotNull(item.releaseInfo, typeLabel(item.type, plural = false), item.imdbRating?.let { "★ $it" }).joinToString("  ·  ")
-                Text(meta, fontSize = 12.sp, color = Color(0xFFCFD4D8), maxLines = 1)
+                val meta = sub ?: listOfNotNull(item.releaseInfo, typeLabel(item.type, plural = false), item.imdbRating?.let { "★ $it" }).joinToString("  ·  ")
+                Text(meta, fontSize = 12.sp, color = Color(0xFFCFD4D8), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
+            if (seen) SeenTag(Modifier.align(Alignment.TopStart).padding(8.dp))
         }
     }
 }
@@ -513,7 +520,7 @@ fun LandscapeRow(
 
 /** Portrait card (poster, play icon, title) with note and year underneath. */
 @Composable
-fun PortraitCard(item: MetaPreview, onClick: () -> Unit, modifier: Modifier = Modifier, width: Dp = 150.dp, onFocus: () -> Unit = {}) {
+fun PortraitCard(item: MetaPreview, onClick: () -> Unit, modifier: Modifier = Modifier, width: Dp = 150.dp, onFocus: () -> Unit = {}, sub: String? = null, seen: Boolean = false) {
     val shape = SquircleShape(16.dp)
     var menu by remember { mutableStateOf(false) }
     QuickMenuHost(item, onClick, menu) { menu = false }
@@ -537,6 +544,7 @@ fun PortraitCard(item: MetaPreview, onClick: () -> Unit, modifier: Modifier = Mo
                     Text("★ $r", Modifier.align(Alignment.TopEnd).padding(8.dp).clip(SquircleShape(6.dp))
                         .background(Color(0xCC0A0E1C)).padding(horizontal = 7.dp, vertical = 2.dp), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFFFFD60A))
                 }
+                if (seen) SeenTag(Modifier.align(Alignment.BottomStart).padding(8.dp))
                 // Les affiches portent déjà leur titre : on ne le répète que s'il n'y a pas d'affiche
                 if (item.poster == null) {
                     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.55f to Color.Transparent, 1f to Color(0xE6000000))))
@@ -554,6 +562,7 @@ fun PortraitCard(item: MetaPreview, onClick: () -> Unit, modifier: Modifier = Mo
             }
             Text(item.releaseInfo ?: typeLabel(item.type, plural = false), fontSize = 12.sp, color = TvoColors.Muted, maxLines = 1)
         }
+        if (sub != null) Text(sub, Modifier.padding(horizontal = 4.dp), fontSize = 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.SemiBold, color = TvoColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

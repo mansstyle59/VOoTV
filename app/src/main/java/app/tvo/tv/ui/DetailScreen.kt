@@ -1,5 +1,8 @@
 package app.tvo.tv.ui
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
@@ -625,105 +628,168 @@ fun PersonBubble(person: app.tvo.tv.data.Person, onFocus: () -> Unit = {}, onCli
     }
 }
 
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.ui.ExperimentalComposeUiApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
+/**
+ * Page d'un acteur ou d'une actrice : portrait et repères en haut, puis « Connu pour », « Prochainement »,
+ * les partenaires à l'écran et toute la filmographie (avec le rôle joué).
+ */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun PersonScreen(id: String, nav: Nav) {
-    val page by produceState<app.tvo.tv.data.Tmdb.PersonPage?>(null, id) { value = app.tvo.tv.data.Tmdb.person(id) }
-    val p = page ?: return CenterMessage("Chargement…")
-    val first = remember { FocusRequester() }
-    val kfFrTop = remember { FocusRequester() }
-    var kind by remember { mutableStateOf("all") }
-    var sort by remember { mutableStateOf("new") }
+    val profile by Tvo.store.currentProfile.collectAsState()
+    val kids = profile?.kids == true
+    var tick by remember { mutableStateOf(0) }
+    // null : en cours ; Result vide : page introuvable (réseau)
+    val page by produceState<Result<app.tvo.tv.data.Tmdb.PersonPage?>?>(null, id, kids, tick) { value = null; value = Result.success(app.tvo.tv.data.Tmdb.person(id, kids)) }
+    val p = (page ?: return CenterMessage("Chargement…")).getOrNull() ?: return PersonMissing { tick++ }
+    val partners by produceState<List<app.tvo.tv.data.Person>>(emptyList(), p) { value = runCatching { app.tvo.tv.data.Tmdb.partners(p) }.getOrDefault(emptyList()) }
+    val progress by Tvo.store.progress.collectAsState()
+    val seen = remember(progress) { progress.filter { it.type == "movie" && it.finished }.map { it.metaId }.toSet() }
+    val heroFr = remember { FocusRequester() }
+    val knownFr = remember { FocusRequester() }
+    var kind by rememberSaveable { mutableStateOf("all") }
+    var sort by rememberSaveable { mutableStateOf("new") }
+    var bioOpen by remember { mutableStateOf(false) }
+    if (bioOpen && p.bio != null) BioDialog(p.name, p.bio) { bioOpen = false }
     val works = remember(p, kind, sort) {
-        val f = p.works.distinctBy { it.id }.filter { (kind == "all" || it.type == kind || (kind == "dir" && it.id in p.directed)) }
+        val f = p.works.filter { kind == "all" || it.type == kind || (kind == "dir" && it.id in p.directed) }
         val y = { m: app.tvo.tv.data.MetaPreview -> m.releaseInfo?.take(4)?.toIntOrNull() ?: 0 }
         when (sort) { "new" -> f.sortedByDescending(y); "old" -> f.filter { y(it) > 0 }.sortedBy(y) + f.filter { y(it) == 0 }; else -> f }
     }
-    val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
-    val gridScope = androidx.compose.runtime.rememberCoroutineScope()
-    val deep by remember { androidx.compose.runtime.derivedStateOf { gridState.firstVisibleItemIndex > 6 } }
-    // Filmographie longue : Retour remonte en haut (sur les filtres), le Retour suivant quitte la page
-    BackToTop(deep) { gridState.scrollToItem(0); androidx.compose.runtime.withFrameNanos { }; androidx.compose.runtime.withFrameNanos { }; runCatching { first.requestFocus() } }
-    // Quand le focus remonte sur « Connu pour » (1re zone cliquable), on remonte la page tout en haut : bio et photo visibles
-    var topFocus by remember { mutableStateOf(false) }
-    val backToTop = Modifier.onFocusChanged { topFocus = it.hasFocus }
-    // On attend la fin du défilement automatique de la télé, puis on remonte tout en haut (sinon les deux se battent et l'en-tête reste coupé)
-    LaunchedEffect(topFocus) { if (topFocus) { kotlinx.coroutines.delay(16); runCatching { gridState.animateScrollToItem(0) } } }
-    // Quand le focus arrive sur les filtres (en descendant de « Connu pour »), on cale les filtres en haut : « Connu pour » disparaît
-    var chipFocus by remember { mutableStateOf(false) }
     val hasKnown = p.knownFor.size >= 3
-    LaunchedEffect(chipFocus) { if (chipFocus && hasKnown) { kotlinx.coroutines.delay(16); runCatching { gridState.animateScrollToItem(2) } } }
+    val grid = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+    val deep by remember { androidx.compose.runtime.derivedStateOf { grid.firstVisibleItemIndex > 6 } }
+    // Filmographie longue : Retour remonte en haut, le Retour suivant quitte la page
+    BackToTop(deep) { grid.scrollToItem(0); androidx.compose.runtime.withFrameNanos { }; androidx.compose.runtime.withFrameNanos { }; runCatching { (if (hasKnown) knownFr else heroFr).requestFocus() } }
+    // Sélection sur les boutons ou « Connu pour » : page tout en haut, portrait visible. On attend la fin du défilement automatique, sinon les deux se battent.
+    var top by remember { mutableStateOf(0) }
+    LaunchedEffect(top) { if (top > 0) { kotlinx.coroutines.delay(16); runCatching { grid.animateScrollToItem(0) } } }
+    val full: androidx.compose.foundation.lazy.grid.LazyGridItemSpanScope.() -> androidx.compose.foundation.lazy.grid.GridItemSpan = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }
+    var pageFocus by remember { mutableStateOf(false) }
+    var visited by rememberSaveable { mutableStateOf(false) }
     androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides GridCenterSpec) {
     androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
-        state = gridState,
+        state = grid,
         columns = androidx.compose.foundation.lazy.grid.GridCells.FixedSize(GridCardWidth),
-        modifier = Modifier.fillMaxSize().imageBackdrop(Color(0xFF8B5CF6), p.works.firstNotNullOfOrNull { it.background }),
-        contentPadding = PaddingValues(start = 46.dp, end = 46.dp, top = 40.dp, bottom = 48.dp), // 46 : 7 affiches tiennent pile, la page occupe toute la largeur
+        modifier = Modifier.fillMaxSize().onFocusChanged { pageFocus = it.hasFocus }.imageBackdrop(TvoColors.Glow, p.backdrop),
+        contentPadding = PaddingValues(start = 46.dp, end = 46.dp, top = 32.dp, bottom = 48.dp), // 46 : 7 affiches tiennent pile, la page occupe toute la largeur
         horizontalArrangement = Arrangement.spacedBy(GridGap),
         verticalArrangement = Arrangement.spacedBy(GridRowGap),
     ) {
-        item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
-            Row(Modifier.fillMaxWidth().clip(SquircleShape(26.dp)).background(Brush.verticalGradient(listOf(Color(0x80101014), Color(0x99090A0D))))
-                .border(1.dp, Color.White.copy(alpha = 0.10f), SquircleShape(26.dp)).padding(22.dp),
-                horizontalArrangement = Arrangement.spacedBy(26.dp), verticalAlignment = Alignment.CenterVertically) {
-                AsyncImage(p.photo, p.name, Modifier.size(150.dp).border(3.dp, TvoColors.Blue, androidx.compose.foundation.shape.CircleShape).padding(5.dp)
-                    .clip(androidx.compose.foundation.shape.CircleShape).background(TvoColors.Surface), contentScale = ContentScale.Crop)
+        item(key = "hero", span = full) {
+            Row(Modifier.fillMaxWidth().onFocusChanged { if (it.hasFocus) top++ }, horizontalArrangement = Arrangement.spacedBy(30.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(width = 164.dp, height = 246.dp).clip(SquircleShape(18.dp)).background(TvoColors.Surface2), contentAlignment = Alignment.Center) {
+                    Text(p.name.split(" ").mapNotNull { it.firstOrNull()?.toString() }.take(2).joinToString(""), fontSize = 48.sp, fontWeight = FontWeight.ExtraBold, color = TvoColors.Muted)
+                    if (p.photo != null) AsyncImage(p.photo, p.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = Alignment.TopCenter)
+                }
                 Column(Modifier.weight(1f)) {
-                    Text(p.name, fontSize = 38.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
-                    Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        InfoPill("${p.works.size} films et séries", strong = true)
-                        p.born?.let { InfoPill(it) }
+                    p.job?.let { Text(it, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = TvoColors.Cyan) }
+                    Text(p.name, fontSize = 40.sp, lineHeight = 46.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (p.facts.isNotEmpty()) Text(p.facts.joinToString("  ·  "), Modifier.padding(top = 4.dp), fontSize = 15.sp, lineHeight = 20.sp, color = Color.White.copy(alpha = 0.88f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    val nSeen = p.works.count { it.id in seen }
+                    Text(listOfNotNull(nbLabel(p.works.count { it.type == "movie" }, "film"), nbLabel(p.works.count { it.type == "series" }, "série"), if (nSeen > 0) "$nSeen déjà vu" + (if (nSeen > 1) "s" else "") else null).joinToString("  ·  "),
+                        Modifier.padding(top = 2.dp), fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                    if (p.bio != null) Text(p.bio, Modifier.padding(top = 10.dp).widthIn(max = 640.dp), fontSize = 15.sp, lineHeight = 21.sp, color = Color.White.copy(alpha = 0.85f), maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        // Au hasard parmi les titres les plus connus, pas encore vus si possible
+                        val pool = p.knownFor.ifEmpty { p.works }.let { l -> l.filter { it.id !in seen }.ifEmpty { l } }
+                        if (pool.isNotEmpty()) TvoButton("Au hasard", { nav.openMeta(pool.random()) }, Modifier.focusRequester(heroFr), primary = true)
+                        if (p.bio != null) TvoButton("Biographie", { bioOpen = true }, if (pool.isEmpty()) Modifier.focusRequester(heroFr) else Modifier)
                     }
-                    if (!p.bio.isNullOrBlank()) {
-                        Text(p.bio, Modifier.padding(top = 12.dp), fontSize = 15.sp, lineHeight = 22.sp, color = Color.White.copy(alpha = 0.82f), maxLines = 4, overflow = TextOverflow.Ellipsis)
-                    }
                 }
             }
         }
-        if (p.knownFor.size >= 3) item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
-            Column(backToTop, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.width(4.dp).height(20.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(50)).background(TvoColors.Blue))
-                    Spacer(Modifier.width(10.dp))
-                    Text("Connu pour", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
-                }
-                androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides RowSideSpec) {
-                androidx.compose.foundation.lazy.LazyRow(Modifier, horizontalArrangement = Arrangement.spacedBy(18.dp), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)) {
-                    items(p.knownFor.distinctBy { it.id }.size, key = { p.knownFor.distinctBy { it.id }[it].id }) { i -> val m = p.knownFor.distinctBy { it.id }[i]; PortraitCard(m, { nav.openMeta(m) }, if (i == 0) Modifier.focusRequester(kfFrTop) else Modifier) }
-                }
-                }
+        if (hasKnown) item(key = "known", span = full) {
+            PersonRow("Connu pour", Modifier.onFocusChanged { if (it.hasFocus) top++ }) {
+                items(p.knownFor.size, key = { p.knownFor[it].id }) { i -> val m = p.knownFor[i]
+                    LandscapeCard(m, { nav.openMeta(m) }, if (i == 0) Modifier.focusRequester(knownFr) else Modifier, width = 216.dp, sub = listOfNotNull(m.releaseInfo, p.roles[m.id] ?: "Réalisation".takeIf { m.id in p.directed }).joinToString("  ·  "), seen = m.id in seen) }
             }
         }
-        item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
-            Column((if (p.knownFor.size < 3) backToTop else Modifier.onFocusChanged { chipFocus = it.hasFocus }).padding(top = 6.dp, bottom = 2.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.width(4.dp).height(20.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(50)).background(TvoColors.Blue))
-                    Spacer(Modifier.width(10.dp))
-                    Text("Filmographie", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
-                    Text("  ${works.size} titre${if (works.size > 1) "s" else ""}", fontSize = 15.sp, color = TvoColors.Muted)
-                }
+        if (p.soon.isNotEmpty()) item(key = "soon", span = full) {
+            PersonRow("Prochainement") {
+                items(p.soon.size, key = { p.soon[it].id }) { i -> val m = p.soon[i]
+                    LandscapeCard(m, { nav.openMeta(m) }, width = 216.dp, sub = listOfNotNull(m.releaseInfo, p.roles[m.id]).joinToString("  ·  ")) }
+            }
+        }
+        if (partners.isNotEmpty()) item(key = "partners", span = full) {
+            PersonRow("Partenaires à l'écran") { items(partners.size, key = { partners[it].id }) { i -> PersonBubble(partners[i]) { nav.openPerson(partners[i].id) } } }
+        }
+        if (p.works.isNotEmpty()) item(key = "filters", span = full) {
+            Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                PersonTitle("Filmographie")
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Chip("Tout (${p.works.size})", kind == "all", { kind = "all" }, Modifier.focusRequester(first), big = true)
-                    Chip("Films (${p.works.count { it.type == "movie" }})", kind == "movie", { kind = "movie" }, big = true)
-                    Chip("Séries (${p.works.count { it.type == "series" }})", kind == "series", { kind = "series" }, big = true)
-                    if (p.directed.isNotEmpty()) Chip("Réalisation (${p.works.count { it.id in p.directed }})", kind == "dir", { kind = "dir" }, big = true)
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Trier", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = TvoColors.Muted)
-                    Chip("Plus récents", sort == "new", { sort = "new" }, big = true)
-                    Chip("Plus anciens", sort == "old", { sort = "old" }, big = true)
-                    Chip("Populaires", sort == "pop", { sort = "pop" }, big = true)
+                    val n = { k: String -> p.works.count { it.type == k } }
+                    Chip("Tout (${p.works.size})", kind == "all", { kind = "all" }, big = true)
+                    if (n("movie") > 0 && n("series") > 0) { Chip("Films (${n("movie")})", kind == "movie", { kind = "movie" }, big = true); Chip("Séries (${n("series")})", kind == "series", { kind = "series" }, big = true) }
+                    val nd = p.works.count { it.id in p.directed }
+                    if (nd > 0) Chip("Réalisation (${nd})", kind == "dir", { kind = "dir" }, big = true)
+                    Box(Modifier.padding(horizontal = 6.dp).width(1.dp).height(24.dp).background(Color.White.copy(alpha = 0.25f)))
+                    Chip(when (sort) { "new" -> "Tri : récents"; "old" -> "Tri : anciens"; else -> "Tri : populaires" }, false, { sort = when (sort) { "new" -> "old"; "old" -> "pop"; else -> "new" } }, big = true)
                 }
             }
         }
-        items(works.size, key = { works[it].id }) { i ->
-            val m = works[i]
-            PortraitCard(m, { nav.openMeta(m) }, width = GridCardWidth)
-        }
+        items(works.size, key = { "w" + works[it].id }) { i -> val m = works[i]
+            PortraitCard(m, { nav.openMeta(m) }, width = GridCardWidth, sub = p.roles[m.id] ?: "Réalisation".takeIf { m.id in p.directed }, seen = m.id in seen) }
+        if (p.works.isEmpty() && p.soon.isEmpty()) item(key = "none", span = full) { Text(if (kids) "Aucun titre pour enfants avec cette personne." else "Aucun film ni série trouvé.", Modifier.padding(top = 10.dp), fontSize = 17.sp, color = TvoColors.Muted) }
     }
     }
-    // À l'ouverture : le focus est sur le premier film de « Connu pour » (sinon sur les filtres)
-    LaunchedEffect(p) { kotlinx.coroutines.delay(120); runCatching { if (hasKnown) kfFrTop.requestFocus() else first.requestFocus() } }
+    // À l'ouverture : premier film de « Connu pour » (sinon les boutons). Au retour d'une fiche, la carte quittée reprend la sélection.
+    LaunchedEffect(p) {
+        kotlinx.coroutines.delay(120)
+        if (visited) repeat(8) { if (FocusMemory.pending) kotlinx.coroutines.delay(150) }
+        visited = true
+        if (!pageFocus) runCatching { (if (hasKnown) knownFr else heroFr).requestFocus() }
+    }
+}
+
+private fun nbLabel(n: Int, one: String) = if (n == 0) null else "$n $one" + if (n > 1) "s" else ""
+
+@Composable
+private fun PersonTitle(t: String) = Text(t, fontSize = 20.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
+
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun PersonRow(title: String, modifier: Modifier = Modifier, content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        PersonTitle(title)
+        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides RowSideSpec) {
+            androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(16.dp), contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp), content = content)
+        }
+    }
+}
+
+@Composable
+private fun PersonMissing(retry: () -> Unit) {
+    val fr = remember { FocusRequester() }
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text("Cette page ne s'ouvre pas", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
+        Text("Vérifie la connexion internet, puis réessaie.", Modifier.padding(top = 8.dp, bottom = 22.dp), fontSize = 17.sp, color = TvoColors.Muted)
+        TvoButton("Réessayer", retry, Modifier.focusRequester(fr), primary = true)
+    }
+    LaunchedEffect(Unit) { kotlinx.coroutines.delay(80); runCatching { fr.requestFocus() } }
+}
+
+/** Biographie complète : haut et bas pour lire, OK ou Retour pour fermer. */
+@Composable
+private fun BioDialog(name: String, bio: String, onClose: () -> Unit) {
+    val scroll = androidx.compose.foundation.rememberScrollState()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val fr = remember { FocusRequester() }
+    androidx.compose.ui.window.Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(Modifier.fillMaxSize().background(Color(0xF50B0B10)).onPreviewKeyEvent { e ->
+            val n = e.nativeKeyEvent; val down = n.action == android.view.KeyEvent.ACTION_DOWN
+            when (n.keyCode) {
+                android.view.KeyEvent.KEYCODE_DPAD_DOWN -> { if (down) scope.launch { scroll.animateScrollBy(260f) }; true }
+                android.view.KeyEvent.KEYCODE_DPAD_UP -> { if (down) scope.launch { scroll.animateScrollBy(-260f) }; true }
+                android.view.KeyEvent.KEYCODE_DPAD_CENTER, android.view.KeyEvent.KEYCODE_ENTER, android.view.KeyEvent.KEYCODE_NUMPAD_ENTER -> { if (down && n.repeatCount == 0) onClose(); true }
+                else -> false
+            }
+        }.focusRequester(fr).focusable().padding(horizontal = 130.dp, vertical = 44.dp)) {
+            Text(name, fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+            Text(bio, Modifier.padding(top = 14.dp).weight(1f, fill = false).verticalScroll(scroll), fontSize = 19.sp, lineHeight = 30.sp, color = Color.White.copy(alpha = 0.92f))
+            Text((if (scroll.maxValue > 0) "▲ ▼ Lire la suite  ·  " else "") + "Retour : fermer", Modifier.padding(top = 16.dp), fontSize = 14.sp, color = TvoColors.Muted)
+        }
+    }
+    LaunchedEffect(Unit) { kotlinx.coroutines.delay(60); runCatching { fr.requestFocus() } }
 }
 
 

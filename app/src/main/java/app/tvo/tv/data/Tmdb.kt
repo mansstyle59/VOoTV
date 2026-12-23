@@ -822,8 +822,13 @@ object Tmdb {
             base?.director?.takeIf { it.isNotEmpty() } ?: listOfNotNull(dirObj?.s("name")), base?.defaultVideoId, people, ex)
     }.getOrElse { base }
 
-    data class PersonPage(val name: String, val photo: String?, val bio: String?, val known: String?, val works: List<MetaPreview>,
-        val born: String? = null, val knownFor: List<MetaPreview> = emptyList(), val directed: Set<String> = emptySet())
+    /**
+     * Page d'un acteur ou d'une actrice. [works] : déjà sortis ; [soon] : à venir (date de sortie dans [MetaPreview.releaseInfo]) ;
+     * [roles] : personnage joué, par identifiant de titre.
+     */
+    data class PersonPage(val id: String, val name: String, val photo: String?, val bio: String?, val job: String?, val facts: List<String>, val works: List<MetaPreview>,
+        val soon: List<MetaPreview> = emptyList(), val knownFor: List<MetaPreview> = emptyList(), val directed: Set<String> = emptySet(),
+        val roles: Map<String, String> = emptyMap(), val backdrop: String? = null)
 
     private val MONTHS = listOf("janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre")
     private fun frDate(d: String?): String? {
@@ -832,15 +837,14 @@ object Tmdb {
         return "${if (p[2] == 1) "1er" else p[2].toString()} ${MONTHS[p[1] - 1]} ${p[0]}"
     }
 
-    /** Filmographie d'un acteur (films et séries), en français. */
     /** Page acteur fictive : uniquement dans la version de test (debug), pour les captures automatiques sans clé TMDB. */
     private fun demoPerson(): PersonPage {
         fun mp(i: Int, n: String, t: String, y: String, r: String) = MetaPreview(id = "demo$i", type = t, name = n, poster = "https://placehold.co/300x450/1f2a5c/ffffff/png?text=${n.replace(' ', '+')}", releaseInfo = y, imdbRating = r)
         val names = listOf("Film A" to "movie", "Série B" to "series", "Film C" to "movie", "Film D" to "movie", "Série E" to "series", "Film F" to "movie", "Film G" to "movie", "Film H" to "movie",
             "Film I" to "movie", "Série J" to "series", "Film K" to "movie", "Film L" to "movie", "Film M" to "movie", "Film N" to "movie", "Série O" to "series", "Film P" to "movie")
         val works = names.mapIndexed { i, (n, t) -> mp(i, n, t, (2026 - i).toString(), "${8 - i % 4}.${i % 9}") }
-        return PersonPage("Alan Démo", "https://placehold.co/342x513/444/fff/png?text=Alan", "Acteur, producteur et scénariste américain, connu pour ses rôles dans de nombreux films d'action et séries à succès. Texte fictif pour les captures de test.",
-            "Acting", works, "Né(e) le 28 novembre 1982 · 44 ans · Grand Forks", works.take(6), setOf("demo2", "demo5"))
+        return PersonPage("demo", "Alan Démo", "https://placehold.co/342x513/444/fff/png?text=Alan", "Acteur, producteur et scénariste américain, connu pour ses rôles dans de nombreux films d'action et séries à succès. Texte fictif pour les captures de test.",
+            "Acteur et réalisateur", listOf("44 ans", "Né le 28 novembre 1982", "Grand Forks"), works, works.take(2).map { it.copy(id = it.id + "s", releaseInfo = "12 mars 2027") }, works.take(6), setOf("demo2", "demo5"), works.associate { it.id to "Personnage" })
     }
 
     /** Résumé Wikipédia en français pour une personne, ou null. Jamais de texte anglais. */
@@ -858,27 +862,67 @@ object Tmdb {
         }.getOrNull()
     }
 
-    suspend fun person(id: String): PersonPage? = if (id == "demo" && app.tvo.tv.BuildConfig.DEBUG) demoPerson() else runCatching {
+    // Présence en tant que soi-même (plateaux télé, cérémonies) ou images d'archives : pas un rôle
+    private val NOT_A_ROLE = Regex("\\b(self|himself|herself|themselves|archive|lui-même|elle-même)\\b", RegexOption.IGNORE_CASE)
+    private val KIDS_GENRES = setOf(16, 10751, 10762)
+
+    /** @param kids profil enfant : seulement les titres pour enfants et familles. */
+    suspend fun person(id: String, kids: Boolean = false): PersonPage? = if (id == "demo" && app.tvo.tv.BuildConfig.DEBUG) demoPerson() else runCatching {
         val d = get("/person/$id", mapOf("append_to_response" to "combined_credits"))
         val cc = d.obj("combined_credits")
-        val cast = (cc?.arr("cast") ?: emptyList()).mapNotNull { it as? JsonObject }
-        val crew = (cc?.arr("crew") ?: emptyList()).mapNotNull { it as? JsonObject }
-        fun conv(o: JsonObject): Pair<MetaPreview, Double>? {
-            val t = when (o.s("media_type")) { "tv" -> "series"; "movie" -> "movie"; else -> null } ?: return null
-            if (t == "series" && (o.s("character")?.contains("Self", true) == true || o.i("episode_count")?.let { it < 2 } == true)) return null
-            if (t == "movie" && o.s("character")?.contains("archive", true) == true) return null // images d'archives
-            return preview(o, t)?.let { it to (o.s("popularity")?.toDoubleOrNull() ?: 0.0) }
+        // Dates comparées en texte (AAAA-MM-JJ) : java.time n'existe pas avant Android 8, la page y restait bloquée
+        val today = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
+        class Credit(val o: JsonObject, val m: MetaPreview) {
+            val date = (o.s("release_date") ?: o.s("first_air_date")).orEmpty()
+            val votes = o.i("vote_count") ?: 0
+            val job = o.s("job")
+            /** Titres marquants : très vus, et où la personne compte (haut du générique, plusieurs épisodes). */
+            val weight = if (m.type == "series") votes * 2.0 * ((o.i("episode_count") ?: 10).coerceAtMost(10) / 10.0) else votes / (1.0 + (o.i("order") ?: 0) * 0.25)
         }
-        val directed = crew.filter { it.s("job") in setOf("Director", "Writer", "Screenplay", "Creator") }.mapNotNull { conv(it)?.first?.id }.toSet()
-        val works = (cast + crew).mapNotNull { conv(it) }.distinctBy { it.first.id }.sortedByDescending { it.second }.map { it.first }.filter { it.poster != null }
-        val knownFor = cast.mapNotNull { conv(it) }.filter { it.first.poster != null && (it.first.imdbRating?.toDoubleOrNull() ?: 0.0) > 0 }
-            .distinctBy { it.first.id }.sortedByDescending { it.second }.take(12).map { it.first }
-        // Biographie en français uniquement : pas de repli en anglais
-        val bio = d.s("biography")?.takeIf { it.isNotBlank() } ?: wikiBioFr(d.s("name")) // FR uniquement : TMDB sinon Wikipédia FR
-        val death = frDate(d.s("deathday")); val birth = frDate(d.s("birthday"))
-        val year = d.s("birthday")?.take(4)?.toIntOrNull()
-        val age = if (birth != null && year != null) (java.time.LocalDate.now().year - year).let { if (death != null) null else "$it ans" } else null
-        val born = listOfNotNull(birth?.let { "Né(e) le $it" }, age, death?.let { "décédé(e) le $it" }, d.s("place_of_birth")).joinToString(" · ").ifBlank { null }
-        PersonPage(d.s("name") ?: "", img(d.s("profile_path"), "w342"), bio, d.s("known_for_department"), works, born, knownFor, directed)
+        fun conv(o: JsonObject): Credit? {
+            val t = when (o.s("media_type")) { "tv" -> "series"; "movie" -> "movie"; else -> null } ?: return null
+            if (NOT_A_ROLE.containsMatchIn(o.s("character").orEmpty()) || o.s("job") == "Thanks") return null
+            val g = (o.arr("genre_ids") ?: emptyList()).mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.content?.toIntOrNull() }
+            if (10767 in g || 10763 in g) return null // talk-shows et journaux
+            if (kids && (g.none { it in KIDS_GENRES } || 27 in g)) return null
+            if (t == "series" && o.i("episode_count")?.let { it < 2 } == true) return null
+            return preview(o, t)?.takeIf { it.poster != null }?.let { Credit(o, it) }
+        }
+        val cast = (cc?.arr("cast") ?: emptyList()).mapNotNull { (it as? JsonObject)?.let(::conv) }
+        val crew = (cc?.arr("crew") ?: emptyList()).mapNotNull { (it as? JsonObject)?.let(::conv) }
+        val made = crew.filter { it.job in setOf("Director", "Writer", "Screenplay", "Creator") }
+        val all = (cast + crew).distinctBy { it.m.id }.sortedByDescending { it.o.s("popularity")?.toDoubleOrNull() ?: 0.0 }
+        val (later, out) = all.partition { it.date > today }
+        val dept = d.s("known_for_department")
+        val knownFor = (if (dept == "Directing" || dept == "Writing") made + cast else cast).filter { it.date.isNotEmpty() && it.date <= today && it.votes > 0 }
+            .sortedByDescending { it.weight }.distinctBy { it.m.id }.take(12).map { it.m }
+        val roles = cast.groupBy { it.m.id }.mapNotNull { (k, l) -> l.firstNotNullOfOrNull { c -> c.o.s("character")?.let(::roleFr)?.takeIf { it.isNotBlank() } }?.let { k to it } }.toMap()
+        // Biographie en français uniquement : TMDB sinon Wikipédia FR, pas de repli en anglais
+        val bio = d.s("biography")?.takeIf { it.isNotBlank() } ?: wikiBioFr(d.s("name"))
+        val f = d.i("gender") == 1; val e = when (d.i("gender")) { 1 -> "e"; 2 -> ""; else -> "(e)" }
+        val job = when (dept) {
+            "Acting" -> (if (f) "Actrice" else "Acteur") + if (crew.count { it.job == "Director" } > 0) (if (f) " et réalisatrice" else " et réalisateur") else ""
+            "Directing" -> if (f) "Réalisatrice" else "Réalisateur"
+            "Writing" -> "Scénariste"
+            "Production" -> if (f) "Productrice" else "Producteur"
+            else -> null
+        }
+        val dead = d.s("deathday")?.takeIf { it.length == 10 }
+        val age = d.s("birthday")?.takeIf { it.length == 10 }?.let { b -> val e2 = dead ?: today; (e2.take(4).toInt() - b.take(4).toInt()) - (if (e2.drop(5) < b.drop(5)) 1 else 0) }
+        val facts = listOfNotNull(age?.takeIf { dead == null }?.let { "$it ans" }, frDate(d.s("birthday"))?.let { "Né$e le $it" },
+            frDate(d.s("deathday"))?.let { "Décédé$e le $it" + (age?.let { a -> " à $a ans" } ?: "") }, d.s("place_of_birth")?.takeIf { it.isNotBlank() })
+        PersonPage(id, d.s("name") ?: "", img(d.s("profile_path"), "h632"), bio, job, facts, out.map { it.m },
+            later.sortedBy { it.date }.map { it.m.copy(releaseInfo = frDate(it.date) ?: it.m.releaseInfo, imdbRating = null) }, knownFor, made.map { it.m.id }.toSet(), roles,
+            (knownFor + out.map { it.m }).firstNotNullOfOrNull { it.background }?.replace("/w780/", "/w1280/"))
     }.getOrNull()
+
+    private fun roleFr(c: String) = c.replace(Regex("\\((uncredited|credit only)\\)", RegexOption.IGNORE_CASE), "").replace("(voice)", "(voix)").trim()
+
+    /** Partenaires de jeu les plus fréquents, lus dans le générique des titres les plus connus. */
+    suspend fun partners(p: PersonPage): List<Person> = kotlinx.coroutines.coroutineScope {
+        val casts = p.knownFor.take(8).map { m -> async { m to runCatching { get("/${kind(m.type)}/${m.id.substringAfterLast(":")}/credits").arr("cast") }.getOrNull().orEmpty().mapNotNull { it as? JsonObject }.take(10) } }.map { it.await() }
+        casts.flatMap { (m, l) -> l.mapIndexed { i, o -> Triple(o, m, i) } }.filter { (o, _, _) -> o.i("id") != null && o.i("id").toString() != p.id && o.s("profile_path") != null }
+            .groupBy { it.first.i("id")!! }.entries.sortedWith(compareByDescending<Map.Entry<Int, List<Triple<JsonObject, MetaPreview, Int>>>> { it.value.size }.thenBy { it.value.minOf { t -> t.third } })
+            .take(14).map { (id, l) -> Person(id.toString(), l[0].first.s("name") ?: "", img(l[0].first.s("profile_path"), "w185"), if (l.size > 1) "${l.size} en commun" else l[0].second.name) }
+    }
 }

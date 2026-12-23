@@ -2899,18 +2899,30 @@ var qrcode = function() {
   };
   const FR_MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
   const frDate = (d) => { const p = String(d || "").split("-").map(Number); return p.length === 3 && p[1] >= 1 && p[1] <= 12 ? `${p[2] === 1 ? "1er" : p[2]} ${FR_MONTHS[p[1] - 1]} ${p[0]}` : null; };
+  /** Page d'un acteur ou d'une actrice : mêmes règles que la télé (Tmdb.person). */
   async function tmdbPerson(id) {
     const d = await tget(`/person/${id}`, { append_to_response: "combined_credits" });
-    const cc = d.combined_credits || {}; const seen = new Set();
-    const ok = (o) => (o.media_type === "movie" && !/archive/i.test(o.character || "")) || (o.media_type === "tv" && !(o.episode_count < 2) && !/self/i.test(o.character || ""));
-    const kind = (o) => (o.media_type === "tv" ? "series" : "movie");
-    const directed = new Set((cc.crew || []).filter((o) => ok(o) && ["Director", "Writer", "Screenplay", "Creator"].includes(o.job)).map((o) => `tmdb:${kind(o)}:${o.id}`));
-    const works = [...(cc.cast || []), ...(cc.crew || [])].filter(ok)
-      .sort((x, y) => (y.popularity || 0) - (x.popularity || 0))
-      .map((o) => tpreview(o, kind(o))).filter((m) => m && m.poster && !seen.has(m.id) && seen.add(m.id));
-    const kseen = new Set();
-    const knownFor = (cc.cast || []).filter((o) => ok(o) && o.vote_average > 0).sort((x, y) => (y.popularity || 0) - (x.popularity || 0))
-      .map((o) => tpreview(o, kind(o))).filter((m) => m && m.poster && !kseen.has(m.id) && kseen.add(m.id)).slice(0, 12);
+    const cc = d.combined_credits || {}, kids = !!(S.profile && S.profile.kids), now = today();
+    // Présence en tant que soi-même (plateaux, cérémonies), images d'archives, talk-shows et journaux : pas un rôle
+    const notRole = /\b(self|himself|herself|themselves|archive|lui-même|elle-même)\b/i;
+    const conv = (o) => {
+      const type = o.media_type === "tv" ? "series" : o.media_type === "movie" ? "movie" : null, g = o.genre_ids || [];
+      if (!type || notRole.test(o.character || "") || o.job === "Thanks" || g.includes(10767) || g.includes(10763) || (type === "series" && o.episode_count < 2)) return null;
+      if (kids && (!g.some((x) => x === 16 || x === 10751 || x === 10762) || g.includes(27))) return null;
+      const m = tpreview(o, type); if (!m || !m.poster) return null;
+      const v = o.vote_count || 0;
+      return { o, m, date: o.release_date || o.first_air_date || "", votes: v,
+        weight: type === "series" ? v * 2 * Math.min(10, o.episode_count || 10) / 10 : v / (1 + (o.order || 0) * .25) }; // très vu, et où la personne compte
+    };
+    const uniq = (l) => { const k = new Set(); return l.filter((c) => !k.has(c.m.id) && k.add(c.m.id)); };
+    const cast = (cc.cast || []).map(conv).filter(Boolean), crew = (cc.crew || []).map(conv).filter(Boolean);
+    const made = crew.filter((c) => ["Director", "Writer", "Screenplay", "Creator"].includes(c.o.job));
+    const all = uniq([...cast, ...crew]).sort((x, y) => (y.o.popularity || 0) - (x.o.popularity || 0));
+    const out = all.filter((c) => !(c.date > now)), later = all.filter((c) => c.date > now).sort((x, y) => (x.date < y.date ? -1 : 1));
+    const dept = d.known_for_department;
+    const known = uniq((dept === "Directing" || dept === "Writing" ? [...made, ...cast] : cast).filter((c) => c.date && c.date <= now && c.votes > 0).sort((x, y) => y.weight - x.weight)).slice(0, 12);
+    const roles = new Map();
+    cast.forEach((c) => { const r = String(c.o.character || "").replace(/\((uncredited|credit only)\)/ig, "").replace("(voice)", "(voix)").trim(); if (r && !roles.has(c.m.id)) roles.set(c.m.id, r); });
     let bio = d.biography || ""; // français uniquement : TMDB, sinon Wikipédia FR, jamais d'anglais
     if (!bio && d.name) { try {
       const os = await (await fetch("https://fr.wikipedia.org/w/api.php?action=opensearch&limit=1&namespace=0&format=json&origin=*&search=" + encodeURIComponent(d.name))).json();
@@ -2921,9 +2933,23 @@ var qrcode = function() {
         if (sum && sum.type !== "disambiguation" && sum.extract) bio = sum.extract;
       }
     } catch {} }
-    const birth = frDate(d.birthday), death = frDate(d.deathday), y = Number(String(d.birthday || "").slice(0, 4));
-    const born = [birth && `Né(e) le ${birth}`, birth && y && !death && `${new Date().getFullYear() - y} ans`, death && `décédé(e) le ${death}`, d.place_of_birth].filter(Boolean).join(" · ");
-    return { name: d.name, photo: timg(d.profile_path, "w342"), bio, works, born, knownFor, directed };
+    const f = d.gender === 1, e = f ? "e" : d.gender === 2 ? "" : "(e)";
+    const job = { Acting: (f ? "Actrice" : "Acteur") + (crew.some((c) => c.o.job === "Director") ? (f ? " et réalisatrice" : " et réalisateur") : ""),
+      Directing: f ? "Réalisatrice" : "Réalisateur", Writing: "Scénariste", Production: f ? "Productrice" : "Producteur" }[dept] || "";
+    const end = d.deathday || now, bd = /^\d{4}-\d\d-\d\d$/.test(d.birthday || "") ? d.birthday : null;
+    const age = bd ? +end.slice(0, 4) - +bd.slice(0, 4) - (end.slice(5) < bd.slice(5) ? 1 : 0) : null;
+    const facts = [age != null && !d.deathday && `${age} ans`, bd && `Né${e} le ${frDate(bd)}`, frDate(d.deathday) && `Décédé${e} le ${frDate(d.deathday)}${age != null ? ` à ${age} ans` : ""}`, d.place_of_birth].filter(Boolean);
+    const knownFor = known.map((c) => c.m), works = out.map((c) => c.m);
+    return { id: String(id), name: d.name || "", photo: timg(d.profile_path, "h632"), bio, job, facts, works, knownFor, roles, directed: new Set(made.map((c) => c.m.id)),
+      soon: later.map((c) => ({ ...c.m, when: frDate(c.date) || c.m.releaseInfo, imdbRating: null })), backdrop: ([...knownFor, ...works].find((m) => m.background) || {}).background || null };
+  }
+  /** Partenaires de jeu les plus fréquents, lus dans le générique des titres les plus connus. */
+  async function personPartners(p) {
+    const by = new Map();
+    const casts = await Promise.all(p.knownFor.slice(0, 8).map((m) => tget(`/${tkind(m.type)}/${m.id.split(":")[2]}/credits`).then((c) => [m, (c.cast || []).slice(0, 10)]).catch(() => [m, []])));
+    casts.forEach(([m, l]) => l.forEach((o, i) => { if (!o.id || String(o.id) === p.id || !o.profile_path) return;
+      const x = by.get(o.id); if (x) { x.n++; x.i = Math.min(x.i, i); } else by.set(o.id, { id: o.id, name: o.name, photo: o.profile_path, n: 1, i, t: m.name }); }));
+    return [...by.values()].sort((a, b) => b.n - a.n || a.i - b.i).slice(0, 14);
   }
   async function tmdbImdb(id) {
     const [, type, tid] = id.split(":");
@@ -5212,42 +5238,71 @@ var qrcode = function() {
     draw(); restart();
   }
 
+  /**
+   * Page d'un acteur ou d'une actrice. Téléphone : portrait et repères en haut, tout se suit.
+   * Ordinateur : portrait, repères et biographie dans une colonne fixe à gauche, films à droite.
+   */
   async function screenPerson(id) {
     setTabs(null);
-    app.innerHTML = header("", `<button class="icon-btn" onclick="history.back()" aria-label="Retour">${ICON.back}</button>`) + `<div class="empty">Chargement…</div>`;
+    const top = header("", `<button class="icon-btn" onclick="history.back()" aria-label="Retour">${ICON.back}</button>`), at = curHash();
+    app.innerHTML = top + `<div class="empty">Chargement…</div>`;
     let p; try { p = await tmdbPerson(id); } catch { p = null; }
-    if (!p) { app.querySelector(".empty").textContent = "Acteur introuvable (clé TMDB nécessaire)."; return; }
-    app.innerHTML = header("", `<button class="icon-btn" onclick="history.back()" aria-label="Retour">${ICON.back}</button>`) + `
-      <div class="person-head pad"><span class="ph big">${p.photo ? `<img src="${esc(p.photo)}" alt="">` : ""}</span>
-        <div><h1>${esc(p.name)}</h1><div class="small" style="color:var(--cyan)">${p.works.length} films et séries</div>${p.born ? `<div class="small" style="margin-top:2px">${esc(p.born)}</div>` : ""}</div></div>
-      ${p.bio ? `<p class="pad desc clamp" id="bio" style="margin-top:12px">${esc(p.bio)}</p><button class="pad nv-moretxt" id="bioMore" aria-expanded="false">Lire la suite ▾</button>` : ""}
-      ${p.knownFor.length >= 3 ? `<h2 class="section-title section"><span class="st">Connu pour</span></h2><div class="row">${p.knownFor.map(portraitHTML).join("")}</div>` : ""}
-      <h2 class="section-title section"><span class="st">${ICON.movie}Filmographie</span></h2>
-      <div class="chips" id="fkind">${[["all", `Tout (${p.works.length})`], ["movie", `Films (${p.works.filter((w) => w.type === "movie").length})`], ["series", `Séries (${p.works.filter((w) => w.type === "series").length})`], ...(p.directed.size ? [["dir", `Réalisation (${p.works.filter((w) => p.directed.has(w.id)).length})`]] : [])].map(([k, l]) => `<button class="chip ${k === "all" ? "on" : ""}" data-k="${k}">${l}</button>`).join("")}</div>
-      <div class="chips" id="fsort" style="margin-top:6px">${[["new", "Plus récents"], ["old", "Plus anciens"], ["pop", "Populaires"]].map(([k, l]) => `<button class="chip ${k === "new" ? "on" : ""}" data-s="${k}">${l}</button>`).join("")}</div>
-      <div class="grid" id="fgrid"></div>`;
-    const st = { k: "all", s: "new" };
+    if (curHash() !== at) return; // page déjà quittée
+    if (!p || !p.name) {
+      app.innerHTML = top + `<div class="empty"><h2>Cette page ne s'ouvre pas</h2><p>Vérifie ta connexion, puis réessaie.</p><button class="btn primary" id="perRetry">Réessayer</button></div>`;
+      $("#perRetry").addEventListener("click", () => screenPerson(id)); return;
+    }
+    const seen = (m) => m.type === "movie" && seenMovie(m.id), nOf = (t) => p.works.filter((w) => w.type === t).length, nSeen = p.works.filter(seen).length, nDir = p.works.filter((w) => p.directed.has(w.id)).length;
+    const pl = (n, t) => (n ? `${n} ${t}${n > 1 ? "s" : ""}` : "");
     const yr = (w) => Number(String(w.releaseInfo || "").slice(0, 4)) || 0;
-    const POP = new Map(p.works.map((w, i) => [w.id, i])); // ordre de popularité d'origine (TMDB)
-    const withYear = (w) => portraitHTML(w).replace(/<\/button>$/, `${yr(w) ? `<span class="pyear">${yr(w)}</span>` : ""}</button>`);
+    const role = (m) => p.roles.get(m.id) || (p.directed.has(m.id) ? "Réalisation" : "");
+    const wide = (m) => { const sub = [m.when || yr(m) || "", role(m)].filter(Boolean).join(" · "), img = m.background || m.poster;
+      return `<button class="mlb per-w" data-open="${esc(m.type)}|${esc(m.id)}" aria-label="${esc(m.name)}, ${esc(sub)}"><span class="mli"><span class="mlf">${esc(m.name)}</span>${img ? `<img src="${esc(img)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ""}${seen(m) ? '<span class="mlv">✓ Vu</span>' : ""}</span><b>${esc(m.name)}</b><small>${esc(sub)}</small></button>`; };
+    const tall = (m) => portraitHTML(m).replace(/<\/button>$/, `<span class="per-sub">${[yr(m) || "", role(m)].filter(Boolean).map(esc).join(" · ")}</span></button>`);
+    const sec = (t, html, cls = "") => `<section class="per-sec ${cls}"><h2>${t}</h2><div class="per-row">${html}</div></section>`;
+    const pool = (() => { const l = p.knownFor.length ? p.knownFor : p.works, n = l.filter((m) => !seen(m)); return n.length ? n : l; })();
+    app.innerHTML = `<div class="per">
+      <div class="per-bg" aria-hidden="true">${p.backdrop ? `<img src="${esc(p.backdrop.replace(/\/w\d+\//, "/w1280/"))}" alt="" onerror="this.remove()">` : ""}</div>${top}
+      <div class="per-side"><button class="per-back" id="perBack">${ICON.back}Retour</button>
+        <div class="per-id"><span class="per-ph"><em>${esc(p.name.split(" ").map((w) => w[0]).slice(0, 2).join(""))}</em>${p.photo ? `<img src="${esc(p.photo)}" alt="Portrait de ${esc(p.name)}" onerror="this.remove()">` : ""}</span>
+          <div class="per-tx">${p.job ? `<span class="per-job">${esc(p.job)}</span>` : ""}<h1>${esc(p.name)}</h1><p class="per-facts">${p.facts.map((f) => `<span>${esc(f)}</span>`).join("")}</p></div></div>
+        <p class="per-n">${[pl(nOf("movie"), "film"), pl(nOf("series"), "série"), nSeen ? `${nSeen} déjà vu${nSeen > 1 ? "s" : ""}` : ""].filter(Boolean).join(" · ")}</p>
+        ${pool.length ? `<button class="btn primary per-rand" id="perRand">Au hasard</button>` : ""}
+        ${p.bio ? `<div class="per-bio"><p class="clamp" id="perBio">${esc(p.bio)}</p><button id="perMore" aria-expanded="false" aria-controls="perBio">Lire la suite</button></div>` : ""}
+      </div>
+      <div class="per-main">
+        ${p.knownFor.length >= 3 ? sec("Connu pour", p.knownFor.map(wide).join("")) : ""}
+        ${p.soon.length ? sec("Prochainement", p.soon.map(wide).join("")) : ""}
+        <div id="perWith"></div>
+        ${p.works.length ? `<section class="per-sec"><h2>Filmographie</h2>
+          <div class="chips per-chips" id="perKind"${(nOf("movie") && nOf("series")) || nDir ? "" : " hidden"}>${[["all", "Tout", p.works.length], ...(nOf("movie") && nOf("series") ? [["movie", "Films", nOf("movie")], ["series", "Séries", nOf("series")]] : []), ...(nDir ? [["dir", "Réalisation", nDir]] : [])].map(([k, l, n]) => `<button class="chip" data-k="${k}">${l} <small>${n}</small></button>`).join("")}</div>
+          <div class="lseg per-sort" id="perSort"${p.works.length > 3 ? "" : " hidden"} role="group" aria-label="Trier">${[["new", "Récents"], ["old", "Anciens"], ["pop", "Populaires"]].map(([k, l]) => `<button data-s="${k}">${l}</button>`).join("")}</div>
+          <div class="per-grid" id="perGrid"></div></section>` : !p.soon.length ? `<div class="empty">${S.profile && S.profile.kids ? "Aucun titre pour enfants avec cette personne." : "Aucun film ni série trouvé."}</div>` : ""}
+      </div></div>`;
+    // Filtre et tri gardés au retour d'une fiche
+    const st = screenPerson.st && screenPerson.st.id === p.id ? screenPerson.st : (screenPerson.st = { id: p.id, k: "all", s: "new" });
     const drawF = () => {
-      let l = p.works.filter((w) => st.k === "all" || w.type === st.k || (st.k === "dir" && p.directed.has(w.id)));
+      const g = $("#perGrid"); if (!g) return;
+      let l = p.works.filter((w) => st.k === "all" || w.type === st.k || (st.k === "dir" && p.directed.has(w.id))); // déjà dans l'ordre de popularité
       if (st.s === "new") l = [...l].sort((a, b) => yr(b) - yr(a));
       if (st.s === "old") l = [...l.filter(yr).sort((a, b) => yr(a) - yr(b)), ...l.filter((w) => !yr(w))];
-      if (st.s === "pop") l = [...l].sort((a, b) => POP.get(a.id) - POP.get(b.id));
-      $("#fgrid").innerHTML = l.map(withYear).join("") || `<div class="empty">Rien dans cette catégorie.</div>`;
-      document.querySelectorAll("#fkind .chip").forEach((c) => c.classList.toggle("on", c.dataset.k === st.k));
-      document.querySelectorAll("#fsort .chip").forEach((c) => c.classList.toggle("on", c.dataset.s === st.s));
+      g.innerHTML = l.map(tall).join("");
+      app.querySelectorAll("#perKind [data-k]").forEach((c) => c.classList.toggle("on", c.dataset.k === st.k));
+      app.querySelectorAll("#perSort [data-s]").forEach((c) => { c.classList.toggle("on", c.dataset.s === st.s); c.setAttribute("aria-pressed", c.dataset.s === st.s); });
     };
-    $("#fkind").addEventListener("click", (e) => { const b = e.target.closest("[data-k]"); if (b) { st.k = b.dataset.k; drawF(); } });
-    $("#fsort").addEventListener("click", (e) => { const b = e.target.closest("[data-s]"); if (b) { st.s = b.dataset.s; drawF(); } });
+    const on = (sel, fn) => { const el = $(sel); if (el) el.addEventListener("click", fn); };
+    on("#perKind", (e) => { const b = e.target.closest("[data-k]"); if (b) { st.k = b.dataset.k; drawF(); } });
+    on("#perSort", (e) => { const b = e.target.closest("[data-s]"); if (b) { st.s = b.dataset.s; drawF(); } });
+    on("#perBack", () => history.back());
+    on("#perRand", () => { const m = pool[Math.floor(Math.random() * pool.length)]; go(`#/title/${enc(m.type)}/${enc(m.id)}`); });
     drawF();
-    const bio = $("#bio"), bm = $("#bioMore");
-    if (bio && bm) {
-      requestAnimationFrame(() => { if (bio.scrollHeight <= bio.clientHeight + 2) bm.remove(); }); // bio courte : pas de bouton
-      const tog = () => { const closed = bio.classList.toggle("clamp"); bm.textContent = closed ? "Lire la suite ▾" : "Réduire ▴"; bm.setAttribute("aria-expanded", String(!closed)); };
-      bm.addEventListener("click", tog); bio.addEventListener("click", tog);
+    const bio = $("#perBio"), bm = $("#perMore");
+    if (bio) {
+      requestAnimationFrame(() => { if (bio.scrollHeight <= bio.clientHeight + 2) bm.remove(); }); // biographie courte : pas de bouton
+      bm.addEventListener("click", () => { const closed = bio.classList.toggle("clamp"); bm.textContent = closed ? "Lire la suite" : "Réduire"; bm.setAttribute("aria-expanded", String(!closed)); });
     }
+    personPartners(p).then((l) => { const box = $("#perWith"); if (!box || curHash() !== at || !l.length) return;
+      box.innerHTML = sec("Partenaires à l'écran", l.map((x) => `<a class="per-p" href="#/person/${enc(String(x.id))}"><span class="ph"><img src="${esc(timg(x.photo, "w185"))}" alt="" loading="lazy" decoding="async"></span><b>${esc(x.name)}</b><small>${x.n > 1 ? `${x.n} titres en commun` : esc(x.t)}</small></a>`).join("")); }).catch(() => {});
   }
 
   const PROVIDERS = [["8", "Netflix", "#e50914"], ["119", "Prime Video", "#0077a3"], ["337", "Disney+", "#113ccf"], ["381", "Canal+", "#111111"],
