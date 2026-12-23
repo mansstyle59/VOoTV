@@ -352,6 +352,47 @@ object Tmdb {
         PageLook(img(pics.getOrNull((id.substringAfter("_").toIntOrNull() ?: 0) % pics.size.coerceIn(1, 6)), "w780"), o.i("total_results") ?: 0)
     }.getOrNull()
 
+    /** Grands studios à parcourir : numéro TMDB, nom affiché, mot attendu dans le nom officiel. */
+    private val STUDIOS = listOf(
+        Triple("2", "Disney", "disney"),
+        Triple("3", "Pixar", "pixar"),
+        Triple("420", "Marvel Studios", "marvel"),
+        Triple("1", "Lucasfilm", "lucasfilm"),
+        Triple("174", "Warner Bros.", "warner"),
+        Triple("33", "Universal", "universal"),
+        Triple("4", "Paramount", "paramount"),
+        Triple("5", "Columbia", "columbia"),
+        Triple("25", "20th Century Fox", "20th century"),
+        Triple("127928", "20th Century Studios", "20th century"),
+        Triple("521", "DreamWorks Animation", "dreamworks"),
+        Triple("6704", "Illumination", "illumination"),
+        Triple("10342", "Studio Ghibli", "ghibli"),
+        Triple("41077", "A24", "a24"),
+        Triple("12", "New Line Cinema", "new line"),
+        Triple("923", "Legendary", "legendary"),
+        Triple("3172", "Blumhouse", "blumhouse"),
+        Triple("1632", "Lionsgate", "lionsgate"),
+        Triple("9", "Gaumont", "gaumont"),
+        Triple("694", "StudioCanal", "studiocanal"),
+        Triple("2251", "Sony Pictures Animation", "sony"),
+        Triple("21", "Metro-Goldwyn-Mayer", "metro"))
+    data class StudioRef(val key: String, val name: String, val logo: String)
+    private val studiosReady = java.util.concurrent.atomic.AtomicReference<List<StudioRef>>(emptyList())
+    /** Studios avec leur logo officiel. Un numéro qui ne correspond pas au nom attendu est écarté : jamais un mauvais studio sous un bon nom. */
+    suspend fun studios(): List<StudioRef> {
+        studiosReady.get().takeIf { it.isNotEmpty() }?.let { return it }
+        if (!enabled) return emptyList()
+        val sem = kotlinx.coroutines.sync.Semaphore(6)
+        val l = kotlinx.coroutines.coroutineScope {
+            STUDIOS.map { (id, name, word) -> async {
+                sem.acquire()
+                try { maker("comp_$id")?.takeIf { it.logo != null && it.name?.lowercase()?.contains(word) == true }?.let { StudioRef("comp:$id", name, it.logo!!) } } finally { sem.release() }
+            } }.mapNotNull { it.await() }
+        }
+        if (l.isNotEmpty()) studiosReady.set(l)
+        return l
+    }
+
     data class Maker(val name: String?, val logo: String?, val country: String?)
     suspend fun maker(id: String): Maker? = runCatching {
         val o = get((if (id.startsWith("net_")) "/network/" else "/company/") + id.substringAfter("_").substringBefore("_"))

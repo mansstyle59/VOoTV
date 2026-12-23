@@ -4706,7 +4706,7 @@ var qrcode = function() {
     }
     // Profil enfant : pas de Top 10 (titres pour adultes), comme sur la télé
     if (type && type !== "none" && !hidden.includes("top10") && !(S.profile && S.profile.kids)) rowsEl.appendChild(top10Section(type));
-    if (type && !(S.profile && S.profile.kids)) { const ms = moodSection(type); if (ms) rowsEl.appendChild(ms); }
+    if (type && !(S.profile && S.profile.kids)) { const ms = moodSection(type); if (ms) rowsEl.appendChild(ms); if (type !== "none" && tmdbOn()) rowsEl.appendChild(studioSection(type)); }
     if (false && !hidden.includes("genres")) rowsEl.appendChild(categoriesSection());
     // Plateformes (Netflix, Prime Video, Disney+…) : ouvre le catalogue de la plateforme ; pas pour les profils enfants
     if (false && tmdbOn() && !hidden.includes("platforms") && !(S.profile && S.profile.kids)) {
@@ -5375,6 +5375,32 @@ var qrcode = function() {
     }), { rootMargin: "200px" });
     root.querySelectorAll("[data-mk]").forEach((el) => io.observe(el));
   }
+  /** Grands studios à parcourir : numéro TMDB, nom affiché, mot attendu dans le nom officiel (mêmes studios que sur la télé). */
+  const STUDIOS = [["2", "Disney", "disney"], ["3", "Pixar", "pixar"], ["420", "Marvel Studios", "marvel"], ["1", "Lucasfilm", "lucasfilm"], ["174", "Warner Bros.", "warner"], ["33", "Universal", "universal"], ["4", "Paramount", "paramount"], ["5", "Columbia", "columbia"], ["25", "20th Century Fox", "20th century"], ["127928", "20th Century Studios", "20th century"], ["521", "DreamWorks Animation", "dreamworks"], ["6704", "Illumination", "illumination"], ["10342", "Studio Ghibli", "ghibli"], ["41077", "A24", "a24"], ["12", "New Line Cinema", "new line"], ["923", "Legendary", "legendary"], ["3172", "Blumhouse", "blumhouse"], ["1632", "Lionsgate", "lionsgate"], ["9", "Gaumont", "gaumont"], ["694", "StudioCanal", "studiocanal"], ["2251", "Sony Pictures Animation", "sony"], ["21", "Metro-Goldwyn-Mayer", "metro"]];
+  let studiosP = null;
+  /** Studios avec leur logo officiel, gardés 7 jours. Un numéro qui ne correspond pas au nom attendu est écarté. */
+  const studios = () => {
+    const old = LS.get("studios1", null); if (old && old.l.length && Date.now() - old.t < 7 * 864e5) return Promise.resolve(old.l);
+    return studiosP = studiosP || Promise.all(STUDIOS.map(async ([id, name, word]) => {
+      const d = await tget(`/company/${id}`).catch(() => null);
+      return d && d.logo_path && String(d.name || "").toLowerCase().includes(word) ? { key: "comp_" + id, name, logo: timg(d.logo_path, "w300") } : null;
+    })).then((l) => { l = l.filter(Boolean); if (l.length) LS.set("studios1", { t: Date.now(), l }); studiosP = null; return l; });
+  };
+  /** Rangée « Studios » : même place et même logique que sur la télé. Absente tant que rien n'est chargé. */
+  function studioSection(type, plain) {
+    const sec = document.createElement("section"); sec.className = "section"; sec.hidden = true;
+    studios().then((l) => { if (!l.length) return; sec.hidden = false;
+      sec.innerHTML = `<h2 class="section-title"><span class="st${plain ? " plain" : ""}">${plain ? "" : ICON.clap}Studios</span><a href="#/studios/${type}">Voir tout ›</a></h2><div class="nv-row nv-makers">${l.slice(0, 12).map((c) => makerCard(c, type)).join("")}</div>`;
+      bindMakers(sec); }).catch(() => {});
+    return sec;
+  }
+  async function screenStudios(type) {
+    setTabs("home"); type = type === "series" ? "series" : "movie";
+    app.innerHTML = header("Studios", backBtn()) + `<h1 class="page-title st-title">Studios</h1><div class="pad small muted" id="mkS" style="margin:10px 0 14px">Chargement…</div><div class="mkgrid pad" id="mkG"></div>`;
+    const g = $("#mkG"), l = tmdbOn() ? await studios().catch(() => []) : []; if (!document.body.contains(g)) return;
+    $("#mkS").textContent = l.length ? `${l.length} studios` : "Les studios ne sont pas joignables pour le moment.";
+    g.innerHTML = l.map((c) => makerCard(c, type)).join(""); bindMakers(g);
+  }
   const backBtn = () => `<button class="icon-btn" onclick="history.back()" aria-label="Retour">${ICON.back}</button>`;
   /** En-tête commun (studio, chaîne, plateforme, catégorie, saga) : image, nature de la page, nom, chiffres, logo. */
   const pageHero = ({ eyebrow, name, meta, logo = "", bg = "", color = "var(--accent, #2f5bff)" }) => `<div class="pv-hero pv2 st-hero" id="sth" style="--c:${color}">${bg ? `<img class="pv-bg" src="${esc(bg)}" alt="">` : ""}<div class="shade"></div>
@@ -5637,6 +5663,7 @@ var qrcode = function() {
       <section class="section"${S.profile && S.profile.kids ? " hidden" : ""}><h2 class="section-title"><span class="st plain">Plateformes</span></h2><div class="ptiles">${PROVIDERS.map(([id, n, c]) =>
       provTile(id, n, c)).join("")}</div></section>`;
     fillGenreImages(rowsEl); refreshProvTiles(); addExtraProvTiles([...rowsEl.querySelectorAll(".ptiles")].pop());
+    if (tmdbOn() && !(S.profile && S.profile.kids)) rowsEl.appendChild(studioSection("movie", true));
     $("#catSeg").addEventListener("click", (e) => { const b = e.target.closest("[data-t]"); if (!b) return;
       $("#catSeg").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
       $("#catTiles").innerHTML = genreTilesHTML(b.dataset.t); fillGenreImages($("#catTiles")); });
@@ -8301,6 +8328,7 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
       case "provider": return screenProvider(a);
       case "studio": return screenStudio(a, b, c);
       case "platforms": return screenPlatforms();
+      case "studios": return screenStudios(a);
       case "collections": return screenCollections(a);
       case "collection": return screenCollection(a);
       case "catalog": return screenCatalog(a);

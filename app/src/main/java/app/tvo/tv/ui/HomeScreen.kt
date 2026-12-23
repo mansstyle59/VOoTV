@@ -850,6 +850,7 @@ fun BrowseSection(type: String?, nav: Nav) {
         if (!kidsProf && (type == "movie" || type == "series")) item(key = "moods") { MoodTiles(type, nav) }
         if (!kidsPage && (type != null || "genres" !in hidden)) item(key = "genres") { GenreTiles(nav, type ?: "movie", all = type == "movie" || type == "series") { } }
         if (!kidsPage && !kidsProf && (type != null || "platforms" !in hidden)) item(key = "platforms") { PlatformTiles(nav, type) }
+        if (!kidsPage && !kidsProf && (type != null || "platforms" !in hidden)) item(key = "studios") { StudioTiles(nav, type ?: "movie") }
         if (!kidsPage && ((type == null && "collections" !in hidden) || type == "movie")) item(key = "sagas") { SagaTiles(nav, kids = kidsProf) }
         items(rows.distinctBy { it.key }, key = { it.key }) { row -> CatalogRow(row, nav, seen) }
         if (rows.isEmpty() && kidsFilter != "sagas") item { CenterMessage("Aucun catalogue", "Ajoute un add-on de catalogue dans Réglages.") }
@@ -1154,6 +1155,32 @@ private fun PlatformTiles(nav: Nav, type: String? = null) {
                 GlassMoreTile(250.dp, 124.dp, { nav.openGenre(type ?: "movie", "platforms") }) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text("Toutes les plateformes", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Color.White, textAlign = TextAlign.Center)
+                        Text("›", fontSize = 18.sp, color = Color.White.copy(alpha = 0.7f))
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** « Studios » : Disney, Pixar, Marvel, Warner… même place et même logique que les plateformes. */
+@Composable
+private fun StudioTiles(nav: Nav, type: String) {
+    val select = LocalSelect.current
+    val studios by produceState<List<app.tvo.tv.data.Tmdb.StudioRef>>(emptyList(), Tvo.refreshEpoch.intValue) { value = app.tvo.tv.data.Tmdb.studios() }
+    if (studios.isEmpty()) return
+    PanelSection("Studios") {
+        val rf = rememberRowFocus()
+        LazyRow(Modifier.rowEnter(rf), contentPadding = PaddingValues(horizontal = 48.dp, vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            itemsIndexed(studios.take(12), key = { _, s -> s.key }) { i, s -> RowItem(rf, i) {
+                MakerTile(s.key, s.name, s.logo, type, onFocus = { img ->
+                    select(MetaPreview("platform:${s.key}", "platform", s.name, null, img?.replace("/w780/", "/w1280/"), null, "Tous les films et séries du studio ${s.name}."))
+                }) { nav.openGenre(type, "${s.key}:${s.name}") }
+            } }
+            item(key = "studios-all") {
+                GlassMoreTile(250.dp, 120.dp, { nav.openGenre(type, "studios") }) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("Tous les studios", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Color.White, textAlign = TextAlign.Center)
                         Text("›", fontSize = 18.sp, color = Color.White.copy(alpha = 0.7f))
                     }
                 }

@@ -369,6 +369,7 @@ private val CAT_LABELS = mapOf("now_playing" to "Au cinéma", "trending" to "Ten
 @Composable
 fun GenreScreen(type: String, genre: String, nav: Nav) {
     if (genre == "platforms") return PlatformsGrid(type, nav)
+    if (genre == "studios") return StudiosGrid(type, nav)
     if (genre.startsWith("prov:")) return ProviderGrid(genre.removePrefix("prov:"), nav, type)
     if (genre.startsWith("comp:") || genre.startsWith("net:")) return StudioGrid(genre, nav, type)
     if (genre == "sagas") return SagasScreen(nav)
@@ -1506,6 +1507,30 @@ private fun IconChoice(key: String, label: String, on: Boolean, onClick: () -> U
                 Modifier.width(160.dp).height(90.dp).clip(SquircleShape(10.dp)), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
             Spacer(Modifier.height(6.dp))
             Text((if (on) "✓ " else "") + label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = TvoColors.Text)
+        }
+    }
+}
+
+/** Tous les studios : même page que « Plateformes ». */
+@Composable
+private fun StudiosGrid(type: String, nav: Nav) {
+    var loading by remember { mutableStateOf(true) }
+    val studios by produceState<List<app.tvo.tv.data.Tmdb.StudioRef>>(emptyList()) { value = app.tvo.tv.data.Tmdb.studios(); loading = false }
+    val firstFr = remember { FocusRequester() }
+    var pageFocus by remember { mutableStateOf(false) }
+    // Au retour d'un studio, on retrouve le sien ; sinon le premier
+    LaunchedEffect(studios.isNotEmpty()) { if (studios.isEmpty()) return@LaunchedEffect; delay(150); repeat(8) { if (FocusMemory.pending) delay(150) }; delay(60); if (!pageFocus) runCatching { firstFr.requestFocus() } }
+    Column(Modifier.fillMaxSize().onFocusChanged { pageFocus = it.hasFocus }.padding(start = 30.dp, top = 30.dp, end = 30.dp)) {
+        Column(Modifier.padding(start = 16.dp, bottom = 6.dp)) {
+            Text("PARCOURIR", fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp, color = TvoColors.Cyan)
+            Text("Studios", fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+            Text(if (studios.isNotEmpty()) "${studios.size} studios" else if (loading) "Chargement…" else "Les studios ne sont pas joignables pour le moment.", Modifier.padding(top = 2.dp), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Color.White.copy(alpha = 0.82f))
+        }
+        LazyVerticalGrid(GridCells.Fixed(3), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 48.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+            itemsIndexed(studios, key = { _, s -> s.key }) { i, s ->
+                MakerTile(s.key, s.name, s.logo, type, Modifier.fillMaxWidth().then(if (i == 0) Modifier.focusRequester(firstFr) else Modifier)) { nav.openGenre(type, "${s.key}:${s.name}") }
+            }
         }
     }
 }

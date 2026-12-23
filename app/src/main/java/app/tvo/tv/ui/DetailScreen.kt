@@ -803,12 +803,12 @@ private fun InfoPill(text: String, strong: Boolean = false) {
 /** Titre de section de la fiche : barre de couleur + texte. */
 /** Studio ou chaîne, même famille que les cartes « Plateformes » : image d'un de ses titres, logo sur sa plaque, nom et nombre de titres. */
 @Composable
-private fun MakerTile(key: String, name: String, logo: String, type: String, onClick: () -> Unit) {
+internal fun MakerTile(key: String, name: String, logo: String, type: String, modifier: Modifier = Modifier.width(264.dp), onFocus: (String?) -> Unit = {}, onClick: () -> Unit) {
     val shape = SquircleShape(16.dp)
     val net = key.startsWith("net:")
     val look by produceState<app.tvo.tv.data.Tmdb.PageLook?>(null, key, type) { value = app.tvo.tv.data.Tmdb.pageLook(key.replace(":", "_"), if (net) "series" else type) }
     androidx.tv.material3.Surface(onClick = { FocusMemory.remember("maker", name); onClick() },
-        modifier = Modifier.width(264.dp).height(120.dp).restoreFocus("maker", name),
+        modifier = modifier.height(120.dp).restoreFocus("maker", name).onFocusChanged { if (it.isFocused) onFocus(look?.image) },
         shape = androidx.tv.material3.ClickableSurfaceDefaults.shape(shape), scale = androidx.tv.material3.ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
         colors = androidx.tv.material3.ClickableSurfaceDefaults.colors(containerColor = Color(0xFF1B1E29), focusedContainerColor = Color(0xFF1B1E29), contentColor = Color.White, focusedContentColor = Color.White),
         border = androidx.tv.material3.ClickableSurfaceDefaults.border(
