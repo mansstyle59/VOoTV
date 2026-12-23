@@ -40,6 +40,10 @@ object Recovery {
         return same.singleOrNull() ?: same.firstOrNull { req.bingeGroup != null && it.bingeGroup == req.bingeGroup }
     }
 
+    /** La meilleure source en dessous de [quality] (4 = 4K, 3 = 1080p…), dans la même langue. Qualité inconnue écartée. */
+    fun lighterSource(list: List<StreamItem>, current: String, quality: Int, lang: String, langOf: (StreamItem) -> String): StreamItem? =
+        list.filter { it.url != null && it.url != current && it.quality in 1 until quality && langOf(it) == lang }.maxByOrNull { it.quality }
+
     /** La source suivante de la liste (déjà triée), dans la même langue que celle qui a échoué. */
     fun nextSource(list: List<StreamItem>, tried: Set<String>, lang: String, langOf: (StreamItem) -> String): StreamItem? {
         val left = list.filter { it.url != null && it.url !in tried }

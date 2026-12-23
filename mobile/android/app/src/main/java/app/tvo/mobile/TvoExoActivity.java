@@ -51,9 +51,26 @@ public class TvoExoActivity extends Activity {
                     && pos < introSkipSec * 1000L && dur > introSkipSec * 1000L + 120_000L;
                 skipBtn.setVisibility(show ? View.VISIBLE : View.GONE);
             }
+            checkFrozen();
             skipHandler.postDelayed(this, 500);
         }
     };
+
+    // Image figée alors que le son continue (décodeur 4K bloqué) : aucune image affichée depuis 6 s = décodeur relancé au même endroit.
+    // Même règle que sur la télé (FrozenVideo.kt).
+    private int framesShown = -1;
+    private long frameAt = 0;
+    private void checkFrozen() {
+        androidx.media3.exoplayer.DecoderCounters c = player == null ? null : player.getVideoDecoderCounters();
+        if (c == null || !player.isPlaying() || player.getVideoFormat() == null) { framesShown = -1; return; }
+        c.ensureUpdated();
+        long now = android.os.SystemClock.elapsedRealtime();
+        if (framesShown < 0 || c.renderedOutputBufferCount != framesShown) { framesShown = c.renderedOutputBufferCount; frameAt = now; return; }
+        if (now - frameAt < 6000) return;
+        framesShown = -1;
+        long at = Math.max(0, player.getCurrentPosition() - 1000);
+        player.stop(); player.seekTo(at); player.prepare();
+    }
 
     @Override
     protected void onCreate(Bundle b) {

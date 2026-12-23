@@ -313,6 +313,8 @@ class PlayerActivity : ComponentActivity() {
                 }
             }
         })
+        // Mémoire rendue au lecteur : les affiches gardées (jusqu'à 40 Mo) sont relues sur le disque au retour
+        runCatching { coil.Coil.imageLoader(this).memoryCache?.clear() }
         load(req)
     }
 
@@ -413,11 +415,53 @@ class PlayerActivity : ComponentActivity() {
         bufferedAt = b
     }
 
+    private val frozen = FrozenVideo()
+
+    /** Toutes les 2 s : le son avance mais plus aucune image n'arrive (décodeur 4K bloqué). */
+    private fun checkFrozen() {
+        val c = player.videoDecoderCounters?.also { it.ensureUpdated() }
+        val watching = c != null && player.isPlaying && player.videoFormat != null && error == null && recovering?.isActive != true
+        when (frozen.check(watching, c?.renderedOutputBufferCount ?: 0, c?.droppedBufferCount ?: 0, android.os.SystemClock.elapsedRealtime())) {
+            FrozenVideo.Step.None -> Unit
+            FrozenVideo.Step.Restart -> restartVideo()
+            FrozenVideo.Step.Lighter -> lighterSource()
+        }
+    }
+
+    /** Arrêter puis repréparer libère le décodeur bloqué et en ouvre un neuf, une seconde avant l'endroit figé. */
+    private fun restartVideo() {
+        val at = (player.currentPosition - 1_000).coerceAtLeast(0)
+        player.stop(); player.seekTo(at); player.prepare()
+        watchdog.removeCallbacks(stuck); watchdog.postDelayed(stuck, 25_000)
+    }
+
+    /** La télé ne suit pas cette source : même film, même langue, qualité en dessous, au même endroit. */
+    private fun lighterSource() {
+        val failed = req
+        val f = player.videoFormat
+        val quality = when { f == null -> 4; f.width >= 2500 -> 4; f.width >= 1800 -> 3; else -> 2 }
+        val at = player.currentPosition
+        recovering = lifecycleScope.launch {
+            player.pause()
+            nextUp = NextUp("Ta télé a du mal avec cette version, passage à une version plus légère…", loading = true)
+            val list = sourceList ?: TvSources.load(failed)
+            if (req !== failed) return@launch
+            sourceList = list
+            val lang = list.firstOrNull { it.url == failed.url }?.let(TvSources::lang)
+                ?: TvSources.lang(StreamItem(failed.addonName.orEmpty(), failed.sourceName.orEmpty(), "", failed.url, null, null, emptyMap(), emptyList(), null, 0))
+            val pick = Recovery.lighterSource(list, failed.url, quality, lang, TvSources::lang)
+            player.playWhenReady = lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) // jamais de son si on a quitté l'écran entre-temps
+            if (pick == null) { nextUp = null; restartVideo(); return@launch }
+            reload(TvSources.switched(failed, pick, at).copy(auto = true))
+            Tvo.store.saveLastStream(failed.videoId, pick)
+        }
+    }
+
     private fun load(r: PlayRequest) {
         if (::req.isInitialized && r.videoId != req.videoId) sourceList = null
         req = r; netRetries = 0; frPicked = false
         recovering?.cancel(); recovering = null
-        linkRefreshed = false; started = false; stalled = 0; healthy = 0; triedUrls.clear()
+        linkRefreshed = false; started = false; stalled = 0; healthy = 0; triedUrls.clear(); frozen.reset()
         if (::player.isInitialized) player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().clearOverridesOfType(C.TRACK_TYPE_AUDIO).build()
         error = null; nextUp = null; nextDismissed = false
         watchdog.removeCallbacks(stuck); watchdog.postDelayed(stuck, 25_000)
@@ -442,11 +486,11 @@ class PlayerActivity : ComponentActivity() {
         player.playWhenReady = true
         progressJob?.cancel()
         progressJob = lifecycleScope.launch {
+            var tick = 0
             while (isActive) {
-                delay(5_000)
-                saveProgress()
-                checkNextUp()
-                checkStall()
+                delay(1_000); tick++
+                if (tick % 2 == 0) checkFrozen()
+                if (tick % 5 == 0) { saveProgress(); checkNextUp(); checkStall() }
             }
         }
         playerView.requestFocus()
