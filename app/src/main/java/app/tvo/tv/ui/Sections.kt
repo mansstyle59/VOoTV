@@ -747,7 +747,7 @@ fun SettingsSection(nav: Nav) {
                     }
                     item {
                         val idleTr by store.idleTrailers.collectAsState()
-                        SettingRow("Bandes-annonces automatiques", "Après 3 minutes sans toucher la télécommande, TVO enchaîne les bandes-annonces des nouveautés sorties en VOD et déjà disponibles en VF, avec les films de Noël en fin d'année et les affiches des films d'Halloween en octobre. Une touche affiche les boutons, Retour quitte. Jamais en profil enfant.", listOf("1" to "Activées", "0" to "Désactivées"), if (idleTr) "1" else "0") { store.setIdleTrailers(it == "1") }
+                        SettingRow("Bandes-annonces automatiques", "Après 3 minutes sans toucher la télécommande, TVO enchaîne les bandes-annonces des nouveautés sorties en VOD et déjà disponibles en VF, avec les films de Noël en fin d'année et les affiches des films d'Halloween en octobre. Flèches : changer de bande-annonce. OK : les boutons. Retour : quitter. Jamais en profil enfant.", listOf("1" to "Activées", "0" to "Désactivées"), if (idleTr) "1" else "0") { store.setIdleTrailers(it == "1") }
                     }
                 }
                 "soustitres" -> {

@@ -41,8 +41,8 @@ import kotlinx.coroutines.delay
  *   de nouveautés de l'année, sorties en VOD et disponibles tout de suite en VF (voir FreshReleases). Rien de prêt = rien ne démarre.
  *   À Noël s'ajoutent les films de Noël récents ; à Halloween, les films d'Halloween en affiche seulement.
  * - Recherche de bande-annonce : Tmdb.trailerFamilyFr — français uniquement et tout public (pas d'horreur, thriller, crime, guerre ; classification FR -10 maximum).
- * - Une touche n'arrête plus la bande-annonce : elle affiche les boutons Regarder, Voir la fiche, Suivante et Quitter.
- *   Retour quitte. MainActivity.dispatchKeyEvent intercepte les touches AVANT la page (voir IdleTrailerState) :
+ * - Flèche droite ou bas : titre suivant ; gauche ou haut : titre précédent. OK affiche les boutons Regarder, Voir la fiche,
+ *   Suivante et Quitter (gauche et droite choisissent alors le bouton). Retour quitte toujours. MainActivity.dispatchKeyEvent intercepte les touches AVANT la page (voir IdleTrailerState) :
  *   la page derrière ne reçoit rien, le focus reste exactement à sa place.
  * - Jamais pendant une lecture : le lecteur est une autre activité, MainActivity passe en arrière-plan
  *   (IdleTrailerState.foreground = false) et le mode ne démarre pas / s'arrête.
@@ -68,6 +68,12 @@ object IdleTrailerState {
     /** Bouton validé : le numéro de l'action et un compteur pour la déclencher. */
     var actions by mutableStateOf(0)
         private set
+    /** Changement de titre demandé aux flèches : sens (1 suivant, -1 précédent) et compteur pour le déclencher. */
+    var direction = 1
+        private set
+    var moves by mutableStateOf(0)
+        private set
+    private fun move(d: Int) { direction = d; moves++ }
     val labels = listOf("Regarder", "Voir la fiche", "Bande-annonce suivante", "Quitter")
     /** Une touche de la télécommande pendant une bande-annonce. Faux = touche laissée à la télé (volume, muet…). */
     fun onKey(code: Int, down: Boolean): Boolean {
@@ -78,14 +84,26 @@ object IdleTrailerState {
         touched = android.os.SystemClock.uptimeMillis()
         when (code) {
             android.view.KeyEvent.KEYCODE_BACK, android.view.KeyEvent.KEYCODE_ESCAPE, android.view.KeyEvent.KEYCODE_MEDIA_STOP -> requestStop()
-            android.view.KeyEvent.KEYCODE_DPAD_LEFT -> if (menu) choice = (choice - 1).coerceAtLeast(0) else menu = true
-            android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> if (menu) choice = (choice + 1).coerceAtMost(labels.lastIndex) else menu = true
+            android.view.KeyEvent.KEYCODE_DPAD_LEFT -> if (menu) choice = (choice - 1).coerceAtLeast(0) else move(-1)
+            android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> if (menu) choice = (choice + 1).coerceAtMost(labels.lastIndex) else move(1)
+            android.view.KeyEvent.KEYCODE_DPAD_DOWN, android.view.KeyEvent.KEYCODE_CHANNEL_DOWN, android.view.KeyEvent.KEYCODE_MEDIA_NEXT -> move(1)
+            android.view.KeyEvent.KEYCODE_DPAD_UP, android.view.KeyEvent.KEYCODE_CHANNEL_UP, android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS -> move(-1)
             android.view.KeyEvent.KEYCODE_DPAD_CENTER, android.view.KeyEvent.KEYCODE_ENTER, android.view.KeyEvent.KEYCODE_NUMPAD_ENTER, android.view.KeyEvent.KEYCODE_BUTTON_A,
             android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, android.view.KeyEvent.KEYCODE_MEDIA_PLAY -> if (menu) actions++ else menu = true
             else -> menu = true
         }
         return true
     }
+}
+
+/** Titres déjà passés pendant cette veille, pour revenir en arrière avec la flèche gauche. */
+internal class ShownList<T> {
+    private val list = ArrayList<T>()
+    private var at = -1
+    fun clear() { list.clear(); at = -1 }
+    fun previous(): T? = if (at > 0) list[--at] else null
+    /** Le titre suivant déjà vu si on était revenu en arrière, sinon un nouveau. */
+    fun next(fresh: () -> T?): T? = if (at < list.lastIndex) list[++at] else fresh()?.also { list.add(it); at = list.lastIndex }
 }
 
 private const val IDLE_MS = 180_000L
@@ -107,29 +125,38 @@ fun IdleTrailerHost(route: String?, onOpen: (MetaPreview) -> Unit = {}, onWatch:
     var chainTick by remember { mutableStateOf(0) } // incrémenté pour demander la bande-annonce suivante
     var snoozeUntil by remember { mutableStateOf(0L) }
     val tried = remember { linkedSetOf<String>() }
+    val shown = remember { ShownList<FreshReleases.Ready>() }
+    var note by remember { mutableStateOf<String?>(null) } // petit message quand il n'y a rien d'autre à montrer
     val active = IdleTrailerState.active
     val stops = IdleTrailerState.stopRequests
     val actions = IdleTrailerState.actions
 
     fun stop() {
         IdleTrailerState.active = false; IdleTrailerState.menu = false; IdleTrailerState.choice = 0
-        current = null
-        tried.clear()
+        current = null; note = null
+        tried.clear(); shown.clear()
         // Le compteur repart de zéro : il faudra de nouveau 3 minutes calmes pour relancer le mode
         TvoKeys.last = android.os.SystemClock.uptimeMillis()
     }
 
-    /** Une nouveauté prête à regarder en VF, au hasard, pas encore passée ; une fois toutes vues, on recommence. Faux si rien à montrer. */
-    fun playNext(): Boolean {
+    /** Une nouveauté prête à regarder en VF, au hasard, pas encore passée ; une fois toutes vues, on recommence. Nul si rien à montrer. */
+    fun fresh(): FreshReleases.Ready? {
         val all = FreshReleases.ready()
         var pool = all.filter { it.item.id !in tried }
         if (pool.isEmpty()) { val last = tried.lastOrNull(); tried.clear(); pool = all.filter { all.size == 1 || it.item.id != last } }
-        val r = pool.randomOrNull() ?: return false
+        val r = pool.randomOrNull() ?: return null
         tried.add(r.item.id)
-        current = r; showing++
-        return true
+        return r
     }
+    fun show(r: FreshReleases.Ready) { current = r; note = null; showing++ }
 
+    // Flèches : titre suivant ou précédent
+    LaunchedEffect(IdleTrailerState.moves) {
+        if (IdleTrailerState.moves == 0 || !IdleTrailerState.active) return@LaunchedEffect
+        val r = if (IdleTrailerState.direction < 0) shown.previous() else shown.next(::fresh)
+        if (r != null && r !== current) show(r)
+        else { note = if (IdleTrailerState.direction < 0) "C'est la première bande-annonce" else "TVO cherche d'autres films, réessaie dans un instant"; delay(3_000); note = null }
+    }
     // Bouton validé à la télécommande
     LaunchedEffect(actions) {
         if (actions == 0 || !IdleTrailerState.active) return@LaunchedEffect
@@ -157,8 +184,8 @@ fun IdleTrailerHost(route: String?, onOpen: (MetaPreview) -> Unit = {}, onWatch:
     LaunchedEffect(chainTick) {
         if (chainTick == 0 || !IdleTrailerState.active) return@LaunchedEffect
         current = null
-        val ok = playNext()
-        if (!ok && IdleTrailerState.active) { stop(); snoozeUntil = android.os.SystemClock.uptimeMillis() + 60_000 }
+        val r = shown.next(::fresh)
+        if (r != null) show(r) else if (IdleTrailerState.active) { stop(); snoozeUntil = android.os.SystemClock.uptimeMillis() + 60_000 }
     }
 
     // Surveillance de l'inactivité
@@ -195,16 +222,23 @@ fun IdleTrailerHost(route: String?, onOpen: (MetaPreview) -> Unit = {}, onWatch:
 
     val cur = current
     if (active && cur != null) {
+        // Retour quitte aussi sur les télés où il n'arrive pas comme une touche ordinaire
+        androidx.activity.compose.BackHandler { stop() }
         Box(Modifier.fillMaxSize().background(Color.Black)) {
             // Plein écran, sans boucle : à la fin, on enchaîne sur une autre bande-annonce au hasard
             val key = cur.trailer
-            if (key != null) androidx.compose.runtime.key(showing) { TrailerView(key, Modifier.fillMaxSize(), cover = true, loop = false, onLowQuality = { chainTick++ }, onEnded = { chainTick++ }) }
+            if (key != null) androidx.compose.runtime.key(showing) {
+                // Un court instant avant de charger la vidéo : en appuyant plusieurs fois de suite, seule la dernière est chargée
+                var load by remember { mutableStateOf(false) }
+                LaunchedEffect(Unit) { delay(400); load = true }
+                if (load) TrailerView(key, Modifier.fillMaxSize(), cover = true, loop = false, onLowQuality = { chainTick++ }, onEnded = { chainTick++ })
+            }
             else {
                 // Affiche seule : elle change toutes les 15 s, sauf pendant que les boutons sont affichés
                 LaunchedEffect(showing, IdleTrailerState.menu) { if (!IdleTrailerState.menu) { delay(POSTER_MS); chainTick++ } }
                 Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color(0xFF05070C), Color(0xFF1C1230)))))
             }
-            IdleTrailerPanel(cur)
+            IdleTrailerPanel(cur, note)
             if (key == null) coil.compose.AsyncImage(cur.item.poster?.replace(Regex("(image\\.tmdb\\.org/t/p/)w\\d+/"), "$1w780/"), null,
                 Modifier.align(Alignment.BottomEnd).padding(end = 72.dp, bottom = 40.dp).height(400.dp).aspectRatio(2f / 3f).clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp)),
                 contentScale = androidx.compose.ui.layout.ContentScale.Crop)
@@ -214,7 +248,7 @@ fun IdleTrailerHost(route: String?, onOpen: (MetaPreview) -> Unit = {}, onWatch:
 
 /** Titre du film et boutons, posés sur la bande-annonce. */
 @Composable
-internal fun IdleTrailerPanel(r: FreshReleases.Ready) {
+internal fun IdleTrailerPanel(r: FreshReleases.Ready, note: String? = null) {
     val m = r.item
     val poster = r.trailer == null
     val menu = IdleTrailerState.menu
@@ -227,7 +261,7 @@ internal fun IdleTrailerPanel(r: FreshReleases.Ready) {
             val facts = listOfNotNull(if (m.type == "series") "Série" else "Film", m.releaseInfo?.takeIf { it.isNotBlank() }, m.genres.take(2).joinToString(", ") { genreLabel(it) }.ifEmpty { null },
                 m.imdbRating?.takeIf { it.isNotBlank() }?.let { "★ $it" }).joinToString("  ·  ")
             Text(facts, Modifier.padding(top = 4.dp), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Color.White.copy(alpha = 0.88f), maxLines = 1)
-            if (!menu) Text("Il te plaît ? Appuie sur OK", Modifier.padding(top = 10.dp), fontSize = 15.sp, color = Color.White.copy(alpha = 0.8f))
+            if (!menu) Text(note ?: "◀  ▶  Changer     ·     OK  Voir ce film     ·     Retour  Quitter", Modifier.padding(top = 10.dp), fontSize = 15.sp, color = Color.White.copy(alpha = 0.8f))
             else {
                 if (!m.description.isNullOrBlank()) Text(m.description, Modifier.padding(top = 8.dp).widthIn(max = 560.dp), fontSize = 14.sp, lineHeight = 20.sp, color = Color.White.copy(alpha = 0.8f), maxLines = 2,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
