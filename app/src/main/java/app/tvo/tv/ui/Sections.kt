@@ -115,50 +115,13 @@ fun LibrarySection(nav: Nav) {
     if (chips.none { it.first == f }) f = "all"
     val list = library.filter { match(f, it) }.let { l -> if (az) l.sortedBy { it.name.lowercase() } else l }
     val nm = count("movie"); val ns = count("series"); val nv = count("seen")
-    val summary = listOfNotNull("$nm film" + (if (nm > 1) "s" else ""), "$ns série" + (if (ns > 1) "s" else ""),
-        if (nv > 0) "$nv vu" + (if (nv > 1) "s" else "") else null, if (started.isNotEmpty()) "${library.count { it.id in started }} en cours" else null).joinToString("  ·  ")
-    PosterGrid("Ma liste", list.map { it.toPreview() }, nav, subtitle = summary,
-        progressOf = { started[it.id] }, badgeOf = { if (it.type == "series") "SÉRIE" else null }, header = {
-        androidx.compose.foundation.lazy.LazyRow(contentPadding = PaddingValues(horizontal = 48.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            chips.forEach { (k, t) -> item { Chip("$t (${count(k)})", f == k, { f = k }) } }
-            item { Spacer(Modifier.width(18.dp)) }
-            item { Chip("Récents", !az, { az = false }) }
-            item { Chip("A → Z", az, { az = true }) }
-        }
-    })
-}
-
-@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-@Composable
-fun PosterGrid(title: String, items: List<MetaPreview>, nav: Nav, onNearEnd: () -> Unit = {}, subtitle: String? = null,
-    progressOf: (MetaPreview) -> Float? = { null }, badgeOf: (MetaPreview) -> String? = { null }, header: @Composable () -> Unit = {}) {
-    val first = remember { FocusRequester() }
-    var lastIdx by rememberSaveable(title) { mutableStateOf(0) }
-    val cardReqs = remember(title) { mutableMapOf<Int, FocusRequester>() }
-    var restored by remember(title) { mutableStateOf(false) }
-    Column(Modifier.fillMaxSize()) {
-        Text(title, Modifier.padding(start = 48.dp, top = 36.dp, bottom = if (subtitle != null) 2.dp else 8.dp), fontSize = 30.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
-        if (subtitle != null) Text(subtitle, Modifier.padding(start = 48.dp, bottom = 12.dp), fontSize = 15.sp, color = TvoColors.Muted)
-        header()
-        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides GridCenterSpec) {
-        val gs = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
-        val deep by remember { androidx.compose.runtime.derivedStateOf { gs.firstVisibleItemIndex > 8 } }
-        BackToTop(deep) { gs.scrollToItem(0); androidx.compose.runtime.withFrameNanos { }; androidx.compose.runtime.withFrameNanos { }; runCatching { first.requestFocus() } }
-        LazyVerticalGrid(
-            state = gs,
-            columns = GridCells.FixedSize(GridCardWidth),
-            contentPadding = PaddingValues(horizontal = 48.dp, vertical = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(GridGap),
-            verticalArrangement = Arrangement.spacedBy(GridRowGap),
-        ) {
-            itemsIndexed(items, key = { ki, it -> "${it.id}#$ki" }) { i, item ->
-                PosterCard(item, { nav.openMeta(item) }, Modifier.focusRequester(cardReqs.getOrPut(i) { if (i == 0) first else FocusRequester() }), width = GridCardWidth,
-                    onFocus = { lastIdx = i; if (i >= items.size - 14) onNearEnd() }, progress = progressOf(item), badge = badgeOf(item))
-            }
-        }
-        }
-    }
-    LaunchedEffect(items.isNotEmpty()) { if (items.isNotEmpty() && !restored) { restored = true; delay(80); runCatching { (cardReqs[lastIdx.coerceIn(0, items.lastIndex)] ?: first).requestFocus() } } }
+    val summary = listOfNotNull(nbTitles(nm, "film", "films"), nbTitles(ns, "série", "séries"),
+        if (nv > 0) "$nv vu" + (if (nv > 1) "s" else "") else null, if (started.isNotEmpty()) "${library.count { it.id in started }} en cours" else null).joinToString("  •  ")
+    TitlesPage(null, "Ma liste", summary, null, listOf(
+        ChipGroup(chips.map { (k, t) -> k to "$t (${count(k)})" }, f) { f = it },
+        ChipGroup(listOf("" to "Récents", "az" to "A → Z"), if (az) "az" else "") { az = it == "az" },
+    ), remember(list) { list.map { it.toPreview() } }, false, nav, listKey = "$f|$az", embedded = true,
+        progressOf = { started[it.id] }, badgeOf = { if (it.type == "series") "SÉRIE" else null }) {}
 }
 
 // ---------------------------------------------------------------- Genre
@@ -199,57 +162,111 @@ fun rememberAllPlatforms(onlyExtra: Boolean): List<Pair<Triple<String, String, L
     return PLATFORMS + extra
 }
 
+/** Un groupe de boutons d'une page (Films / Séries, tri, filtres…). */
+class ChipGroup(val options: List<Pair<String, String>>, val selected: String, val onSelect: (String) -> Unit)
+
+val PAGE_SORTS = listOf("pop" to "Populaires", "new" to "Récents", "top" to "Mieux notés")
+
+/** Titres déjà chargés d'une page : au retour d'une fiche, on retrouve la même liste au même endroit, sans rien recharger. */
+private object PageCache {
+    class Entry(val items: List<MetaPreview>, val end: Boolean, val at: Long)
+    private val map = object : LinkedHashMap<String, Entry>(8, 0.75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<String, Entry>) = size > 8 }
+    fun get(k: String) = map[k]?.takeIf { System.currentTimeMillis() - it.at < 15 * 60_000L }
+    fun put(k: String, items: List<MetaPreview>, end: Boolean) { map[k] = Entry(items, end, System.currentTimeMillis()) }
+}
+private class Pager(val key: String, private val scope: kotlinx.coroutines.CoroutineScope, private val load: suspend (Int) -> List<MetaPreview>) {
+    val items = mutableStateListOf<MetaPreview>()
+    var loading by mutableStateOf(false); var end by mutableStateOf(false)
+    init { PageCache.get(key)?.let { items.addAll(it.items); end = it.end } }
+    fun more() {
+        if (loading || end) return
+        loading = true
+        scope.launch {
+            val got = runCatching { load(items.size) }.getOrDefault(emptyList())
+            val fresh = got.filter { n -> n.poster != null && items.none { it.id == n.id } }
+            if (fresh.isEmpty()) end = true
+            items.addAll(fresh); loading = false
+            if (items.isNotEmpty()) PageCache.put(key, items.toList(), end)
+        }
+    }
+}
+@Composable
+private fun rememberPager(key: String, load: suspend (Int) -> List<MetaPreview>): Pager {
+    val scope = rememberCoroutineScope()
+    val p = remember(key) { Pager(key, scope, load).also { if (it.items.isEmpty()) it.loading = false } }
+    LaunchedEffect(p) { if (p.items.isEmpty()) p.more() }
+    LaunchedEffect(p.items.size) { if (p.items.isNotEmpty()) TrailerPool.add(p.items.toList()) }
+    return p
+}
+
 /**
- * Page « univers » commune aux plateformes et aux catégories : en-tête fixe (image, logo, titre),
- * onglets Films / Séries qui changent dès qu'on bouge avec les flèches (pas besoin de cliquer), puis la grille.
+ * Page de titres, la même partout (studio, chaîne, plateforme, catégorie, saga, sélection, Ma liste) :
+ * en haut le logo, la nature de la page, son nom et ses chiffres ; puis les boutons ; puis les affiches.
+ * L'image de fond et le titre à droite suivent l'affiche choisie. OK sur un bouton change la liste.
  */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun UniversePage(
-    title: String, subtitle: String, logo: String?, bg: String?, brand: Color,
-    type: String, onType: (String) -> Unit, items: List<MetaPreview>, loading: Boolean, nav: Nav, tabs: Boolean = true, onNearEnd: () -> Unit,
+private fun TitlesPage(
+    eyebrow: String?, title: String, meta: String, logo: (@Composable () -> Unit)?, groups: List<ChipGroup>,
+    items: List<MetaPreview>, loading: Boolean, nav: Nav, listKey: String, embedded: Boolean = false, fallbackBg: String? = null,
+    empty: String = "Aucun titre dans cette sélection.", progressOf: (MetaPreview) -> Float? = { null }, badgeOf: (MetaPreview) -> String? = { null }, onNearEnd: () -> Unit,
 ) {
-    val tabFocus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { delay(120); runCatching { tabFocus.requestFocus() } }
-    Box(Modifier.fillMaxSize()) {
-        SagaBackdrop(bg, brand)
+    val side = if (embedded) 48.dp else 46.dp // 46 : sept affiches tiennent pile sur la largeur
+    var chosen by remember(listKey) { mutableStateOf<MetaPreview?>(null) }
+    val shown = chosen ?: items.firstOrNull()
+    // L'image de fond suit l'affiche choisie, avec un petit délai pour ne pas charger en défilant vite
+    var bg by remember { mutableStateOf<String?>(null) }
+    if (!embedded) LaunchedEffect(shown?.id, fallbackBg) { if (bg != null) delay(260); (shown?.background?.let { heroImage(it) } ?: if (bg == null) fallbackBg else null)?.let { bg = it } }
+    val chipFr = remember { FocusRequester() }
+    val gFirst = remember { FocusRequester() }
+    var pageFocus by remember { mutableStateOf(false) }
+    var arrived by remember { mutableStateOf(false) }
+    // À l'arrivée : la première affiche. Au retour d'une fiche : l'affiche quittée. Rien à afficher : les boutons.
+    LaunchedEffect(items.isNotEmpty(), loading) {
+        if (arrived || (items.isEmpty() && loading)) return@LaunchedEffect
+        delay(120)
+        repeat(8) { if (FocusMemory.pending) delay(150) }
+        delay(60)
+        arrived = true
+        if (!pageFocus) runCatching { (if (items.isNotEmpty()) gFirst else chipFr).requestFocus() }
+    }
+    val chips: @Composable () -> Unit = {
+        groups.filter { it.options.size > 1 }.forEachIndexed { gi, g ->
+            if (gi > 0) Box(Modifier.padding(horizontal = 6.dp).width(1.dp).height(24.dp).background(Color.White.copy(alpha = 0.25f)))
+            g.options.forEachIndexed { i, (k, t) -> Chip(t, g.selected == k, { if (g.selected != k) g.onSelect(k) }, if (gi == 0 && i == 0) Modifier.focusRequester(chipFr) else Modifier, big = true) }
+        }
+    }
+    Box(Modifier.fillMaxSize().then(if (embedded) Modifier else Modifier.background(TvoColors.Bg)).onFocusChanged { pageFocus = it.hasFocus }) {
+        if (!embedded) Backdrop(bg)
         Column(Modifier.fillMaxSize()) {
-            // En-tête fixe : jamais coupé, toujours visible
-            Row(Modifier.padding(start = 46.dp, top = 30.dp, end = 46.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (logo != null) {
-                    coil.compose.AsyncImage(logo, title, Modifier.size(60.dp).clip(SquircleShape(16.dp)).background(Color.Black))
-                    Spacer(Modifier.width(16.dp))
-                }
+            Row(Modifier.padding(start = side, top = if (embedded) 8.dp else 30.dp, end = side).height(if (embedded) 72.dp else 104.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (logo != null) { logo(); Spacer(Modifier.width(22.dp)) }
                 Column {
-                    Text(title, fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, lineHeight = 38.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                    Text(subtitle, fontSize = 15.sp, color = Color.White.copy(alpha = 0.82f), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    if (eyebrow != null) Text(eyebrow.uppercase(), fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp, color = TvoColors.Cyan)
+                    Text(title, Modifier.fillMaxWidth(), fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(meta, Modifier.padding(top = 2.dp), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Color.White.copy(alpha = 0.82f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
-            if (tabs) Row(Modifier.padding(start = 46.dp, top = 16.dp, bottom = 2.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                TvoButton("Films", { onType("movie") }, Modifier.focusRequester(tabFocus).onFocusChanged { if (it.isFocused) onType("movie") }, primary = type == "movie")
-                TvoButton("Séries", { onType("series") }, Modifier.onFocusChanged { if (it.isFocused) onType("series") }, primary = type == "series")
-                Text("◀ ▶  pour changer", Modifier.padding(start = 10.dp), fontSize = 14.sp, color = Color.White.copy(alpha = 0.55f))
+            val hasChips = groups.any { it.options.size > 1 }
+            if (embedded) androidx.compose.foundation.lazy.LazyRow(Modifier.padding(top = 10.dp), contentPadding = PaddingValues(horizontal = side, vertical = 4.dp)) {
+                item { Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) { chips() } } }
+            else Row(Modifier.fillMaxWidth().padding(start = side, end = side, top = if (hasChips) 14.dp else 4.dp, bottom = 2.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                chips()
+                Text(shown?.let { listOfNotNull(it.name, it.releaseInfo, it.imdbRating?.let { r -> "★ $r" }).joinToString("  •  ") } ?: "", Modifier.weight(1f).padding(start = if (hasChips) 14.dp else 0.dp),
+                    fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Color.White.copy(alpha = 0.9f), textAlign = if (hasChips) androidx.compose.ui.text.style.TextAlign.End else androidx.compose.ui.text.style.TextAlign.Start, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
-                if (items.isEmpty()) Text(if (loading) "Chargement…" else "Aucun titre trouvé pour le moment.",
-                    Modifier.padding(start = 46.dp, top = 20.dp), fontSize = 17.sp, color = Color.White.copy(alpha = 0.7f))
-                else androidx.compose.runtime.key(type) {
+                if (items.isEmpty()) Text(if (loading) "Chargement…" else empty, Modifier.padding(start = side, top = 24.dp), fontSize = 17.sp, color = Color.White.copy(alpha = 0.7f))
+                else androidx.compose.runtime.key(listKey) {
                     androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides GridCenterSpec) {
-                    val gs2 = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
-                    val gFirst = remember { FocusRequester() }
-                    val deep2 by remember { androidx.compose.runtime.derivedStateOf { gs2.firstVisibleItemIndex > 8 } }
-                    BackToTop(deep2) { gs2.scrollToItem(0); androidx.compose.runtime.withFrameNanos { }; androidx.compose.runtime.withFrameNanos { }; runCatching { gFirst.requestFocus() } }
-                    // Page sans onglets : la première affiche est choisie à l'arrivée (sauf retour d'une fiche, où l'on retrouve la sienne)
-                    if (!tabs) LaunchedEffect(Unit) { delay(150); if (!FocusMemory.pending) runCatching { gFirst.requestFocus() } }
-                    LazyVerticalGrid(
-                        state = gs2,
-                        columns = GridCells.FixedSize(GridCardWidth),
-                        contentPadding = PaddingValues(start = 46.dp, end = 46.dp, top = 14.dp, bottom = 40.dp),
-                        horizontalArrangement = Arrangement.spacedBy(GridGap),
-                        verticalArrangement = Arrangement.spacedBy(GridRowGap),
-                    ) {
+                    val gs = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+                    val deep by remember { androidx.compose.runtime.derivedStateOf { gs.firstVisibleItemIndex > 6 } }
+                    BackToTop(deep) { gs.scrollToItem(0); androidx.compose.runtime.withFrameNanos { }; androidx.compose.runtime.withFrameNanos { }; runCatching { gFirst.requestFocus() } }
+                    LazyVerticalGrid(state = gs, columns = GridCells.FixedSize(GridCardWidth), contentPadding = PaddingValues(start = side, end = side, top = 14.dp, bottom = 40.dp),
+                        horizontalArrangement = Arrangement.spacedBy(GridGap), verticalArrangement = Arrangement.spacedBy(GridRowGap)) {
                         itemsIndexed(items, key = { ki, it -> "${it.id}#$ki" }) { i, item ->
-                            PosterCard(item, { nav.openMeta(item) }, if (i == 0) Modifier.focusRequester(gFirst) else Modifier, width = GridCardWidth, onFocus = { if (i >= items.size - 14) onNearEnd() })
+                            PosterCard(item, { nav.openMeta(item) }, if (i == 0) Modifier.focusRequester(gFirst) else Modifier, width = GridCardWidth,
+                                onFocus = { chosen = item; if (i >= items.size - 14) onNearEnd() }, progress = progressOf(item), badge = badgeOf(item))
                         }
                     }
                     }
@@ -257,6 +274,26 @@ private fun UniversePage(
             }
         }
     }
+}
+
+private fun nbTitles(n: Int?, one: String, many: String) = n?.takeIf { it > 0 }?.let { "%,d ".format(java.util.Locale.FRANCE, it) + if (it > 1) many else one }
+
+/** Studio, chaîne, plateforme ou catégorie : Films / Séries + Populaires / Récents / Mieux notés. [id] = comp_12, net_213, prov_8 ou gen_Action. */
+@Composable
+private fun UniversePage(id: String, eyebrow: String, title: String, place: String?, initial: String, nav: Nav, fallbackBg: String? = null, logo: (@Composable () -> Unit)?) {
+    val tmdb = app.tvo.tv.data.Tmdb
+    val net = id.startsWith("net_")
+    var type by rememberSaveable { mutableStateOf(if (net || initial == "series") "series" else "movie") }
+    var sort by rememberSaveable { mutableStateOf("pop") }
+    val films by produceState<Int?>(if (net) 0 else null, id) { if (!net) value = tmdb.pageLook(id, "movie")?.count }
+    val series by produceState<Int?>(null, id) { value = tmdb.pageLook(id, "series")?.count }
+    // Rien d'un côté (studio sans séries, catégorie sans films…) : on ouvre directement le bon, sans bouton vide
+    LaunchedEffect(films, series) { if (type == "movie" && films == 0 && (series ?: 0) > 0) type = "series" else if (type == "series" && series == 0 && (films ?: 0) > 0) type = "movie" }
+    val t = type; val so = sort
+    val pager = rememberPager("$id|$t|$so") { skip -> tmdb.catalog(app.tvo.tv.data.CatalogDef(t, "${id}_$so", title), mapOf("skip" to skip.toString())) }
+    TitlesPage(eyebrow, title, listOfNotNull(place, nbTitles(films, "film", "films"), nbTitles(series, "série", "séries")).joinToString("  •  ").ifEmpty { if (net) "Séries" else "Films et séries" }, logo,
+        listOf(ChipGroup(if (films != 0 && series != 0) listOf("movie" to "Films", "series" to "Séries") else emptyList(), type) { type = it }, ChipGroup(PAGE_SORTS, sort) { sort = it }),
+        pager.items, pager.loading || (pager.items.isEmpty() && !pager.end), nav, listKey = pager.key, fallbackBg = fallbackBg) { pager.more() }
 }
 
 @Composable
@@ -270,26 +307,17 @@ private fun ProviderGrid(id: String, nav: Nav, initial: String = "movie") {
     }
     val p = known ?: online?.let { Triple(it.first, it.second, 0xFF2F5BFFL) to it.third }
     val name = p?.first?.second ?: "Plateforme"
-    var type by rememberSaveable { mutableStateOf(if (initial == "series") "series" else "movie") }
-    val items = remember { mutableStateListOf<MetaPreview>() }
-    var loading by remember { mutableStateOf(false) }
-    var end by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-    fun more() {
-        if (loading || end) return
-        loading = true
-        val t = type
-        scope.launch {
-            val page = runCatching { app.tvo.tv.data.Tmdb.catalog(app.tvo.tv.data.CatalogDef(t, "prov_$id", name), mapOf("skip" to items.size.toString())) }.getOrDefault(emptyList())
-            if (t != type) return@launch
-            val fresh = page.filter { n -> items.none { it.id == n.id } }
-            if (fresh.isEmpty()) end = true
-            items.addAll(fresh); loading = false
-        }
-    }
-    LaunchedEffect(type) { items.clear(); end = false; loading = false; more() }
-    UniversePage(name, "Films et séries disponibles sur $name en France", p?.second?.let { TMDB_IMG + "w300" + it },
-        (providerArtwork ?: PROV_BG[id])?.let { TMDB_IMG + "w1280" + it }, Color(p?.first?.third ?: 0xFF2F5BFF), type, { type = it }, items, loading, nav) { more() }
+    UniversePage("prov_$id", "Plateforme", name, "En France", initial, nav, (providerArtwork ?: PROV_BG[id])?.let { TMDB_IMG + "w1280" + it }, p?.second?.let { lg -> {
+        coil.compose.AsyncImage(TMDB_IMG + "w300" + lg, name, Modifier.size(100.dp).clip(SquircleShape(24.dp)).background(Color.Black).border(1.dp, Color.White.copy(alpha = 0.22f), SquircleShape(24.dp))) } })
+}
+
+/** Page d'un studio ou d'une chaîne, ouverte depuis « Productions » sur une fiche. [key] = « comp:id:nom » ou « net:id:nom ». */
+@Composable
+private fun StudioGrid(key: String, nav: Nav, initial: String) {
+    val (kind, num) = key.split(":"); val name = key.split(":", limit = 3).getOrElse(2) { "Studio" }
+    val info by produceState<app.tvo.tv.data.Tmdb.Maker?>(null, key) { value = app.tvo.tv.data.Tmdb.maker("${kind}_$num") }
+    UniversePage("${kind}_$num", if (kind == "net") "Chaîne" else "Studio", info?.name ?: name, info?.country, initial, nav,
+        logo = info?.logo?.let { lg -> { LogoPlaque(lg, name, Modifier.width(168.dp).height(100.dp), radius = 20.dp, pad = 18.dp) } })
 }
 
 @Composable
@@ -303,12 +331,18 @@ private fun CollectionScreen(id: String, nav: Nav) {
         value = app.tvo.tv.data.Tmdb.collection(id)
         if (value == null) failed = true
     }
+    var sort by rememberSaveable { mutableStateOf("asc") }
+    val films = data?.second.orEmpty()
+    val list = remember(films, sort) { when (sort) { "desc" -> films.reversed(); "top" -> films.sortedByDescending { it.imdbRating?.replace(',', '.')?.toDoubleOrNull() ?: 0.0 }; else -> films } }
+    val years = films.mapNotNull { it.releaseInfo?.take(4)?.toIntOrNull() }
     val retryFr = remember { FocusRequester() }
     Box(Modifier.fillMaxSize()) {
-        UniversePage(data?.first?.name ?: "Saga", "Tous les films de la saga, dans l'ordre de sortie", null, data?.first?.backdrop ?: data?.second?.firstNotNullOfOrNull { it.background },
-            Color(0xFFF59E0B), "movie", {}, data?.second ?: emptyList(), data == null && !failed, nav, tabs = false, onNearEnd = {})
+        TitlesPage("Saga", data?.first?.name?.replace(Regex("\\s*[-–]\\s*(Saga|Collection)$", RegexOption.IGNORE_CASE), "") ?: "Saga",
+            listOfNotNull(nbTitles(films.size, "film", "films"), if (years.isEmpty()) null else if (years.min() == years.max()) "${years.min()}" else "${years.min()} – ${years.max()}").joinToString("  •  ").ifEmpty { "Tous les films de la saga" },
+            null, listOf(ChipGroup(if (films.size > 1) listOf("asc" to "Ordre de sortie", "desc" to "Récents", "top" to "Mieux notés") else emptyList(), sort) { sort = it }),
+            list, data == null, nav, listKey = "$id|$sort", fallbackBg = data?.first?.backdrop) {}
         if (failed) {
-            Column(Modifier.align(Alignment.TopStart).padding(start = 56.dp, top = 210.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Column(Modifier.align(Alignment.TopStart).padding(start = 46.dp, top = 230.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Text("Impossible de charger cette saga pour le moment.", fontSize = 17.sp, color = Color.White.copy(alpha = 0.8f))
                 TvoButton("Réessayer", { retry++ }, Modifier.focusRequester(retryFr), primary = true)
             }
@@ -317,57 +351,20 @@ private fun CollectionScreen(id: String, nav: Nav) {
     }
 }
 
-/** Page complète d'un raccourci (Au cinéma, Tendances, Les mieux notés…) : se remplit en descendant. */
+/** Page complète d'un raccourci (Au cinéma, Tendances, Selon ton humeur…) : se remplit en descendant. */
 @Composable
 private fun CatalogGrid(type: String, id: String, nav: Nav) {
     val label = CAT_LABELS["$type|$id"] ?: CAT_LABELS[id] ?: app.tvo.tv.data.Tmdb.remoteName(id) ?: "Sélection"
-    val items = remember { mutableStateListOf<MetaPreview>() }
-    var loading by remember { mutableStateOf(false) }
-    var end by remember { mutableStateOf(false) }
     var page by remember { mutableStateOf(0) }
-    val scope = rememberCoroutineScope()
-    fun more() {
-        if (loading || end) return
-        loading = true
-        scope.launch {
-            val got = runCatching { app.tvo.tv.data.Tmdb.catalog(app.tvo.tv.data.CatalogDef(type, id, label), mapOf("skip" to "${page * 20}")) }.getOrDefault(emptyList())
-            val fresh = got.filter { p -> p.poster != null && items.none { it.id == p.id } }
-            page++; if (got.isEmpty() || page >= 15) end = true
-            items.addAll(fresh); loading = false
-        }
+    val pager = rememberPager("cat|$type|$id") { skip ->
+        // Des titres sans affiche sont écartés : on avance par page et non par nombre de titres affichés
+        if (page == 0 && skip > 0) page = (skip + 19) / 20
+        if (page >= 15) emptyList() else app.tvo.tv.data.Tmdb.catalog(app.tvo.tv.data.CatalogDef(type, id, label), mapOf("skip" to "${page * 20}")).also { page++ }
     }
-    LaunchedEffect(Unit) { more() }
-    LaunchedEffect(items.size) { if (items.isNotEmpty()) TrailerPool.add(items.toList()) }
-    UniversePage(label, if (type == "series") "Séries" else "Films", null, items.firstOrNull()?.background?.let { heroImage(it) }, TvoColors.Blue, type, {}, items, loading, nav, tabs = false) { more() }
+    TitlesPage("Sélection", label, if (type == "series") "Séries" else "Films", null, emptyList(), pager.items, pager.loading || (pager.items.isEmpty() && !pager.end), nav, listKey = pager.key) { pager.more() }
 }
 private val CAT_LABELS = mapOf("now_playing" to "Au cinéma", "trending" to "Tendances", "recent_pop" to "Nouveautés", "top_rated" to "Les mieux notés", "series|top_rated" to "Les mieux notées",
     "upcoming" to "Bientôt", "latest_tv" to "Nouvelles séries", "on_the_air" to "En cours", "anime" to "Animés")
-
-/** Page d'un studio ou d'une chaîne, ouverte depuis « Productions » sur une fiche. [key] = « comp:id:nom » ou « net:id:nom ». */
-@Composable
-private fun StudioGrid(key: String, nav: Nav, initial: String) {
-    val (kind, id) = key.split(":"); val name = key.split(":", limit = 3).getOrElse(2) { "Studio" }
-    var type by rememberSaveable { mutableStateOf(if (kind == "net" || initial == "series") "series" else "movie") }
-    val items = remember { mutableStateListOf<MetaPreview>() }
-    var loading by remember { mutableStateOf(false) }
-    var end by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-    fun more() {
-        if (loading || end) return
-        loading = true
-        val t = type
-        scope.launch {
-            val page = runCatching { app.tvo.tv.data.Tmdb.catalog(app.tvo.tv.data.CatalogDef(t, "${kind}_$id", name), mapOf("skip" to items.size.toString())) }.getOrDefault(emptyList())
-            if (t != type) return@launch
-            val fresh = page.filter { n -> items.none { it.id == n.id } }
-            if (fresh.isEmpty()) end = true
-            items.addAll(fresh); loading = false
-        }
-    }
-    LaunchedEffect(type) { items.clear(); end = false; loading = false; more() }
-    UniversePage(name, if (kind == "net") "Les séries de la chaîne $name" else "Les films et séries produits par $name", null,
-        items.firstOrNull { it.background != null }?.background, TvoColors.Blue, type, { type = it }, items, loading, nav, tabs = kind != "net") { more() }
-}
 
 @Composable
 fun GenreScreen(type: String, genre: String, nav: Nav) {
@@ -377,38 +374,25 @@ fun GenreScreen(type: String, genre: String, nav: Nav) {
     if (genre == "sagas") return SagasScreen(nav)
     if (genre.startsWith("col:")) return CollectionScreen(genre.removePrefix("col:"), nav)
     if (genre.startsWith("cat:")) return CatalogGrid(type, genre.removePrefix("cat:"), nav)
+    val kidsProfile = Tvo.store.currentProfile.value?.kids == true
+    if (!kidsProfile && app.tvo.tv.data.Tmdb.enabled && (genre in app.tvo.tv.data.Tmdb.MOVIE_GENRES || genre in app.tvo.tv.data.Tmdb.TV_GENRES))
+        return UniversePage("gen_$genre", "Catégorie", genreLabel(genre), null, type, nav, GENRE_IMG[genre]?.let { TMDB_IMG + "w1280" + it }, null)
     val rawAddons by Tvo.store.addons.collectAsState()
     val tmdbKey by Tvo.store.tmdbKey.collectAsState()
     val kids = Tvo.store.currentProfile.value?.kids == true
     // Profil enfant : catalogue par genre de TMDB, filtré pour les enfants (les catalogues enfants n'ont pas de genres)
     val addons = remember(rawAddons, tmdbKey) { if (kids) listOf(app.tvo.tv.data.Tmdb.live()) else app.tvo.tv.data.Tmdb.withTmdb(Tvo.store.allowed(rawAddons), tmdbKey, false) }
+    // Profil enfant (titres filtrés) ou catalogue d'un add-on : même page, sans tri
     var t by rememberSaveable { mutableStateOf(if (type == "series") "series" else "movie") }
-    val items = remember { mutableStateListOf<MetaPreview>() }
-    var loading by remember { mutableStateOf(false) }
-    var end by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
     val src = remember(addons, t) {
         addons.firstNotNullOfOrNull { a -> a.manifest.catalogs.firstOrNull { it.type == t && it.supports("genre") && it.onlyRequires("genre") }?.let { a to it } }
     }
-    fun more() {
-        val sc = src
-        if (loading || end || sc == null) return
-        loading = true
-        scope.launch {
-            val extra = buildMap { put("genre", genre); if (kids) put("kids", "1"); if (items.isNotEmpty() && sc.second.supports("skip")) put("skip", items.size.toString()) }
-            val page = runCatching { Tvo.client.catalog(sc.first, sc.second, extra) }.getOrDefault(emptyList())
-            if (sc != src) return@launch
-            val fresh = page.filter { p -> items.none { it.id == p.id } }
-            if (fresh.isEmpty() || !sc.second.supports("skip")) end = true
-            items.addAll(fresh); loading = false
-        }
+    val pager = rememberPager("genre|$genre|$t|$kids|${src?.first?.url}") { skip ->
+        if (src == null || (skip > 0 && !src.second.supports("skip"))) emptyList()
+        else Tvo.client.catalog(src.first, src.second, buildMap { put("genre", genre); if (kids) put("kids", "1"); if (skip > 0) put("skip", skip.toString()) })
     }
-    LaunchedEffect(src) { items.clear(); end = false; loading = false; more() }
-    // Réservoir des bandes-annonces automatiques : les titres de la page peuvent passer après 3 minutes calmes
-    LaunchedEffect(items.size) { if (items.isNotEmpty()) TrailerPool.add(items.toList()) }
-    val label = genreLabel(genre)
-    UniversePage(label, "Les meilleurs films et séries « ${label.lowercase()} »", null,
-        GENRE_IMG[genre]?.let { TMDB_IMG + "w1280" + it }, TvoColors.Blue, t, { t = it }, items, loading, nav) { more() }
+    TitlesPage("Catégorie", genreLabel(genre), "Films et séries", null, listOf(ChipGroup(listOf("movie" to "Films", "series" to "Séries"), t) { t = it }),
+        pager.items, pager.loading || (pager.items.isEmpty() && !pager.end), nav, listKey = pager.key, fallbackBg = GENRE_IMG[genre]?.let { TMDB_IMG + "w1280" + it }) { pager.more() }
 }
 
 // ---------------------------------------------------------------- Recherche
@@ -1536,24 +1520,29 @@ fun PlatformsGrid(type: String, nav: Nav) {
             app.tvo.tv.data.Tmdb.providerBackdrops(platforms.map { it.first.first })
         } else emptyMap()
     }
-    Column(Modifier.fillMaxSize().padding(start = 48.dp, top = 40.dp, end = 48.dp)) {
-        Text("Plateformes", fontSize = 26.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = TvoColors.Text)
-        Spacer(Modifier.height(6.dp))
-        Text("Choisis une plateforme pour voir son catalogue", fontSize = 14.sp, color = TvoColors.Muted)
-        Spacer(Modifier.height(20.dp))
+    val firstFr = remember { FocusRequester() }
+    var pageFocus by remember { mutableStateOf(false) }
+    // Au retour d'une plateforme, on retrouve la sienne ; sinon la première
+    LaunchedEffect(Unit) { delay(150); repeat(8) { if (FocusMemory.pending) delay(150) }; delay(60); if (!pageFocus) runCatching { firstFr.requestFocus() } }
+    Column(Modifier.fillMaxSize().onFocusChanged { pageFocus = it.hasFocus }.padding(start = 30.dp, top = 30.dp, end = 30.dp)) {
+        Column(Modifier.padding(start = 16.dp, bottom = 6.dp)) {
+            Text("PARCOURIR", fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp, color = TvoColors.Cyan)
+            Text("Plateformes", fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+            Text("${platforms.size} plateformes en France", Modifier.padding(top = 2.dp), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Color.White.copy(alpha = 0.82f))
+        }
         androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
             columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(4),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 48.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp),
             horizontalArrangement = Arrangement.spacedBy(20.dp),
         ) {
-            itemsIndexed(platforms) { _, (pl, logo) ->
+            itemsIndexed(platforms) { pi, (pl, logo) ->
                 val (id, name, color) = pl
                 val backdrop = fresh[id] ?: PROV_BG[id]
                 val shape = SquircleShape(14.dp)
                 Surface(
-                    onClick = { nav.openGenre(type, "prov:$id") },
-                    modifier = Modifier.height(150.dp),
+                    onClick = { FocusMemory.remember("prov", id); nav.openGenre(type, "prov:$id") },
+                    modifier = Modifier.height(150.dp).restoreFocus("prov", id).then(if (pi == 0) Modifier.focusRequester(firstFr) else Modifier),
                     shape = ClickableSurfaceDefaults.shape(shape),
                     scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
                     border = ClickableSurfaceDefaults.border(focusedBorder = androidx.tv.material3.Border(androidx.compose.foundation.BorderStroke(3.dp, Color.White), shape = shape)),

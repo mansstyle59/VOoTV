@@ -79,13 +79,14 @@ fun SagasScreen(nav: Nav) {
     Box(Modifier.fillMaxSize()) {
         SagaBackdrop(bg ?: found.firstNotNullOfOrNull { it.second.backdrop })
         Column(Modifier.fillMaxSize()) {
-            Column(Modifier.padding(start = 56.dp, top = 30.dp, end = 56.dp)) {
+            Column(Modifier.padding(start = 46.dp, top = 30.dp, end = 46.dp)) {
+                Text("PARCOURIR", fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp, color = TvoColors.Cyan)
                 Text(if (kids) "Sagas pour enfants" else "Sagas et collections", fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
                 Text(if (total == 0) (if (done) "Aucune saga trouvée pour le moment." else "Chargement des sagas…")
                      else "$total sagas · ${groups.size} catégories" + (if (done) "" else " · chargement…"),
                     fontSize = 15.sp, color = Color.White.copy(alpha = 0.75f))
             }
-            LazyRow(Modifier.padding(top = 14.dp), contentPadding = PaddingValues(horizontal = 56.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            LazyRow(Modifier.padding(top = 14.dp), contentPadding = PaddingValues(horizontal = 46.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 val names = listOf("Tout" to total) + groups.map { it.first to it.second.size }
                 items(names, key = { it.first }) { (n, c) ->
                     Chip("$n  $c", sel == n, { sel = n },
@@ -111,7 +112,7 @@ fun SagasScreen(nav: Nav) {
                     val list = groups.firstOrNull { it.first == sel }?.second ?: emptyList()
                     LazyVerticalGrid(
                         columns = GridCells.Adaptive(240.dp),
-                        contentPadding = PaddingValues(start = 56.dp, end = 56.dp, top = 14.dp, bottom = 40.dp),
+                        contentPadding = PaddingValues(start = 46.dp, end = 46.dp, top = 14.dp, bottom = 40.dp),
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {

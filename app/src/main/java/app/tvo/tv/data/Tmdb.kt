@@ -320,19 +320,43 @@ object Tmdb {
                 "primary_release_date.lte" to java.time.LocalDate.now().toString(), "vote_count.gte" to "20", "with_release_type" to "3|4|6"))
             cat.id == "latest_tv" -> get("/discover/tv", mapOf("page" to page, "sort_by" to "popularity.desc",
                 "first_air_date.gte" to monthsAgo(8), "first_air_date.lte" to today(), "vote_count.gte" to "15"))
-            // Films et séries d'un studio (comp_…) ou d'une chaîne (net_…, séries seulement)
-            cat.id.startsWith("comp_") || cat.id.startsWith("net_") -> get("/discover/$k", mapOf("page" to page, "sort_by" to "popularity.desc", "vote_count.gte" to "3",
-                (if (cat.id.startsWith("net_")) "with_networks" else "with_companies") to cat.id.substringAfter("_"),
-                (if (k == "tv") "first_air_date.lte" else "primary_release_date.lte") to today()))
-            cat.id.startsWith("prov_") -> get("/discover/$k", mapOf("page" to page, "watch_region" to "FR",
-                "with_watch_providers" to cat.id.removePrefix("prov_"), "with_watch_monetization_types" to "flatrate",
-                "sort_by" to if (k == "tv") "first_air_date.desc" else "primary_release_date.desc",
-                (if (k == "tv") "first_air_date.lte" else "primary_release_date.lte") to java.time.LocalDate.now().toString(),
-                "vote_count.gte" to "5"))
+            PAGE_ID.matches(cat.id) -> get("/discover/$k", (pageParams(cat.id, k) ?: return emptyList()) + ("page" to page))
             else -> get("/$k/${cat.id}", mapOf("page" to page))
         }
         return o.arr("results")?.mapNotNull { (it as? JsonObject)?.let { r -> preview(r, cat.type) } } ?: emptyList()
     }
+
+    private val PAGE_ID = Regex("^(comp|net|prov|gen)_[^_]+(_(pop|new|top))?$")
+    /** Pages Studio (comp_12), Chaîne (net_213), Plateforme (prov_8) et Catégorie (gen_Action) : même logique, mêmes tris
+     *  (_pop populaires, _new récents, _top mieux notés). Null si la catégorie n'existe pas pour ce type. */
+    private fun pageParams(id: String, k: String): Map<String, String>? {
+        val (kind, v) = id.split("_"); val sort = id.split("_").getOrNull(2) ?: if (kind == "prov") "new" else "pop"
+        val date = if (k == "tv") "first_air_date" else "primary_release_date"
+        val base = mapOf("sort_by" to when (sort) { "new" -> "$date.desc"; "top" -> "vote_average.desc"; else -> "popularity.desc" }, "$date.lte" to today(),
+            "vote_count.gte" to if (sort == "top") (if (kind == "gen") "500" else "150") else if (kind == "gen") "20" else if (kind == "prov") "5" else "3")
+        return base + when (kind) {
+            "net" -> mapOf("with_networks" to v)
+            "prov" -> mapOf("watch_region" to "FR", "with_watch_providers" to v, "with_watch_monetization_types" to "flatrate")
+            "gen" -> mapOf("with_genres" to ((if (k == "tv") TV_GENRES else MOVIE_GENRES)[v] ?: return null).toString())
+            else -> mapOf("with_companies" to v)
+        }
+    }
+
+    /** Aperçu d'une page : une image d'ambiance (un de ses titres connus) et le nombre de titres. Même requête que la page : rien n'est chargé deux fois. */
+    data class PageLook(val image: String?, val count: Int)
+    suspend fun pageLook(id: String, type: String): PageLook? = runCatching {
+        val k = kind(type)
+        val o = get("/discover/$k", (pageParams(id + "_pop", k) ?: return PageLook(null, 0)) + ("page" to "1"))
+        val pics = o.arr("results")?.mapNotNull { (it as? JsonObject)?.s("backdrop_path")?.takeIf { b -> b.isNotBlank() } }.orEmpty()
+        // Deux studios du même film ne montrent pas la même image
+        PageLook(img(pics.getOrNull((id.substringAfter("_").toIntOrNull() ?: 0) % pics.size.coerceIn(1, 6)), "w780"), o.i("total_results") ?: 0)
+    }.getOrNull()
+
+    data class Maker(val name: String?, val logo: String?, val country: String?)
+    suspend fun maker(id: String): Maker? = runCatching {
+        val o = get((if (id.startsWith("net_")) "/network/" else "/company/") + id.substringAfter("_").substringBefore("_"))
+        Maker(o.s("name"), img(o.s("logo_path"), "w300"), o.s("origin_country")?.takeIf { it.isNotBlank() }?.let { java.util.Locale("", it).getDisplayCountry(java.util.Locale.FRENCH) }?.takeIf { it.isNotBlank() })
+    }.getOrNull()
 
     /** "tmdb:movie:123" → "tt…" (or null if TMDB has no IMDb id). */
     suspend fun imdbId(id: String): String? {

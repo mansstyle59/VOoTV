@@ -477,7 +477,7 @@ private fun DetailContent(meta: MetaDetail, nav: Nav) {
                     DetailHeading(if (makers.any { it[0].startsWith("net:") }) "Chaînes et productions" else "Productions")
                     val rf = rememberRowFocus()
                     LazyRow(Modifier.rowEnter(rf), contentPadding = PaddingValues(horizontal = 48.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        itemsIndexed(makers, key = { _, m -> m[0] }) { i, m -> RowItem(rf, i) { MakerTile(m[1], m[2]) { nav.openGenre(p.type, "${m[0]}:${m[1]}") } } }
+                        itemsIndexed(makers, key = { _, m -> m[0] }) { i, m -> RowItem(rf, i) { MakerTile(m[0], m[1], m[2], p.type) { nav.openGenre(p.type, "${m[0]}:${m[1]}") } } }
                     }
                 }
             }
@@ -801,21 +801,32 @@ private fun InfoPill(text: String, strong: Boolean = false) {
 }
 
 /** Titre de section de la fiche : barre de couleur + texte. */
-/** Studio ou chaîne : logo sur fond clair (les logos TMDB sont souvent noirs), nom dessous ; sans logo, le nom dans la carte. */
+/** Studio ou chaîne, même famille que les cartes « Plateformes » : image d'un de ses titres, logo sur sa plaque, nom et nombre de titres. */
 @Composable
-private fun MakerTile(name: String, logo: String, onClick: () -> Unit) {
-    var focused by remember { mutableStateOf(false) }
-    Column(Modifier.width(168.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        androidx.tv.material3.Surface(onClick = { FocusMemory.remember("maker", name); onClick() }, modifier = Modifier.fillMaxWidth().height(84.dp).restoreFocus("maker", name).onFocusChanged { focused = it.isFocused },
-            shape = androidx.tv.material3.ClickableSurfaceDefaults.shape(RoundedCornerShape(16.dp)), scale = androidx.tv.material3.ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
-            colors = androidx.tv.material3.ClickableSurfaceDefaults.colors(containerColor = if (logo.isEmpty()) Color(0xFF262A36) else Color(0xFFE9EBF0), focusedContainerColor = if (logo.isEmpty()) Color(0xFF394052) else Color.White),
-            border = androidx.tv.material3.ClickableSurfaceDefaults.border(focusedBorder = androidx.tv.material3.Border(androidx.compose.foundation.BorderStroke(3.dp, Color.White), inset = 3.dp, shape = RoundedCornerShape(19.dp)))) {
-            Box(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 14.dp), contentAlignment = Alignment.Center) {
-                if (logo.isEmpty()) Text(name, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                else coil.compose.AsyncImage(logo, name, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+private fun MakerTile(key: String, name: String, logo: String, type: String, onClick: () -> Unit) {
+    val shape = SquircleShape(16.dp)
+    val net = key.startsWith("net:")
+    val look by produceState<app.tvo.tv.data.Tmdb.PageLook?>(null, key, type) { value = app.tvo.tv.data.Tmdb.pageLook(key.replace(":", "_"), if (net) "series" else type) }
+    androidx.tv.material3.Surface(onClick = { FocusMemory.remember("maker", name); onClick() },
+        modifier = Modifier.width(264.dp).height(120.dp).restoreFocus("maker", name),
+        shape = androidx.tv.material3.ClickableSurfaceDefaults.shape(shape), scale = androidx.tv.material3.ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
+        colors = androidx.tv.material3.ClickableSurfaceDefaults.colors(containerColor = Color(0xFF1B1E29), focusedContainerColor = Color(0xFF1B1E29), contentColor = Color.White, focusedContentColor = Color.White),
+        border = androidx.tv.material3.ClickableSurfaceDefaults.border(
+            border = androidx.tv.material3.Border(androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.10f)), shape = shape),
+            focusedBorder = androidx.tv.material3.Border(androidx.compose.foundation.BorderStroke(3.dp, Color.White), shape = shape))) {
+        Box(Modifier.fillMaxSize()) {
+            look?.image?.let { AsyncImage(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alpha = 0.8f) }
+            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color(0xF20B0D14), 0.55f to Color(0xB80B0D14), 1f to Color(0x400B0D14))))
+            Row(Modifier.fillMaxSize().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (logo.isNotEmpty()) { LogoPlaque(logo, name, Modifier.width(104.dp).height(68.dp)); Spacer(Modifier.width(14.dp)) }
+                Column(Modifier.weight(1f)) {
+                    Text(name, fontSize = 16.sp, lineHeight = 19.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    val n = look?.count ?: 0
+                    Text(when { n <= 0 -> if (net) "Chaîne" else "Studio"; net || type == "series" -> "$n série${if (n > 1) "s" else ""}"; else -> "$n film${if (n > 1) "s" else ""}" },
+                        Modifier.padding(top = 4.dp), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xCCFFFFFF), maxLines = 1)
+                }
             }
         }
-        if (logo.isNotEmpty()) Text(name, Modifier.padding(top = 10.dp), fontSize = 13.sp, color = if (focused) Color.White else TvoColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

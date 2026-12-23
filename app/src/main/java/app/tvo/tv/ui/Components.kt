@@ -848,6 +848,34 @@ suspend fun logoIsDark(ctx: android.content.Context, url: String): Boolean {
     logoToneCache[url] = dark
     return dark
 }
+private val logoLightCache = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+/** Logo presque blanc : il disparaîtrait sur une plaque claire. */
+suspend fun logoIsLight(ctx: android.content.Context, url: String): Boolean {
+    logoLightCache[url]?.let { return it }
+    val light = runCatching {
+        val res = coil.Coil.imageLoader(ctx).execute(coil.request.ImageRequest.Builder(ctx).data(url).allowHardware(false).size(96).build())
+        val bmp = (res.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap ?: return@runCatching false
+        val px = IntArray(bmp.width * bmp.height); bmp.getPixels(px, 0, bmp.width, 0, 0, bmp.width, bmp.height)
+        val seen = px.filter { (it ushr 24) and 0xFF > 128 }
+        // Une image pleine (sans transparence) a déjà son propre fond : on garde la plaque claire
+        seen.size > 20 && seen.size < px.size * 0.97 && seen.sumOf { c -> (0.299 * ((c shr 16) and 0xFF) + 0.587 * ((c shr 8) and 0xFF) + 0.114 * (c and 0xFF)) / 255.0 } / seen.size > 0.86
+    }.getOrDefault(false)
+    logoLightCache[url] = light
+    return light
+}
+
+/** Plaque de logo (studio, chaîne) : claire, car beaucoup de logos sont noirs ; sombre quand le logo est blanc. */
+@Composable
+fun LogoPlaque(logo: String, name: String, modifier: Modifier = Modifier, radius: Dp = 14.dp, pad: Dp = 10.dp) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val light by androidx.compose.runtime.produceState(false, logo) { value = logoIsLight(ctx, logo) }
+    val shape = SquircleShape(radius)
+    Box(modifier.clip(shape).background(Brush.verticalGradient(if (light) listOf(Color(0xFF2A2E3B), Color(0xFF14161E)) else listOf(Color.White, Color(0xFFDDE1EA))))
+        .border(1.dp, Color.White.copy(alpha = if (light) 0.22f else 0.6f), shape).padding(horizontal = pad, vertical = pad * 0.8f), contentAlignment = Alignment.Center) {
+        AsyncImage(logo, name, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+    }
+}
+
 /** Logo trop sombre sur fond sombre : on l'éclaircit en gardant ses reliefs (plus de blanc uni qui efface les détails). */
 val WhiteLogoFilter: androidx.compose.ui.graphics.ColorFilter = androidx.compose.ui.graphics.ColorFilter.colorMatrix(
     androidx.compose.ui.graphics.ColorMatrix(floatArrayOf(
