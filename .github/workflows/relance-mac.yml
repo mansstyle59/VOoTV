@@ -25,5 +25,8 @@ jobs:
           echo "Travaux Mac jamais démarrés : $perdus ; vraies erreurs : $erreurs"
           if [ "$perdus" -gt 0 ] && [ "$erreurs" -eq 0 ]; then
             sleep 600
+            # Une version plus récente est partie entre-temps : c'est elle qui aura le Mac et l'iPhone
+            derniere=$(gh api "repos/${{ github.repository }}/actions/workflows/build.yml/runs?branch=main&per_page=1" --jq '.workflow_runs[0].id')
+            if [ "$derniere" != "${{ github.event.workflow_run.id }}" ]; then echo "Version plus récente en cours : rien à relancer"; exit 0; fi
             gh api -X POST "$RUN/rerun-failed-jobs"
           fi
