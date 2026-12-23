@@ -31,6 +31,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.List
@@ -93,35 +96,147 @@ import kotlinx.coroutines.launch
 
 // ---------------------------------------------------------------- Ma liste
 
+/** « Ajouté aujourd'hui », « Ajouté il y a 3 jours »… */
+internal fun addedAgo(t: Long, now: Long = System.currentTimeMillis()): String? {
+    if (t <= 0) return null
+    val zone = java.time.ZoneId.systemDefault()
+    fun day(ms: Long) = java.time.Instant.ofEpochMilli(ms).atZone(zone).toLocalDate()
+    val d = java.time.temporal.ChronoUnit.DAYS.between(day(t), day(now))
+    return when { d <= 0 -> "Ajouté aujourd'hui"; d == 1L -> "Ajouté hier"; d < 30 -> "Ajouté il y a $d jours"; d < 365 -> "Ajouté il y a ${d / 30} mois"; else -> "Ajouté il y a plus d'un an" }
+}
+private fun leftLabel(p: app.tvo.tv.data.Progress): String {
+    val m = ((p.duration - p.position) / 60000).coerceAtLeast(1)
+    return (if (p.season != null) "S${p.season} · É${p.episode}  ·  reste " else "Reste ") + if (m >= 60) "${m / 60} h ${"%02d".format(m % 60)}" else "$m min"
+}
+
+/**
+ * Ma liste : cartes paysage, trois par ligne. Chaque carte dit où on en est (temps restant, vu, date d'ajout).
+ * OK ouvre la fiche ; OK maintenu : reprendre, marquer vu, retirer.
+ */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun LibrarySection(nav: Nav) {
     val library by Tvo.store.library.collectAsState()
     val prog by Tvo.store.progress.collectAsState()
     if (library.isEmpty()) {
-        CenterMessage("Ta liste est vide", "Ouvre un film ou une série et appuie sur « Ma liste » pour le retrouver ici.")
+        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+            androidx.tv.material3.Icon(Icons.Default.Favorite, null, Modifier.size(54.dp), tint = TvoColors.Blue)
+            Text("Ta liste est vide", Modifier.padding(top = 16.dp), fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+            Text("Ouvre un film ou une série et appuie sur « Ma liste » pour le retrouver ici.", Modifier.padding(top = 6.dp, bottom = 22.dp), fontSize = 17.sp, color = Color.White.copy(alpha = 0.75f))
+            if (Tvo.store.currentProfile.value?.kids != true) TvoButton("Voir les tendances", { nav.openGenre("movie", "cat:trending") }, primary = true)
+        }
         return
     }
-    // Filtres : Tout, En cours, Films, Séries, À voir, Vus ; tri par ajout récent ou A → Z
+    // Filtres, puis un bouton de tri (ajout récent ou A → Z)
     var f by rememberSaveable { mutableStateOf("all") }
     var az by rememberSaveable { mutableStateOf(false) }
     val seen = remember(prog) { prog.filter { it.type == "movie" && it.finished }.map { it.metaId }.toSet() }
-    // Avancement du dernier épisode ou du film commencé (pas fini)
-    val started = remember(prog) { prog.filter { !it.finished && it.fraction > .02f }.sortedByDescending { it.updatedAt }
-        .groupBy { it.metaId }.mapValues { it.value.first().fraction } }
-    fun match(k: String, x: app.tvo.tv.data.LibraryItem) = when (k) { "movie", "series" -> x.type == k; "todo" -> x.id !in seen; "seen" -> x.id in seen; "started" -> x.id in started; else -> true }
+    // Dernier épisode ou film commencé (pas fini)
+    val started = remember(prog) { prog.filter { !it.finished && it.fraction > .02f }.sortedByDescending { it.updatedAt }.groupBy { it.metaId }.mapValues { it.value.first() } }
+    fun match(k: String, x: app.tvo.tv.data.LibraryItem) = when (k) { "movie", "series" -> x.type == k; "todo" -> x.id !in seen && x.id !in started; "seen" -> x.id in seen; "started" -> x.id in started; else -> true }
     fun count(k: String) = library.count { match(k, it) }
-    val chips = listOf("all" to "Tout", "started" to "En cours", "movie" to "Films", "series" to "Séries", "todo" to "À voir", "seen" to "Vus")
+    val chips = listOf("all" to "Tout", "started" to "En cours", "todo" to "À voir", "movie" to "Films", "series" to "Séries", "seen" to "Vus")
         .filter { it.first == "all" || count(it.first) > 0 }
     if (chips.none { it.first == f }) f = "all"
-    val list = library.filter { match(f, it) }.let { l -> if (az) l.sortedBy { it.name.lowercase() } else l }
-    val nm = count("movie"); val ns = count("series"); val nv = count("seen")
-    val summary = listOfNotNull(nbTitles(nm, "film", "films"), nbTitles(ns, "série", "séries"),
-        if (nv > 0) "$nv vu" + (if (nv > 1) "s" else "") else null, if (started.isNotEmpty()) "${library.count { it.id in started }} en cours" else null).joinToString("  •  ")
-    TitlesPage(null, "Ma liste", summary, null, listOf(
-        ChipGroup(chips.map { (k, t) -> k to "$t (${count(k)})" }, f) { f = it },
-        ChipGroup(listOf("" to "Récents", "az" to "A → Z"), if (az) "az" else "") { az = it == "az" },
-    ), remember(list) { list.map { it.toPreview() } }, false, nav, listKey = "$f|$az", embedded = true,
-        progressOf = { started[it.id] }, badgeOf = { if (it.type == "series") "SÉRIE" else null }) {}
+    val list = library.filter { match(f, it) }.let { l -> if (az) l.sortedBy { norm(it.name) } else if (f == "started") l.sortedByDescending { started[it.id]?.updatedAt ?: 0 } else l }
+    val nm = count("movie"); val ns = count("series"); val nv = count("seen"); val nc = count("started")
+    val summary = listOfNotNull(nbTitles(nm, "film", "films"), nbTitles(ns, "série", "séries"), if (nc > 0) "$nc en cours" else null, if (nv > 0) "$nv vu" + (if (nv > 1) "s" else "") else null).joinToString("  •  ")
+
+    val chipFr = remember { FocusRequester() }
+    val target = remember { FocusRequester() }
+    var at by remember { mutableStateOf(0) } // carte qui reçoit la sélection : la première à l'arrivée, la voisine après un retrait
+    var focused by remember { mutableStateOf(0) }
+    var pageFocus by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(120)
+        repeat(8) { if (FocusMemory.pending) delay(150) }
+        delay(60)
+        if (!pageFocus) runCatching { target.requestFocus() }
+    }
+    // Titre retiré : la sélection passe à la carte voisine au lieu de disparaître
+    var size by remember { mutableStateOf(library.size) }
+    LaunchedEffect(library.size) {
+        if (library.size < size && list.isNotEmpty()) { at = focused.coerceAtMost(list.lastIndex); delay(120); runCatching { target.requestFocus() } }
+        size = library.size
+    }
+    Column(Modifier.fillMaxSize().onFocusChanged { pageFocus = it.hasFocus }) {
+        Row(Modifier.fillMaxWidth().padding(start = 48.dp, end = 48.dp, top = 8.dp).height(72.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Ma liste", fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                Text(summary, Modifier.padding(top = 2.dp), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Color.White.copy(alpha = 0.82f), maxLines = 1)
+            }
+            Text("OK : ouvrir\nOK maintenu : reprendre, retirer…", fontSize = 13.sp, lineHeight = 18.sp, color = Color.White.copy(alpha = 0.7f), textAlign = androidx.compose.ui.text.style.TextAlign.End)
+        }
+        androidx.compose.foundation.lazy.LazyRow(Modifier.padding(top = 10.dp), contentPadding = PaddingValues(horizontal = 48.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            items(chips.size) { i -> val (k, t) = chips[i]; Chip("$t (${count(k)})", f == k, { f = k; at = 0 }, if (i == 0) Modifier.focusRequester(chipFr) else Modifier, big = true) }
+            item { Box(Modifier.padding(horizontal = 6.dp).width(1.dp).height(24.dp).background(Color.White.copy(alpha = 0.25f))) }
+            item { Chip(if (az) "Tri : A → Z" else "Tri : récents", false, { az = !az; at = 0 }, big = true) }
+        }
+        androidx.compose.runtime.key(f, az) {
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides GridCenterSpec) {
+                val gs = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+                val deep by remember { androidx.compose.runtime.derivedStateOf { gs.firstVisibleItemIndex > 5 } }
+                BackToTop(deep) { at = 0; gs.scrollToItem(0); androidx.compose.runtime.withFrameNanos { }; androidx.compose.runtime.withFrameNanos { }; runCatching { target.requestFocus() } }
+                LazyVerticalGrid(state = gs, columns = GridCells.Fixed(3), modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 48.dp, end = 48.dp, top = 12.dp, bottom = 40.dp),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    itemsIndexed(list, key = { _, it -> it.id }) { i, x ->
+                        ListCard(x, started[x.id], x.id in seen, nav, (if (i == at) Modifier.focusRequester(target) else Modifier).onFocusChanged { if (it.hasFocus) focused = i })
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ListCard(x: app.tvo.tv.data.LibraryItem, p: app.tvo.tv.data.Progress?, seen: Boolean, nav: Nav, modifier: Modifier) {
+    val item = remember(x) { x.toPreview() }
+    val shape = SquircleShape(14.dp)
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    var menu by remember { mutableStateOf(false) }
+    if (menu) ListMenu(x, p, seen, nav, ctx, scope) { menu = false }
+    androidx.tv.material3.Card(
+        onClick = { nav.openMeta(item) }, onLongClick = { menu = true },
+        modifier = modifier.fillMaxWidth().aspectRatio(16f / 9f).restoreFocus(item),
+        shape = androidx.tv.material3.CardDefaults.shape(shape),
+        scale = androidx.tv.material3.CardDefaults.scale(focusedScale = 1.03f),
+        border = androidx.tv.material3.CardDefaults.border(
+            border = androidx.tv.material3.Border(androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)), shape = shape),
+            focusedBorder = androidx.tv.material3.Border(androidx.compose.foundation.BorderStroke(3.dp, Color.White), shape = shape)),
+        colors = androidx.tv.material3.CardDefaults.colors(containerColor = TvoColors.Surface),
+    ) {
+        Box(Modifier.fillMaxSize()) {
+            FbImage(x.background ?: x.poster, x.id, false, x.name, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+            Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(0.35f to Color.Transparent, 1f to Color(0xF2000000))))
+            if (seen) Text("✓ Vu", Modifier.align(Alignment.TopStart).padding(8.dp).clip(RoundedCornerShape(50)).background(TvoColors.Success).padding(horizontal = 9.dp, vertical = 2.dp), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+            Column(Modifier.align(Alignment.BottomStart).padding(start = 14.dp, end = 14.dp, bottom = if (p != null) 18.dp else 12.dp)) {
+                Text(x.name, fontSize = 17.sp, lineHeight = 21.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(if (p != null) leftLabel(p) else listOfNotNull(if (x.type == "series") "Série" else "Film", addedAgo(x.addedAt)).joinToString("  ·  "),
+                    fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.SemiBold, color = Color.White.copy(alpha = 0.85f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            if (p != null) Box(Modifier.align(Alignment.BottomCenter).padding(start = 14.dp, end = 14.dp, bottom = 9.dp).fillMaxWidth().height(4.dp).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = .3f))) {
+                Box(Modifier.fillMaxWidth(p.fraction.coerceIn(.04f, 1f)).height(4.dp).clip(RoundedCornerShape(50)).background(TvoColors.Blue))
+            }
+        }
+    }
+}
+
+/** OK maintenu sur une carte de Ma liste. */
+@Composable
+private fun ListMenu(x: app.tvo.tv.data.LibraryItem, p: app.tvo.tv.data.Progress?, seen: Boolean, nav: Nav, ctx: android.content.Context, scope: kotlinx.coroutines.CoroutineScope, onDismiss: () -> Unit) {
+    val ic = Icons.Default
+    NvMenu(x.background ?: x.poster, x.background != null, x.name, p?.let { leftLabel(it) } ?: listOfNotNull(if (x.type == "series") "Série" else "Film", addedAgo(x.addedAt)).joinToString("  ·  "), buildList {
+        if (p != null) add(NvItem("Reprendre", ic.PlayArrow) { resumeFast(ctx, scope, nav, p.type, p.metaId, p.videoId) })
+        add(NvItem("Voir la fiche", ic.Info) { nav.openMeta(x.toPreview()) })
+        if (x.type == "movie") add(NvItem(if (seen) "Marquer comme non vu" else "Marquer comme vu", ic.CheckCircle) {
+            Tvo.store.currentProfile.value?.id?.let { pid -> Tvo.store.saveProgress(pid, app.tvo.tv.data.Progress(x.id, x.id, x.type, x.name, x.poster, x.background, position = if (seen) 0 else 1, duration = 1, updatedAt = System.currentTimeMillis())) }
+        })
+        add(NvItem("Retirer de Ma liste", ic.Delete, danger = true) {
+            if (Tvo.store.inLibrary(x.id)) Tvo.store.toggleLibrary(x)
+            android.widget.Toast.makeText(ctx, "« ${x.name} » retiré de Ma liste", android.widget.Toast.LENGTH_SHORT).show()
+        })
+    }, onDismiss, progress = p?.fraction)
 }
 
 // ---------------------------------------------------------------- Genre
@@ -199,7 +314,7 @@ private fun rememberPager(key: String, load: suspend (Int) -> List<MetaPreview>)
 }
 
 /**
- * Page de titres, la même partout (studio, chaîne, plateforme, catégorie, saga, sélection, Ma liste) :
+ * Page de titres, la même partout (studio, chaîne, plateforme, catégorie, saga, sélection) :
  * en haut le logo, la nature de la page, son nom et ses chiffres ; puis les boutons ; puis les affiches.
  * L'image de fond et le titre à droite suivent l'affiche choisie. OK sur un bouton change la liste.
  */
@@ -208,7 +323,7 @@ private fun rememberPager(key: String, load: suspend (Int) -> List<MetaPreview>)
 private fun TitlesPage(
     eyebrow: String?, title: String, meta: String, logo: (@Composable () -> Unit)?, groups: List<ChipGroup>,
     items: List<MetaPreview>, loading: Boolean, nav: Nav, listKey: String, embedded: Boolean = false, fallbackBg: String? = null,
-    empty: String = "Aucun titre dans cette sélection.", progressOf: (MetaPreview) -> Float? = { null }, badgeOf: (MetaPreview) -> String? = { null }, onNearEnd: () -> Unit,
+    empty: String = "Aucun titre dans cette sélection.", onNearEnd: () -> Unit,
 ) {
     val side = if (embedded) 48.dp else 46.dp // 46 : sept affiches tiennent pile sur la largeur
     var chosen by remember(listKey) { mutableStateOf<MetaPreview?>(null) }
@@ -265,7 +380,7 @@ private fun TitlesPage(
                         horizontalArrangement = Arrangement.spacedBy(GridGap), verticalArrangement = Arrangement.spacedBy(GridRowGap)) {
                         itemsIndexed(items, key = { ki, it -> "${it.id}#$ki" }) { i, item ->
                             PosterCard(item, { nav.openMeta(item) }, if (i == 0) Modifier.focusRequester(gFirst) else Modifier, width = GridCardWidth,
-                                onFocus = { chosen = item; if (i >= items.size - 14) onNearEnd() }, progress = progressOf(item), badge = badgeOf(item))
+                                onFocus = { chosen = item; if (i >= items.size - 14) onNearEnd() })
                         }
                     }
                     }

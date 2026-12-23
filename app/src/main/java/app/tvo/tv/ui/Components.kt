@@ -783,7 +783,7 @@ fun QuickMenuHost(item: MetaPreview, onOpen: () -> Unit, show: Boolean, onDismis
     val items = buildList {
         add(NvItem("Voir les détails", ic.Info) { onOpen() })
         if (item.type == "movie" || item.type == "series") {
-            add(NvItem(if (inList) "Retirer de la bibliothèque" else "Ajouter à la bibliothèque", if (inList) ic.Check else ic.Add) {
+            add(NvItem(if (inList) "Retirer de Ma liste" else "Ajouter à Ma liste", if (inList) ic.Check else ic.Add) {
                 Tvo.store.toggleLibrary(app.tvo.tv.data.LibraryItem(item.id, item.type, item.name, item.poster, item.background))
                 android.widget.Toast.makeText(ctx, if (inList) "Retiré de ma liste" else "Ajouté à ma liste", android.widget.Toast.LENGTH_SHORT).show()
             })
@@ -820,7 +820,7 @@ fun ContinueMenuHost(p: app.tvo.tv.data.Progress, show: Boolean, nav: Nav, ctx: 
             if (pid != null) Tvo.store.saveProgress(pid, p.copy(position = 0, updatedAt = System.currentTimeMillis()))
             nav.openStreams(p.type, p.metaId, p.videoId)
         },
-        NvItem(if (inList) "Retirer de la bibliothèque" else "Ajouter à la bibliothèque", if (inList) ic.Check else ic.Add) {
+        NvItem(if (inList) "Retirer de Ma liste" else "Ajouter à Ma liste", if (inList) ic.Check else ic.Add) {
             Tvo.store.toggleLibrary(app.tvo.tv.data.LibraryItem(p.metaId, p.type, p.name, p.poster, p.background))
         },
         NvItem("Supprimer", ic.Delete, danger = true) { Tvo.store.removeFromContinue(p.metaId) },

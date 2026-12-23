@@ -4991,7 +4991,7 @@ var qrcode = function() {
     const m = { id, type, name, poster: wide ? null : src, background: wide ? src : null };
     const acts = [];
     if (type === "movie" || type === "series") {
-      acts.push({ label: inLib(id) ? "Retirer de la bibliothèque" : "Ajouter à la bibliothèque", icon: inLib(id) ? I_MINUS : I_PLUS, run: () => { toggleLib(m); toast(inLib(id) ? "Ajouté à ta liste ✓" : "Retiré de ta liste"); if (curHash() === "#/list" || curHash() === "#/" || curHash() === "") route(); } });
+      acts.push({ label: inLib(id) ? "Retirer de Ma liste" : "Ajouter à Ma liste", icon: inLib(id) ? I_MINUS : I_PLUS, run: () => { toggleLib(m); toast(inLib(id) ? "Ajouté à ta liste ✓" : "Retiré de ta liste"); if (curHash() === "#/list" || curHash() === "#/" || curHash() === "") route(); } });
       if (type === "movie") {
         const seen = seenMovie(id);
         acts.push({ label: seen ? "Marquer comme non vu" : "Marquer comme vu", icon: I_CHECKC, run: () => {
@@ -5767,7 +5767,7 @@ var qrcode = function() {
     const ago = (t) => { if (!t) return ""; const d = Math.floor((Date.now() - t) / 864e5); return d <= 0 ? "Ajouté aujourd'hui" : d === 1 ? "Ajouté hier" : d < 30 ? `Ajouté il y a ${d} j` : `Ajouté il y a ${Math.floor(d / 30)} mois`; };
     const norm = (v) => String(v || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
     const seenItem = (x) => x.type === "movie" ? seenMovie(x.id) : false;
-    const lastProg = (x) => S.prog.filter((p) => p.metaId === x.id && !finished(p) && fraction(p) > 0.02).sort((a, b) => (b.t || 0) - (a.t || 0))[0];
+    const lastProg = (x) => S.prog.filter((p) => p.metaId === x.id && !finished(p) && fraction(p) > 0.02).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))[0];
     const contCard = (x) => `
         <button class="ccard" data-resume="${esc(x.type)}|${esc(x.metaId)}|${esc(x.videoId)}" data-menu="cont|${esc(x.videoId)}">
           <span class="cimg">${contArt(x) ? `<img src="${esc(contArt(x))}" alt="" loading="lazy" decoding="async" onerror="if(this.dataset.p!=1&&'${esc(x.poster || "")}'){this.dataset.p=1;this.src='${esc(x.poster || "")}'}else this.remove()">` : ""}</span><span class="cshade"></span>
@@ -5775,10 +5775,15 @@ var qrcode = function() {
           <span class="cinfo"><b>${esc(x.name || (S.lib.find((y) => y.id === x.metaId) || {}).name || "")}</b><span>${x.season != null ? `S${x.season} · É${x.episode} · ` : ""}reste ${fmtMin(Math.max(1, (x.duration - x.position) / 60000))}</span></span>
           <span class="cbar"><i style="width:${Math.round(fraction(x) * 100)}%"></i></span>
         </button>`;
+    /** Carte paysage : image, titre, puis où on en est (temps restant, vu, ou date d'ajout). */
     const card = (x) => {
-      const pr = lastProg(x);
-      const extra = (x.type === "series" ? '<span class="ltype">Série</span>' : "") + (pr ? `<span class="lbar"><i style="width:${Math.max(4, Math.round(fraction(pr) * 100))}%"></i></span>` : "");
-      return `<div class="lcell">${portraitHTML(x).replace(/(<span class="pimg[^"]*">)/, (m0) => m0 + extra).replace(/<\/button>\s*$/, `<span class="lago">${esc(ago(x.addedAt))}</span></button>`)}
+      const pr = lastProg(x), seen = seenItem(x), kind = x.type === "series" ? "Série" : "Film";
+      const art = contArt({ metaId: x.id, background: x.background, poster: x.poster });
+      const sub = pr ? `${pr.season != null ? `S${pr.season} · É${pr.episode} · reste` : "Reste"} ${fmtMin(Math.max(1, (pr.duration - pr.position) / 60000))}` : [kind, ago(x.addedAt)].filter(Boolean).join(" · ");
+      return `<div class="mlc"><button class="mlb" data-open="${esc(x.type)}|${esc(x.id)}" aria-label="${esc(x.name)}, ${esc(sub)}">
+          <span class="mli"><span class="mlf">${esc(x.name)}</span>${art ? `<img src="${esc(art)}" alt="" loading="lazy" decoding="async" onerror="if(this.dataset.p!=1&&'${esc(x.poster || "")}'){this.dataset.p=1;this.src='${esc(x.poster || "")}'}else this.remove()">` : ""}
+            ${seen ? '<span class="mlv">✓ Vu</span>' : ""}${pr ? `<span class="mlp"><i style="width:${Math.max(4, Math.round(fraction(pr) * 100))}%"></i></span>` : ""}</span>
+          <b>${esc(x.name)}</b><small>${esc(sub)}</small></button>
         ${edit ? `<button class="ldel" data-del="${esc(x.id)}" aria-label="Retirer ${esc(x.name)} de Ma liste">✕</button>` : ""}</div>`;
     };
     // Onglets « Ma liste » / « Téléchargements » (téléchargements : appli téléphone seulement)
@@ -5802,36 +5807,34 @@ var qrcode = function() {
       if (DLP() && st.tab === "dl") return drawDl();
       let l = [...S.lib];
       if (st.f === "movie" || st.f === "series") l = l.filter((x) => x.type === st.f);
-      if (st.f === "todo") l = l.filter((x) => !seenItem(x));
+      const todo = (x) => !seenItem(x) && !lastProg(x);
+      if (st.f === "todo") l = l.filter(todo);
       if (st.f === "seen") l = l.filter(seenItem);
       if (st.f === "started") l = l.filter((x) => lastProg(x));
       if (q) l = l.filter((x) => norm(x.name).includes(norm(q)));
+      if (st.f === "started") l.sort((a, b) => (lastProg(b).updatedAt || 0) - (lastProg(a).updatedAt || 0));
       if (st.sort === "az") l.sort((a, b) => String(a.name).localeCompare(String(b.name), "fr"));
-      const n = (f) => f === "all" ? S.lib.length : f === "todo" ? S.lib.filter((x) => !seenItem(x)).length : f === "seen" ? S.lib.filter(seenItem).length
+      const n = (f) => f === "all" ? S.lib.length : f === "todo" ? S.lib.filter(todo).length : f === "seen" ? S.lib.filter(seenItem).length
         : f === "started" ? S.lib.filter((x) => lastProg(x)).length : S.lib.filter((x) => x.type === f).length;
-      const chips = [["all", "Tout"], ["started", "En cours"], ["movie", "Films"], ["series", "Séries"], ["todo", "À voir"], ["seen", "Vus"]].filter(([k]) => k === "all" || n(k));
+      const chips = [["all", "Tout"], ["started", "En cours"], ["todo", "À voir"], ["movie", "Films"], ["series", "Séries"], ["seen", "Vus"]].filter(([k]) => k === "all" || n(k));
       if (!chips.some(([k]) => k === st.f)) st.f = "all";
       const ids = new Set(S.lib.map((x) => x.id));
-      const hero = st.f === "all" && !edit && !q ? S.lib[0] : null;
       const pool = S.lib.filter((x) => !seenItem(x));
-      const cont = st.f === "all" && !edit ? continueWatching().filter((x) => ids.has(x.metaId)).map((x) => {
+      const cont = st.f === "all" && !edit && !q ? continueWatching().filter((x) => ids.has(x.metaId)).map((x) => {
         const li = S.lib.find((y) => y.id === x.metaId) || {};
         return { ...x, name: x.name || li.name || "", background: x.background || li.background, poster: x.poster || li.poster };
       }) : [];
-      const sum = [`${n("movie")} film${n("movie") > 1 ? "s" : ""}`, `${n("series")} série${n("series") > 1 ? "s" : ""}`, n("seen") ? `${n("seen")} vu${n("seen") > 1 ? "s" : ""}` : ""].filter(Boolean).join(" · ");
+      const sum = [`${n("movie")} film${n("movie") > 1 ? "s" : ""}`, `${n("series")} série${n("series") > 1 ? "s" : ""}`, isDesk() && n("started") ? `${n("started")} en cours` : "", isDesk() && n("seen") ? `${n("seen")} vu${n("seen") > 1 ? "s" : ""}` : ""].filter(Boolean).join(" · ");
       app.innerHTML = topBar("") + (S.lib.length ? `
         <div class="lhead pad"><div><h1 class="page-title">Ma liste</h1><span class="small muted">${sum}</span></div>
-          <button class="lbtn ${edit ? "on" : ""}" id="lEdit">${edit ? "Terminé" : "Modifier"}</button></div>${tabsHTML()}
-        ${hero ? `<div class="lhero" data-open="${esc(hero.type)}|${esc(hero.id)}">${hero.background || hero.poster ? `<img src="${esc(hero.background || hero.poster)}" alt="" onerror="this.remove()">` : ""}<span class="lh-shade"></span>
-          <div class="lh-txt"><small>Dernier ajout</small><b>${esc(hero.name)}</b>
-            <div class="lh-act"><button class="btn primary sm" data-open="${esc(hero.type)}|${esc(hero.id)}">${ICON.play} Voir</button>${pool.length > 1 ? `<button class="btn sm lh-rand" id="lRand">🎲 Au hasard</button>` : ""}</div></div></div>` : ""}
+          <span class="lacts">${pool.length > 2 && !edit ? `<button class="lbtn" id="lRand">Au hasard</button>` : ""}<button class="lbtn ${edit ? "on" : ""}" id="lEdit">${edit ? "Terminé" : "Modifier"}</button></span></div>${tabsHTML()}
         ${S.lib.length >= 6 ? `<div class="pad lsearch">${ICON.search}<input id="lQ" type="search" placeholder="Chercher dans ma liste" value="${esc(q)}" autocomplete="off" enterkeyhint="search"></div>` : ""}
         <div class="chips lchips">${chips.map(([k, t]) => `<button class="chip ${st.f === k ? "on" : ""}" data-f="${k}">${t} <small>${n(k)}</small></button>`).join("")}</div>
         ${cont.length ? `<section class="section lcont"><h2 class="section-title"><span class="st plain">Reprendre</span></h2><div class="row">${cont.map(contCard).join("")}</div></section>` : ""}
-        <div class="pad lsortbar"><span class="small muted">${l.length} titre${l.length > 1 ? "s" : ""}</span>
+        <div class="pad lsortbar"><h2>${edit ? "Touche ✕ pour retirer" : `${l.length} titre${l.length > 1 ? "s" : ""}`}</h2>
           <div class="lseg" role="group" aria-label="Trier"><button class="${st.sort !== "az" ? "on" : ""}" data-sort="recent">Récents</button><button class="${st.sort === "az" ? "on" : ""}" data-sort="az">A → Z</button></div></div>
-        ${l.length ? `<div class="grid lgrid ${edit ? "editing" : ""}">${l.map(card).join("")}</div>`
-          : `<div class="empty"><h2>Rien ici</h2>Aucun titre dans ce filtre.</div>`}`
+        ${l.length ? `<div class="mlg ${edit ? "editing" : ""}">${l.map(card).join("")}</div>`
+          : `<div class="empty"><h2>Rien ici</h2>${q ? "Aucun titre ne correspond à ta recherche." : "Aucun titre dans ce filtre."}</div>`}`
         : `<h1 class="page-title">Ma liste</h1>${tabsHTML()}<div class="empty lempty"><span class="lempty-ic">${ICON.heart}</span><h2>Ta liste est vide</h2><p>Ouvre un film ou une série et appuie sur « Ma liste » pour le retrouver ici.</p><a class="btn primary" href="#/home">Découvrir des titres</a></div>`);
       bindTabs();
       app.querySelectorAll("[data-f]").forEach((b) => b.addEventListener("click", () => { st.f = b.dataset.f; LS.set("listui", st); draw(); }));
@@ -5845,7 +5848,7 @@ var qrcode = function() {
         toggleLib(x); if (!S.lib.length) edit = false; draw();
         undoSnack(`« ${x.name} » retiré`, () => { if (inLib(x.id)) return; toggleLib(x); const k = S.lib.findIndex((y) => y.id === x.id); if (k > -1 && idx > -1) { const [it] = S.lib.splice(k, 1); it.addedAt = x.addedAt; S.lib.splice(Math.min(idx, S.lib.length), 0, it); saveLib(); } if (curHash() === "#/list") draw(); });
       }));
-      if (edit) app.querySelectorAll(".lgrid .pcard").forEach((c) => c.addEventListener("click", (e) => { e.preventDefault(); e.stopImmediatePropagation(); }, true));
+      if (edit) app.querySelectorAll(".mlg .mlb").forEach((c) => c.addEventListener("click", (e) => { e.preventDefault(); e.stopImmediatePropagation(); }, true));
       app.querySelectorAll("[data-resume]").forEach((b) => b.addEventListener("click", () => {
         const [t, m, v] = b.dataset.resume.split("|"); go(`#/sources/${enc(t)}/${enc(m)}/${enc(v)}`);
       }));

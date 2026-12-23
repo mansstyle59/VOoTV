@@ -1807,11 +1807,7 @@ details.qgroup summary b { font-size: var(--title-size); font-weight: 700; }
 /* Ma liste */
 .lchips { margin: 6px 0 4px; } .lchips .chip small { opacity: .7; font-weight: 700; margin-left: 4px; }
 .lsortbar { display: flex; align-items: center; justify-content: space-between; margin: 6px 0 10px; }
-.lgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 14px 10px; padding: 0 var(--pad) 24px; }
-.lgrid .pcard { width: auto; flex: none; }
-.lgrid .pcard.started .pimg::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--blue); }
 .empty .btn { margin-top: 14px; }
-@media (min-width: 1024px) { .lgrid { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 22px 16px; } }
 
 /* ===== Fiche film (même présentation que la TV) ===== */
 .dt-cta { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
@@ -1853,7 +1849,6 @@ details.qgroup summary b { font-size: var(--title-size); font-weight: 700; }
   .dt-cta .dt-play { flex: 0 0 auto; min-width: 220px; padding: 0 28px; }
   .dt-rb { width: 50px; height: 50px; }
   .sgcard { width: 320px; }
-  .lgrid { padding: 0 var(--pad) 40px; }
   .mv-card, .upd-banner { max-width: 520px; }
 }
 
@@ -2838,23 +2833,11 @@ html[data-mode="light"]:root .lbtn:not(.on) { background: #fff; border-color: #e
 html[data-mode="light"]:root .lseg { background: #fff; border-color: #e3e6ec; }
 html[data-mode="light"]:root .lseg button:not(.on) { color: #475569; }
 .lcont { margin-top: 4px; }
-.lcell { position: relative; min-width: 0; }
-.lcell .pcard { width: 100%; }
-.lgrid .ltype { position: absolute; left: 6px; bottom: 9px; z-index: 2; padding: 2px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 800; letter-spacing: .02em; color: #fff; background: rgba(10,14,28,.72); }
-.lgrid .lbar { position: absolute; left: 6px; right: 6px; bottom: 4px; z-index: 2; height: 3px; border-radius: 3px; background: rgba(255,255,255,.3); overflow: hidden; }
-.lgrid .lbar i { display: block; height: 100%; background: var(--blue); border-radius: 3px; }
-.lgrid .lbar ~ .ltype, .lgrid .ltype:has(~ .lbar) { bottom: 12px; }
-.lgrid .pcard.started .pimg::after { display: none; }
 .ldel { position: absolute; top: -6px; right: -6px; z-index: 3; width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--bg); background: #e5484d; color: #fff; font-size: 14px; font-weight: 900; line-height: 1; cursor: pointer; box-shadow: 0 4px 10px rgba(0,0,0,.3); }
-.lgrid.editing .pcard { animation: lwiggle .35s ease-in-out infinite alternate; }
-.lgrid.editing .pcard .pimg { opacity: .85; }
-@keyframes lwiggle { from { transform: rotate(-.8deg); } to { transform: rotate(.8deg); } }
-@media (prefers-reduced-motion: reduce) { .lgrid.editing .pcard { animation: none; } }
 .lempty { padding-top: 30px; }
 .lempty-ic { display: inline-grid; place-items: center; width: 72px; height: 72px; border-radius: 50%; margin-bottom: 8px; background: rgba(61,124,255,.15); color: var(--blue); }
 .lempty-ic svg { width: 34px; height: 34px; }
 .lhead { align-items: center; }
-.lgrid .ltype { left: auto; right: 6px; top: 6px; bottom: auto; }
 .lcont .ccard { width: 250px; }
 /* Fiche « Prochainement » : la rangée de boutons débordait à droite sur iPhone */
 .nv-play.soon { flex: 1 1 0; min-width: 0; overflow: hidden; }
@@ -2871,15 +2854,15 @@ html[data-mode="light"]:root .lseg button:not(.on) { color: #475569; }
 /* Arrêt aligné sur la marge de la page, glissé plus doux */
 #rows .row { scroll-padding-inline: var(--pad); scroll-snap-type: x mandatory; gap: 10px; }
 /* Squelette animé pendant le chargement des affiches (l'image le recouvre une fois chargée) */
-#rows .pcard .pimg, .lgrid .pcard .pimg, .ccard .cimg {
+#rows .pcard .pimg, .ccard .cimg {
   background: linear-gradient(100deg, rgba(255,255,255,.05) 30%, rgba(255,255,255,.12) 50%, rgba(255,255,255,.05) 70%) 0 0 / 300% 100%, var(--surface);
   animation: tvoSk 1.4s linear infinite;
 }
-html[data-mode="light"]:root #rows .pcard .pimg, html[data-mode="light"]:root .lgrid .pcard .pimg, html[data-mode="light"]:root .ccard .cimg {
+html[data-mode="light"]:root #rows .pcard .pimg, html[data-mode="light"]:root html[data-mode="light"]:root .ccard .cimg {
   background: linear-gradient(100deg, #e6e9f0 30%, #f4f6fa 50%, #e6e9f0 70%) 0 0 / 300% 100%;
 }
 @keyframes tvoSk { from { background-position: 100% 0; } to { background-position: -50% 0; } }
-@media (prefers-reduced-motion: reduce) { #rows .pcard .pimg, .lgrid .pcard .pimg, .ccard .cimg { animation: none; } }
+@media (prefers-reduced-motion: reduce) { #rows .pcard .pimg, .ccard .cimg { animation: none; } }
 /* Affiches : coins plus doux, léger relief, appui visible */
 #rows .pcard .pimg { border-radius: 10px; box-shadow: 0 6px 16px rgba(0,0,0,.28); }
 html[data-mode="light"]:root #rows .pcard .pimg { box-shadow: 0 6px 14px rgba(15,23,42,.14); }
@@ -2893,33 +2876,16 @@ html[data-mode="light"]:root #rows .section-title a { background: #fff; border: 
 .ccard .cinfo b { text-shadow: 0 1px 6px rgba(0,0,0,.5); }
 html[data-mode="light"]:root .ccard { box-shadow: 0 8px 20px rgba(15,23,42,.18); border-color: transparent; }
 /* Ma liste : bandeau « Dernier ajout », recherche, date d'ajout, annulation */
-.lhero { position: relative; margin: 4px var(--pad) 14px; aspect-ratio: 16/9; max-height: 260px; width: auto; border-radius: 20px; overflow: hidden; cursor: pointer; background: var(--surface); box-shadow: 0 10px 26px rgba(0,0,0,.3); color: #fff; }
-.lhero > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.lh-shade { position: absolute; inset: 0; background: linear-gradient(0deg, rgba(6,10,24,.92) 0%, rgba(6,10,24,.45) 45%, rgba(6,10,24,0) 75%); }
-.lh-txt { position: absolute; left: 16px; right: 16px; bottom: 14px; display: grid; gap: 6px; }
-.lh-txt small { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #9cc0ff; }
-.lh-txt b { font-size: 21px; font-weight: 800; line-height: 1.15; text-shadow: 0 2px 10px rgba(0,0,0,.5); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-.lh-act { display: flex; gap: 8px; margin-top: 2px; }
-.lh-act .btn { min-height: 38px; padding: 0 16px; border-radius: 999px; font-size: 14px; display: inline-flex; align-items: center; gap: 6px; }
-.lh-act .btn svg { width: 16px; height: 16px; fill: currentColor; }
-.lh-act .lh-rand { background: rgba(255,255,255,.18); color: #fff; border: 1px solid rgba(255,255,255,.28); }
-html[data-mode="light"]:root .lhero { box-shadow: 0 10px 24px rgba(15,23,42,.18); }
 .lsearch { position: relative; margin: 0 0 10px; }
 .lsearch svg { position: absolute; left: calc(var(--pad) + 14px); top: 50%; width: 18px; height: 18px; transform: translateY(-50%); opacity: .6; pointer-events: none; }
 .lsearch input { width: 100%; min-height: 44px; padding: 0 14px 0 42px; border-radius: 14px; font: inherit; font-size: 16px; color: var(--text); background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.12); outline: none; }
 .lsearch input:focus { border-color: var(--blue); }
 html[data-mode="light"]:root .lsearch input { background: #fff; border-color: #e3e6ec; color: #0f172a; }
-.lgrid .pname { margin-top: 6px; font-size: 13px; }
-.lago { display: block; margin-top: 1px; padding: 0 2px; font-size: 11.5px; color: var(--muted, rgba(255,255,255,.55)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-html[data-mode="light"]:root .lago { color: #64748b; }
 .usnack { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 92px); transform: translateX(-50%); z-index: 9999; display: flex; align-items: center; gap: 14px; max-width: calc(100vw - 32px);
   padding: 10px 10px 10px 16px; border-radius: 14px; background: #1b2236; color: #fff; font-size: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.35); animation: usIn .2s ease-out; }
 .usnack span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .usnack button { flex: none; min-height: 36px; padding: 0 14px; border: 0; border-radius: 10px; background: var(--blue); color: #fff; font: inherit; font-weight: 800; cursor: pointer; }
 @keyframes usIn { from { opacity: 0; transform: translate(-50%, 10px); } }
-.lhero { aspect-ratio: 2 / 1; max-height: 210px; }
-.lh-act .btn.primary { background: var(--blue); color: #fff; border: 0; }
-html[data-mode="light"]:root .lh-act .lh-rand { background: rgba(255,255,255,.2); color: #fff; border: 1px solid rgba(255,255,255,.35); box-shadow: none; }
 html:root #app #lRand, html[data-mode="light"]:root #app #lRand { background: rgba(255,255,255,.2) !important; color: #fff; border: 1px solid rgba(255,255,255,.35) !important; box-shadow: none; }
 
 /* ---------- Téléchargements (téléphone) ---------- */
@@ -3248,8 +3214,8 @@ html[data-vt="tab-l"]::view-transition-new(root) { animation: vtTabInL .3s cubic
 /* Les transitions iPhone gardent aussi le fond (ambiance) immobile : seul le contenu bouge */
 ::view-transition-old(root), ::view-transition-new(root) { background: transparent; }
 /* Anti-clignotement : plus de reflet animé derrière les affiches (il s'allumait sur toutes les affiches à chaque changement de page) */
-#rows .pcard .pimg, .lgrid .pcard .pimg, .ccard .cimg { animation: none; background: var(--surface); }
-html[data-mode="light"]:root #rows .pcard .pimg, html[data-mode="light"]:root .lgrid .pcard .pimg, html[data-mode="light"]:root .ccard .cimg { background: #e6e9f0; }
+#rows .pcard .pimg, .ccard .cimg { animation: none; background: var(--surface); }
+html[data-mode="light"]:root #rows .pcard .pimg, html[data-mode="light"]:root html[data-mode="light"]:root .ccard .cimg { background: #e6e9f0; }
 #app.pg-in { animation: none; }
 /* Sagas et collections : catégories */
 .colcats { padding-left: var(--pad); padding-right: var(--pad); margin: 2px 0 10px; }
@@ -4811,3 +4777,42 @@ html:root body #tabs.tabs[hidden], html.glass:root body #tabs.tabs[hidden] { dis
 .st-hero .pv-brand h1 { font-size: 25px; line-height: 1.15; overflow-wrap: anywhere; }
 @media (min-width: 900px) { .st-hero .pv-brand { gap: 26px; } .st-hero .plq { width: 210px; height: 132px; border-radius: 22px; padding: 22px 26px; } .st-hero .pv-brand h1 { font-size: 42px; } .st-tx small { font-size: 13px; } }
 @media (prefers-reduced-motion: reduce) { .mk > .mkbg { transition: none; } }
+
+/* ===== Ma liste : cartes paysage, deux par ligne sur téléphone ===== */
+.lacts { display: inline-flex; gap: 8px; flex: none; }
+.lsortbar h2 { margin: 0; font-size: 17px; font-weight: 800; }
+.mlg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 12px; padding: 4px var(--pad) 28px; }
+.mlc { position: relative; min-width: 0; }
+.mlb { display: block; width: 100%; padding: 0; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.mli { position: relative; display: block; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 14px; background: #1b1e29; border: 1px solid rgba(255,255,255,.08); }
+.mli img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 25%; }
+.mlf { position: absolute; inset: 0; display: grid; place-items: center; padding: 10px; text-align: center; font-size: 13px; font-weight: 700; color: rgba(255,255,255,.75); }
+.mlv { position: absolute; left: 7px; top: 7px; padding: 2px 8px; border-radius: 999px; background: #22c55e; color: #04130a; font-size: 11px; font-weight: 800; }
+.mlp { position: absolute; left: 8px; right: 8px; bottom: 7px; height: 4px; border-radius: 4px; background: rgba(255,255,255,.35); overflow: hidden; }
+.mlp i { display: block; height: 100%; border-radius: 4px; background: var(--blue); }
+.mlb b { display: block; margin-top: 8px; font-size: 14.5px; font-weight: 700; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mlb small { display: block; margin-top: 2px; font-size: 12.5px; font-weight: 500; color: var(--muted, rgba(255,255,255,.7)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mlb:active .mli { opacity: .85; }
+.mlb:focus-visible .mli { outline: 3px solid #fff; outline-offset: 2px; }
+.mlg.editing .mli { opacity: .6; }
+@media (min-width: 600px) and (max-width: 1023px) { .mlg { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+/* Ordinateur : grandes cartes avec le titre sur l'image, recherche à taille normale */
+@media (min-width: 1024px) {
+  .mlg { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 20px; padding-bottom: 48px; }
+  .lsearch { max-width: 420px; }
+  .mlb { position: relative; }
+  .mli::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(5,8,16,0) 40%, rgba(5,8,16,.92)); }
+  .mlp { z-index: 1; left: 16px; right: 16px; bottom: 12px; }
+  .mlb b, .mlb small { position: absolute; left: 16px; right: 16px; margin: 0; color: #fff; }
+  .mlb b { bottom: 41px; font-size: 18px; }
+  .mlb small { bottom: 22px; font-size: 13.5px; color: rgba(255,255,255,.86); }
+}
+@media (min-width: 1024px) and (hover: hover) { .mlb:hover .mli { border-color: #fff; } }
+@media (max-width: 1023px) {
+  .lhead > div { min-width: 0; }
+  .lhead > div > span { display: block; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .lchips { margin-bottom: 12px; }
+  .lcont { margin-bottom: 14px; }
+  /* En défilant, l'en-tête est opaque sur toutes les pages : aucun texte ne se devine derrière le logo */
+  html:root body.scrolled-bg #app#app .header.topbar { background: var(--bg, #0a0f1e) !important; }
+}
