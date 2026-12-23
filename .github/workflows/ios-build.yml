@@ -1,12 +1,7 @@
 name: Build TVO iPhone IPA
 
 on:
-  workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - "mobile/**"
-      - ".github/workflows/ios-build.yml"
+  workflow_dispatch: # à la demande : build.yml fabrique déjà l'IPA à chaque mise en ligne
 
 permissions:
   contents: write

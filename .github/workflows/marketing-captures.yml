@@ -1,14 +1,7 @@
 name: Captures marketing TVO (Android TV + iPhone)
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - ".github/workflows/marketing-captures.yml"
-      - ".github/scripts/tv-remote-test.sh"
-      - "app/src/main/**"
-      - "mobile/**"
-  workflow_dispatch:
+  workflow_dispatch: # à la demande : ne prend plus un Mac à chaque mise en ligne
 
 permissions:
   contents: read

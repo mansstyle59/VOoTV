@@ -1,0 +1,29 @@
+name: Relancer le Mac et l'iPhone si GitHub les a annulés
+
+# GitHub annule un travail macOS quand aucun Mac n'est libre au bout de 15 minutes.
+# Seuls ces travaux-là (annulés sans avoir démarré) sont relancés, 5 essais au plus. Une vraie erreur n'est jamais relancée.
+on:
+  workflow_run:
+    workflows: ["Build TVO (TV, Android, iPhone, Mac, Windows)"]
+    types: [completed]
+
+permissions:
+  actions: write
+
+jobs:
+  relance:
+    if: ${{ github.event.workflow_run.run_attempt < 5 && github.event.workflow_run.head_branch == 'main' }}
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: repos/${{ github.repository }}/actions/runs/${{ github.event.workflow_run.id }}
+        run: |
+          jobs=$(gh api "$RUN/jobs?per_page=50")
+          perdus=$(echo "$jobs" | jq '[.jobs[] | select((.labels | index("macos-latest")) and .conclusion == "cancelled" and (.steps | length) == 0)] | length')
+          erreurs=$(echo "$jobs" | jq '[.jobs[] | select(.conclusion == "failure")] | length')
+          echo "Travaux Mac jamais démarrés : $perdus ; vraies erreurs : $erreurs"
+          if [ "$perdus" -gt 0 ] && [ "$erreurs" -eq 0 ]; then
+            sleep 600
+            gh api -X POST "$RUN/rerun-failed-jobs"
+          fi
