@@ -721,7 +721,7 @@ fun SettingsSection(nav: Nav) {
                     }
                     item {
                         val qp by store.qpref.collectAsState()
-                        SettingRow("Qualité des films", "Les sources proposées en premier.", listOf("all" to "Toutes", "4k" to "4K", "1080" to "1080p", "720" to "720p et moins"), qp.v) { store.setQpref(it) }
+                        SettingRow("Qualité des films", "Les sources proposées en premier.", listOf("all" to "Toutes", "1080" to "1080p", "720" to "720p et moins"), qp.v) { store.setQpref(it) }
                     }
                     item {
                         val afr by store.afr.collectAsState()

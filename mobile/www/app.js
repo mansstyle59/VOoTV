@@ -3123,7 +3123,7 @@ var qrcode = function() {
   const SUGGESTIONS = [
     ["https://opensubtitles-v3.strem.io/manifest.json", "OpenSubtitles", "Sous-titres français et toutes langues, ajoutés automatiquement au lecteur.", "Sous-titres", "Recommandé"],
     ["https://7a82163c306e-stremio-netflix-catalog-addon.baby-beamup.club/manifest.json", "Streaming Catalogs", "Rangées « Sur Netflix », « Sur Prime Video », « Sur Disney+ »…", "Catalogues", "Configurable"],
-    ["https://amtvod.fr/addon/manifest.json", "amtVOD", "Radar des sorties : disponible en VOD, dates confirmées, au cinéma (VF, VOSTFR, 4K).", "Catalogues", "Sorties"],
+    ["https://amtvod.fr/addon/manifest.json", "amtVOD", "Radar des sorties : disponible en VOD, dates confirmées, au cinéma (VF, VOSTFR).", "Catalogues", "Sorties"],
     ["https://anime-kitsu.strem.fun/manifest.json", "Anime Kitsu", "Catalogues et fiches d'animés (saisons, épisodes).", "Catalogues", "Animés"],
     ["https://94c8cb9f702d-tmdb-addon.baby-beamup.club/manifest.json", "TMDB Addon", "Catalogues TMDB supplémentaires. Facultatif : TVO intègre déjà TMDB en français.", "Catalogues", "Facultatif"],
     ["https://watchhub.strem.io/manifest.json", "WatchHub", "Sur chaque fiche, les plateformes officielles où regarder le titre.", "Où regarder", "Liens officiels"],
@@ -3446,14 +3446,14 @@ var qrcode = function() {
     for (const t of [title || "", name || ""]) { const m = t.match(exp); if (m) return lv[m[1]]; }
     const all = `${title || ""} ${name || ""}`, bare = all.match(/(?<![0-9a-z])(2160|1080|720|576|480)(?![0-9a-z])(?!\s?(?:MB|Mo|GB|Go|ms|kb))/i);
     if (bare) return lv[bare[1]];
-    return /(?<![0-9a-z])(4k|uhd)(?![0-9a-z])/i.test(all) ? 4 : /(?<![0-9a-z])(fhd|full\s?hd)(?![0-9a-z])/i.test(all) ? 3 : /(?<![0-9a-z])sd(?![0-9a-z])/i.test(all) ? 1 : 0;
+    return /(?<![0-9a-z])(4k(?:[ ._-]?light)?|uhd|ultra[ ._-]?hd|(?:3840|4096)\s?[x×]\s?\d{4})(?![0-9a-z])/i.test(all) ? 4 : /(?<![0-9a-z])(fhd|full\s?hd)(?![0-9a-z])/i.test(all) ? 3 : /(?<![0-9a-z])sd(?![0-9a-z])/i.test(all) ? 1 : 0;
   };
   const qLabel = (q) => ["Auto", "SD", "720p", "1080p", "4K"][q];
-  // Qualité souhaitée (réglage) : all | 4k | 1080 | 720 ; synchronisée avec la télé
-  const QPREFS = [["all", "Toutes"], ["4k", "4K"], ["1080", "1080p"], ["720", "720p et moins"]];
-  const qpref = () => (LS.get("qpref", { v: "all", t: 0 }) || {}).v || "all";
+  // Qualité souhaitée (réglage) : all | 1080 | 720 ; synchronisée avec la télé (l'ancien « 4k » vaut « all »)
+  const QPREFS = [["all", "Toutes"], ["1080", "1080p"], ["720", "720p et moins"]];
+  const qpref = () => { const v = (LS.get("qpref", { v: "all", t: 0 }) || {}).v; return !v || v === "4k" ? "all" : v; };
   const qpass = (s) => { const p = qpref(); if (p === "all" || !s.quality) return true;
-    return p === "4k" ? s.quality === 4 : p === "1080" ? s.quality === 3 : s.quality <= 2; };
+    return p === "1080" ? s.quality === 3 : s.quality <= 2; };
   // Sources signalées : masquées pour tout le monde (synchro) jusqu'à expiration (14 jours), le temps qu'elles soient mises à jour
   const BAD_TTL = 14 * 864e5;
   const srcKey = (u) => { let h = 5381; const x = String(u || "").split("?")[0]; for (let i = 0; i < x.length; i++) h = ((h << 5) + h + x.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
@@ -3481,6 +3481,8 @@ var qrcode = function() {
   // Sources anticipées : chaque add-on n'est interrogé qu'une fois par titre (fiche, page Sources et épisode suivant partagent
   // la même recherche), elle continue en tâche de fond si on change d'écran, et le résultat reste en mémoire un moment.
   const srcCache = new Map();
+  // Pas de 4K dans TVO (décision du 23/12/2026) : écartée dans srcFetch, un seul filtre pour tous les écrans
+  const uhdSeen = new Set(); // titres dont une source 4K a été écartée
   const srcFetch = (a, type, videoId, fresh) => {
     const key = `${a.url}|${type}|${videoId}`, c = srcCache.get(key);
     if (c) {
@@ -3491,7 +3493,8 @@ var qrcode = function() {
     const p = (async () => {
       let items = [], ok = true;
       if (a.url === FREETV.URL || a.url.startsWith(M3U.P)) { try { items = a.url === FREETV.URL ? await freeStreams(videoId) : await m3uStreams(videoId); } catch { ok = false; } }
-      else { try { items = ((await getJson(`${a.url}/stream/${type}/${enc(videoId)}.json`, 60000, {}, fresh ? "reload" : "default")).streams || []).map((s) => parseStream(s, a.manifest.name)).filter(Boolean); } catch { ok = false; } } // 60 s : certains add-ons (ex. WebStreamr) fouillent des sites en direct et répondent lentement
+      else { try { items = ((await getJson(`${a.url}/stream/${type}/${enc(videoId)}.json`, 60000, {}, fresh ? "reload" : "default")).streams || []).map((s) => parseStream(s, a.manifest.name)).filter(Boolean)
+        .filter((s) => { if (s.quality === 4) uhdSeen.add(type + "|" + videoId); return s.quality !== 4; }); } catch { ok = false; } } // 60 s : certains add-ons (ex. WebStreamr) fouillent des sites en direct et répondent lentement
       if (ok) { srcCache.set(key, { at: Date.now(), items }); if (srcCache.size > 300) [...srcCache.keys()].slice(0, 60).forEach((k) => srcCache.delete(k)); }
       else srcCache.delete(key);
       return items;
@@ -6400,7 +6403,7 @@ var qrcode = function() {
         $("#status").textContent = total === 0 ? "Aucun add-on de sources installé." : (found.length ? "Aucune source lisible pour le moment" : "Aucune source pour le moment");
         $("#list").innerHTML = total === 0 ? `<div class="empty">Ajoute un add-on qui fournit des vidéos dans Réglages › Add-ons.</div>`
           : `<div class="src-soon"><span class="ss-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
-            <h3>Aucune source pour l'instant</h3><p>${ep ? "Cet épisode n'a pas encore de source." : "Ce titre n'a pas encore de source."} Elles arrivent souvent après la sortie : reviens un peu plus tard.${ep ? " Les autres épisodes peuvent déjà être disponibles." : ""}</p>
+            <h3>Aucune source pour l'instant</h3><p>${uhdSeen.has(type + "|" + videoId) ? "Il n'existe qu'en 4K pour le moment, et TVO ne lit pas la 4K. La version 1080p arrive souvent ensuite" : (ep ? "Cet épisode n'a pas encore de source." : "Ce titre n'a pas encore de source.") + " Elles arrivent souvent après la sortie"} : reviens un peu plus tard.${ep ? " Les autres épisodes peuvent déjà être disponibles." : ""}</p>
             <button class="btn primary" id="srcRetry">Réessayer</button></div>`;
         const rb = $("#srcRetry"); if (rb) rb.addEventListener("click", () => { [...srcCache.keys()].forEach((k) => { if (k.endsWith("|" + type + "|" + videoId)) srcCache.delete(k); }); screenSources(type, metaId, videoId); });
         return;
@@ -6655,7 +6658,7 @@ var qrcode = function() {
           <div class="lseg dl-qseg"><button class="${o.quality !== "high" ? "on" : ""}" data-dlq="std">Standard · plus léger</button><button class="${o.quality === "high" ? "on" : ""}" data-dlq="high">Supérieure</button></div></div>
         <label class="card sw"><span><b>Wi-Fi uniquement</b><small>${o.wifi ? "Les données mobiles ne sont pas utilisées" : "Télécharge aussi en 4G / 5G (attention à ton forfait)"}</small></span><input type="checkbox" id="dlWifi" ${o.wifi ? "checked" : ""}><i></i></label>
         <label class="card sw"><span><b>Téléchargements intelligents</b><small>Séries : l'épisode vu est supprimé et le suivant est téléchargé automatiquement</small></span><input type="checkbox" id="dlSmartT" ${o.smart ? "checked" : ""}><i></i></label>
-        <div class="card small muted dl-rules"><b>Bon à savoir</b><span>• Disponible 30 jours, puis 48 h après la première lecture</span><span>• ${DL_MAX} téléchargements maximum sur ce téléphone</span><span>• Un film en Standard ≈ 1 à 3 Go, en 4K ≈ 10 à 20 Go : choisis une source légère pour garder de la place</span><span>• Gardé dans TVO, pas dans tes photos</span></div>
+        <div class="card small muted dl-rules"><b>Bon à savoir</b><span>• Disponible 30 jours, puis 48 h après la première lecture</span><span>• ${DL_MAX} téléchargements maximum sur ce téléphone</span><span>• Un film en Standard ≈ 1 à 3 Go, en Supérieure ≈ 5 Go ou plus : choisis une source légère pour garder de la place</span><span>• Gardé dans TVO, pas dans tes photos</span></div>
       </div>`;
     box.querySelectorAll("[data-dlplay]").forEach((b) => b.addEventListener("click", (e) => { e.stopPropagation(); dlPlay(dlGet(b.dataset.dlplay)); }));
     box.querySelectorAll("[data-dldel]").forEach((b) => b.addEventListener("click", (e) => { e.stopPropagation(); const d = dlGet(b.dataset.dldel); if (!d) return;
@@ -6883,7 +6886,7 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
       ${isIOS && window.Capacitor && Capacitor.isPluginAvailable && Capacitor.isPluginAvailable("TvoMpv") ? `<div class="chips" style="margin-top:8px">${[[true, "Moteur MPV (MKV, DTS…)"], [false, "Moteur Apple"]].map(([k, l]) => `<button class="chip ${LS.get("mpv", true) === k ? "on" : ""}" data-mpv="${k}">${l}</button>`).join("")}</div>` : ""}
       <div class="pad small" style="margin:12px 0 6px;font-weight:700">Qualité des films</div>
       <div class="chips">${QPREFS.map(([k, l]) => `<button class="chip ${qpref() === k ? "on" : ""}" data-qp="${k}">${l}</button>`).join("")}</div>
-      <p class="pad small muted">Choisis la qualité proposée dans les sources : « 4K » ne montre que la 4K, « 1080p » bloque la 4K et le reste, « 720p et moins » pour une connexion lente. Si aucune source n'a cette qualité, toutes sont affichées. Synchronisé avec la télé.</p>
+      <p class="pad small muted">Choisis la qualité proposée dans les sources : « 1080p » ne montre que le Full HD, « 720p et moins » pour une connexion lente. Si aucune source n'a cette qualité, toutes sont affichées. La 4K n'est pas proposée. Synchronisé avec la télé.</p>
       <p class="pad small muted">${isIOS ? "Le moteur MPV lit presque tout (MKV, HEVC, DTS, TrueHD, sous-titres intégrés), comme Nuvio. Le moteur Apple ne lit que MP4 et HLS." : ANDROID_APP() && MPV() ? "Le lecteur TVO lit presque tout (MKV, HEVC, sons Dolby et DTS, sous-titres intégrés) et te laisse choisir la langue audio, comme sur l'iPhone." : "Le lecteur TVO lit MP4, HLS et la plupart des MKV. Pour un fichier au son illisible (DTS, TrueHD), choisis VLC ou Infuse s'ils sont installés."}</p>
       <h2 class="section-title section"><span>Sous-titres</span></h2>
       <div class="pad" id="subSet">

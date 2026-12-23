@@ -206,6 +206,8 @@ class PlayerActivity : ComponentActivity() {
                         error = "Cette source ne fournit qu'une vidéo d'attente : elle demande un service payant. Choisis une autre source."
                         showOverlayFocus(); return
                     }
+                    // 4K qui n'était pas annoncée dans le nom de la source : version plus légère tout de suite, sinon message
+                    if (isUhd() && recovering?.isActive != true) { lighterSource(); return }
                 }
                 if (state == Player.STATE_ENDED) onEnded()
             }
@@ -435,6 +437,9 @@ class PlayerActivity : ComponentActivity() {
         watchdog.removeCallbacks(stuck); watchdog.postDelayed(stuck, 25_000)
     }
 
+    /** Pas de 4K dans TVO : l'image se fige sur la télé. */
+    private fun isUhd() = req.type != "tv" && req.type != "channel" && (player.videoFormat?.width ?: 0) >= 2500
+
     /** La télé ne suit pas cette source : même film, même langue, qualité en dessous, au même endroit. */
     private fun lighterSource() {
         val failed = req
@@ -443,13 +448,19 @@ class PlayerActivity : ComponentActivity() {
         val at = player.currentPosition
         recovering = lifecycleScope.launch {
             player.pause()
-            nextUp = NextUp("Ta télé a du mal avec cette version, passage à une version plus légère…", loading = true)
+            val uhd = isUhd()
+            nextUp = NextUp(if (uhd) "Version 4K : passage en 1080p…" else "Ta télé a du mal avec cette version, passage à une version plus légère…", loading = true)
             val list = sourceList ?: TvSources.load(failed)
             if (req !== failed) return@launch
             sourceList = list
             val lang = list.firstOrNull { it.url == failed.url }?.let(TvSources::lang)
                 ?: TvSources.lang(StreamItem(failed.addonName.orEmpty(), failed.sourceName.orEmpty(), "", failed.url, null, null, emptyMap(), emptyList(), null, 0))
             val pick = Recovery.lighterSource(list, failed.url, quality, lang, TvSources::lang)
+            if (pick == null && uhd) {
+                player.stop(); nextUp = null; Tvo.store.clearLastStream(failed.videoId)
+                error = "Cette source est en 4K, que TVO ne lit pas. Choisis une autre source."
+                showOverlayFocus(); return@launch
+            }
             player.playWhenReady = lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) // jamais de son si on a quitté l'écran entre-temps
             if (pick == null) { nextUp = null; restartVideo(); return@launch }
             reload(TvSources.switched(failed, pick, at).copy(auto = true))

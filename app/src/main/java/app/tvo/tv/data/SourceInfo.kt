@@ -11,7 +11,7 @@ class SourceInfo(
         private val I = RegexOption.IGNORE_CASE
         private val EXPLICIT = Regex("(?<![0-9a-z])(2160|1080|720|576|480)\\s?[pi](?![a-z0-9])", I)
         private val BARE = Regex("(?<![0-9a-z])(2160|1080|720|576|480)(?![0-9a-z])(?!\\s?(?:MB|Mo|GB|Go|ms|kb))", I)
-        private val UHD = Regex("(?<![0-9a-z])(4k|uhd)(?![0-9a-z])", I)
+        private val UHD = Regex("(?<![0-9a-z])(4k(?:[ ._-]?light)?|uhd|ultra[ ._-]?hd|(?:3840|4096)\\s?[x×]\\s?\\d{4})(?![0-9a-z])", I)
         private val FHD = Regex("(?<![0-9a-z])(fhd|full\\s?hd)(?![0-9a-z])", I)
         private val SD = Regex("(?<![0-9a-z])sd(?![0-9a-z])", I)
         private val SIZE = Regex("(\\d+(?:[.,]\\d+)?)\\s?(TB|To|GB|Go|MB|Mo)\\b", I)

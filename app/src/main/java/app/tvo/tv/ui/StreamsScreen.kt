@@ -203,7 +203,7 @@ fun StreamsScreen(type: String, metaId: String, videoId: String) {
                     (if (pendingNames.isNotEmpty()) " · en cours : " + pendingNames.take(3).joinToString(", ") + (if (pendingNames.size > 3) "…" else "") else "")
                 else -> "${all.size} source${if (all.size > 1) "s" else ""} prête${if (all.size > 1) "s" else ""} à lire" + (if (locked.isNotEmpty()) " · ${locked.size} indisponible${if (locked.size > 1) "s" else ""}" else "") + (if (torrents > 0) " · $torrents torrent${if (torrents > 1) "s" else ""} non pris en charge" else "") + "  ·  appui long : signaler une source"
             }
-            Text(status + (if (qprefV.v != "all") " · qualité : " + (mapOf("4k" to "4K", "1080" to "1080p", "720" to "720p et moins")[qprefV.v] ?: "") + (if (qFallback) " (aucune source, toutes affichées)" else "") else ""), Modifier.padding(top = 4.dp, bottom = 4.dp), fontSize = 14.sp, color = if (total > 0 && done < total) TvoColors.Cyan else TvoColors.Muted)
+            Text(status + (if (qprefV.v != "all") " · qualité : " + (mapOf("1080" to "1080p", "720" to "720p et moins")[qprefV.v] ?: "") + (if (qFallback) " (aucune source, toutes affichées)" else "") else ""), Modifier.padding(top = 4.dp, bottom = 4.dp), fontSize = 14.sp, color = if (total > 0 && done < total) TvoColors.Cyan else TvoColors.Muted)
             // Barre d'avancement de la recherche : visible tant que des add-ons n'ont pas répondu
             if (total > 0 && done < total) Box(Modifier.padding(bottom = 8.dp).width(320.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color(0x33FFFFFF))) {
                 Box(Modifier.fillMaxWidth(done.toFloat() / total).height(4.dp).background(TvoColors.Cyan))
@@ -218,7 +218,7 @@ fun StreamsScreen(type: String, metaId: String, videoId: String) {
                         Modifier.focusRequester(firstFr), androidx.compose.material.icons.Icons.Default.PlayArrow, primary = true)
                     androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)) {
                         item { Chip("Tout (${all.size})", qFilter == null, { qFilter = null }) }
-                        listOf(4, 3, 2, 1, 0).forEach { q -> val n = all.count { it.quality == q }
+                        listOf(3, 2, 1, 0).forEach { q -> val n = all.count { it.quality == q }
                             if (n > 0) item { Chip("${if (q == 0) "Autres" else AddonClient.qualityLabel(q)} ($n)", qFilter == q, { qFilter = q }) } }
                     }
                 }
@@ -230,6 +230,7 @@ fun StreamsScreen(type: String, metaId: String, videoId: String) {
                 Text(
                     if (total == 0) "Ajoute un add-on qui fournit des vidéos dans Réglages > Add-ons (comme dans Nuvio ou Stremio)."
                     else if (locked.isNotEmpty()) "Toutes les sources trouvées sont bloquées 🔒 : elles demandent un service payant ou ne répondent pas. Essaie un autre add-on."
+                    else if (Tvo.client.hadUhd(type, videoId)) "Ce titre n'existe qu'en 4K pour le moment, et TVO ne lit pas la 4K. Reviens plus tard : la version 1080p arrive souvent ensuite."
                     else "Aucune source lisible pour ce titre. Essaie un autre add-on.",
                     fontSize = 16.sp, color = TvoColors.Text, modifier = Modifier.width(560.dp),
                 )
@@ -431,8 +432,8 @@ internal fun StreamRow(s: StreamItem, badge: String, lang: String, best: Boolean
         Row(Modifier.padding(start = 18.dp, end = 18.dp, top = 11.dp, bottom = 11.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.width(82.dp)) {
                 Text(if (s.quality > 0) AddonClient.qualityLabel(s.quality) else "Auto", fontSize = 21.sp, lineHeight = 24.sp, fontWeight = FontWeight.Black, maxLines = 1,
-                    color = if (s.quality == 4) TvoColors.Cyan else Color.White)
-                Text(when (s.quality) { 4 -> "Ultra HD"; 3 -> "Full HD"; 2 -> "HD"; 1 -> "Basique"; else -> "Qualité" }, fontSize = 11.sp, lineHeight = 14.sp, color = TvoColors.Muted, maxLines = 1)
+                    color = Color.White)
+                Text(when (s.quality) { 3 -> "Full HD"; 2 -> "HD"; 1 -> "Basique"; else -> "Qualité" }, fontSize = 11.sp, lineHeight = 14.sp, color = TvoColors.Muted, maxLines = 1)
             }
             Box(Modifier.width(1.dp).height(46.dp).background(Color.White.copy(alpha = 0.14f)))
             Column(Modifier.weight(1f).padding(start = 18.dp, end = 12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -445,10 +446,10 @@ internal fun StreamRow(s: StreamItem, badge: String, lang: String, best: Boolean
                 if (tech.isNotEmpty()) Text(tech.joinToString("  ·  "), fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, color = TvoColors.Text.copy(alpha = 0.88f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (info.release.isNotEmpty() && info.file.isNotEmpty()) Text(info.file, fontSize = 12.sp, lineHeight = 15.sp, color = TvoColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            Column(Modifier.width(if (locked) 190.dp else 104.dp), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Column(Modifier.width(if (locked) 190.dp else 128.dp), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 if (focused && !locked) Row(Modifier.clip(RoundedCornerShape(50)).background(Color.White).padding(start = 10.dp, end = 14.dp, top = 5.dp, bottom = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                     androidx.tv.material3.Icon(androidx.compose.material.icons.Icons.Default.PlayArrow, null, Modifier.width(18.dp).height(18.dp), tint = Color.Black)
-                    Text(if (plainNote && best) "Continuer" else "Lire", Modifier.padding(start = 4.dp), fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+                    Text(if (plainNote && best) "Continuer" else "Lire", Modifier.padding(start = 4.dp), fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold, color = Color.Black, maxLines = 1, softWrap = false)
                 } else if (info.size.isNotEmpty()) Text(info.size, fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     val dot = when (badge) { "Très rapide", "Rapide" -> Color(0xFF4ADE80); "Lente" -> Color(0xFFFBBF24); "Test…", "Lien externe" -> Color(0xFF9CA3AF); else -> Color(0xFFF87171) }

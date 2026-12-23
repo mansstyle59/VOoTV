@@ -73,7 +73,9 @@ class Store(ctx: Context) {
     // ---- sources signalées (masquées sur tous les appareils pendant 14 jours) et qualité souhaitée ----
     private val badTtl = 14L * 86_400_000
     val badSources = MutableStateFlow(cleanBad(load<Map<String, Long>>("badsrc") ?: emptyMap()))
-    val qpref = MutableStateFlow(load<SyncQPref>("qpref") ?: SyncQPref())
+    val qpref = MutableStateFlow(noUhd(load<SyncQPref>("qpref") ?: SyncQPref()))
+    /** L'ancien réglage « 4K » n'existe plus : il devient « Toutes ». */
+    private fun noUhd(q: SyncQPref) = if (q.v == "4k") q.copy(v = "all") else q
     private fun cleanBad(m: Map<String, Long>) = m.filterValues { System.currentTimeMillis() - it <= badTtl }
     fun srcKey(url: String): String { var h = 5381; for (c in url.substringBefore("?")) h = (h shl 5) + h + c.code; return (h.toLong() and 0xFFFFFFFFL).toString(36) }
     fun isBad(url: String?) = url != null && srcKey(url) in badSources.value
@@ -94,8 +96,8 @@ class Store(ctx: Context) {
         save("verified_audio", verifiedAudio.value)
     }
     fun setQpref(v: String) { qpref.value = SyncQPref(v, System.currentTimeMillis()); save("qpref", qpref.value); onChange() }
-    /** Qualité 0 = inconnue (toujours acceptée), 1 SD, 2 720p, 3 1080p, 4 4K. */
-    fun qpass(q: Int): Boolean = when (qpref.value.v) { "4k" -> q == 0 || q == 4; "1080" -> q == 0 || q == 3; "720" -> q <= 2; else -> true }
+    /** Qualité 0 = inconnue (toujours acceptée), 1 SD, 2 720p, 3 1080p. La 4K est écartée avant (AddonClient). */
+    fun qpass(q: Int): Boolean = when (qpref.value.v) { "1080" -> q == 0 || q == 3; "720" -> q <= 2; else -> true }
 
     /** Home page layout: hidden rows and custom order (row keys). */
     val home = MutableStateFlow(load<HomeLayout>("home") ?: HomeLayout())
@@ -125,7 +127,7 @@ class Store(ctx: Context) {
         val u = s.url ?: return
         save("ls_$videoId", LastStream(u, s.headers, s.name, s.addonName, s.bingeGroup))
     }
-    fun lastStream(videoId: String): LastStream? = load("ls_$videoId")
+    fun lastStream(videoId: String): LastStream? = load<LastStream>("ls_$videoId")?.takeIf { SourceInfo.quality(it.name, "") != 4 } // une ancienne source 4K n'est plus reprise
     /** Lien mort ou expiré : on l'oublie pour que « Reprendre » propose les sources au lieu de boucler dessus. */
     fun clearLastStream(videoId: String?) { if (videoId != null) prefs.edit().remove("ls_$videoId").apply() }
 
@@ -297,7 +299,7 @@ class Store(ctx: Context) {
         }
         if (d.home != null && d.home.t > home.value.t) { home.value = d.home; save("home", d.home) }
         badSources.value = cleanBad(d.bad); save("badsrc", badSources.value)
-        d.qpref?.let { if (it.t > qpref.value.t) { qpref.value = it; save("qpref", it) } }
+        d.qpref?.let(::noUhd)?.let { if (it.t > qpref.value.t) { qpref.value = it; save("qpref", it) } }
         if (d.fanartT > prefs.getLong("fanart_t", 0)) { fanartKey = d.fanartKey; prefs.edit().putString("fanart_key", d.fanartKey).putLong("fanart_t", d.fanartT).apply() }
         if (d.tmdbT > prefs.getLong("tmdb_t", 0)) {
             tmdbKey.value = d.tmdbKey; prefs.edit().putString("tmdb_key", d.tmdbKey).putLong("tmdb_t", d.tmdbT).apply()

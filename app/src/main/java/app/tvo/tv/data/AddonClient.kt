@@ -155,6 +155,9 @@ class AddonClient(private val http: OkHttpClient) {
     private val streamInflight = java.util.concurrent.ConcurrentHashMap<String, kotlinx.coroutines.Deferred<List<StreamItem>?>>()
     private val streamScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
 
+    /** Titres pour lesquels une source 4K a été écartée : la page Sources l'explique si rien d'autre n'existe. */
+    private val uhdOnly: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+    fun hadUhd(type: String, videoId: String) = "$type|$videoId" in uhdOnly
     private fun streamKey(a: Addon, type: String, videoId: String) = "${a.url}|$type|$videoId"
 
     private fun cachedStreams(key: String): List<StreamItem>? {
@@ -178,7 +181,9 @@ class AddonClient(private val http: OkHttpClient) {
                         if (a.url.startsWith(M3u.PREFIX)) return@withTimeoutOrNull runCatching { M3u.streams(videoId) }.getOrNull()
                         runCatching {
                             getJson("${a.url}/stream/$type/${enc(videoId)}.json", slow = true).arr("streams")
-                                ?.mapNotNull { (it as? JsonObject)?.let { o -> parseStream(o, a.manifest.name) } } ?: emptyList()
+                                ?.mapNotNull { (it as? JsonObject)?.let { o -> parseStream(o, a.manifest.name) } }
+                                // Pas de 4K dans TVO (décision du 23/12/2026) : l'image se fige sur la télé. Un seul filtre, ici, pour tous les écrans.
+                                ?.filter { s -> (s.quality != 4).also { ok -> if (!ok) uhdOnly += "$type|$videoId" } } ?: emptyList()
                         }.getOrNull()
                     }
                     if (res != null) streamCache[key] = CachedStreams(System.currentTimeMillis(), res)
