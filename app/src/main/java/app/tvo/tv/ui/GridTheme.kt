@@ -160,6 +160,48 @@ private fun Modifier.fadeWithRail(): Modifier {
 @Composable
 internal fun Modifier.railPushed(): Modifier { val push = LocalRailPush.current; return this.offset { androidx.compose.ui.unit.IntOffset(push().roundToPx(), 0) } }
 
+/** L'image commence un peu plus bas, en fondu : le titre se lit au-dessus et les visages restent visibles. */
+private val HeroDrop get() = if (UiStyle.grid) 0.dp else 72.dp
+
+/** Voile de lecture : foncé en haut, derrière le titre, et à gauche, derrière le menu. Le reste de l'image reste net. */
+@Composable
+private fun HomeHeroShade() {
+    if (UiStyle.grid) { Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to TvoColors.Bg.copy(alpha = 0.6f), 0.45f to Color.Transparent))); return }
+    Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to TvoColors.Bg.copy(alpha = 0.55f), 0.22f to Color.Transparent)))
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to TvoColors.Bg.copy(alpha = 0.7f), 0.2f to TvoColors.Bg.copy(alpha = 0.5f), 0.4f to Color.Transparent)))
+}
+
+/**
+ * Titre à la une, tout en haut de l'accueil : une ligne pour le titre, une pour les genres, l'année et la note, puis les boutons.
+ * Il tient au-dessus des tuiles et ne cache plus le milieu de l'image.
+ */
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.HomeHeroText(label: String, hero: MetaPreview?, nav: Nav, inset: androidx.compose.ui.unit.Dp) {
+    if (hero == null) return
+    val low = UiStyle.grid // interface « Grille » : la barre du haut prend la place, le texte reste à gauche des tuiles
+    val place = if (low) Modifier.align(Alignment.BottomStart) else Modifier.align(Alignment.TopStart)
+    Column(place.enterFade("hero").fadeWithRail().then(if (low) Modifier.padding(start = 48.dp, bottom = 52.dp).width(300.dp)
+        else Modifier.padding(start = inset + 48.dp, top = 26.dp, end = 200.dp))) { // à droite : l'heure et la date
+        // Le texte change en fondu avec l'affiche ; les boutons restent en place
+        androidx.compose.animation.AnimatedContent(label to hero, Modifier.fillMaxWidth(), transitionSpec = {
+            androidx.compose.animation.ContentTransform(androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(260, delayMillis = 170)), androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(160)), sizeTransform = null)
+        }, contentAlignment = Alignment.BottomStart, label = "heroText") { (l, h) ->
+            Column {
+                Text(l, fontSize = 14.sp, lineHeight = 18.sp, color = TvoColors.Cyan, fontWeight = FontWeight.SemiBold)
+                Text(h.name, Modifier.padding(top = 2.dp), fontSize = if (h.name.length > 28) 26.sp else 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.ExtraBold,
+                    color = Color.White, maxLines = if (low) 2 else 1, overflow = TextOverflow.Ellipsis)
+                val meta = listOfNotNull(h.genres.take(3).takeIf { it.isNotEmpty() }?.joinToString(", ") { genreLabel(it) },
+                    h.releaseInfo?.takeIf { it.isNotBlank() }, h.imdbRating?.takeIf { it.isNotBlank() }?.let { "★ $it" }).joinToString("  ·  ")
+                Text(meta, Modifier.padding(top = 2.dp), fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, color = Color.White.copy(alpha = 0.9f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            BlueButton("Regarder", filled = true, icon = Icons.Default.PlayArrow, onClick = { if (hero.type == "movie") nav.openStreams("movie", hero.id, hero.id) else nav.openMeta(hero) })
+            BlueButton("Plus d'infos", filled = false, onClick = { nav.openMeta(hero) })
+        }
+    }
+}
+
 /** Taille d'une tuile de l'accueil : fixe, calculée pour la largeur de la télé menu replié. */
 private fun homeTileWidth(maxWidth: androidx.compose.ui.unit.Dp, inset: androidx.compose.ui.unit.Dp) = ((maxWidth - inset - 48.dp - 300.dp - 28.dp - 48.dp - 24.dp) / 3).coerceIn(120.dp, 190.dp)
 
@@ -223,44 +265,23 @@ fun GridHome(nav: Nav, inset: androidx.compose.ui.unit.Dp = 0.dp, go: (Section) 
         // Taille fixe : les tuiles ne changent plus quand le menu s'ouvre
         val tileW = homeTileWidth(maxWidth, inset)
         // Affiche à la une : fondue vers la droite et vers le bas dans le fond indigo
-        Box(Modifier.fillMaxHeight().fillMaxWidth(0.66f).align(Alignment.TopStart)
+        Box(Modifier.padding(top = HeroDrop).fillMaxHeight().fillMaxWidth(0.66f).align(Alignment.TopStart)
             .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
             .drawWithContent {
                 drawContent()
                 drawRect(Brush.horizontalGradient(0f to Color.Black, 0.55f to Color.Black.copy(alpha = 0.8f), 1f to Color.Transparent),
                     blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
-                drawRect(Brush.verticalGradient(0.5f to Color.Black, 1f to Color.Transparent), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+                drawRect(Brush.verticalGradient(0f to (if (UiStyle.grid) Color.Black else Color.Transparent), 0.24f to Color.Black, 0.68f to Color.Black, 1f to Color.Transparent), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
             }) {
             val u = hero?.let { heroImage(it.background ?: it.poster) }
             androidx.compose.animation.Crossfade(u, Modifier.fillMaxSize(), animationSpec = androidx.compose.animation.core.tween(700), label = "hero") { x ->
                 if (x != null) AsyncImage(x, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = Alignment.TopCenter)
             }
         }
-        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to TvoColors.Bg.copy(alpha = 0.6f), 0.45f to Color.Transparent)))
+        HomeHeroShade()
 
-        // Texte et boutons de l'affiche (retirés quand une page est ouverte : sinon ils gardent le focus de la télécommande)
-        if (page == null) Column(Modifier.align(Alignment.BottomStart).enterFade("hero").fadeWithRail().padding(start = inset + 48.dp, bottom = 52.dp).width(300.dp)) {
-            // Le texte change en fondu avec l'affiche (plus de titres superposés) ; les boutons restent en place
-            androidx.compose.animation.AnimatedContent(hero, Modifier.fillMaxWidth(), transitionSpec = {
-                androidx.compose.animation.ContentTransform(androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(260, delayMillis = 170)), androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(160)), sizeTransform = null)
-            }, contentAlignment = Alignment.BottomStart, label = "heroText") { h ->
-                if (h != null) Column {
-                    Text("Tendance cette semaine", fontSize = 14.sp, color = if (UiStyle.grid) Color(0xFFB9A8FF) else TvoColors.Cyan, fontWeight = FontWeight.SemiBold)
-                    Text(h.name, Modifier.padding(top = 6.dp), fontSize = 34.sp, lineHeight = 38.sp, fontWeight = FontWeight.ExtraBold,
-                        color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    val meta = listOfNotNull(h.genres.take(3).takeIf { it.isNotEmpty() }?.joinToString(", ") { genreLabel(it) },
-                        h.releaseInfo?.takeIf { it.isNotBlank() }, h.imdbRating?.takeIf { it.isNotBlank() }?.let { "★ $it" }).joinToString("  ·  ")
-                    if (meta.isNotBlank()) Text(meta, Modifier.padding(top = 6.dp), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color.White.copy(alpha = 0.88f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (!h.description.isNullOrBlank()) Text(h.description, Modifier.padding(top = 6.dp), fontSize = 13.sp, lineHeight = 18.sp, color = Color.White.copy(alpha = 0.75f), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                }
-            }
-            if (hero != null) {
-                Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    BlueButton("Regarder", filled = true, icon = Icons.Default.PlayArrow, onClick = { if (hero.type == "movie") nav.openStreams("movie", hero.id, hero.id) else nav.openMeta(hero) })
-                    BlueButton("Plus d'infos", filled = false, onClick = { nav.openMeta(hero) })
-                }
-            }
-        }
+        // Retiré quand une page est ouverte : sinon les boutons gardent le focus de la télécommande
+        if (page == null) HomeHeroText("Tendance cette semaine", hero, nav, inset)
 
         // Tuiles : 3 colonnes
         if (page == null) Column(Modifier.align(Alignment.BottomEnd).enterFade("tiles").padding(end = 48.dp, bottom = 52.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -428,31 +449,21 @@ fun KidsHome(nav: Nav, inset: androidx.compose.ui.unit.Dp = 0.dp, go: (Section) 
 
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
         val tileW = homeTileWidth(maxWidth, inset)
-        Box(Modifier.fillMaxHeight().fillMaxWidth(0.66f).align(Alignment.TopStart)
+        Box(Modifier.padding(top = HeroDrop).fillMaxHeight().fillMaxWidth(0.66f).align(Alignment.TopStart)
             .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
             .drawWithContent {
                 drawContent()
                 drawRect(Brush.horizontalGradient(0f to Color.Black, 0.55f to Color.Black.copy(alpha = 0.8f), 1f to Color.Transparent), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
-                drawRect(Brush.verticalGradient(0.5f to Color.Black, 1f to Color.Transparent), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+                drawRect(Brush.verticalGradient(0f to (if (UiStyle.grid) Color.Black else Color.Transparent), 0.24f to Color.Black, 0.68f to Color.Black, 1f to Color.Transparent), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
             }) {
             val u = hero?.let { heroImage(it.background ?: it.poster) }
             androidx.compose.animation.Crossfade(u, Modifier.fillMaxSize(), animationSpec = androidx.compose.animation.core.tween(700), label = "kidsHero") { x ->
                 if (x != null) AsyncImage(x, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = Alignment.TopCenter)
             }
         }
-        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to TvoColors.Bg.copy(alpha = 0.6f), 0.45f to Color.Transparent)))
+        HomeHeroShade()
 
-        if (page == null) Column(Modifier.align(Alignment.BottomStart).enterFade("hero").fadeWithRail().padding(start = inset + 48.dp, bottom = 52.dp).width(300.dp)) {
-            if (hero != null) {
-                Text(if (hero.type == "series") "Dessin animé" else "Film pour enfants", fontSize = 14.sp, color = if (UiStyle.grid) Color(0xFFB9A8FF) else TvoColors.Cyan, fontWeight = FontWeight.SemiBold)
-                Text(hero.name, Modifier.padding(top = 6.dp), fontSize = 34.sp, lineHeight = 38.sp, fontWeight = FontWeight.ExtraBold,
-                    color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    BlueButton("Regarder", filled = true, icon = Icons.Default.PlayArrow, onClick = { if (hero.type == "movie") nav.openStreams("movie", hero.id, hero.id) else nav.openMeta(hero) })
-                    BlueButton("Plus d'infos", filled = false, onClick = { nav.openMeta(hero) })
-                }
-            }
-        }
+        if (page == null) HomeHeroText(if (hero?.type == "series") "Dessin animé" else "Film pour enfants", hero, nav, inset)
         if (page == null) Column(Modifier.align(Alignment.BottomEnd).enterFade("tiles").padding(end = 48.dp, bottom = 52.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             tiles.chunked(3).forEachIndexed { r, row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { row.forEachIndexed { c, t ->
