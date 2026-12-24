@@ -1,5 +1,17 @@
 package app.tvo.tv.ui
 
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
@@ -41,8 +53,10 @@ import kotlinx.coroutines.delay
  *   de nouveautés de l'année, sorties en VOD et disponibles tout de suite en VF (voir FreshReleases). Rien de prêt = rien ne démarre.
  *   À Noël s'ajoutent les films de Noël récents ; à Halloween, les films d'Halloween en affiche seulement.
  * - Recherche de bande-annonce : Tmdb.trailerFamilyFr — français uniquement et tout public (voir FamilySafe).
+ * - L'affiche du film couvre l'écran pendant que la vidéo charge (jamais d'écran noir). Une vidéo refusée ou trop lente est passée.
+ * - Titre et aide affichés 8 s, puis l'image reste seule avec l'heure ; toute touche les fait revenir.
  * - Flèche droite ou bas : titre suivant ; gauche ou haut : titre précédent. OK affiche les boutons Regarder, Voir la fiche,
- *   Suivante et Quitter (gauche et droite choisissent alors le bouton). Retour quitte toujours. MainActivity.dispatchKeyEvent intercepte les touches AVANT la page (voir IdleTrailerState) :
+ *   Ma liste et Quitter (gauche et droite choisissent alors le bouton). Retour quitte toujours. MainActivity.dispatchKeyEvent intercepte les touches AVANT la page (voir IdleTrailerState) :
  *   la page derrière ne reçoit rien, le focus reste exactement à sa place.
  * - Jamais pendant une lecture : le lecteur est une autre activité, MainActivity passe en arrière-plan
  *   (IdleTrailerState.foreground = false) et le mode ne démarre pas / s'arrête.
@@ -75,7 +89,7 @@ object IdleTrailerState {
     var moves by mutableStateOf(0)
         private set
     private fun move(d: Int) { direction = d; moves++ }
-    val labels = listOf("Regarder", "Voir la fiche", "Bande-annonce suivante", "Quitter")
+    val labels = listOf("Regarder", "Voir la fiche", "Ma liste", "Quitter")
     /** Une touche de la télécommande pendant une bande-annonce. Faux = touche laissée à la télé (volume, muet…). */
     fun onKey(code: Int, down: Boolean): Boolean {
         when (code) {
@@ -110,6 +124,10 @@ internal class ShownList<T> {
 private const val IDLE_MS = 180_000L
 /** Durée d'une affiche seule (Halloween). */
 private const val POSTER_MS = 15_000L
+/** Temps d'affichage du titre et de l'aide avant de laisser l'image seule. */
+private const val INFO_MS = 8_000L
+/** Vidéo toujours pas lancée après ce délai (bloquée, connexion trop lente) : on passe à la suivante. */
+private const val STUCK_MS = 20_000L
 /** Une minute sans touche : on commence à vérifier les nouveautés, pour qu'elles soient prêtes à 3 minutes. */
 private const val PREPARE_MS = 60_000L
 
@@ -165,7 +183,7 @@ fun IdleTrailerHost(route: String?, onOpen: (MetaPreview) -> Unit = {}, onWatch:
         when (IdleTrailerState.choice) {
             0 -> { stop(); if (t != null) onWatch(t) }
             1 -> { stop(); if (t != null) onOpen(t) }
-            2 -> { IdleTrailerState.menu = false; IdleTrailerState.choice = 0; chainTick++ }
+            2 -> if (t != null) store.toggleLibrary(app.tvo.tv.data.LibraryItem(t.id, t.type, t.name, t.poster, t.background))
             else -> stop()
         }
     }
@@ -228,18 +246,30 @@ fun IdleTrailerHost(route: String?, onOpen: (MetaPreview) -> Unit = {}, onWatch:
         Box(Modifier.fillMaxSize().background(Color.Black)) {
             // Plein écran, sans boucle : à la fin, on enchaîne sur une autre bande-annonce au hasard
             val key = cur.trailer
+            var playing by remember(showing) { mutableStateOf(false) }
             if (key != null) androidx.compose.runtime.key(showing) {
                 // Un court instant avant de charger la vidéo : en appuyant plusieurs fois de suite, seule la dernière est chargée
                 var load by remember { mutableStateOf(false) }
+                var refused by remember { mutableStateOf(false) }
                 LaunchedEffect(Unit) { delay(400); load = true }
-                if (load) TrailerView(key, Modifier.fillMaxSize(), cover = true, loop = false, onLowQuality = { chainTick++ }, onEnded = { chainTick++ })
+                if (load) TrailerView(key, Modifier.fillMaxSize(), cover = true, loop = false, onPlaying = { playing = true }, onLowQuality = { chainTick++ }, onEnded = { if (playing) chainTick++ else refused = true })
+                // Refusée par YouTube : l'affiche reste quelques secondes, puis titre suivant (pas de défilé trop rapide)
+                LaunchedEffect(playing, refused) { if (!playing) { delay(if (refused) 4_000 else STUCK_MS); chainTick++ } }
+                IdleBackdrop(cur.item, playing)
             }
             else {
                 // Affiche seule : elle change toutes les 15 s, sauf pendant que les boutons sont affichés
                 LaunchedEffect(showing, IdleTrailerState.menu) { if (!IdleTrailerState.menu) { delay(POSTER_MS); chainTick++ } }
                 Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color(0xFF05070C), Color(0xFF1C1230)))))
             }
-            IdleTrailerPanel(cur, note)
+            // Titre et aide : 8 s après le début de la vidéo ou la dernière touche, puis l'image reste seule
+            var info by remember { mutableStateOf(true) }
+            LaunchedEffect(showing, playing, IdleTrailerState.touched, IdleTrailerState.menu, note) {
+                info = true
+                if (playing && !IdleTrailerState.menu && note == null) { delay(INFO_MS); info = false }
+            }
+            val inList = store.library.collectAsState().value.any { it.id == cur.item.id }
+            IdleTrailerPanel(cur, note, info, inList)
             if (key == null) coil.compose.AsyncImage(cur.item.poster?.replace(Regex("(image\\.tmdb\\.org/t/p/)w\\d+/"), "$1w780/"), null,
                 Modifier.align(Alignment.BottomEnd).padding(end = 72.dp, bottom = 40.dp).height(400.dp).aspectRatio(2f / 3f).clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp)),
                 contentScale = androidx.compose.ui.layout.ContentScale.Crop)
@@ -247,37 +277,58 @@ fun IdleTrailerHost(route: String?, onOpen: (MetaPreview) -> Unit = {}, onWatch:
     }
 }
 
-/** Titre du film et boutons, posés sur la bande-annonce. */
+/** Image du film par-dessus la vidéo, le temps qu'elle démarre : zoom très lent, puis fondu (qui cache aussi le bandeau YouTube du début). */
 @Composable
-internal fun IdleTrailerPanel(r: FreshReleases.Ready, note: String? = null) {
+internal fun IdleBackdrop(m: MetaPreview, playing: Boolean) {
+    val veil by animateFloatAsState(if (playing) 0f else 1f, tween(900, delayMillis = if (playing) 1_300 else 0), label = "affiche")
+    val zoom = remember { Animatable(1f) }
+    LaunchedEffect(Unit) { zoom.animateTo(1.07f, tween(STUCK_MS.toInt(), easing = LinearEasing)) }
+    if (veil > 0f) Box(Modifier.fillMaxSize().graphicsLayer { alpha = veil }.background(Color(0xFF05070C))) {
+        coil.compose.AsyncImage(heroImage(m.background ?: m.poster), null, Modifier.fillMaxSize().graphicsLayer { scaleX = zoom.value; scaleY = zoom.value }, contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+    }
+}
+
+/** Titre du film, aide et boutons, posés sur la bande-annonce. [info] faux : l'image reste seule, avec l'heure. */
+@Composable
+internal fun IdleTrailerPanel(r: FreshReleases.Ready, note: String? = null, info: Boolean = true, inList: Boolean = false) {
     val m = r.item
-    val poster = r.trailer == null
     val menu = IdleTrailerState.menu
+    val seen by animateFloatAsState(if (info || menu) 1f else 0f, tween(if (info || menu) 220 else 700), label = "infos")
     Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color(if (menu) 0xF205070C else 0xB305070C))))
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = seen }.background(Brush.verticalGradient(0.42f to Color.Transparent, 1f to Color(if (menu) 0xF505070C else 0xD905070C))))
+        // L'heure reste, sur un léger voile pour se lire aussi sur une image claire
+        Box(Modifier.align(Alignment.TopEnd).size(width = 380.dp, height = 170.dp).background(Brush.radialGradient(listOf(Color(0x8C000000), Color.Transparent), center = androidx.compose.ui.geometry.Offset(Float.POSITIVE_INFINITY, 0f))))
         TopClock(Modifier.align(Alignment.TopEnd).padding(top = 28.dp, end = 48.dp))
-        Column(Modifier.align(Alignment.BottomStart).padding(start = 48.dp, end = 48.dp, bottom = 40.dp)) {
-            Text(when (r.event) { "christmas" -> "FILM DE NOËL"; "halloween" -> "HALLOWEEN"; else -> "NOUVEAUTÉ" } + "  •  DISPONIBLE EN VF", Modifier.padding(bottom = 4.dp), fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp, color = TvoColors.Cyan)
-            Text(m.name, fontSize = if (menu) 34.sp else 24.sp, lineHeight = if (menu) 38.sp else 28.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1)
-            val facts = listOfNotNull(if (m.type == "series") "Série" else "Film", m.releaseInfo?.takeIf { it.isNotBlank() }, m.genres.take(2).joinToString(", ") { genreLabel(it) }.ifEmpty { null },
+        Column(Modifier.align(Alignment.BottomStart).graphicsLayer { alpha = seen; translationY = (1f - seen) * 20f }.padding(start = 48.dp, end = if (r.trailer == null) 380.dp else 48.dp, bottom = 38.dp)) {
+            Text(when (r.event) { "christmas" -> "Film de Noël"; "halloween" -> "Halloween"; else -> "Nouveauté" } + "  ·  Disponible en VF", fontSize = 15.sp, lineHeight = 19.sp, fontWeight = FontWeight.Bold, color = TvoColors.Cyan)
+            Text(m.name, Modifier.padding(top = 2.dp), fontSize = if (m.name.length > 30) 30.sp else 40.sp, lineHeight = 46.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val facts = listOfNotNull(if (m.type == "series") "Série" else "Film", m.genres.take(3).joinToString(", ") { genreLabel(it) }.ifEmpty { null }, m.releaseInfo?.takeIf { it.isNotBlank() },
                 m.imdbRating?.takeIf { it.isNotBlank() }?.let { "★ $it" }).joinToString("  ·  ")
-            Text(facts, Modifier.padding(top = 4.dp), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Color.White.copy(alpha = 0.88f), maxLines = 1)
-            if (!menu) Text(note ?: "◀  ▶  Changer     ·     OK  Voir ce film     ·     Retour  Quitter", Modifier.padding(top = 10.dp), fontSize = 15.sp, color = Color.White.copy(alpha = 0.8f))
-            else {
-                if (!m.description.isNullOrBlank()) Text(m.description, Modifier.padding(top = 8.dp).widthIn(max = 560.dp), fontSize = 14.sp, lineHeight = 20.sp, color = Color.White.copy(alpha = 0.8f), maxLines = 2,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            Text(facts, Modifier.padding(top = 2.dp), fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold, color = Color.White.copy(alpha = 0.92f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (menu) {
+                if (!m.description.isNullOrBlank()) Text(m.description, Modifier.padding(top = 8.dp).widthIn(max = 620.dp), fontSize = 15.sp, lineHeight = 21.sp, color = Color.White.copy(alpha = 0.85f), maxLines = 3, overflow = TextOverflow.Ellipsis)
                 Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     IdleTrailerState.labels.forEachIndexed { i, name ->
-                        val l = if (i == 2 && poster) "Film suivant" else name
                         val on = i == IdleTrailerState.choice
-                        Row(Modifier.height(44.dp).background(if (on) Color.White else if (i == 0) TvoColors.Blue else Color.White.copy(alpha = 0.18f), androidx.compose.foundation.shape.RoundedCornerShape(50)).padding(horizontal = 22.dp),
+                        val icon = when (i) { 0 -> Icons.Default.PlayArrow; 2 -> if (inList) Icons.Default.Check else Icons.Default.Add; else -> null }
+                        Row(Modifier.height(46.dp).background(if (on) Color.White else Color.White.copy(alpha = 0.2f), RoundedCornerShape(50)).padding(horizontal = 22.dp),
                             verticalAlignment = Alignment.CenterVertically) {
-                            if (i == 0) androidx.tv.material3.Icon(androidx.compose.material.icons.Icons.Default.PlayArrow, null, Modifier.padding(end = 8.dp), tint = if (on) Color.Black else Color.White)
-                            Text(l, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold, color = if (on) Color.Black else Color.White, maxLines = 1)
+                            if (icon != null) androidx.tv.material3.Icon(icon, null, Modifier.padding(end = 8.dp).size(20.dp), tint = if (on) Color.Black else Color.White)
+                            Text(if (i == 2 && inList) "Dans ma liste" else name, fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold, color = if (on) Color.Black else Color.White, maxLines = 1)
                         }
                     }
                 }
+            } else if (note != null) Text(note, Modifier.padding(top = 14.dp), fontSize = 16.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+            else Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(22.dp)) {
+                KeyHint("◀ ▶", "Changer"); KeyHint("OK", "Choisir ce film"); KeyHint("Retour", "Quitter")
             }
         }
     }
+}
+
+/** Aide de la télécommande : la touche dans un cadre, puis ce qu'elle fait. */
+@Composable
+private fun KeyHint(key: String, what: String) = Row(verticalAlignment = Alignment.CenterVertically) {
+    Text(key, Modifier.background(Color.White.copy(alpha = 0.22f), RoundedCornerShape(7.dp)).padding(horizontal = 9.dp, vertical = 3.dp), fontSize = 13.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold, color = Color.White)
+    Text(what, Modifier.padding(start = 8.dp), fontSize = 15.sp, lineHeight = 20.sp, color = Color.White.copy(alpha = 0.92f))
 }

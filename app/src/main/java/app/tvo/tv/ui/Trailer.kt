@@ -72,7 +72,8 @@ function onYouTubeIframeAPIReady(){
  player=new YT.Player('p',{videoId:'$youtubeKey',host:'https://www.youtube-nocookie.com',
   playerVars:{autoplay:1,controls:0,rel:0,modestbranding:1,playsinline:1,iv_load_policy:3,disablekb:1,fs:0,cc_load_policy:0${if (loop) ",loop:1,playlist:'$youtubeKey'" else ""}${if (muted) ",mute:1" else ""}},
   events:{onReady:function(e){fit();noCc(e.target);${if (muted) "e.target.mute();" else ""}e.target.playVideo();},
-   onApiChange:function(e){noCc(e.target);},onStateChange:function(e){if(e.data===1){noCc(e.target);hd(e.target);try{TVO.playing();}catch(x){}}if(e.data===0){try{TVO.ended();}catch(x){}}}}});
+   onApiChange:function(e){noCc(e.target);},onStateChange:function(e){if(e.data===1){noCc(e.target);hd(e.target);try{TVO.playing();}catch(x){}}if(e.data===0){try{TVO.ended();}catch(x){}}},
+   onError:function(){try{TVO.ended();}catch(x){}}}});
  setTimeout(fit,300);setInterval(fit,2000);}
 </script><script src="https://www.youtube.com/iframe_api"></script></body></html>"""
             loadDataWithBaseURL("https://mansstyle59.github.io/", html, "text/html", "utf-8", null)
