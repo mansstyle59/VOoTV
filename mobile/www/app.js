@@ -4542,14 +4542,16 @@ var qrcode = function() {
     // Ordre des profils : réservé au profil principal (administrateur), uniquement sur téléphone
     const canOrder = !!(S.profile && isAdmin(S.profile));
     const draw = () => {
-      app.innerHTML = `<div class="profiles-screen">${authWall()}${LOGO}
-        <h1>${manage ? "Modifier les profils" : "Qui regarde ?"}</h1>
-        <div class="profiles">
-          ${S.profiles.map((p, i) => `<button class="profile" data-p="${esc(p.id)}">${avatar(p).replace(/<\/div>$/, (manage ? `<span class="edit">${ICON.edit}</span>` : "") + (p.pin && !manage ? '<span class="pbadge">🔒</span>' : "") + "</div>")}<span>${esc(p.name)}</span>
-            <small class="prole ${profileStatus(p)[1]}">${esc(profileStatus(p)[0])}</small>${manage && canOrder ? `<span class="pmove">${i > 0 ? `<span class="mv" role="button" data-mv="${i}" data-d="-1" aria-label="Déplacer à gauche">‹</span>` : '<span class="mv off"></span>'}${i < S.profiles.length - 1 ? `<span class="mv" role="button" data-mv="${i}" data-d="1" aria-label="Déplacer à droite">›</span>` : '<span class="mv off"></span>'}</span>` : ""}</button>`).join("")}
-          ${S.profiles.length < 10 ? `<button class="profile" data-new><div class="avatar add-avatar">${ICON.plus}</div><span>Ajouter</span></button>` : ""}
+      const n = S.profiles.length, last = LS.get("current", null);
+      app.innerHTML = `<div class="profiles-screen who ${manage ? "managing" : ""}">${authWall()}${LOGO}
+        <h1>${manage ? "Modifier quel profil ?" : "Qui regarde ?"}</h1>
+        <div class="who-grid ${n <= 4 ? "few" : ""}">
+          ${S.profiles.map((p, i) => { const off = !isAdmin(p) && p.disabled, note = off ? "Désactivé" : p.kids ? "Enfant" : "";
+            return `<div class="who-c"><button class="who-p ${off ? "off" : ""} ${p.id === last ? "last" : ""}" data-p="${esc(p.id)}" style="--pc:${esc(p.color)}" aria-label="${manage ? "Modifier " : ""}${esc(p.name)}">
+              <span class="who-av">${avatar(p)}${manage ? `<span class="who-ed">${ICON.edit}</span>` : p.pin ? `<span class="who-lk">${ICON.lock || AU_ICON.lock}</span>` : ""}</span>
+              <b>${esc(p.name)}</b>${note ? `<small class="${off ? "off" : ""}">${note}</small>` : ""}</button>${manage && canOrder && n > 1 ? `<span class="who-mv"><button data-mv="${i}" data-d="-1" ${i ? "" : "disabled"} aria-label="Avancer ${esc(p.name)}">‹</button><button data-mv="${i}" data-d="1" ${i < n - 1 ? "" : "disabled"} aria-label="Reculer ${esc(p.name)}">›</button></span>` : ""}</div>`; }).join("")}
         </div>
-        <div style="margin-top:36px"><button class="btn" id="manage">${manage ? ICON.check + " Terminé" : ICON.edit + " Modifier les profils"}</button></div>
+        <div class="who-act"><button class="btn ${manage ? "primary" : ""}" id="manage">${manage ? ICON.check + " Terminé" : ICON.edit + " Modifier"}</button>${!manage && n < 10 ? `<button class="btn" data-new>${ICON.plus} Ajouter</button>` : ""}</div>
       </div>`;
       app.querySelectorAll("[data-mv]").forEach((m) => m.addEventListener("click", (e) => {
         e.stopPropagation();
@@ -4574,7 +4576,7 @@ var qrcode = function() {
           selectProfile(p); go("#/home");
         })();
       }));
-      const n = app.querySelector("[data-new]"); if (n) n.addEventListener("click", () => go("#/profile/new"));
+      const add = app.querySelector("[data-new]"); if (add) add.addEventListener("click", () => go("#/profile/new"));
       $("#manage").addEventListener("click", () => { manage = !manage; draw(); });
     };
     draw();
@@ -4588,25 +4590,33 @@ var qrcode = function() {
     let kids = !!(existing && existing.kids), pin = existing ? existing.pin || null : null;
     const admin = !!(existing && isAdmin(existing));
     const canAdmin = !S.profiles.length || (S.profile && isAdmin(S.profile));
-    app.innerHTML = `<div class="profiles-screen">
-      <h1>${existing ? "Modifier le profil" : "Nouveau profil"}</h1>
-      <div id="av" style="width:120px">${avatar({ name: existing ? existing.name : "?", color, icon })}</div>
-      <div style="width:100%;max-width:360px;margin-top:24px;display:grid;gap:18px">
-        <input class="field" id="name" maxlength="16" placeholder="Prénom" value="${esc(existing ? existing.name : "")}" autocomplete="off">
-        <div class="swatches">${COLORS.map((c) => `<button class="swatch ${c === color ? "on" : ""}" data-c="${c}" style="background:${c}" aria-label="Couleur"></button>`).join("")}</div>
-        <div class="icons">${AVATAR_ICONS.map((ic) => `<button class="iconpick ${ic === icon ? "on" : ""}" data-ic="${ic}" aria-label="Avatar">${ic || esc((existing ? existing.name : "A").slice(0, 1).toUpperCase())}</button>`).join("")}</div>
+    const initial = () => esc((name && name.value.trim() || (existing ? existing.name : "") || "A").slice(0, 1).toUpperCase());
+    let name = null;
+    app.innerHTML = `<div class="profiles-screen ped" id="ped">
+      <div class="ped-pv"><div id="av"></div><b id="pvName"></b></div>
+      <div class="ped-f">
+        <h1>${existing ? "Modifier le profil" : "Nouveau profil"}</h1>
+        <label class="ped-l" for="name">Prénom</label>
+        <input class="field" id="name" maxlength="16" placeholder="Prénom" value="${esc(existing ? existing.name : "")}" autocomplete="off" autocapitalize="words" enterkeyhint="done">
+        <span class="ped-l">Couleur</span>
+        <div class="ped-c">${COLORS.map((c, i) => `<button class="${c === color ? "on" : ""}" data-c="${c}" style="background:${c}" aria-label="Couleur ${i + 1}" aria-pressed="${c === color}">${ICON.check}</button>`).join("")}</div>
+        <span class="ped-l">Image</span>
+        <div class="ped-i">${AVATAR_ICONS.map((ic) => `<button class="${ic === icon ? "on" : ""}" data-ic="${ic}" aria-label="${ic ? "Image " + ic : "Initiale du prénom"}" aria-pressed="${ic === icon}">${ic || initial()}</button>`).join("")}</div>
         <div class="card popt"><label class="sw"><span><b>Profil enfant</b><small>Uniquement films et dessins animés pour enfants</small></span><input type="checkbox" id="kids" ${kids ? "checked" : ""}><i></i></label>
           <label class="sw"><span><b>Code PIN</b><small>${pin ? "Code actif. Décoche pour le retirer." : "Protège ce profil par un code à 4 chiffres"}</small></span><input type="checkbox" id="pinOn" ${pin ? "checked" : ""}><i></i></label>
           ${canAdmin ? `<label class="sw"><span><b>Profil principal</b><small>Gère les add-ons et les accès des autres profils de ce compte</small></span><input type="checkbox" id="adm" ${admin ? "checked" : ""}><i></i></label>` : ""}</div>
-        <button class="btn primary block" id="save">${ICON.check} Enregistrer</button>
-        ${existing ? `<button class="btn danger block" id="del">${ICON.trash} Supprimer ce profil</button>` : ""}
-        ${S.profiles.length ? `<button class="btn block" id="cancel">Annuler</button>` : ""}
-      </div></div>`;
-    const name = $("#name");
-    const redraw = () => { $("#av").innerHTML = avatar({ name: name.value || "?", color, icon }); applyAccent(color); };
-    applyAccent(color);
+        ${existing ? `<button class="ped-del" id="del">${ICON.trash} Supprimer ce profil</button>` : ""}
+      </div>
+      <div class="ped-bar">${S.profiles.length ? `<button class="btn" id="cancel">Annuler</button>` : ""}<button class="btn primary" id="save">${ICON.check} Enregistrer</button></div></div>`;
+    name = $("#name");
+    const redraw = () => {
+      $("#av").innerHTML = avatar({ name: name.value.trim() || "?", color, icon }); $("#pvName").textContent = name.value.trim() || "Prénom";
+      $("#ped").style.setProperty("--pc", color); app.querySelector('[data-ic=""]').textContent = (name.value.trim() || "A").slice(0, 1).toUpperCase(); applyAccent(color);
+    };
+    redraw();
+    name.addEventListener("keydown", (e) => { if (e.key === "Enter") name.blur(); });
     app.querySelectorAll("[data-ic]").forEach((b) => b.addEventListener("click", () => {
-      icon = b.dataset.ic; app.querySelectorAll("[data-ic]").forEach((x) => x.classList.toggle("on", x === b)); redraw();
+      icon = b.dataset.ic; app.querySelectorAll("[data-ic]").forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", x === b); }); redraw();
     }));
     $("#kids").addEventListener("change", (e) => (kids = e.target.checked));
     $("#pinOn").addEventListener("change", async (e) => {
@@ -4617,7 +4627,7 @@ var qrcode = function() {
     });
     name.addEventListener("input", redraw);
     app.querySelectorAll("[data-c]").forEach((b) => b.addEventListener("click", () => {
-      color = b.dataset.c; app.querySelectorAll("[data-c]").forEach((x) => x.classList.toggle("on", x === b)); redraw();
+      color = b.dataset.c; app.querySelectorAll("[data-c]").forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", x === b); }); redraw();
     }));
     $("#save").addEventListener("click", () => {
       const v = name.value.trim(); if (!v) { name.focus(); return toast("Indique un prénom"); }
@@ -4628,6 +4638,7 @@ var qrcode = function() {
       else S.profiles.push({ id: "p" + Date.now().toString(36), name: v, color, ...extra, admin: wantAdmin || !S.profiles.length });
       saveProfiles();
       if (S.profile && existing && S.profile.id === existing.id) S.profile = existing;
+      applyAccent(S.profile ? S.profile.color : color); toast("Profil enregistré");
       go("#/profiles");
     });
     if (existing) $("#del").addEventListener("click", () => {
@@ -4639,7 +4650,7 @@ var qrcode = function() {
       if (S.profile && S.profile.id === existing.id) S.profile = null;
       go("#/profiles");
     });
-    const c = $("#cancel"); if (c) c.addEventListener("click", () => history.back());
+    const c = $("#cancel"); if (c) c.addEventListener("click", () => { applyAccent(S.profile ? S.profile.color : ""); go("#/profiles"); });
   }
 
   /** Top 10 de la semaine (films et séries mélangés), affiché en premier sur l'accueil. */
