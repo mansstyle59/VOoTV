@@ -7,7 +7,6 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.view.View;
 import android.view.WindowManager;
-import android.widget.Toast;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
@@ -37,24 +36,40 @@ public class TvoExoActivity extends Activity {
     private ExoPlayer player;
     private boolean ended = false;
     private String error = null;
-    // « Passer le générique » : durée par défaut envoyée par l'appli (réglage du téléphone, secondes ; 0 = désactivé).
-    // Les chapitres du fichier ne sont pas exposés par Media3 1.5.1 ici non plus : même source que le lecteur web/MPV du téléphone.
-    private int introSkipSec = 90;
-    private boolean skipDismissed = false;
-    private android.widget.Button skipBtn;
-    private final android.os.Handler skipHandler = new android.os.Handler(android.os.Looper.getMainLooper());
-    private final Runnable skipTick = new Runnable() {
-        @Override public void run() {
-            if (player != null && skipBtn != null) {
-                long pos = player.getCurrentPosition(), dur = player.getDuration();
-                boolean show = !skipDismissed && introSkipSec > 0 && dur > 0
-                    && pos < introSkipSec * 1000L && dur > introSkipSec * 1000L + 120_000L;
-                skipBtn.setVisibility(show ? View.VISIBLE : View.GONE);
-            }
-            checkFrozen();
-            skipHandler.postDelayed(this, 500);
-        }
+    private final android.os.Handler ticks = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable tick = new Runnable() {
+        @Override public void run() { checkFrozen(); checkStall(); ticks.postDelayed(this, 500); }
     };
+
+    // Coupure en plein film : on relance au même endroit sans quitter le lecteur (deux fois), puis l'appli prend un lien neuf ou une autre source.
+    private boolean started = false;
+    private int retries = 0;
+    private volatile boolean cushion = false; // il reste du film déjà téléchargé
+    private long playingSince = 0, stuckAt = 0, buffered = -1;
+    private boolean relaunch() {
+        if (!started || retries >= 2) return false;
+        final long at = player.getCurrentPosition();
+        retries++; playingSince = 0; stuckAt = 0;
+        ticks.postDelayed(() -> { if (player != null) { player.stop(); player.seekTo(at); player.prepare(); } }, 1000L * retries);
+        return true;
+    }
+    private void giveUp(String why) { error = why; finishWithResult(); }
+    /** Chargement sans rien recevoir depuis 10 s = reprise ; 30 s de lecture normale = compteur remis à zéro. */
+    private void checkStall() {
+        if (player == null || done) return;
+        cushion = player.getTotalBufferedDuration() > 3000;
+        long now = android.os.SystemClock.elapsedRealtime();
+        if (player.isPlaying()) {
+            started = true; stuckAt = 0;
+            if (playingSince == 0) playingSince = now; else if (now - playingSince > 30_000) retries = 0;
+            return;
+        }
+        playingSince = 0;
+        long b = player.getBufferedPosition();
+        if (player.getPlaybackState() != Player.STATE_BUFFERING || !player.getPlayWhenReady() || b != buffered) { buffered = b; stuckAt = now; return; }
+        if (stuckAt == 0) stuckAt = now;
+        if (now - stuckAt > (started ? 10_000 : 25_000)) { stuckAt = now; if (!relaunch()) giveUp("STALLED"); }
+    }
 
     // Image figée alors que le son continue (décodeur 4K bloqué) : aucune image affichée depuis 6 s = décodeur relancé au même endroit.
     // Même règle que sur la télé (FrozenVideo.kt).
@@ -96,7 +111,23 @@ public class TvoExoActivity extends Activity {
         DefaultRenderersFactory rf = new DefaultRenderersFactory(this)
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER)
             .setEnableDecoderFallback(true);
-        player = new ExoPlayer.Builder(this, rf).setMediaSourceFactory(new DefaultMediaSourceFactory(new androidx.media3.datasource.DefaultDataSource.Factory(this, http))).build();
+        // Petites coupures : on insiste pendant que le film continue sur ce qui est déjà téléchargé (lien refusé : inutile d'insister)
+        androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy patient = new androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy(Integer.MAX_VALUE) {
+            @Override public long getRetryDelayMsFor(LoadErrorInfo i) {
+                if (i.exception instanceof androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException) {
+                    int c = ((androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException) i.exception).responseCode;
+                    if (c == 401 || c == 403 || c == 404 || c == 410) return C.TIME_UNSET;
+                }
+                if (i.errorCount > (cushion ? 60 : 2)) return C.TIME_UNSET; // plus rien d'avance : on passe à la suite
+                long wait = super.getRetryDelayMsFor(i);
+                return wait == C.TIME_UNSET ? wait : Math.min(wait, 3000);
+            }
+        };
+        player = new ExoPlayer.Builder(this, rf).setMediaSourceFactory(new DefaultMediaSourceFactory(new androidx.media3.datasource.DefaultDataSource.Factory(this, http)).setLoadErrorHandlingPolicy(patient))
+            // Même réserve que sur la télé : un tiers de la mémoire de l'appli, entre 40 et 160 Mo
+            .setLoadControl(new androidx.media3.exoplayer.DefaultLoadControl.Builder().setBufferDurationsMs(50_000, 120_000, 2_500, 5_000)
+                .setTargetBufferBytes((int) Math.min(160L << 20, Math.max(40L << 20, Runtime.getRuntime().maxMemory() * 35 / 100))).build())
+            .build();
         player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
             .setPreferredAudioLanguages("fr", "fre", "fra")
             .setPreferredTextLanguage("fr").setSelectUndeterminedTextLanguage(false)
@@ -110,32 +141,10 @@ public class TvoExoActivity extends Activity {
         pv.setShowFastForwardButton(true); pv.setShowRewindButton(true);
         pv.setKeepScreenOn(true);
         pv.setBackgroundColor(0xFF000000);
-        // Bouton « Passer le générique » par-dessus le lecteur : gros, tappable, au-dessus de la barre de commandes
-        introSkipSec = in.getIntExtra("introSkip", 90);
-        skipBtn = new android.widget.Button(this);
-        skipBtn.setText("Passer le générique ⏩");
-        skipBtn.setTextSize(16);
-        skipBtn.setAllCaps(false);
-        skipBtn.setTextColor(0xFF000000);
-        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
-        bg.setColor(0xFFFFFFFF); bg.setCornerRadius(999f);
-        skipBtn.setBackground(bg);
-        skipBtn.setMinHeight((int) (52 * getResources().getDisplayMetrics().density));
-        skipBtn.setPadding((int) (22 * getResources().getDisplayMetrics().density), 0, (int) (22 * getResources().getDisplayMetrics().density), 0);
-        skipBtn.setVisibility(View.GONE);
-        skipBtn.setOnClickListener(v -> {
-            if (player != null) player.seekTo(introSkipSec * 1000L);
-            skipDismissed = true; skipBtn.setVisibility(View.GONE);
-        });
         android.widget.FrameLayout root = new android.widget.FrameLayout(this);
         root.addView(pv, new android.widget.FrameLayout.LayoutParams(-1, -1));
-        android.widget.FrameLayout.LayoutParams lp = new android.widget.FrameLayout.LayoutParams(-2, -2);
-        lp.gravity = android.view.Gravity.BOTTOM | android.view.Gravity.END;
-        int d = (int) (16 * getResources().getDisplayMetrics().density);
-        lp.setMargins(0, 0, d, (int) (104 * getResources().getDisplayMetrics().density));
-        root.addView(skipBtn, lp);
         setContentView(root);
-        skipHandler.post(skipTick);
+        ticks.post(tick);
 
         List<MediaItem.SubtitleConfiguration> subs = new ArrayList<>();
         try {
@@ -155,11 +164,16 @@ public class TvoExoActivity extends Activity {
         if (title != null && !title.isEmpty()) mb.setMediaMetadata(new androidx.media3.common.MediaMetadata.Builder().setTitle(title).build());
         player.setMediaItem(mb.build(), Math.max(0, in.getLongExtra("start", 0)));
         player.addListener(new Player.Listener() {
-            @Override public void onPlaybackStateChanged(int st) { if (st == Player.STATE_ENDED) { ended = true; finishWithResult(); } }
+            @Override public void onPlaybackStateChanged(int st) {
+                if (st != Player.STATE_ENDED) return;
+                long d = player.getDuration();
+                // Le serveur a coupé loin de la vraie fin : on reprend au lieu de marquer le film comme vu
+                if (d > 0 && player.getCurrentPosition() < d - 60_000) { if (!relaunch()) giveUp("CUT"); }
+                else { ended = true; finishWithResult(); }
+            }
             @Override public void onPlayerError(PlaybackException e) {
-                error = e.getErrorCodeName();
-                Toast.makeText(TvoExoActivity.this, "Lecture impossible avec cette source. Essaie une autre source.", Toast.LENGTH_LONG).show();
-                finishWithResult();
+                if (relaunch()) return;
+                giveUp(e.getErrorCodeName()); // l'appli tente un lien neuf, puis une autre source, avant d'afficher quoi que ce soit
             }
         });
         player.prepare();
@@ -183,5 +197,5 @@ public class TvoExoActivity extends Activity {
 
     @Override public void onBackPressed() { finishWithResult(); }
     @Override protected void onPause() { super.onPause(); if (player != null) player.pause(); }
-    @Override protected void onDestroy() { super.onDestroy(); skipHandler.removeCallbacks(skipTick); if (player != null) { player.release(); player = null; } }
+    @Override protected void onDestroy() { super.onDestroy(); ticks.removeCallbacksAndMessages(null); if (player != null) { player.release(); player = null; } }
 }

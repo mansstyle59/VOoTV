@@ -147,8 +147,8 @@ class VlcPlayerActivity : ComponentActivity() {
                 MediaPlayer.Event.LengthChanged -> length = mp.length
                 MediaPlayer.Event.TimeChanged -> position = mp.time
                 MediaPlayer.Event.EndReached ->
-                    // VLC annonce aussi « fin » quand le réseau coupe : loin de la vraie fin, on reprend au lieu de marquer le film comme vu
-                    if (length > 0 && position < length - 60_000) recover("La source ne répond plus. Essaie une autre source.")
+                    // VLC annonce aussi « fin » quand le réseau coupe ou que rien n'est lisible : loin de la vraie fin, on reprend au lieu de fermer et de marquer le film comme vu
+                    if (length <= 0 || position < length - 60_000) recover("La source ne répond plus. Essaie une autre source.")
                     else { save(finished = true); NextEpisode.playOrFinish(this@VlcPlayerActivity, req) }
                 MediaPlayer.Event.EncounteredError -> recover("Cette source ne peut pas être lue, même avec VLC. Essaie une autre source.")
             }
@@ -176,17 +176,23 @@ class VlcPlayerActivity : ComponentActivity() {
         recovering = true
         val at = maxOf(position, if (playedTicks > 0) 0L else req.startPosition)
         save()
-        if (playedTicks > 0 || req.rec > 0) android.widget.Toast.makeText(this, "Connexion perdue, reprise…", android.widget.Toast.LENGTH_SHORT).show()
+        if (playedTicks > 0 || req.started) android.widget.Toast.makeText(this, "Connexion perdue, reprise…", android.widget.Toast.LENGTH_SHORT).show()
         lifecycleScope.launch {
-            val r = TvSources.afterCut(req, at, playedTicks > 0 || req.rec > 0, playedTicks >= 12)
+            val r = TvSources.afterCut(req, at, playedTicks > 0 || req.started, playedTicks >= 12)
             if (isFinishing) return@launch
-            if (r != null) { VlcPlayerActivity.start(this@VlcPlayerActivity, r); finish() }
+            // Autre source : le lecteur habituel la prend en charge ; même fichier : on garde celui-ci
+            if (r != null) { if (r.sourceName != req.sourceName) PlayerActivity.start(this@VlcPlayerActivity, r) else VlcPlayerActivity.start(this@VlcPlayerActivity, r); finish() }
             else { recovering = false; Tvo.store.clearLastStream(req.videoId); error = message }
         }
     }
 
     /** Toutes les 5 s : lecture demandée mais image figée depuis 30 s = reprise. */
     private fun checkStall() {
+        // Rien n'est arrivé après 30 secondes : on ne reste pas sur un écran noir
+        if (length <= 0 && position <= 0 && playedTicks == 0 && playing && error == null && !req.live) {
+            if (++stuckTicks >= 6) { stuckTicks = 0; recover("La source ne répond pas. Essaie une autre source.") }
+            return
+        }
         if (length <= 0 || !playing || error != null) { stuckTicks = 0; lastPos = position; return }
         if (position != lastPos) { playedTicks++; stuckTicks = 0 }
         else if (playedTicks > 0 && ++stuckTicks >= 6) { stuckTicks = 0; recover("La source ne répond plus. Essaie une autre source.") }
@@ -243,7 +249,7 @@ class VlcPlayerActivity : ComponentActivity() {
     @Composable
     private fun Overlay() {
         Box(Modifier.fillMaxSize()) {
-            ExternalPlayerChrome(uiVisible && error == null, req.title, req.subtitle, position, length, rate, playing,
+            ExternalPlayerChrome(uiVisible && error == null, req.title, req.subtitle, position, length, rate, playing, live = req.live,
                 onPlayPause = { if (mp.isPlaying) mp.pause() else mp.play(); uiVisible = true },
                 onOptions = { options = true; uiVisible = true; overlayView.requestFocus() },
                 series = req.type == "series",

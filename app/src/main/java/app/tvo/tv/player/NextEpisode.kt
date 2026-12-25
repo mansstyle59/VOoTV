@@ -31,7 +31,7 @@ object NextEpisode {
                 req.copy(url = pick.url!!, headers = pick.headers, subtitles = (pick.subtitles + subs).distinctBy { it.url }.take(40),
                     videoId = ep.id, season = ep.season, episode = ep.episode, episodeTitle = ep.title,
                     subtitle = "S${ep.season} : É${ep.episode} · ${ep.title}", startPosition = 0, bingeGroup = pick.bingeGroup, addonName = pick.addonName,
-                    sourceName = pick.name + pick.title, auto = true, rec = 0)
+                    sourceName = pick.name + pick.title, auto = true, rec = 0, tried = emptyList(), started = false)
             }.getOrNull()
             if (next != null && !act.isFinishing) PlayerActivity.start(act, next)
             act.finish()

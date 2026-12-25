@@ -178,7 +178,14 @@ data class PlayRequest(
     val auto: Boolean = false,
     /** Reprises automatiques déjà faites à la suite (lecteurs MPV et VLC). */
     val rec: Int = 0,
-)
+    /** Liens déjà essayés pour ce film ou cet épisode : jamais relancés tout seuls. */
+    val tried: List<String> = emptyList(),
+    /** Le film avait déjà commencé dans un autre lecteur ou avec un autre lien : il doit continuer coûte que coûte. */
+    val started: Boolean = false,
+) {
+    /** Chaîne en direct (et jamais un film ou un épisode dont la durée n'est pas encore connue). */
+    val live: Boolean get() = type == "tv" || type == "channel"
+}
 
 // ---------- sync document (same JSON shape on TV, Android and iPhone) ----------
 @Serializable

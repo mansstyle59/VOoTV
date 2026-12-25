@@ -46,7 +46,7 @@ import kotlinx.coroutines.delay
  */
 @Composable
 fun ExternalPlayerChrome(visible: Boolean, title: String, subtitle: String?, position: Long, length: Long, rate: Float, playing: Boolean,
-    onPlayPause: () -> Unit = {}, onOptions: () -> Unit = {}, series: Boolean = false, onEpisodes: () -> Unit = {}) {
+    onPlayPause: () -> Unit = {}, onOptions: () -> Unit = {}, series: Boolean = false, onEpisodes: () -> Unit = {}, live: Boolean = false) {
     AnimatedVisibility(visible, enter = fadeIn(), exit = fadeOut()) {
         Box(Modifier.fillMaxSize()) {
             Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(150.dp).background(Brush.verticalGradient(listOf(Color(0xB3000000), Color.Transparent))))
@@ -69,7 +69,9 @@ fun ExternalPlayerChrome(visible: Boolean, title: String, subtitle: String?, pos
                     Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.28f))) {
                         Box(Modifier.fillMaxWidth((position.toFloat() / length).coerceIn(0f, 1f)).fillMaxHeight().background(TvoColors.Cyan))
                     }
-                } else Text("● En direct", fontSize = 14.sp, color = Color(0xFFFF5A5A))
+                } else if (live) Text("● En direct", fontSize = 14.sp, color = Color(0xFFFF5A5A))
+                // Film ou épisode dont la durée n'est pas encore connue : ce n'est pas du direct
+                else Text(if (position > 0) fmtChrome(position) else "Chargement…", fontSize = 14.sp, color = Color(0xCCFFFFFF))
                 Spacer(Modifier.height(12.dp))
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     val playFr = remember { androidx.compose.ui.focus.FocusRequester() }

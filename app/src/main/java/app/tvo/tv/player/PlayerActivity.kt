@@ -126,7 +126,8 @@ class PlayerActivity : ComponentActivity() {
 
     /** Lecteur de secours : MPV (Android 8+), sinon VLC. */
     private fun fallbackPlayer(r: PlayRequest) {
-        if (android.os.Build.VERSION.SDK_INT >= 26 && !MpvGuard.broken(this)) MpvPlayerActivity.start(this, r) else VlcPlayerActivity.start(this, r)
+        val q = r.copy(started = started, tried = triedUrls.toList())
+        if (android.os.Build.VERSION.SDK_INT >= 26 && !MpvGuard.broken(this)) MpvPlayerActivity.start(this, q) else VlcPlayerActivity.start(this, q)
     }
 
     private lateinit var player: ExoPlayer
@@ -198,10 +199,11 @@ class PlayerActivity : ComponentActivity() {
             override fun onPlaybackStateChanged(state: Int) {
                 if (state == Player.STATE_READY) {
                     watchdog.removeCallbacks(stuck); stalled = 0
+                    if (noticed) { noticed = false; nextUp = null }
                     player.videoFormat?.frameRate?.takeIf { it > 0f }?.let { Afr.apply(this@PlayerActivity, it) }
                     val d = player.duration
                     // Lien « de démonstration » (quelques secondes) : la source demande un service payant (débrideur).
-                    if (req.type != "tv" && req.type != "channel" && d in 1..45_000) {
+                    if (!req.live && d in 1..45_000) {
                         player.stop(); Tvo.store.clearLastStream(req.videoId)
                         error = "Cette source ne fournit qu'une vidéo d'attente : elle demande un service payant. Choisis une autre source."
                         showOverlayFocus(); return
@@ -209,7 +211,11 @@ class PlayerActivity : ComponentActivity() {
                     // 4K qui n'était pas annoncée dans le nom de la source : version plus légère tout de suite, sinon message
                     if (isUhd() && recovering?.isActive != true) { lighterSource(); return }
                 }
-                if (state == Player.STATE_ENDED) onEnded()
+                if (state == Player.STATE_ENDED) {
+                    // Certains serveurs coupent proprement la connexion : loin de la vraie fin, on reprend au lieu de marquer le film comme vu
+                    val d = player.duration
+                    if (!req.live && d > 0 && player.currentPosition < d - 60_000) recover(null) else onEnded()
+                }
             }
             override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
                 tracksVersion++
@@ -247,14 +253,22 @@ class PlayerActivity : ComponentActivity() {
                     finish()
                 }
             }
+            override fun onIsPlayingChanged(isPlaying: Boolean) { if (isPlaying) { started = true; playedHere = true } }
             override fun onPlayerError(e: PlaybackException) {
+                // Incident passager en plein film (décodeur repris par la télé, morceau abîmé, son perdu) : on relance une fois au même endroit avant toute autre chose
+                if (playedHere && !req.live && e.errorCode !in 2000..2999 && !hiccup) {
+                    hiccup = true; val at = player.currentPosition
+                    player.stop(); player.seekTo(at); player.prepare(); return
+                }
+                // Fichier devenu illisible alors qu'il se lisait bien : le serveur renvoie autre chose que le film, un autre lecteur n'y changerait rien
+                if (playedHere && !req.live && e.errorCode in 3000..3999) { netRetries = Recovery.MAX_RECONNECT; recover(null); return }
                 // Format non pris en charge par ExoPlayer : bascule automatique sur MPV intégré (comme Nuvio), au même endroit.
                 if (e.errorCode in listOf(PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED, PlaybackException.ERROR_CODE_DECODER_INIT_FAILED,
                         PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED, PlaybackException.ERROR_CODE_DECODING_FAILED,
                         PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED, PlaybackException.ERROR_CODE_PARSING_MANIFEST_UNSUPPORTED,
                         // Son refusé par la TV ou la barre de son (Dolby, DTS…) : MPV décode le son lui-même
                         PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED, PlaybackException.ERROR_CODE_AUDIO_TRACK_WRITE_FAILED)) {
-                    fallbackPlayer(req.copy(startPosition = player.currentPosition.coerceAtLeast(req.startPosition)))
+                    fallbackPlayer(req.copy(startPosition = here()))
                     finish(); return
                 }
                 if (e.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW && netRetries < Recovery.MAX_RECONNECT) {
@@ -264,6 +278,8 @@ class PlayerActivity : ComponentActivity() {
                 if (e.errorCode in 2000..2999) {
                     recover(generateSequence(e as Throwable) { it.cause }.filterIsInstance<androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException>().firstOrNull()?.responseCode); return
                 }
+                // Le reste (délai interne, format inattendu…) : une autre source plutôt qu'un message
+                if (started && !req.live) { netRetries = Recovery.MAX_RECONNECT; linkRefreshed = true; recover(null); return }
                 Tvo.store.clearLastStream(req.videoId)
                 error = when (e.errorCode) {
                     PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS, PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
@@ -323,7 +339,7 @@ class PlayerActivity : ComponentActivity() {
     private val watchdog = android.os.Handler(android.os.Looper.getMainLooper())
     private val stuck = Runnable {
         if (!isFinishing && player.playbackState != Player.STATE_READY && error == null && recovering?.isActive != true) {
-            if (req.auto && Recovery.next(null, false, true, Recovery.MAX_RECONNECT, true, triedUrls.size) == Recovery.Step.NextSource) {
+            if (!req.live && Recovery.canSwitch(started, req.auto, triedUrls.size)) {
                 netRetries = Recovery.MAX_RECONNECT; linkRefreshed = true; recover(null); return@Runnable
             }
             player.stop()
@@ -341,33 +357,58 @@ class PlayerActivity : ComponentActivity() {
     private var healthy = 0
     private var bufferedAt = -1L
     private var recovering: Job? = null
+    /** Dès que le téléchargement faiblit, la liste des autres sources est préparée : le relais est alors presque immédiat. */
+    private val retry = RetryPolicy { runOnUiThread { prepareRelay() } }
+    private var relayJob: Job? = null
+    private fun prepareRelay() {
+        if (!started || req.live || sourceList != null || relayJob?.isActive == true) return
+        val r = req
+        relayJob = lifecycleScope.launch { val l = TvSources.load(r); if (r.videoId == req.videoId && sourceList == null && l.isNotEmpty()) sourceList = l }
+    }
+    /** Un incident passager (décodeur, son) a déjà été rattrapé il y a peu. */
+    private var hiccup = false
+    /** Cette source-ci a déjà affiché le film (contrairement à [started], qui vaut pour toutes). */
+    private var playedHere = false
+    /** Le petit message affiché est celui d'une reprise : il part dès que l'image revient. */
+    private var noticed = false
+    private fun notice(msg: String) { noticed = true; nextUp = NextUp(msg, loading = true) }
+    /** Où reprendre : jamais au début si le lecteur n'a pas encore eu le temps de se placer. */
+    private fun here(): Long = player.currentPosition.let { if (it > 0) it else req.startPosition }
     private val triedUrls = HashSet<String>()
 
     /** Coupure, lien expiré ou source muette : reconnexion, puis lien neuf, puis source suivante ; message seulement si rien n'a marché. */
     private fun recover(http: Int?) {
         if (recovering?.isActive == true || isFinishing) return
-        val at = player.currentPosition.coerceAtLeast(if (started) 0L else req.startPosition)
+        val at = here()
         val failed = req
         recovering = lifecycleScope.launch {
-            when (Recovery.next(http, started, failed.auto, netRetries, linkRefreshed, triedUrls.size)) {
+            // Plus d'Internet du tout : aucune source ne marchera, on attend qu'il revienne et on reprend au même endroit
+            if (http == null && !TvSources.online()) {
+                player.stop(); watchdog.removeCallbacks(stuck)
+                if (!TvSources.awaitOnline { if (!noticed) notice("Pas de connexion Internet. Le film reprendra tout seul…") }) { sourceFailed("Internet ne répond plus. Vérifie ta connexion, puis réessaie."); return@launch }
+                netRetries = 0
+            }
+            when (Recovery.next(http, started, failed.auto, netRetries, linkRefreshed, triedUrls.size, failed.live)) {
                 Recovery.Step.Reconnect -> {
+                    if (started && netRetries > 0) notice("Connexion perdue, reprise au même endroit…")
                     delay(Recovery.reconnectDelayMs(netRetries)); netRetries++
                     if (req !== failed) return@launch
                     player.stop(); player.seekTo(at); player.prepare() // pause conservée si l'utilisateur a mis en pause
-                    if (!started) { watchdog.removeCallbacks(stuck); watchdog.postDelayed(stuck, 25_000) }
+                    watchdog.removeCallbacks(stuck); watchdog.postDelayed(stuck, 25_000)
                 }
                 Recovery.Step.RefreshLink -> {
                     linkRefreshed = true; watchdog.removeCallbacks(stuck); player.stop()
-                    nextUp = NextUp("Le lien a expiré, reconnexion…", loading = true)
+                    notice("Reconnexion à la source…")
                     // Seul l'add-on de cette source est redemandé : bien plus rapide
                     val same = Recovery.sameFile(failed, TvSources.load(failed, onlyAddon = failed.addonName))
                     if (req !== failed) return@launch
-                    if (same != null) reload(TvSources.switched(failed, same, at).copy(auto = failed.auto)) else if (failed.auto && !started) nextOrFail(failed, sourceList ?: TvSources.load(failed).also { sourceList = it }, at)
+                    if (same != null) reload(TvSources.switched(failed, same, at).copy(auto = failed.auto)) else if (!failed.live && Recovery.canSwitch(started, failed.auto, triedUrls.size)) nextOrFail(failed, sourceList ?: TvSources.load(failed).also { sourceList = it }, at)
                     else sourceFailed()
                 }
                 Recovery.Step.NextSource -> {
                     watchdog.removeCallbacks(stuck); player.stop()
-                    nextUp = NextUp("Cette source ne répond pas, essai de la suivante…", loading = true)
+                    notice(if (started) "Cette source ne répond plus, une autre prend le relais au même endroit…" else "Cette source ne répond pas, essai de la suivante…")
+                    relayJob?.join()
                     val list = sourceList ?: TvSources.load(failed)
                     if (req !== failed) return@launch
                     sourceList = list
@@ -380,39 +421,46 @@ class PlayerActivity : ComponentActivity() {
 
     private fun nextOrFail(failed: PlayRequest, list: List<StreamItem>, at: Long) {
         triedUrls += failed.url
-        val lang = failed.sourceName?.let { n -> list.firstOrNull { it.url == failed.url }?.let(TvSources::lang)
-            ?: TvSources.lang(StreamItem(failed.addonName.orEmpty(), n, "", failed.url, null, null, emptyMap(), emptyList(), null, 0)) }.orEmpty()
-        val next = if (failed.auto && !started && triedUrls.size <= Recovery.MAX_SOURCES) Recovery.nextSource(list, triedUrls, lang, TvSources::lang) else null
+        val next = Recovery.nextSource(list, triedUrls, TvSources.langOf(failed, list), TvSources::lang)
         if (next == null) { sourceFailed(); return }
         reload(TvSources.switched(failed, next, at).copy(auto = true))
+        // Source de relais : si elle ne répond pas non plus, on passe directement à la suivante au lieu d'insister
+        if (started) { netRetries = Recovery.MAX_RECONNECT; linkRefreshed = true }
         Tvo.store.saveLastStream(failed.videoId, next)
     }
 
     private fun reload(r: PlayRequest) {
         val wantsPlay = player.playWhenReady
         val tries = HashSet(triedUrls); val refreshed = linkRefreshed && r.sourceName == req.sourceName
+        val was = started; val note = nextUp.takeIf { noticed }
         load(r)
-        triedUrls += tries; linkRefreshed = refreshed; player.playWhenReady = wantsPlay
+        // Le film avait commencé : il reste « commencé » avec le nouveau lien, sinon la coupure suivante finirait en message d'erreur
+        triedUrls += tries; linkRefreshed = refreshed; started = was; player.playWhenReady = wantsPlay
+        if (note != null) { nextUp = note; noticed = true }
     }
 
-    private fun sourceFailed() {
-        watchdog.removeCallbacks(stuck); player.stop(); nextUp = null
+    private fun sourceFailed(msg: String = "La source ne répond pas. Essaie une autre source.") {
+        watchdog.removeCallbacks(stuck); player.stop(); nextUp = null; noticed = false
         Tvo.store.clearLastStream(req.videoId)
-        error = "La source ne répond pas. Essaie une autre source."
+        error = msg
         showOverlayFocus()
     }
 
-    /** Toutes les 5 s : image figée alors que rien n'arrive plus (15 s) = reconnexion ; 30 s de lecture normale = compteurs remis à zéro. */
+    /** Toutes les 5 s : image figée alors que rien n'arrive plus (10 s) = reconnexion ; 30 s de lecture normale = compteurs remis à zéro. */
     private fun checkStall() {
         if (player.isPlaying) {
             started = true; stalled = 0
-            if (++healthy >= 6) { netRetries = 0; linkRefreshed = false }
+            if (++healthy >= 6) { netRetries = 0; linkRefreshed = false; hiccup = false }
+            if (healthy >= 36) triedUrls.clear() // 3 minutes sans souci : tout repart de zéro
             return
         }
         healthy = 0
         val b = player.bufferedPosition
         if (started && player.playbackState == Player.STATE_BUFFERING && player.playWhenReady && b == bufferedAt) {
-            if (++stalled >= 3) { stalled = 0; recover(null) }
+            if (++stalled >= 2) {
+                // Serveur muet : une seule reconnexion, puis on passe à la suite
+                stalled = 0; if (netRetries > 0) netRetries = Recovery.MAX_RECONNECT; recover(null)
+            }
         } else stalled = 0
         bufferedAt = b
     }
@@ -438,7 +486,7 @@ class PlayerActivity : ComponentActivity() {
     }
 
     /** Pas de 4K dans TVO : l'image se fige sur la télé. */
-    private fun isUhd() = req.type != "tv" && req.type != "channel" && (player.videoFormat?.width ?: 0) >= 2500
+    private fun isUhd() = !req.live && (player.videoFormat?.width ?: 0) >= 2500
 
     /** La télé ne suit pas cette source : même film, même langue, qualité en dessous, au même endroit. */
     private fun lighterSource() {
@@ -472,7 +520,8 @@ class PlayerActivity : ComponentActivity() {
         if (::req.isInitialized && r.videoId != req.videoId) sourceList = null
         req = r; netRetries = 0; frPicked = false
         recovering?.cancel(); recovering = null
-        linkRefreshed = false; started = false; stalled = 0; healthy = 0; triedUrls.clear(); frozen.reset()
+        linkRefreshed = false; started = r.started; stalled = 0; healthy = 0; triedUrls.clear(); triedUrls += r.tried; frozen.reset()
+        hiccup = false; noticed = false; playedHere = false
         if (::player.isInitialized) player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().clearOverridesOfType(C.TRACK_TYPE_AUDIO).build()
         error = null; nextUp = null; nextDismissed = false
         watchdog.removeCallbacks(stuck); watchdog.postDelayed(stuck, 25_000)
@@ -491,7 +540,7 @@ class PlayerActivity : ComponentActivity() {
             .setSubtitleConfigurations(subs)
             .setMediaMetadata(MediaMetadata.Builder().setTitle(r.title).build())
             .build()
-        player.setMediaSource(DefaultMediaSourceFactory(dsf).setLoadErrorHandlingPolicy(DeadLinkPolicy).createMediaSource(item))
+        player.setMediaSource(DefaultMediaSourceFactory(dsf).setLoadErrorHandlingPolicy(retry).createMediaSource(item))
         if (r.startPosition > 0) player.seekTo(r.startPosition)
         player.prepare()
         player.playWhenReady = true
@@ -500,6 +549,7 @@ class PlayerActivity : ComponentActivity() {
             var tick = 0
             while (isActive) {
                 delay(1_000); tick++
+                retry.cushion = player.totalBufferedDuration > 3_000
                 if (tick % 2 == 0) checkFrozen()
                 if (tick % 5 == 0) { saveProgress(); checkNextUp(); checkStall() }
             }
@@ -588,7 +638,7 @@ class PlayerActivity : ComponentActivity() {
                 subtitles = (pick.subtitles + subs).distinctBy { it.url }.take(40),
                 videoId = next.id, season = next.season, episode = next.episode, episodeTitle = next.title,
                 subtitle = "S${next.season} : É${next.episode} · ${next.title}",
-                startPosition = 0, bingeGroup = pick.bingeGroup, addonName = pick.addonName, sourceName = pick.name + pick.title, auto = true,
+                startPosition = 0, bingeGroup = pick.bingeGroup, addonName = pick.addonName, sourceName = pick.name + pick.title, auto = true, tried = emptyList(), started = false,
             ))
         }
     }
@@ -702,7 +752,12 @@ class PlayerActivity : ComponentActivity() {
     private fun openOptions() { hideControls(); options = true; overlayView.requestFocus() }
     private fun openAudio() { hideControls(); audioMenu = true; overlayView.requestFocus() }
     private fun openSubs() { hideControls(); subsMenu = true; overlayView.requestFocus() }
-    private fun closePanels() { audioMenu = false; subsMenu = false; sourcesMenu = false; showControls() }
+    private fun closePanels() { audioMenu = false; subsMenu = false; sourcesMenu = false; showControls()
+        failedMsg?.let { failedMsg = null; hideControls(); error = it; showOverlayFocus() } // panneau Sources ouvert depuis le message, refermé sans choisir
+    }
+    private var failedMsg: String? = null
+    /** Après l'échec de tout le reste : on recommence de zéro, au même endroit. */
+    private fun retryNow() { val was = started; load(req.copy(startPosition = here(), tried = emptyList())); started = was }
     /** Sources : les autres liens du même film / épisode, pour changer sans quitter le lecteur (reprise au même endroit). */
     private fun openSources() {
         hideControls(); sourcesMenu = true; overlayView.requestFocus()
@@ -712,8 +767,9 @@ class PlayerActivity : ComponentActivity() {
     private fun switchSource(s: StreamItem) {
         val u = s.url ?: return
         sourcesMenu = false
+        if (failedMsg != null) { failedMsg = null; if (u == req.url) { retryNow(); return } }
         if (u == req.url) { showControls(); return }
-        load(TvSources.switched(req, s, player.currentPosition))
+        load(TvSources.switched(req, s, here()))
         playerView.requestFocus()
     }
 
@@ -773,8 +829,9 @@ class PlayerActivity : ComponentActivity() {
                 Text("Oups", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.White)
                 Text(msg, fontSize = 16.sp, color = TvoColors.Muted)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    TvoButton("Retour", { finish() }, Modifier.focusRequester(fr), primary = true)
-                    TvoButton("Lecteur externe", { openExternal(this@PlayerActivity, Uri.parse(req.url), req.title); finish() })
+                    TvoButton("Réessayer", { retryNow() }, Modifier.focusRequester(fr), primary = true)
+                    if (!req.live) TvoButton("Autre source", { failedMsg = msg; error = null; openSources() })
+                    TvoButton("Retour", { finish() })
                 }
             }
         }
@@ -841,11 +898,11 @@ class PlayerActivity : ComponentActivity() {
                         if (player.isPlaying) player.pause() else player.play(); playing = player.isPlaying; ctrlTick++ }
                     CtlBtn(PIcons.Subs, "Sous-titres") { openSubs() }
                     CtlBtn(PIcons.Audio, "Audio") { openAudio() }
-                    if (req.type != "tv" && req.type != "channel") CtlBtn(PIcons.Cloud, "Sources") { openSources() }
+                    if (!req.live) CtlBtn(PIcons.Cloud, "Sources") { openSources() }
                     if (req.type == "series") CtlBtn(Icons.AutoMirrored.Filled.List, "Épisodes") { openEpisodes() }
                     CtlBtn(PIcons.More, "Plus") { openOptions() }
                     Spacer(Modifier.weight(1f))
-                    Text("${fmtTime(pos)} / ${fmtTime(dur)}", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                    Text(if (dur > 0) "${fmtTime(pos)} / ${fmtTime(dur)}" else fmtTime(pos), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
                 }
             }
         }

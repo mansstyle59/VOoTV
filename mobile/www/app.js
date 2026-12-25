@@ -6348,6 +6348,18 @@ var qrcode = function() {
     return false;
   };
   const iosBad = (s) => (isIOS && !MPV() && !!s && /\.(mkv|avi|wmv|flv)(\?|$)|\bmkv\b|\bremux\b|\bdts\b|dts-hd|truehd|\bavi\b/i.test(`${s.name || ""} ${s.title || ""} ${s.url || ""}`)) || webBad(s);
+  /** [ctx] : reprise automatique en plein film — même langue seulement, jamais un lien déjà essayé, un autre serveur d'abord. */
+  function relaySource(ctx) {
+    const R = ctx.rec; if (!SRC_QUEUE || SRC_QUEUE.videoId !== ctx.videoId) return null;
+    const host = (u) => { try { return new URL(u).host; } catch { return ""; } };
+    R.tried = R.tried || []; if (!R.tried.includes(ctx.s.url)) R.tried.push(ctx.s.url);
+    if (R.tried.length > 6) return null;
+    const FR = ["VF", "MULTI", "VFQ"], lang = srcLang(ctx.s, ctx.videoId), down = R.tried.map(host);
+    const left = SRC_QUEUE.list.filter((x) => x.url && !R.tried.includes(x.url) && (!x.needsHeaders || MPV() || EXO()) && !iosBad(x));
+    const pick = (l) => l.find((x) => !down.includes(host(x.url))) || l[0];
+    const is = (x) => srcLang(x, ctx.videoId);
+    return pick(left.filter((x) => is(x) === lang)) || (FR.includes(lang) && pick(left.filter((x) => FR.includes(is(x))))) || null;
+  }
   function nextSource(cur) {
     if (!SRC_QUEUE) return null; const l = SRC_QUEUE.list; const i = l.findIndex((x) => x === cur || (x.url && x.url === cur.url));
     const rest = l.slice(i + 1).filter((x) => x.url && (!x.needsHeaders || MPV()));
@@ -7520,15 +7532,19 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
     if (same.some((x) => x.url === s.url)) return null;
     return same.length === 1 ? same[0] : same.find((x) => s.bingeGroup && x.bingeGroup === s.bingeGroup) || null;
   }
-  /** Coupure : quelle source relancer ? Même lien, puis lien neuf, puis encore le même ; null = on affiche le message. */
+  /** Coupure : quelle source relancer ? Même lien, puis lien neuf, puis une autre source de la même langue ; null = on affiche le message. */
   async function recoverSource(ctx) {
     const R = ctx.rec; if (ctx.offline || ctx.m.type === "tv" || !/^https?:/i.test(ctx.s.url || "")) return null;
+    // Plus d'Internet : aucune source ne marchera, on attend qu'il revienne (10 minutes au plus)
+    if (navigator.onLine === false) toast("Pas de connexion Internet. Le film reprendra tout seul…", 5000);
+    for (let i = 0; i < 300 && navigator.onLine === false; i++) await sleep(2000);
     const step = R.n++;
     if (!R.started) return step === 0 ? freshLink(ctx) : null;
     if (step === 0) { await sleep(1000); return ctx.s; }
     if (step === 1) return (await freshLink(ctx)) || ctx.s;
-    if (step === 2) { await sleep(4000); return ctx.s; }
-    return null;
+    const nx = relaySource(ctx);
+    if (nx) toast("Cette source ne répond plus, une autre prend le relais au même endroit…", 4000);
+    return nx;
   }
 
   let hls = null;
@@ -7639,9 +7655,10 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
     if (DLP()) setTimeout(() => dlSmart(), 800);
     // Coupure dans le lecteur du téléphone : même reprise automatique
     if (r && r.error) {
-      const R = ctx.rec || (ctx.rec = { n: 0, started: false }); if (r.position > 5) R.started = true; if (r.position - (ctx.start || 0) > 60) R.n = 0;
+      const R = ctx.rec || (ctx.rec = { n: 0, started: false }); if (r.position > 5) R.started = true; if (r.position - (ctx.start || 0) > 60) { R.n = 0; R.tried = []; }
       const s2 = await recoverSource(ctx).catch(() => null);
       if (s2) return openExo1({ ...ctx, s: s2, start: r.position > 5 ? r.position : ctx.start });
+      toast("La source ne répond pas. Choisis une autre source.", 4000);
     }
     if (r && r.ended && m.type === "series") playNext(ctx);
     else if (typeof route === "function") route();
@@ -7749,7 +7766,7 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
     const useMpv = MPV() && m.type !== "tv" && !ctx.forceNative && (ANDROID_APP() || ctx.forceMpv || !LS.get("pip_auto", true) || !safariOk(s));
     if (useMpv) { $("#vid").remove(); mpvVid = new MpvVideo(); document.documentElement.classList.add("mpv-on"); }
     const video = useMpv ? mpvVid : $("#vid");
-    const fmt = (t) => { if (!isFinite(t)) return "En direct"; t = Math.max(0, Math.floor(t)); const h = Math.floor(t / 3600), mm = Math.floor((t % 3600) / 60), ss = t % 60; return (h ? h + ":" + String(mm).padStart(2, "0") : mm) + ":" + String(ss).padStart(2, "0"); };
+    const fmt = (t) => { if (!isFinite(t)) return m.type === "tv" ? "En direct" : ""; t = Math.max(0, Math.floor(t)); const h = Math.floor(t / 3600), mm = Math.floor((t % 3600) / 60), ss = t % 60; return (h ? h + ":" + String(mm).padStart(2, "0") : mm) + ":" + String(ss).padStart(2, "0"); };
     $("#pClose").addEventListener("click", closePlayer);
     const flash = (t) => { const f = $("#pFlash"); f.textContent = t; f.hidden = false; clearTimeout(flash._t); flash._t = setTimeout(() => (f.hidden = true), 800); };
     const seek = (d) => { if (!isFinite(video.duration)) return; video.currentTime = Math.max(0, Math.min(video.duration - 1, video.currentTime + d)); flash((d > 0 ? "+" : "−") + Math.abs(d) + " s"); };
@@ -7988,7 +8005,7 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
     const beat = setInterval(() => {
       if (!alive()) return clearInterval(beat);
       if (failed || document.hidden || video.paused || m.type === "tv") { stuck = 0; return; }
-      if (livePos !== seenPos) { if (seenPos >= 0) { REC.started = true; if (++okTicks >= 12) REC.n = 0; } stuck = 0; }
+      if (livePos !== seenPos) { if (seenPos >= 0) { REC.started = true; if (++okTicks >= 12) { REC.n = 0; REC.tried = []; } } stuck = 0; }
       else if (okTicks > 0 && ++stuck >= 5) { stuck = 0; fail("La vidéo s'est arrêtée"); } // image figée depuis 25 s
       seenPos = livePos;
     }, 5000);

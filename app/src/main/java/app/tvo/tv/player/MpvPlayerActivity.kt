@@ -202,17 +202,23 @@ class MpvPlayerActivity : ComponentActivity() {
         recovering = true
         val at = maxOf(position, if (playedTicks > 0) 0L else req.startPosition)
         save()
-        if (playedTicks > 0 || req.rec > 0) android.widget.Toast.makeText(this, "Connexion perdue, reprise…", android.widget.Toast.LENGTH_SHORT).show()
+        if (playedTicks > 0 || req.started) android.widget.Toast.makeText(this, "Connexion perdue, reprise…", android.widget.Toast.LENGTH_SHORT).show()
         lifecycleScope.launch {
-            val r = TvSources.afterCut(req, at, playedTicks > 0 || req.rec > 0, playedTicks >= 12)
+            val r = TvSources.afterCut(req, at, playedTicks > 0 || req.started, playedTicks >= 12)
             if (isFinishing) return@launch
-            if (r != null) { MpvPlayerActivity.start(this@MpvPlayerActivity, r); finish() }
+            // Autre source : le lecteur habituel la prend en charge ; même fichier : on garde celui-ci
+            if (r != null) { if (r.sourceName != req.sourceName) PlayerActivity.start(this@MpvPlayerActivity, r) else MpvPlayerActivity.start(this@MpvPlayerActivity, r); finish() }
             else { recovering = false; Tvo.store.clearLastStream(req.videoId); error = message }
         }
     }
 
     /** Toutes les 5 s : lecture demandée mais image figée depuis 30 s = reprise. */
     private fun checkStall() {
+        // Rien n'est arrivé après 30 secondes : on ne reste pas sur un écran noir
+        if (length <= 0 && position <= 0 && playedTicks == 0 && playing && error == null && !req.live) {
+            if (++stuckTicks >= 6) { stuckTicks = 0; recover("La source ne répond pas. Essaie une autre source.") }
+            return
+        }
         if (length <= 0 || !playing || error != null) { stuckTicks = 0; lastPos = position; return }
         if (position != lastPos) { playedTicks++; stuckTicks = 0 }
         else if (playedTicks > 0 && ++stuckTicks >= 6) { stuckTicks = 0; recover("La source ne répond plus. Essaie une autre source.") }
@@ -347,7 +353,7 @@ class MpvPlayerActivity : ComponentActivity() {
     @Composable
     private fun Overlay() {
         Box(Modifier.fillMaxSize()) {
-            ExternalPlayerChrome(uiVisible && error == null, req.title, req.subtitle, position, length, rate, playing,
+            ExternalPlayerChrome(uiVisible && error == null, req.title, req.subtitle, position, length, rate, playing, live = req.live,
                 onPlayPause = { MPVLib.setPropertyBoolean("pause", playing); uiVisible = true },
                 onOptions = { options = true; uiVisible = true; overlayView.requestFocus() },
                 series = req.type == "series",
