@@ -2667,11 +2667,9 @@ var qrcode = function() {
     saveLib();
   }
   const fraction = (p) => (p && p.duration > 0 ? Math.min(1, p.position / p.duration) : 0);
-  // Vu : film ou épisode à 15 min ou moins de la fin (ou 92 %). Il quitte alors « Continuer à regarder », profils Kids compris.
-  // Moins de 20 min au total (dessins animés courts) : 92 % seulement, sinon ils seraient « vus » dès le début. Même règle sur la télé.
-  const END_MS = 15 * 60000;
-  const finished = (p) => fraction(p) >= 0.92 || (!!p && p.duration >= 20 * 60000 && p.position > 0 && p.duration - p.position <= END_MS);
-  // Regardé jusqu'au générique : seule règle qui autorise à effacer un épisode téléchargé (jamais à 15 min de la fin)
+  // Vu : film ou épisode regardé à 90 % ou plus, quelle que soit sa durée. Il quitte alors « Continuer à regarder », profils Kids compris. Même règle sur la télé.
+  const finished = (p) => fraction(p) >= 0.9;
+  // Regardé jusqu'au générique : seule règle qui autorise à effacer un épisode téléchargé (jamais dès 90 %)
   const atCredits = (p) => fraction(p) >= 0.92 || (!!p && p.duration >= 20 * 60000 && p.position > 0 && p.duration - p.position <= 90000);
   const seenMovie = (id) => S.prog.some((p) => p.metaId === id && p.type === "movie" && finished(p));
   function saveProgress(p) {

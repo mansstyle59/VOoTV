@@ -147,11 +147,9 @@ data class Progress(
     val updatedAt: Long = 0,
 ) {
     val fraction: Float get() = if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f
-    /** Vu : film ou épisode à 15 min ou moins de la fin (ou 92 %). Il quitte alors « Continuer à regarder », profils Kids compris.
-     *  Moins de 20 min au total (dessins animés courts) : 92 % seulement, sinon ils seraient « vus » dès le début. Même règle sur le téléphone. */
-    val finished: Boolean get() = fraction >= 0.92f || (duration >= 20 * 60_000L && position > 0 && duration - position <= END_MS)
-
-    companion object { const val END_MS = 15 * 60_000L }
+    /** Vu : film ou épisode regardé à 90 % ou plus, quelle que soit sa durée. Il quitte alors « Continuer à regarder », profils Kids compris.
+     *  Même règle sur le téléphone. */
+    val finished: Boolean get() = fraction >= 0.90f
 }
 
 @Serializable
