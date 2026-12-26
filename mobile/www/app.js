@@ -2667,8 +2667,12 @@ var qrcode = function() {
     saveLib();
   }
   const fraction = (p) => (p && p.duration > 0 ? Math.min(1, p.position / p.duration) : 0);
-  // Vu dès le générique de fin : film à moins de 7 min de la fin, épisode à moins de 90 s (ou 92 % dans tous les cas). Même règle sur la télé.
-  const finished = (p) => fraction(p) >= 0.92 || (!!p && p.duration >= 20 * 60000 && p.position > 0 && p.duration - p.position <= (p.type === "movie" ? 7 * 60000 : 90000));
+  // Vu : film ou épisode à 15 min ou moins de la fin (ou 92 %). Il quitte alors « Continuer à regarder », profils Kids compris.
+  // Moins de 20 min au total (dessins animés courts) : 92 % seulement, sinon ils seraient « vus » dès le début. Même règle sur la télé.
+  const END_MS = 15 * 60000;
+  const finished = (p) => fraction(p) >= 0.92 || (!!p && p.duration >= 20 * 60000 && p.position > 0 && p.duration - p.position <= END_MS);
+  // Regardé jusqu'au générique : seule règle qui autorise à effacer un épisode téléchargé (jamais à 15 min de la fin)
+  const atCredits = (p) => fraction(p) >= 0.92 || (!!p && p.duration >= 20 * 60000 && p.position > 0 && p.duration - p.position <= 90000);
   const seenMovie = (id) => S.prog.some((p) => p.metaId === id && p.type === "movie" && finished(p));
   function saveProgress(p) {
     S.prog = [p, ...S.prog.filter((x) => x.videoId !== p.videoId)].slice(0, 400);
@@ -6680,7 +6684,7 @@ var qrcode = function() {
   }
   async function dlSmartRun() {
     for (const d of dlMine().filter((x) => x.type === "series" && x.state === "done")) {
-      const p = S.prog.find((x) => x.videoId === d.videoId); if (!p || !finished(p)) continue;
+      const p = S.prog.find((x) => x.videoId === d.videoId); if (!p || !atCredits(p)) continue;
       await dlDelete(d, true);
       toast(`Épisode vu supprimé des téléchargements (S${d.season} É${d.episode})`);
       try {
