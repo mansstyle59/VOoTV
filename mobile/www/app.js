@@ -4389,6 +4389,8 @@ var qrcode = function() {
   const landCard = (m) => `<button class="lcard" data-open="${esc(m.type)}|${esc(m.id)}" aria-label="${esc(m.name)}">
       <span class="limg">${m.background || m.poster ? `<img src="${esc(m.background || m.poster)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ""}${m.imdbRating ? `<span class="rate">★ ${esc(m.imdbRating)}</span>` : ""}</span>
       <span class="pname">${esc(m.name)}</span></button>`;
+  /** Titres longs : taille réduite (classe) au lieu d'une coupure « … ». */
+  const longCls = (n) => { const l = String(n || "").length; return l > 40 ? " t-xlong" : l > 22 ? " t-long" : ""; };
   const isDesk = () => matchMedia("(min-width: 1024px)").matches;
   /** Ordinateur et TV : grandes images horizontales, qui s'agrandissent au survol (titre, année, note). */
   const netCard = (m) => (m.type === "tv" || m.type === "channel") ? landCard(m) : `<button class="ncard" data-open="${esc(m.type)}|${esc(m.id)}" aria-label="${esc(m.name)}">
@@ -4762,7 +4764,7 @@ var qrcode = function() {
         <button class="ccard" data-resume="${esc(x.type)}|${esc(x.metaId)}|${esc(x.videoId)}" data-menu="cont|${esc(x.videoId)}">
           <span class="cimg">${contArt(x) ? `<img src="${esc(contArt(x))}" alt="" loading="lazy" decoding="async" onerror="if(this.dataset.p!=1&&'${esc(x.poster || "")}'){this.dataset.p=1;this.src='${esc(x.poster || "")}'}else this.remove()">` : ""}</span><span class="cshade"></span>
           <span class="cplay">${ICON.play}</span>
-          <span class="cinfo"><b>${esc(x.name || (S.lib.find((y) => y.id === x.metaId) || {}).name || "")}</b><span>${x.season != null ? `S${x.season} · É${x.episode} · ` : ""}Reprendre à ${fmtClock(x.position / 1000)} · reste ${fmtMin(Math.max(1, (x.duration - x.position) / 60000))}</span></span>
+          <span class="cinfo"><b>${esc(x.name || (S.lib.find((y) => y.id === x.metaId) || {}).name || "")}</b><span>${x.season != null ? `S${x.season} · É${x.episode} · ` : ""}<span class="dsk-only">Reprendre à ${fmtClock(x.position / 1000)} · </span>reste ${fmtMin(Math.max(1, (x.duration - x.position) / 60000))}</span></span>
           <span class="cbar"><i style="width:${Math.round(fraction(x) * 100)}%"></i></span>
         </button>`).join("")}</div>`;
       sec.querySelectorAll("[data-resume]").forEach((b) => b.addEventListener("click", () => {
@@ -4849,7 +4851,7 @@ var qrcode = function() {
     const allRows = buildRows(null, true).filter((r) => String(r.c.id).startsWith("kids"));
     app.innerHTML = topBar("Kids") + `<div class="kidspage"><div id="hero"></div>
       <div class="kidshello">${S.profile && S.profile.kids ? `<b>Salut ${esc(S.profile.name)} !</b>` : ""}<span>Que veux-tu regarder ?</span></div>
-      <div class="hometiles kidtiles" id="ktl">${KTILES.map(([l, t, id]) => { const r = allRows.find((x) => x.c.type === t && String(x.c.id) === id);
+      <div class="hometiles kidtiles" id="ktl"><a class="htile htile-w mob-only" href="#/soiree/kids" data-ksoi><span class="hshade"></span><span class="hlab">Quoi regarder ?<small>Une idée selon ton envie</small></span><span class="hx-go">Choisir</span></a>${KTILES.map(([l, t, id]) => { const r = allRows.find((x) => x.c.type === t && String(x.c.id) === id);
         return r ? `<a class="htile" href="#/catalog/${enc(r.key)}" data-kt="${esc(r.key)}"><span class="hshade"></span><span class="hlab">${esc(l)}</span></a>` : ""; }).join("")}
         <a class="htile" href="#/list"><span class="hshade"></span><span class="hlab">Ma liste</span></a></div>
       <div id="kidscont"></div><div id="rows"></div></div>`;
@@ -4860,24 +4862,27 @@ var qrcode = function() {
           <button class="ccard" data-resume="${esc(x.type)}|${esc(x.metaId)}|${esc(x.videoId)}" data-menu="cont|${esc(x.videoId)}">
             <span class="cimg">${contArt(x) ? `<img src="${esc(contArt(x))}" alt="" loading="lazy" decoding="async">` : ""}</span><span class="cshade"></span>
             <span class="cplay">${ICON.play}</span>
-            <span class="cinfo"><b>${esc(x.name || "")}</b><span>${x.season != null ? `S${x.season} · É${x.episode} · ` : ""}Reprendre à ${fmtClock(x.position / 1000)} · reste ${fmtMin(Math.max(1, (x.duration - x.position) / 60000))}</span></span>
+            <span class="cinfo"><b>${esc(x.name || "")}</b><span>${x.season != null ? `S${x.season} · É${x.episode} · ` : ""}<span class="dsk-only">Reprendre à ${fmtClock(x.position / 1000)} · </span>reste ${fmtMin(Math.max(1, (x.duration - x.position) / 60000))}</span></span>
             <span class="cbar"><i style="width:${Math.round(fraction(x) * 100)}%"></i></span>
           </button>`).join("")}</div></section>`;
         kc.querySelectorAll("[data-resume]").forEach((b) => b.addEventListener("click", () => {
           const [t, m, v] = b.dataset.resume.split("|"); go(`#/sources/${enc(t)}/${enc(m)}/${enc(v)}`);
         }));
       } }
-    // Images des tuiles : la première image de chaque thème
+    // Images des tuiles : la première image de chaque thème qui n'est pas déjà prise par une autre tuile
+    const ktUsed = new Set();
+    const ktImg = (el, l) => { const src = (l || []).map((x) => x.background || x.poster).find((u) => u && !ktUsed.has(u));
+      if (!src || !el || !el.isConnected || el.querySelector("img")) return; ktUsed.add(src);
+      el.insertAdjacentHTML("afterbegin", `<img src="${esc(src)}" alt="" loading="lazy" decoding="async">`); };
     $("#ktl").querySelectorAll("[data-kt]").forEach((el) => { const r = allRows.find((x) => x.key === el.dataset.kt);
-      if (r) catalog(r.a, r.c, {}).then((l) => { const m = (l || []).find((x) => x.background || x.poster); if (m && el.isConnected) el.insertAdjacentHTML("afterbegin", `<img src="${esc(m.background || m.poster)}" alt="" loading="lazy" decoding="async">`); }).catch(() => {}); });
-    { const lib = S.lib || [], m = lib.find((x) => x.background || x.poster), el = $("#ktl").querySelector('[href="#/list"]');
-      if (m && el) el.insertAdjacentHTML("afterbegin", `<img src="${esc(m.background || m.poster)}" alt="" loading="lazy" decoding="async">`); }
+      if (r) catalog(r.a, r.c, {}).then((l) => { ktImg(el, l); if (r.c.id === "kids") ktImg($("#ktl [data-ksoi]"), l); }).catch(() => {}); });
+    ktImg($("#ktl").querySelector('[href="#/list"]'), S.lib);
     const rowsEl = $("#rows");
     let heroDone = false;
     const sagas = () => {
       if (!tmdbOn()) return;
       const cs = document.createElement("section"); cs.className = "section";
-      cs.innerHTML = `<h2 class="section-title"><span class="st"><span class="kemo">🎞️</span>Sagas pour enfants</span><a href="#/collections/kids">Tout voir →</a></h2><div class="row colrow" id="colrow"></div>`;
+      cs.innerHTML = `<h2 class="section-title"><span class="st"><span class="kemo">🎞️</span>Sagas pour enfants</span><a href="#/collections/kids" aria-label="Voir tout">Voir tout ›</a></h2><div class="row colrow" id="colrow"></div>`;
       rowsEl.insertBefore(cs, st.f === "all" ? rowsEl.children[2] || null : rowsEl.firstChild);
       loadCollections((list) => { const r = $("#colrow"); if (r) r.innerHTML = list.slice(0, 24).map(colCard).join(""); }, true);
     };
@@ -5634,7 +5639,7 @@ var qrcode = function() {
         requestAnimationFrame(() => img.classList.add("in")); old.forEach((o) => { o.classList.remove("in"); setTimeout(() => o.remove(), 1400); }); };
       if (instant) reveal(); else if (img.complete) reveal(); else { img.onload = reveal; img.onerror = reveal; }
       info.classList.remove("swap"); if (!instant) { void info.offsetWidth; info.classList.add("swap"); }
-      info.innerHTML = `${top ? `<span class="car-rank">N° ${list.indexOf(m) + 1} cette semaine</span>` : ""}<b>${esc(m.name)}</b><span class="car-meta">${[m.releaseInfo, typeLabel(m.type, false), (m.genres || []).slice(0, 2).map(genreLabel).join(", ")].filter(Boolean).map((x) => `<i>${esc(x)}</i>`).join("")}${m.imdbRating ? `<em class="car-rate">★ ${esc(m.imdbRating)}</em>` : ""}</span>${m.description ? `<p class="car-syn">${esc(m.description)}</p>` : ""}
+      info.innerHTML = `${top ? `<span class="car-rank">N° ${list.indexOf(m) + 1} cette semaine</span>` : ""}<b class="car-t${longCls(m.name)}">${esc(m.name)}</b><span class="car-meta">${[m.releaseInfo, typeLabel(m.type, false), (m.genres || []).slice(0, 2).map(genreLabel).join(", ")].filter(Boolean).map((x) => `<i>${esc(x)}</i>`).join("")}${m.imdbRating ? `<em class="car-rate">★ ${esc(m.imdbRating)}</em>` : ""}</span>${m.description ? `<p class="car-syn">${esc(m.description)}</p>` : ""}
         <div class="car-act"><button class="btn primary sm" data-open="${esc(m.type)}|${esc(m.id)}">${ICON.play || "▶"} Regarder</button>
         <button class="btn sm car-list" id="carList" aria-label="Ma liste">${inLib(m.id) ? "✓" : "+"}<span> Ma liste</span></button></div>`;
       const cl = info.querySelector("#carList"); if (cl) cl.addEventListener("click", (e) => { e.stopPropagation(); toggleLib(m); e.currentTarget.innerHTML = (inLib(m.id) ? "✓" : "+") + "<span> Ma liste</span>"; });
@@ -5715,13 +5720,14 @@ var qrcode = function() {
     if (tmdbOn()) (async () => {
       try {
         const [mv, tv] = await Promise.all([tget("/trending/movie/week"), tget("/trending/tv/week")]);
-        const pick = (l, n) => { const x = (l.results || []).filter((o) => o.backdrop_path); return x.length ? timg(x[n % x.length].backdrop_path, "w780") : null; };
+        const taken = new Set(); // jamais deux fois la même image sur les tuiles
+        const pick = (l, n) => { const x = (l.results || []).filter((o) => o.backdrop_path && !taken.has(o.backdrop_path)); if (!x.length) return null; const b = x[n % x.length].backdrop_path; taken.add(b); return timg(b, "w780"); };
         const day = new Date().getDate();
         if (Date.now() - di.t > 6 * 36e5 || !di.m.movie) {
-          let kidsB = null, sagaB = null;
+          const movieB = pick(mv, day), seriesB = pick(tv, day); let kidsB = null, sagaB = null;
           try { kidsB = pick(await tget("/discover/movie", { with_genres: "16", sort_by: "popularity.desc", "vote_count.gte": "300" }), day); } catch { /* */ }
           try { sagaB = pick(await tget("/discover/movie", { with_genres: "12", sort_by: "popularity.desc", "vote_count.gte": "3000" }), day + 3); } catch { /* */ }
-          const m = { movie: pick(mv, day), series: pick(tv, day), kids: kidsB, saga: sagaB };
+          const m = { movie: movieB, series: seriesB, kids: kidsB, saga: sagaB };
           LS.set("discimg", { t: Date.now(), m });
           Object.entries(m).forEach(([k, u]) => { const t = app.querySelector(`[data-dx="${k}"]`); if (t && u) { const old = t.querySelector("img"); if (old) old.src = u; else t.insertAdjacentHTML("afterbegin", `<img src="${esc(u)}" alt="">`); } });
         }
@@ -6145,7 +6151,7 @@ var qrcode = function() {
     const dirs = (m.people || []).filter((p) => p.dir).map((p) => p.name);
     const directors = dirs.length ? dirs : (m.director || []);
     // Logo manquant ou cassé : le titre du film en texte stylé à la place (jamais de cadre vide)
-    const titleTxt = (cls) => `<h1 class="${cls}-t">${esc(m.name)}</h1>`;
+    const titleTxt = (cls) => `<h1 class="${cls}-t${longCls(m.name)}">${esc(m.name)}</h1>`;
     const logoImg = (cls) => m.logo ? `<img class="${cls}" src="${esc(m.logo)}" alt="" onerror="this.outerHTML=this.dataset.fb" data-fb="${esc(titleTxt(cls))}">` : titleTxt(cls);
     const row = (k, v) => v ? `<div class="nv-kv"><span>${k}</span><b>${esc(String(v))}</b></div>` : "";
 
@@ -7567,9 +7573,9 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
   const EXO = () => !MPV() && !!(window.Capacitor && Capacitor.getPlatform && Capacitor.getPlatform() === "android" && Capacitor.isPluginAvailable && Capacitor.isPluginAvailable("TvoExo") && LS.get("exo", true));
 
   // ---- « Quoi regarder ? » (mobile) : une envie en un toucher (ou plusieurs genres + durée), un film mis en avant + d'autres idées.
-  async function screenSoiree() {
-    setTabs("home");
-    const kidsMode = !!(S.profile && S.profile.kids);
+  async function screenSoiree(forKids) {
+    const kidsMode = !!forKids || !!(S.profile && S.profile.kids);
+    setTabs(kidsMode ? "kids" : "home");
     const KIDS_GENRES = ["Family", "Animation", "Comedy", "Adventure", "Fantasy"];
     const MOODS = [
       ["Rire", "Comédie", "Comedy", "#f59e0b,#ef4444", false], ["En famille", "Pour tous", "Family", "#22c55e,#0ea5e9", false],
@@ -7609,7 +7615,9 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
     async function search(gs) {
       if (busy) return; busy = true; res.innerHTML = `<div class="soi-wait">Recherche en cours…</div>`;
       try {
-        const params = { with_genres: gs.map((g) => TMDB.MOVIE[g]).join(","), sort_by: "popularity.desc", "vote_count.gte": "150", page: String(1 + Math.floor(Math.random() * 3)) };
+        // Kids : toujours croisé avec « Famille », sinon « Rire » proposerait des comédies pour adultes
+        const ids = [...new Set([...gs.map((g) => TMDB.MOVIE[g]), ...(kidsMode ? [10751] : [])])];
+        const params = { with_genres: ids.join(","), sort_by: "popularity.desc", "vote_count.gte": "150", page: String(1 + Math.floor(Math.random() * 3)) };
         if (kidsMode) params.without_genres = "27,53,80,10749,10752";
         if (maxMin) params["with_runtime.lte"] = String(maxMin);
         const d = await tget("/discover/movie", params);
@@ -8443,14 +8451,14 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
     // Réglages : réservés au profil administrateur
     document.body.classList.toggle("noadmin", !isAdmin(S.profile));
     if (page === "settings" && !isAdmin(S.profile)) { setHash(S.profile.kids ? "#/kids" : "#/"); return; }
-    if (S.profile.kids && !["kids", "list", "search", "catalog", "title", "sources", "collection", "person", "legal"].includes(page)) { setHash("#/kids"); return; }
+    if (S.profile.kids && !["kids", "list", "search", "catalog", "title", "sources", "collection", "person", "legal", "soiree"].includes(page)) { setHash("#/kids"); return; }
     switch (page) {
       case "home": case "": case undefined: return screenBrowse(null);
       case "movies": return screenBrowse("movie");
       case "kids": return screenKids();
       case "live": return screenLive();
       case "discover": return screenDiscover();
-      case "soiree": return screenSoiree();
+      case "soiree": return screenSoiree(a === "kids");
       case "person": return screenPerson(a);
       case "provider": return screenProvider(a);
       case "studio": return screenStudio(a, b, c);

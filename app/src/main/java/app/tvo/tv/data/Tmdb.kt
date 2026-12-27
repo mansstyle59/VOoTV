@@ -668,6 +668,25 @@ object Tmdb {
         return buildList { var i = 0; var j = 0; while (i < films.size || j < shows.size) { repeat(2) { if (i < films.size) add(films[i++]) }; if (j < shows.size) add(shows[j++]) } }
     }
 
+    /** Écran de veille : tendances du jour (« day ») ou de la semaine (« week »), films et séries mélangés, dans l'ordre du classement TMDB. */
+    suspend fun idleTrends(window: String, kidsOnly: Boolean = false): List<MetaPreview> = idleList("/trending/all/$window", emptyMap(), kidsOnly)
+    /** Écran de veille : films à l'affiche en France. */
+    suspend fun idleCinema(kidsOnly: Boolean = false): List<MetaPreview> = idleList("/movie/now_playing", mapOf("region" to "FR"), kidsOnly)
+    private suspend fun idleList(path: String, params: Map<String, String>, kidsOnly: Boolean): List<MetaPreview> =
+        (1..4).flatMap { n -> runCatching { get(path, params + ("page" to "$n")).arr("results").orEmpty() }.getOrDefault(emptyList()) }
+            .mapNotNull { it as? JsonObject }.mapNotNull { o ->
+                val type = when (o.s("media_type")) { null, "movie" -> "movie"; "tv" -> "series"; else -> return@mapNotNull null } // pas les acteurs
+                val genres = o.arr("genre_ids").orEmpty().mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.content?.toIntOrNull() }.toSet()
+                if (FamilySafe.genresOk(genres, kidsOnly)) preview(o, type) else null
+            }.filter { it.poster != null }.distinctBy { it.id }
+
+    /** Film à l'affiche en France et pas encore sorti en VOD ni en disque : rien à lire pour l'instant (voir CinemaOnly). */
+    suspend fun cinemaOnly(id: String): Boolean = runCatching {
+        // Même demande que trailerFamilyFr : la fiche est déjà en mémoire
+        val d = get("/movie/${id.split(":").getOrNull(2)}", mapOf("language" to "fr-FR", "append_to_response" to "release_dates,keywords"))
+        CinemaOnly.check(d, java.time.LocalDate.now())
+    }.getOrDefault(false)
+
     /** Films de la fête en cours pour l'écran de veille : les plus récents d'abord à Noël, les plus populaires à Halloween. Vide le reste de l'année. */
     suspend fun seasonFilms(ev: String, kidsOnly: Boolean = false): List<MetaPreview> {
         val kw = eventKeywords(ev) ?: return emptyList()
