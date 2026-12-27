@@ -188,6 +188,7 @@ fun IdleTrailerHost(route: String?, onOpen: (MetaPreview) -> Unit = {}, onWatch:
     LaunchedEffect(actions) {
         if (actions == 0 || !IdleTrailerState.active) return@LaunchedEffect
         val t = current?.item
+        android.util.Log.i("VEILLE", "ACTION ${IdleTrailerState.choice} ${IdleTrailerState.labels[IdleTrailerState.choice]} sur ${t?.name} verrou=${current?.locked}")
         if (IdleTrailerState.choice == 0 && current?.locked != false) return@LaunchedEffect // rien à lire
         when (IdleTrailerState.choice) {
             0 -> { stop(); if (t != null) onWatch(t) }

@@ -42,6 +42,13 @@ object FreshReleases {
      * [go] faux = on s'arrête (quelqu'un utilise la télé). À rappeler régulièrement : le stock se refait à mesure que les titres passent.
      */
     suspend fun prepare(stock: Int = 4, max: Int = 30, kidsOnly: Boolean = false, go: () -> Boolean = { true }) {
+        // TEMPORAIRE : pas de clé TMDB sur GitHub, donc des titres d'essai
+        IdleCat.entries.forEach { c -> (1..2).forEach { i ->
+            val lock = c == IdleCat.CINEMA
+            val id = "tmdb:movie:${c.ordinal}$i"
+            put(id, Ready(MetaPreview(id, "movie", "Film essai ${c.name} $i", description = "Résumé d'essai pour vérifier la mise en page de l'écran de veille sur la télé.", releaseInfo = "2026", imdbRating = "7.4", genres = listOf("Family", "Animation")),
+                "aqz-KE-bpKQ", c, if (c == IdleCat.SEASON) "christmas" else null, if (c == IdleCat.TREND_WEEK) i else null, lock)) } }
+        if (true) return
         val addons = Tvo.store.allowed(Tvo.store.addons.value)
         sameAddons(addons.joinToString("|") { it.url })
         if (candidates.isEmpty() || System.currentTimeMillis() - candidatesAt > KEEP) {
