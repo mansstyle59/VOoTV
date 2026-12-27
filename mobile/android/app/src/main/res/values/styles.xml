@@ -9,7 +9,11 @@
         <item name="colorAccent">@color/colorAccent</item>
     </style>
 
-    <style name="AppTheme.NoActionBar" parent="Theme.AppCompat.DayNight.NoActionBar">
+    <style name="AppTheme.NoActionBar" parent="Theme.AppCompat.NoActionBar">
+        <!-- TVO est toujours bleu nuit : sans cela, un téléphone en mode clair affichait des bandes blanches et une heure illisible -->
+        <item name="android:windowBackground">@color/tvo_night</item>
+        <item name="android:statusBarColor">@color/tvo_night</item>
+        <item name="android:navigationBarColor">@color/tvo_night</item>
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
         <item name="android:background">@null</item>
