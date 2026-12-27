@@ -24,16 +24,20 @@ for n in r.iter('node'):
 PY
 }
 k() { adb shell input keyevent "$1"; sleep 1.5; dump "$2"; }
-adb install -r -g /tmp/avant.apk; open x grid; shot avant-grille; dump avant
-adb uninstall app.tvo.tv; adb install -r -g /tmp/apres.apk
+adb install -r -g /tmp/apres.apk
 adb logcat -c
-open x grid; shot apres-grille; dump ouverture
-k 22 droite; k 22 droite; k 19 haut; k 19 haut; k 19 haut; shot barre
-for i in 1 2 3 4 5 6 7; do k 22 "barre droite $i"; done; shot roue-choisie
-k 23 "ok sur la roue"; sleep 3; shot reglages; k 4 retour; k 4 retour; k 4 retour; sleep 2; shot retour
-open long grid; shot titre-long-grille
+open x grid; shot grille; dump ouverture
+k 22 droite; k 22 droite; k 19 "haut depuis la tuile de droite"; k 23 "ok sur la roue"; sleep 3
+python3 - <<'PY'
+import xml.etree.ElementTree as ET
+print('ecran apres OK :',[n.get('text') for n in ET.parse('/tmp/u.xml').getroot().iter('node') if n.get('text')][:30])
+PY
+shot reglages; k 4 retour; k 4 retour; shot retour
+open x grid; k 19 "haut depuis la 1re tuile"; for i in 1 2 3 4 5 6 7 8; do k 22 "droite $i"; done
+open long grid; shot titre-long-grille; dump long-grille
 open x classic; shot classique
 open long classic; shot titre-long-classique
-open kids grid; shot kids-grille; dump kids
+open kids grid; shot kids-grille; dump kids; k 19 "kids haut"
 open kids classic; shot kids-classique
-adb logcat -d -s AndroidRuntime:E > shots/plantages.txt; wc -l shots/plantages.txt
+echo "=== VERIF"; adb logcat -d -s VERIF:I | cut -c1-600
+echo "=== PLANTAGES"; adb logcat -d -s AndroidRuntime:E | head -40

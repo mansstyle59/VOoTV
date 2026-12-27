@@ -223,6 +223,7 @@ private fun HeroTitle(name0: String, fits: List<TitleFit>) {
                 (if (n != null) words.take(n).joinToString(" ") + "…" else name) to last
             }
         }
+        LaunchedEffect(text, fit) { android.util.Log.i("VERIF", "titre ${fit.size}sp x${fit.lines} [$text]") }
         Text(text, style = base.copy(fontSize = fit.size.sp, lineHeight = fit.line.sp), maxLines = fit.lines, overflow = TextOverflow.Ellipsis)
     }
 }
@@ -360,6 +361,7 @@ fun GridHome(nav: Nav, inset: androidx.compose.ui.unit.Dp = 0.dp, go: (Section) 
     LaunchedEffect(page) { if (page == null && lastTile >= 0) { delay(200); runCatching { tileFr[lastTile].requestFocus() } } }
 
     val art = remember(lists, library, cont) { homeTileArt(lists, library.map { it.toPreview() }, cont.map { MetaPreview(it.metaId, it.type, it.name, it.poster, it.background) }) }
+    LaunchedEffect(art) { android.util.Log.i("VERIF", "adulte images=${art.values.filterNotNull().size} distinctes=${art.values.filterNotNull().toSet().size} " + art.entries.joinToString(" ") { it.key + "=" + it.value?.takeLast(12) }) }
     val tiles = listOf(
         GridTile("Les plus populaires", art["popular"], Icons.Default.ThumbUp) { pageLabel = "Les plus populaires"; page = "Les plus populaires" to popular.ifEmpty { top } },
         GridTile("Films du moment", art["moviesNow"], Icons.Default.PlayArrow) { pageLabel = "Films du moment"; page = "Films du moment" to movies },
@@ -567,6 +569,7 @@ fun KidsHome(nav: Nav, inset: androidx.compose.ui.unit.Dp = 0.dp, go: (Section) 
         if (artReady) { KIDS_CATS.forEach { c -> out[c.type + c.id] = a.pick(lists[c.type + c.id].orEmpty()) }; val all = lists.values.flatten(); out["all"] = a.pick(all); if (last == null) out["soiree"] = a.pick(all) }
         out
     }
+    LaunchedEffect(art) { android.util.Log.i("VERIF", "kids images=${art.values.filterNotNull().size} distinctes=${art.values.filterNotNull().toSet().size} " + art.entries.joinToString(" ") { it.key + "=" + it.value?.takeLast(12) }) }
     val tiles = KIDS_CATS.map { c -> GridTile(c.label, art[c.type + c.id], emoji = c.emoji, tint = c.color) { pageKey = c.type + c.id } } +
         (if (last != null) GridTile("Reprendre", art["resume"], emoji = "⏯️", tint = Color(0xFF15803D)) { resumeFast(kctx, kscope, nav, last.type, last.metaId, last.videoId) }
         else GridTile("Quoi regarder ?", art["soiree"], emoji = "🎲", tint = Color(0xFF15803D)) { go(Section.SOIREE) }) +

@@ -1,15 +1,6 @@
 name: Vérification accueil télé (temporaire)
 on: { push: { branches: [ci/accueil-verif] } }
 jobs:
-  release:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-        with: { ref: fix/reglages-accueil-tv }
-      - uses: actions/setup-java@v5
-        with: { distribution: temurin, java-version: "17" }
-      - uses: gradle/actions/setup-gradle@v4
-      - run: git log --oneline -1 && chmod +x gradlew && ./gradlew assembleRelease --no-daemon
   tele:
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -22,8 +13,6 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon && cp app/build/outputs/apk/debug/app-debug.apk /tmp/apres.apk
-          cp .github/verif/GridTheme.avant.kt.txt app/src/main/java/app/tvo/tv/ui/GridTheme.kt
-          ./gradlew assembleDebug --no-daemon && cp app/build/outputs/apk/debug/app-debug.apk /tmp/avant.apk
       - run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
