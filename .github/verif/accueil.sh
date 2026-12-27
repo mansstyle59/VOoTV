@@ -26,6 +26,6 @@ PY
 k() { adb shell input keyevent "$1"; sleep 1.5; dump "$2"; }
 adb install -r -g /tmp/apres.apk
 adb logcat -c
-for c in "x grid" "long grid" "x classic" "long classic" "kids grid" "kids classic"; do set -- $c; open $1 $2; dump "$1-$2"; shot "$1-$2"; done
+for c in "long grid" "long classic"; do set -- $c; open $1 $2; dump "$1-$2"; shot "$1-$2"; done
 echo "=== VERIF"; adb logcat -d -s VERIF:I | cut -c1-600
 echo "=== PLANTAGES"; adb logcat -d -s AndroidRuntime:E | head -40

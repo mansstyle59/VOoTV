@@ -1,6 +1,15 @@
 name: Vérification accueil télé (temporaire)
 on: { push: { branches: [ci/accueil-verif] } }
 jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with: { ref: fix/reglages-accueil-tv }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: "17" }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: git log --oneline -1 && chmod +x gradlew && ./gradlew assembleRelease --no-daemon
   tele:
     runs-on: ubuntu-latest
     timeout-minutes: 60
