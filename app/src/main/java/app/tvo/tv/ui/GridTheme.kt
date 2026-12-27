@@ -3,6 +3,7 @@ package app.tvo.tv.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +23,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.PlayArrow
@@ -63,7 +65,9 @@ import app.tvo.tv.Tvo
 import app.tvo.tv.data.MetaPreview
 import app.tvo.tv.data.Profile
 import coil.compose.AsyncImage
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 
 /**
@@ -87,23 +91,25 @@ fun GridTopBar(current: Section, profile: Profile?, onSelect: (Section) -> Unit,
     var barHasFocus by remember { mutableStateOf(false) }
     BackHandler(enabled = barHasFocus) { runCatching { contentFr?.requestFocus() } }
     val currentFr = remember { FocusRequester() }
-    val tabs = if (kidsOnly) listOf(Section.HOME, Section.KIDS, Section.LIST) else Section.entries.filter { it.inRail && it != Section.LIVE }
+    val tabs = if (kidsOnly) listOf(Section.HOME, Section.KIDS, Section.SOIREE, Section.LIST) else Section.entries.filter { it.inRail && it != Section.LIVE }
     val time by produceState("") {
         while (true) {
             val d = java.util.Date()
             value = java.text.SimpleDateFormat("HH:mm", java.util.Locale.FRANCE).format(d) + "|" +
-                java.text.SimpleDateFormat("EEEE d MMMM", java.util.Locale.FRANCE).format(d).uppercase()
+                java.text.SimpleDateFormat("EEE d MMM", java.util.Locale.FRANCE).format(d).uppercase()
             delay(20_000)
         }
     }
+    // Recherche, Réglages et profil gardent toujours leur place : ce sont les onglets qui prennent la largeur restante
+    // (et qui défilent s'il en manque). Avant, un onglet de plus poussait ces boutons hors de l'écran.
     Row(
         modifier.fillMaxWidth().height(GridBarHeight).background(Color(0xFF0B0820)).onFocusChanged { barHasFocus = it.hasFocus }
             .padding(horizontal = 48.dp).focusProperties { enter = { currentFr } },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        TvoLogo(Modifier.height(26.dp))
-        Spacer(Modifier.width(30.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+        TvoLogo(Modifier.height(22.dp))
+        Spacer(Modifier.width(16.dp))
+        Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
             tabs.forEach { s ->
                 val on = s == current
                 Surface(
@@ -112,29 +118,32 @@ fun GridTopBar(current: Section, profile: Profile?, onSelect: (Section) -> Unit,
                     shape = ClickableSurfaceDefaults.shape(SquircleShape(8.dp)),
                     scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
                     colors = ClickableSurfaceDefaults.colors(
-                        containerColor = Color.Transparent, contentColor = if (on) Color.White else Color(0xFF9A93C8),
+                        containerColor = Color.Transparent, contentColor = if (on) Color.White else BarMuted,
                         focusedContainerColor = gAccent, focusedContentColor = Color.White,
                     ),
                 ) {
-                    Column(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(s.label.uppercase(), fontSize = 14.sp, letterSpacing = 1.4.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium)
+                    Column(Modifier.padding(horizontal = 8.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(s.label.uppercase(), fontSize = 13.sp, letterSpacing = 0.3.sp, maxLines = 1, softWrap = false, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium)
                         Box(Modifier.padding(top = 4.dp).size(width = 20.dp, height = 3.dp).clip(SquircleShape(2.dp))
                             .background(if (on) gAccent else Color.Transparent))
                     }
                 }
             }
         }
-        Spacer(Modifier.weight(1f))
+        Spacer(Modifier.width(12.dp))
         val parts = time.split("|")
         if (parts.size == 2) Column(horizontalAlignment = Alignment.End) {
             Text(parts[0], fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White)
-            Text(parts[1], fontSize = 12.sp, letterSpacing = 1.sp, color = Color(0xFF9A93C8))
+            Text(parts[1], fontSize = 12.sp, letterSpacing = 0.sp, maxLines = 1, softWrap = false, color = BarMuted)
         }
-        Spacer(Modifier.width(20.dp))
-        RoundIconButton(Icons.Default.Search, "Recherche", if (current == Section.SEARCH) Modifier.focusRequester(currentFr) else Modifier) { onSelect(Section.SEARCH) }
-        Spacer(Modifier.width(8.dp))
-        if (Tvo.store.isAdmin(profile)) RoundIconButton(Icons.Default.Settings, "Réglages", if (current == Section.SETTINGS) Modifier.focusRequester(currentFr) else Modifier) { onSelect(Section.SETTINGS) }
         Spacer(Modifier.width(12.dp))
+        RoundIconButton(Icons.Default.Search, "Recherche", if (current == Section.SEARCH) Modifier.focusRequester(currentFr) else Modifier) { onSelect(Section.SEARCH) }
+        // Réglages écrit en toutes lettres : seul le profil administrateur le voit
+        if (!kidsOnly && Tvo.store.isAdmin(profile)) {
+            Spacer(Modifier.width(4.dp))
+            BarSettingsButton(current == Section.SETTINGS, if (current == Section.SETTINGS) Modifier.focusRequester(currentFr) else Modifier) { onSelect(Section.SETTINGS) }
+        }
+        Spacer(Modifier.width(8.dp))
         if (profile != null) Surface(
             onClick = onProfile, modifier = Modifier.size(38.dp),
             shape = ClickableSurfaceDefaults.shape(SquircleShape(10.dp)),
@@ -142,6 +151,27 @@ fun GridTopBar(current: Section, profile: Profile?, onSelect: (Section) -> Unit,
             colors = ClickableSurfaceDefaults.colors(containerColor = Color.Transparent, focusedContainerColor = Color.Transparent),
             border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(2.dp, Color.White), shape = SquircleShape(10.dp))),
         ) { Avatar(profile.name, profile.color, 38.dp, icon = profile.icon) }
+    }
+}
+
+/** Textes secondaires de la barre du haut. */
+private val BarMuted = Color(0xFFC4BFE8)
+
+/** Bouton « Réglages » de la barre du haut : icône et nom, pour qu'on le trouve du premier coup d'œil. */
+@Composable
+private fun BarSettingsButton(on: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick, modifier = modifier.height(40.dp),
+        shape = ClickableSurfaceDefaults.shape(SquircleShape(8.dp)),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = Color.White.copy(alpha = if (on) 0.22f else 0.10f), contentColor = Color.White,
+            focusedContainerColor = Color.White, focusedContentColor = Color.Black),
+    ) {
+        Row(Modifier.fillMaxHeight().padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            androidx.tv.material3.Icon(Icons.Default.Settings, null, Modifier.size(20.dp))
+            Text("Réglages", Modifier.padding(start = 7.dp), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+        }
     }
 }
 
@@ -163,10 +193,48 @@ internal fun Modifier.railPushed(): Modifier { val push = LocalRailPush.current;
 /** L'image commence un peu plus bas, en fondu : le titre se lit au-dessus et les visages restent visibles. */
 private val HeroDrop get() = if (UiStyle.grid) 0.dp else 72.dp
 
+/** Ombre légère derrière les textes posés sur une image. */
+private val HeroShadow = androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(Color(0xCC000000), androidx.compose.ui.geometry.Offset(0f, 1f), 8f))
+
+/** Taille, interligne et nombre de lignes à essayer pour le titre à la une, du plus grand au plus petit. */
+private class TitleFit(val size: Int, val line: Int, val lines: Int)
+/** Interface « Grille » : colonne étroite à gauche des tuiles, la hauteur ne manque pas. */
+private val HERO_FITS_GRID = listOf(TitleFit(34, 40, 2), TitleFit(28, 33, 3), TitleFit(24, 29, 3), TitleFit(20, 25, 4))
+/** Interface classique : le titre tient au-dessus des tuiles, donc deux petites lignes au plus. */
+private val HERO_FITS_TOP = listOf(TitleFit(34, 40, 1), TitleFit(28, 34, 1), TitleFit(23, 26, 2), TitleFit(20, 24, 2))
+
+/** Titre à la une toujours lisible : il rapetisse puis passe à la ligne entre deux mots. Un titre démesuré perd des mots entiers, jamais une moitié de mot. */
+@Composable
+private fun HeroTitle(name: String, fits: List<TitleFit>) {
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer(cacheSize = 0)
+    val base = androidx.tv.material3.LocalTextStyle.current.merge(HeroShadow).copy(fontWeight = FontWeight.ExtraBold, color = Color.White)
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 2.dp)) {
+        val width = constraints.maxWidth
+        val (text, fit) = remember(name, width, fits, base) {
+            fun ok(t: String, f: TitleFit): Boolean {
+                val r = measurer.measure(t, base.copy(fontSize = f.size.sp, lineHeight = f.line.sp), maxLines = f.lines, constraints = androidx.compose.ui.unit.Constraints(maxWidth = width))
+                // Chaque ligne doit finir sur un espace ou un tiret : sinon un mot est coupé en deux
+                return !r.hasVisualOverflow && (0 until r.lineCount - 1).all { l -> t.getOrNull(r.getLineEnd(l) - 1).let { it == null || !it.isLetterOrDigit() } }
+            }
+            fits.firstOrNull { ok(name, it) }?.let { name to it } ?: run {
+                val last = fits.last(); val words = name.split(" ")
+                val n = (words.size - 1 downTo 1).firstOrNull { ok(words.take(it).joinToString(" ") + "…", last) }
+                (if (n != null) words.take(n).joinToString(" ") + "…" else name) to last
+            }
+        }
+        Text(text, style = base.copy(fontSize = fit.size.sp, lineHeight = fit.line.sp), maxLines = fit.lines, overflow = TextOverflow.Ellipsis)
+    }
+}
+
 /** Voile de lecture : foncé en haut, derrière le titre, et à gauche, derrière le menu. Le reste de l'image reste net. */
 @Composable
 private fun HomeHeroShade() {
-    if (UiStyle.grid) { Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to TvoColors.Bg.copy(alpha = 0.6f), 0.45f to Color.Transparent))); return }
+    if (UiStyle.grid) {
+        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to TvoColors.Bg.copy(alpha = 0.6f), 0.45f to Color.Transparent)))
+        // Le texte est en bas à gauche : l'image s'assombrit dessous, les visages du haut restent nets
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.35f to Color.Transparent, 0.7f to TvoColors.Bg.copy(alpha = 0.7f), 1f to TvoColors.Bg.copy(alpha = 0.85f))))
+        return
+    }
     Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to TvoColors.Bg.copy(alpha = 0.55f), 0.22f to Color.Transparent)))
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to TvoColors.Bg.copy(alpha = 0.7f), 0.2f to TvoColors.Bg.copy(alpha = 0.5f), 0.4f to Color.Transparent)))
 }
@@ -187,12 +255,11 @@ private fun androidx.compose.foundation.layout.BoxScope.HomeHeroText(label: Stri
             androidx.compose.animation.ContentTransform(androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(260, delayMillis = 170)), androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(160)), sizeTransform = null)
         }, contentAlignment = Alignment.BottomStart, label = "heroText") { (l, h) ->
             Column {
-                Text(l, fontSize = 14.sp, lineHeight = 18.sp, color = TvoColors.Cyan, fontWeight = FontWeight.SemiBold)
-                Text(h.name, Modifier.padding(top = 2.dp), fontSize = if (h.name.length > 28) 26.sp else 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.ExtraBold,
-                    color = Color.White, maxLines = if (low) 2 else 1, overflow = TextOverflow.Ellipsis)
+                Text(l, fontSize = 14.sp, lineHeight = 18.sp, color = TvoColors.Cyan, fontWeight = FontWeight.SemiBold, style = HeroShadow)
+                HeroTitle(h.name, if (low) HERO_FITS_GRID else HERO_FITS_TOP)
                 val meta = listOfNotNull(h.genres.take(3).takeIf { it.isNotEmpty() }?.joinToString(", ") { genreLabel(it) },
                     h.releaseInfo?.takeIf { it.isNotBlank() }, h.imdbRating?.takeIf { it.isNotBlank() }?.let { "★ $it" }).joinToString("  ·  ")
-                Text(meta, Modifier.padding(top = 2.dp), fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, color = Color.White.copy(alpha = 0.9f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(meta, Modifier.padding(top = 2.dp), fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, color = Color.White, style = HeroShadow, maxLines = if (low) 2 else 1, overflow = TextOverflow.Ellipsis)
             }
         }
         Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -204,6 +271,41 @@ private fun androidx.compose.foundation.layout.BoxScope.HomeHeroText(label: Stri
 
 /** Taille d'une tuile de l'accueil : fixe, calculée pour la largeur de la télé menu replié. */
 private fun homeTileWidth(maxWidth: androidx.compose.ui.unit.Dp, inset: androidx.compose.ui.unit.Dp) = ((maxWidth - inset - 48.dp - 300.dp - 28.dp - 48.dp - 24.dp) / 3).coerceIn(120.dp, 190.dp)
+
+/** Listes TMDB de l'accueil : tendances mélangées, films et séries de la semaine. */
+private class HomeLists(val popular: List<MetaPreview> = emptyList(), val movies: List<MetaPreview> = emptyList(), val shows: List<MetaPreview> = emptyList())
+
+/** Image d'une tuile (170 dp de large) : la version w500 suffit, bien plus légère que celle de la grande affiche. */
+private fun tileImage(m: MetaPreview): String? = (m.background ?: m.poster)?.let { TMDB_TILE_SIZE.replace(it, "/t/p/w500/") }
+private val TMDB_TILE_SIZE = Regex("/t/p/w\\d+/")
+
+/**
+ * Distribue les images des tuiles : jamais deux fois le même titre ni la même image.
+ * [avoid] : titres de la grande affiche, repris seulement s'il ne reste rien d'autre.
+ */
+private class TileArt(avoid: List<MetaPreview>) {
+    private val avoid = avoid.map { it.id }.toHashSet()
+    private val ids = HashSet<String>(); private val urls = HashSet<String>()
+    fun pick(vararg from: List<MetaPreview>, own: Boolean = false): String? {
+        fun free(m: MetaPreview) = m.id !in ids && tileImage(m).let { it != null && it !in urls }
+        val m = (if (own) null else from.firstNotNullOfOrNull { l -> l.firstOrNull { free(it) && it.background != null && it.id !in avoid } })
+            ?: from.firstNotNullOfOrNull { l -> l.firstOrNull { free(it) } } ?: return null
+        ids += m.id
+        return tileImage(m)?.also { urls += it }
+    }
+}
+
+/** Une image par tuile, tirée de ce que la tuile ouvre. « Reprendre » et « Ma liste » passent d'abord : ce sont les titres du profil. */
+private fun homeTileArt(l: HomeLists, library: List<MetaPreview>, cont: List<MetaPreview>): Map<String, String?> {
+    val a = TileArt(l.popular.take(10)); val all = l.popular + l.movies + l.shows
+    val out = HashMap<String, String?>()
+    out["resume"] = a.pick(cont, own = true); out["list"] = a.pick(library, own = true)
+    out["popular"] = a.pick(l.popular)
+    out["moviesNow"] = a.pick(l.movies); out["showsNow"] = a.pick(l.shows)
+    out["movies"] = a.pick(l.movies); out["shows"] = a.pick(l.shows)
+    for (k in listOf("soiree", "search", "resume", "list")) if (out[k] == null) out[k] = a.pick(all)
+    return out
+}
 
 /** Accueil « Grille » : affiche à la une à gauche (qui change toute seule), tuiles de rubriques à droite. */
 @Composable
@@ -219,9 +321,21 @@ fun GridHome(nav: Nav, inset: androidx.compose.ui.unit.Dp = 0.dp, go: (Section) 
             delay(2000L + attempt * 2000L)
         }
     }
-    val popular by produceState<List<MetaPreview>>(emptyList(), epoch) { value = runCatching { app.tvo.tv.data.Tmdb.top10(null, 20) }.getOrDefault(emptyList()) }
-    val movies by produceState<List<MetaPreview>>(emptyList(), epoch) { value = runCatching { app.tvo.tv.data.Tmdb.trending("movie") }.getOrDefault(emptyList()) }
-    val shows by produceState<List<MetaPreview>>(emptyList(), epoch) { value = runCatching { app.tvo.tv.data.Tmdb.trending("series") }.getOrDefault(emptyList()) }
+    // Les trois listes arrivent ensemble : chaque tuile reçoit son image une seule fois, sans changer sous les yeux
+    val lists by produceState(HomeLists(), epoch) {
+        for (attempt in 0 until 6) {
+            val l = kotlinx.coroutines.coroutineScope {
+                val p = async { runCatching { app.tvo.tv.data.Tmdb.top10(null, 20) }.getOrDefault(emptyList()) }
+                val m = async { runCatching { app.tvo.tv.data.Tmdb.trending("movie") }.getOrDefault(emptyList()) }
+                val s = async { runCatching { app.tvo.tv.data.Tmdb.trending("series") }.getOrDefault(emptyList()) }
+                HomeLists(p.await(), m.await(), s.await())
+            }
+            if (l.popular.isNotEmpty() || l.movies.isNotEmpty() || l.shows.isNotEmpty()) value = l
+            if (l.popular.isNotEmpty() && l.movies.isNotEmpty() && l.shows.isNotEmpty()) return@produceState
+            delay(2000L + attempt * 2000L)
+        }
+    }
+    val popular = lists.popular; val movies = lists.movies; val shows = lists.shows
     val cont = remember(progress) { Tvo.store.continueWatching(progress) }
 
     var idx by remember { mutableStateOf(0) }
@@ -244,19 +358,19 @@ fun GridHome(nav: Nav, inset: androidx.compose.ui.unit.Dp = 0.dp, go: (Section) 
     val tileFr = remember { List(12) { FocusRequester() } }
     LaunchedEffect(page) { if (page == null && lastTile >= 0) { delay(200); runCatching { tileFr[lastTile].requestFocus() } } }
 
-    fun img(m: MetaPreview?) = m?.let { heroImage(it.background ?: it.poster) }
+    val art = remember(lists, library, cont) { homeTileArt(lists, library.map { it.toPreview() }, cont.map { MetaPreview(it.metaId, it.type, it.name, it.poster, it.background) }) }
     val tiles = listOf(
-        GridTile("Les plus populaires", img(top.getOrNull(1)), Icons.Default.ThumbUp) { pageLabel = "Les plus populaires"; page = "Les plus populaires" to popular.ifEmpty { top } },
-        GridTile("Films du moment", img(movies.firstOrNull()), Icons.Default.PlayArrow) { pageLabel = "Films du moment"; page = "Films du moment" to movies },
-        GridTile("Séries du moment", img(shows.firstOrNull()), Icons.Default.PlayArrow) { pageLabel = "Séries du moment"; page = "Séries du moment" to shows },
-        GridTile("Films", img(top.firstOrNull { it.type == "movie" } ?: movies.getOrNull(1)), res = app.tvo.tv.R.drawable.ic_movie) { go(Section.MOVIES) },
-        GridTile("Séries", img(top.firstOrNull { it.type == "series" } ?: shows.getOrNull(1)), res = app.tvo.tv.R.drawable.ic_series) { go(Section.SERIES) },
-        GridTile("Ma liste", library.firstOrNull()?.let { heroImage(it.background ?: it.poster) } ?: img(top.getOrNull(2)), Icons.Default.Favorite) { go(Section.LIST) },
-        GridTile("Reprendre", cont.firstOrNull()?.let { heroImage(it.background ?: it.poster) } ?: img(top.getOrNull(3)), Icons.Default.Refresh) {
+        GridTile("Les plus populaires", art["popular"], Icons.Default.ThumbUp) { pageLabel = "Les plus populaires"; page = "Les plus populaires" to popular.ifEmpty { top } },
+        GridTile("Films du moment", art["moviesNow"], Icons.Default.PlayArrow) { pageLabel = "Films du moment"; page = "Films du moment" to movies },
+        GridTile("Séries du moment", art["showsNow"], Icons.Default.PlayArrow) { pageLabel = "Séries du moment"; page = "Séries du moment" to shows },
+        GridTile("Films", art["movies"], res = app.tvo.tv.R.drawable.ic_movie) { go(Section.MOVIES) },
+        GridTile("Séries", art["shows"], res = app.tvo.tv.R.drawable.ic_series) { go(Section.SERIES) },
+        GridTile("Ma liste", art["list"], Icons.Default.Favorite) { go(Section.LIST) },
+        GridTile("Reprendre", art["resume"], Icons.Default.Refresh) {
             pageLabel = "Reprendre"; page = "Reprendre" to cont.map { MetaPreview(it.metaId, it.type, it.name, it.poster, it.background) }
         },
-        GridTile("Quoi regarder ?", img(top.getOrNull(4)), Icons.Default.Star) { go(Section.SOIREE) },
-        GridTile("Recherche", img(top.lastOrNull()), Icons.Default.Search) { go(Section.SEARCH) },
+        GridTile("Quoi regarder ?", art["soiree"], Icons.Default.Star) { go(Section.SOIREE) },
+        GridTile("Recherche", art["search"], Icons.Default.Search) { go(Section.SEARCH) },
     )
 
     // Retour d'une fiche : rouvrir la page de tuile quittée
@@ -360,13 +474,13 @@ internal fun GridTileView(t: GridTile, modifier: Modifier) {
             else Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf((tint ?: gAccent).copy(alpha = 0.55f), TvoColors.Surface2))))
             // Dégradé de lecture sous le titre ; aux couleurs de la tuile pour les enfants
             if (tint != null) Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.15f to tint.copy(alpha = 0.25f), 0.62f to tint.copy(alpha = 0.88f), 1f to tint)))
-            else Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.25f to Color.Transparent, 0.7f to Color(0xB805030D), 1f to Color(0xF005030D))))
+            else Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.2f to Color(0x1405030D), 0.6f to Color(0xC205030D), 1f to Color(0xFA05030D))))
             if (t.emoji != null) Text(t.emoji, Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 10.dp), fontSize = 30.sp)
             Row(Modifier.align(Alignment.BottomStart).padding(start = 12.dp, end = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (t.icon != null) androidx.tv.material3.Icon(t.icon, null, Modifier.size(18.dp), tint = TvoColors.Cyan)
                 else if (t.res != 0) androidx.tv.material3.Icon(androidx.compose.ui.res.painterResource(t.res), null, Modifier.size(18.dp), tint = TvoColors.Cyan)
-                Text(t.label, Modifier.padding(start = if (t.icon != null || t.res != 0) 8.dp else 0.dp), fontSize = if (t.emoji != null) 17.sp else 15.sp,
-                    lineHeight = 18.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(t.label, Modifier.padding(start = if (t.icon != null || t.res != 0) 8.dp else 0.dp), fontSize = if (t.emoji != null) 17.sp else 16.sp,
+                    lineHeight = 19.sp, fontWeight = FontWeight.Bold, color = Color.White, style = HeroShadow, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -408,14 +522,18 @@ private val KIDS_CATS = listOf(
 @Composable
 fun KidsHome(nav: Nav, inset: androidx.compose.ui.unit.Dp = 0.dp, go: (Section) -> Unit) {
     val epoch = Tvo.refreshEpoch.intValue
-    // Premier lot de chaque thème, chargé en parallèle (images des tuiles et affiche à la une)
+    // Premier lot de chaque thème, chargé en parallèle (images des tuiles et affiche à la une).
+    // Les images des tuiles attendent que tout soit là (2,5 s au plus) pour ne pas changer sous les yeux.
+    var artReady by remember { mutableStateOf(false) }
     val lists by produceState<Map<String, List<MetaPreview>>>(emptyMap(), epoch) {
         val acc = java.util.concurrent.ConcurrentHashMap<String, List<MetaPreview>>()
         kotlinx.coroutines.coroutineScope {
-            KIDS_CATS.forEach { c -> launch {
+            val limit = launch { delay(2500); artReady = true }
+            KIDS_CATS.map { c -> launch {
                 val l = runCatching { app.tvo.tv.data.Tmdb.catalog(app.tvo.tv.data.CatalogDef(c.type, c.id, c.label), emptyMap()) }.getOrDefault(emptyList())
                 acc[c.type + c.id] = l; value = HashMap(acc)
-            } }
+            } }.joinAll()
+            limit.cancel(); artReady = true
         }
     }
     val top = remember(lists) {
@@ -439,13 +557,19 @@ fun KidsHome(nav: Nav, inset: androidx.compose.ui.unit.Dp = 0.dp, go: (Section) 
     val tileFr = remember { List(9) { FocusRequester() } }
     LaunchedEffect(page) { if (page == null && lastTile >= 0) { delay(200); runCatching { tileFr[lastTile].requestFocus() } } }
 
-    fun img(c: KidsCat) = lists[c.type + c.id]?.firstOrNull { it.background != null }?.let { heroImage(it.background) }
     // « Reprendre » relance directement le dernier dessin animé ; s'il n'y en a pas, la tuile propose « Quoi regarder ? »
     val last = cont.firstOrNull()
-    val tiles = KIDS_CATS.map { c -> GridTile(c.label, img(c), emoji = c.emoji, tint = c.color) { pageKey = c.type + c.id } } +
-        (if (last != null) GridTile("Reprendre", heroImage(last.background ?: last.poster), emoji = "⏯️", tint = Color(0xFF15803D)) { resumeFast(kctx, kscope, nav, last.type, last.metaId, last.videoId) }
-        else GridTile("Quoi regarder ?", null, emoji = "🎲", tint = Color(0xFF15803D)) { go(Section.SOIREE) }) +
-        GridTile("Tout voir", top.lastOrNull()?.let { heroImage(it.background) }, emoji = "🌈", tint = Color(0xFF334155)) { go(Section.KIDS) }
+    // Les thèmes partagent beaucoup de films (Nouveautés, Animation, Disney+) : chaque tuile a quand même sa propre image
+    val art = remember(lists, last, artReady) {
+        val a = TileArt(top); val out = HashMap<String, String?>()
+        if (last != null) out["resume"] = a.pick(listOf(MetaPreview(last.metaId, last.type, last.name, last.poster, last.background)), own = true)
+        if (artReady) { KIDS_CATS.forEach { c -> out[c.type + c.id] = a.pick(lists[c.type + c.id].orEmpty()) }; val all = lists.values.flatten(); out["all"] = a.pick(all); if (last == null) out["soiree"] = a.pick(all) }
+        out
+    }
+    val tiles = KIDS_CATS.map { c -> GridTile(c.label, art[c.type + c.id], emoji = c.emoji, tint = c.color) { pageKey = c.type + c.id } } +
+        (if (last != null) GridTile("Reprendre", art["resume"], emoji = "⏯️", tint = Color(0xFF15803D)) { resumeFast(kctx, kscope, nav, last.type, last.metaId, last.videoId) }
+        else GridTile("Quoi regarder ?", art["soiree"], emoji = "🎲", tint = Color(0xFF15803D)) { go(Section.SOIREE) }) +
+        GridTile("Tout voir", art["all"], emoji = "🌈", tint = Color(0xFF334155)) { go(Section.KIDS) }
 
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
         val tileW = homeTileWidth(maxWidth, inset)
