@@ -172,6 +172,7 @@ fun IdleTrailerHost(route: String?, onOpen: (MetaPreview) -> Unit = {}, onWatch:
         val r = app.tvo.tv.data.IdleMix.pick(FreshReleases.ready(), store.idlePlayed(), lastCat, { it.item.id }, { it.cat }) ?: return null
         lastCat = r.cat
         store.addIdlePlayed(r.item.id)
+        android.util.Log.i("VEILLE", "PASSE ${r.cat} ${r.item.name} verrou=${r.locked}")
         return r
     }
     fun show(r: FreshReleases.Ready) { IdleTrailerState.showing(r.locked); current = r; note = null; showing++ }

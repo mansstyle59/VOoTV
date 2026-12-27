@@ -47,6 +47,7 @@ object FreshReleases {
         if (candidates.isEmpty() || System.currentTimeMillis() - candidatesAt > KEEP) {
             val lists = load(kidsOnly)
             candidates = IdleMix.mix(lists) { it.item.id }.map { it.second }
+            android.util.Log.i("VEILLE", "listes " + lists.mapValues { it.value.size } + " candidats " + candidates.size + " addons " + addons.size)
             candidatesAt = System.currentTimeMillis() - if (lists.values.any { it.isEmpty() }) KEEP - RETRY else 0L
         }
         val before = Tvo.store.idlePlayed().toSet()
@@ -66,6 +67,7 @@ object FreshReleases {
             val locked = clean && !poster && m.type == "movie" && Tmdb.cinemaOnly(m.id)
             val ok = clean && (locked || watchableInFrench(m))
             kotlinx.coroutines.currentCoroutineContext().ensureActive() // profil changé entre-temps : ce résultat ne vaut plus
+            android.util.Log.i("VEILLE", "verif ${c.cat} rang=${c.rank} ${m.name} ba=${key != null} cinema=$locked ok=$ok")
             put(m.id, if (ok) Ready(m, key, c.cat, c.event, c.rank, locked) else null)
         }
     }
