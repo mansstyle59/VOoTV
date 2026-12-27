@@ -258,9 +258,10 @@ object Tmdb {
      * elle est lue sur la fiche de chaque candidat, en parallèle (requêtes mises en cache par [get]).
      */
     suspend fun soiree(genres: List<String>, maxMinutes: Int?, kids: Boolean = false): List<Pair<MetaPreview, Int?>> {
-        val gid = (if (kids) genres.filter { it == "Family" || it == "Animation" || it == "Comedy" || it == "Adventure" || it == "Fantasy" } else genres).mapNotNull { MOVIE_GENRES[it] }.joinToString(",").ifEmpty { return emptyList() }
+        val gid = (if (kids) genres.filter { it == "Family" || it == "Animation" || it == "Comedy" || it == "Adventure" || it == "Fantasy" } else genres).mapNotNull { MOVIE_GENRES[it] }.ifEmpty { return emptyList() }
         val params = buildMap {
-            put("with_genres", gid)
+            // Kids : toujours croisé avec « Famille » (10751), sinon « Rire » propose des comédies pour adultes. Même règle dans app.js.
+            put("with_genres", (if (kids) gid + 10751 else gid).distinct().joinToString(","))
             put("sort_by", "popularity.desc")
             put("vote_count.gte", "150")
             put("page", (1..3).random().toString())
