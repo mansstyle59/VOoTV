@@ -107,7 +107,7 @@ object Tmdb {
     /** Relais TVO : la clé TMDB reste sur le serveur (jamais dans l'appli). */
     private const val PROXY = "https://vfxblubjsxwseacmslnu.supabase.co/functions/v1/tvo-tmdb"
     @Volatile var proxyOk: Boolean = false
-    val enabled: Boolean get() = key != null || proxyOk
+    val enabled: Boolean get() = true // TEMPORAIRE
 
     suspend fun checkProxy(): Boolean {
         proxyOk = runCatching { Tvo.client.getJson("$PROXY?path=/configuration"); true }.getOrDefault(false)
