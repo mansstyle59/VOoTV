@@ -7615,7 +7615,9 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
     async function search(gs) {
       if (busy) return; busy = true; res.innerHTML = `<div class="soi-wait">Recherche en cours…</div>`;
       try {
-        const params = { with_genres: gs.map((g) => TMDB.MOVIE[g]).join(","), sort_by: "popularity.desc", "vote_count.gte": "150", page: String(1 + Math.floor(Math.random() * 3)) };
+        // Kids : toujours croisé avec « Famille », sinon « Rire » proposerait des comédies pour adultes
+        const ids = [...new Set([...gs.map((g) => TMDB.MOVIE[g]), ...(kidsMode ? [10751] : [])])];
+        const params = { with_genres: ids.join(","), sort_by: "popularity.desc", "vote_count.gte": "150", page: String(1 + Math.floor(Math.random() * 3)) };
         if (kidsMode) params.without_genres = "27,53,80,10749,10752";
         if (maxMin) params["with_runtime.lte"] = String(maxMin);
         const d = await tget("/discover/movie", params);
