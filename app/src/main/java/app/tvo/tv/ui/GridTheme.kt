@@ -199,7 +199,7 @@ private val HeroShadow = androidx.compose.ui.text.TextStyle(shadow = androidx.co
 /** Taille, interligne et nombre de lignes à essayer pour le titre à la une, du plus grand au plus petit. */
 private class TitleFit(val size: Int, val line: Int, val lines: Int)
 /** Interface « Grille » : colonne étroite à gauche des tuiles, la hauteur ne manque pas. */
-private val HERO_FITS_GRID = listOf(TitleFit(34, 40, 2), TitleFit(28, 33, 3), TitleFit(24, 29, 3), TitleFit(20, 25, 4))
+private val HERO_FITS_GRID = listOf(TitleFit(34, 40, 2), TitleFit(28, 33, 3), TitleFit(26, 31, 4), TitleFit(22, 27, 4), TitleFit(20, 25, 4))
 /** Interface classique : le titre tient au-dessus des tuiles, donc deux petites lignes au plus. */
 private val HERO_FITS_TOP = listOf(TitleFit(34, 40, 1), TitleFit(28, 34, 1), TitleFit(23, 26, 2), TitleFit(20, 24, 2))
 
