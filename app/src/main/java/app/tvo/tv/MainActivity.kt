@@ -187,7 +187,7 @@ private fun AppNav(testTarget: Pair<String, String>? = null) {
         composable("test") {
             LaunchedEffect(Unit) { testTarget?.let { (t, id) ->
                 // « home » : parcours client depuis l'accueil (premier profil choisi d'office)
-                if (t == "home") { (Tvo.store.profiles.value.firstOrNull() ?: Tvo.store.upsertProfile(null, "Test", 0xFF3B82F6)).let { Tvo.store.selectProfile(it) }; nc.navigate("home") { popUpTo("test") { inclusive = true } } }
+                if (t == "home") { VerifLong.on = id == "long"; (Tvo.store.profiles.value.firstOrNull() ?: Tvo.store.upsertProfile(null, "Test", 0xFF3B82F6)).let { Tvo.store.selectProfile(if (id == "kids") it.copy(kids = true) else it) }; nc.navigate("home") { popUpTo("test") { inclusive = true } } }
                 // « profiles » : écran « Qui regarde ? » avec deux profils d'essai
                 else if (t == "profiles") {
                     if (Tvo.store.profiles.value.size < 2) { Tvo.store.upsertProfile(null, "Test", 0xFF3B82F6); Tvo.store.upsertProfile(null, "Famille", 0xFFE11D48) }
@@ -685,3 +685,5 @@ private fun crashSummary(raw: String): String {
     val mine = lines.drop(3).filter { it.contains("app.tvo") }.take(9)
     return (listOf("TVO ${BuildConfig.VERSION_NAME}") + head + listOf("— lignes TVO —") + mine.ifEmpty { listOf("(aucune : plantage interne Compose)") }).joinToString("\n")
 }
+
+object VerifLong { var on = false }

@@ -205,7 +205,8 @@ private val HERO_FITS_TOP = listOf(TitleFit(34, 40, 1), TitleFit(28, 34, 1), Tit
 
 /** Titre à la une toujours lisible : il rapetisse puis passe à la ligne entre deux mots. Un titre démesuré perd des mots entiers, jamais une moitié de mot. */
 @Composable
-private fun HeroTitle(name: String, fits: List<TitleFit>) {
+private fun HeroTitle(name0: String, fits: List<TitleFit>) {
+    val name = if (app.tvo.tv.VerifLong.on) "Les Nouvelles Mésaventures de Clifford le gros chien rouge" else name0
     val measurer = androidx.compose.ui.text.rememberTextMeasurer(cacheSize = 0)
     val base = androidx.tv.material3.LocalTextStyle.current.merge(HeroShadow).copy(fontWeight = FontWeight.ExtraBold, color = Color.White)
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 2.dp)) {
