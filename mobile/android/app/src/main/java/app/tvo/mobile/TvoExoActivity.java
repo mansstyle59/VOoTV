@@ -192,10 +192,10 @@ public class TvoExoActivity extends Activity {
             lp.width = lp.height = dp(88);
             play.setLayoutParams(lp);
         }
-        // Reculer et avancer : le rond se met sur le cadre du bouton, le bouton garde son dessin et son chiffre
+        // Reculer et avancer : le dessin et le chiffre sont au premier plan, le rond va derrière
         for (int id : new int[] { androidx.media3.ui.R.id.exo_rew_with_amount, androidx.media3.ui.R.id.exo_ffwd_with_amount }) {
             View b = pv.findViewById(id);
-            if (b != null && b.getParent() instanceof android.widget.FrameLayout) ((View) b.getParent()).setBackgroundResource(R.drawable.tvo_player_round);
+            if (b != null) { b.setBackgroundTintList(null); b.setBackgroundResource(R.drawable.tvo_player_round); }
         }
         View bar = pv.findViewById(androidx.media3.ui.R.id.exo_progress);
         if (bar instanceof androidx.media3.ui.DefaultTimeBar) {
@@ -214,7 +214,7 @@ public class TvoExoActivity extends Activity {
         android.widget.TextView name = new android.widget.TextView(this);
         name.setText(title == null ? "" : title);
         name.setTextColor(0xFFFFFFFF); name.setTextSize(18); name.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        name.setMaxLines(2); name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        name.setShadowLayer(dp(4), 0, dp(1), 0xCC000000); name.setMaxLines(2); name.setEllipsize(android.text.TextUtils.TruncateAt.END);
         android.widget.LinearLayout.LayoutParams nlp = new android.widget.LinearLayout.LayoutParams(0, -2, 1);
         nlp.setMarginStart(dp(14));
         top.addView(name, nlp);

@@ -12,4 +12,5 @@
     <dimen name="exo_styled_progress_enabled_thumb_size">16dp</dimen>
     <dimen name="exo_styled_progress_dragged_thumb_size">22dp</dimen>
     <dimen name="exo_styled_bottom_bar_time_padding">20dp</dimen>
+    <color name="tvo_night">#070E1D</color>
 </resources>
