@@ -187,7 +187,7 @@ private fun AppNav(testTarget: Pair<String, String>? = null) {
         composable("test") {
             LaunchedEffect(Unit) { testTarget?.let { (t, id) ->
                 // « home » : parcours client depuis l'accueil (premier profil choisi d'office)
-                if (t == "home") { VerifLong.on = id == "long"; (Tvo.store.profiles.value.firstOrNull() ?: Tvo.store.upsertProfile(null, "Test", 0xFF3B82F6)).let { val pr = it.copy(kids = id == "kids", t = System.currentTimeMillis()); Tvo.store.profiles.value = listOf(pr); Tvo.store.selectProfile(pr) }; nc.navigate("home") { popUpTo("test") { inclusive = true } } }
+                if (t == "home") { VerifLong.on = id == "long"; (Tvo.store.profiles.value.firstOrNull() ?: Tvo.store.upsertProfile(null, "Test", 0xFF3B82F6)).let { val pr = it.copy(kids = id == "kids", t = System.currentTimeMillis()); Tvo.store.profiles.value = listOf(pr); Tvo.store.selectProfile(pr); app.tvo.tv.data.VerifData.all[5].let { m -> Tvo.store.library.value = listOf(app.tvo.tv.data.LibraryItem(m.id, m.type, m.name, m.poster, m.background)); Tvo.store.progress.value = listOf(app.tvo.tv.data.Progress(videoId = m.id, metaId = m.id, type = m.type, name = m.name, poster = m.poster, background = m.background, position = 600000L, duration = 6000000L, updatedAt = System.currentTimeMillis())) } }; nc.navigate("home") { popUpTo("test") { inclusive = true } } }
                 // « profiles » : écran « Qui regarde ? » avec deux profils d'essai
                 else if (t == "profiles") {
                     if (Tvo.store.profiles.value.size < 2) { Tvo.store.upsertProfile(null, "Test", 0xFF3B82F6); Tvo.store.upsertProfile(null, "Famille", 0xFFE11D48) }

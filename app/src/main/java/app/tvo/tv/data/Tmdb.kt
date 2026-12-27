@@ -277,6 +277,7 @@ object Tmdb {
     }
 
     suspend fun catalog(cat: CatalogDef, extra: Map<String, String>): List<MetaPreview> {
+        if (VerifData.on) { val f = VerifData.all; return when { cat.id == "kids_new" -> f.take(12); cat.id == "kids_disney" -> f.drop(1).take(12); cat.type == "series" -> f.filter { it.type == "series" }; else -> f.filter { it.type == "movie" } } }
         val k = kind(cat.type)
         val page = ((extra["skip"]?.toIntOrNull() ?: 0) / 20 + 1).toString()
         val search = extra["search"]
@@ -474,7 +475,7 @@ object Tmdb {
     private fun saga(o: JsonObject, id: String) = Saga(id, o.s("name") ?: "", img(o.s("poster_path"), "w342"), img(o.s("backdrop_path"), "w1280"))
 
     /** Top 10 de la semaine : films, séries, ou les deux mélangés (accueil). */
-    suspend fun top10(type: String?, limit: Int = 10): List<MetaPreview> = runCatching {
+    suspend fun top10(type: String?, limit: Int = 10): List<MetaPreview> = if (VerifData.on) VerifData.all.take(limit) else runCatching {
         // Vrai classement TMDB de la semaine ; accueil = films et séries mélangés selon leur popularité réelle
         val path = when (type) { "movie" -> "/trending/movie/week"; "series" -> "/trending/tv/week"; else -> "/trending/all/week" }
         get(path).arr("results").orEmpty().mapNotNull { it as? JsonObject }.mapNotNull { o ->
@@ -626,7 +627,7 @@ object Tmdb {
         } }.awaitAll().filterNotNull().toMap()
     }
 
-    suspend fun trending(type: String): List<MetaPreview> = runCatching {
+    suspend fun trending(type: String): List<MetaPreview> = if (VerifData.on) VerifData.all.filter { it.type == type } else runCatching {
         get("/trending/${kind(type)}/week").arr("results")?.mapNotNull { (it as? JsonObject)?.let { o -> preview(o, type) } }
             ?.filter { it.poster != null } ?: emptyList()
     }.getOrDefault(emptyList())
@@ -925,4 +926,11 @@ object Tmdb {
             .groupBy { it.first.i("id")!! }.entries.sortedWith(compareByDescending<Map.Entry<Int, List<Triple<JsonObject, MetaPreview, Int>>>> { it.value.size }.thenBy { it.value.minOf { t -> t.third } })
             .take(14).map { (id, l) -> Person(id.toString(), l[0].first.s("name") ?: "", img(l[0].first.s("profile_path"), "w185"), if (l.size > 1) "${l.size} en commun" else l[0].second.name) }
     }
+}
+
+/** Listes d'essai : les mêmes titres reviennent dans toutes les listes, comme les vraies tendances. */
+object VerifData {
+    var on = true
+    val all = (0 until 24).map { i -> MetaPreview("tmdb:$i", if (i % 2 == 0) "movie" else "series", if (i == 0) "Les Nouvelles Mésaventures de Clifford le gros chien rouge" else "Titre d'essai $i",
+        "https://image.tmdb.org/t/p/w342/p$i.jpg", "https://image.tmdb.org/t/p/w780/fond$i.jpg", genres = listOf("Animation", "Fantasy", "Adventure"), releaseInfo = "2026", imdbRating = "7.4") }
 }

@@ -20,24 +20,12 @@ f=[n for n in r.iter('node') if n.get('focused')=='true']
 print(sys.argv[1],'| focus:',' ; '.join(lab(n)+n.get('bounds') for n in f) or 'AUCUN')
 for n in r.iter('node'):
     t=(n.get('text') or n.get('content-desc') or '')
-    if t in('Réglages','Recherche','QUOI REGARDER ?'): print('    ',t,n.get('bounds'))
+    if t in('Réglages','Recherche','QUOI REGARDER ?','Regarder',"Plus d'infos",'Les plus populaires','Nouveautés') or t.startswith(('Les Nouvelles','Animation,')): print('    ',t,n.get('bounds'))
 PY
 }
 k() { adb shell input keyevent "$1"; sleep 1.5; dump "$2"; }
 adb install -r -g /tmp/apres.apk
 adb logcat -c
-open x grid; shot grille; dump ouverture
-k 22 droite; k 22 droite; k 19 "haut depuis la tuile de droite"; k 23 "ok sur la roue"; sleep 3
-python3 - <<'PY'
-import xml.etree.ElementTree as ET
-print('ecran apres OK :',[n.get('text') for n in ET.parse('/tmp/u.xml').getroot().iter('node') if n.get('text')][:30])
-PY
-shot reglages; k 4 retour; k 4 retour; shot retour
-open x grid; k 19 "haut depuis la 1re tuile"; for i in 1 2 3 4 5 6 7 8; do k 22 "droite $i"; done
-open long grid; shot titre-long-grille; dump long-grille
-open x classic; shot classique
-open long classic; shot titre-long-classique
-open kids grid; shot kids-grille; dump kids; k 19 "kids haut"
-open kids classic; shot kids-classique
+for c in "x grid" "long grid" "x classic" "long classic" "kids grid" "kids classic"; do set -- $c; open $1 $2; dump "$1-$2"; shot "$1-$2"; done
 echo "=== VERIF"; adb logcat -d -s VERIF:I | cut -c1-600
 echo "=== PLANTAGES"; adb logcat -d -s AndroidRuntime:E | head -40
