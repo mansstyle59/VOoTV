@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lecteur du téléphone : gros boutons et textes lisibles. Ces noms remplacent les tailles d'origine de Media3 (lecteur ExoPlayer). -->
+<resources>
+    <dimen name="exo_icon_size">72dp</dimen>
+    <dimen name="exo_icon_horizontal_margin">16dp</dimen>
+    <dimen name="exo_icon_padding">18dp</dimen>
+    <dimen name="exo_icon_text_size">12dp</dimen>
+    <dimen name="exo_icon_padding_bottom">25dp</dimen>
+    <dimen name="exo_small_icon_width">52dp</dimen>
+    <dimen name="exo_small_icon_height">52dp</dimen>
+    <dimen name="exo_styled_progress_bar_height">4dp</dimen>
+    <dimen name="exo_styled_progress_enabled_thumb_size">16dp</dimen>
+    <dimen name="exo_styled_progress_dragged_thumb_size">22dp</dimen>
+    <dimen name="exo_styled_bottom_bar_time_padding">20dp</dimen>
+</resources>

@@ -143,6 +143,7 @@ public class TvoExoActivity extends Activity {
         pv.setBackgroundColor(0xFF000000);
         android.widget.FrameLayout root = new android.widget.FrameLayout(this);
         root.addView(pv, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        dress(pv, root, in.getStringExtra("title"));
         setContentView(root);
         ticks.post(tick);
 
@@ -178,6 +179,54 @@ public class TvoExoActivity extends Activity {
         });
         player.prepare();
         player.setPlayWhenReady(true);
+    }
+
+    private int dp(float v) { return Math.round(v * getResources().getDisplayMetrics().density); }
+
+    /** Habillage bleu nuit : gros boutons ronds au centre, barre bleue, et en haut un bouton Retour avec le titre. */
+    private void dress(PlayerView pv, android.widget.FrameLayout root, String title) {
+        View play = pv.findViewById(androidx.media3.ui.R.id.exo_play_pause);
+        if (play != null) {
+            play.setBackgroundResource(R.drawable.tvo_player_round);
+            android.view.ViewGroup.LayoutParams lp = play.getLayoutParams();
+            lp.width = lp.height = dp(88);
+            play.setLayoutParams(lp);
+        }
+        // Reculer et avancer : le rond se met sur le cadre du bouton, le bouton garde son dessin et son chiffre
+        for (int id : new int[] { androidx.media3.ui.R.id.exo_rew_with_amount, androidx.media3.ui.R.id.exo_ffwd_with_amount }) {
+            View b = pv.findViewById(id);
+            if (b != null && b.getParent() instanceof android.widget.FrameLayout) ((View) b.getParent()).setBackgroundResource(R.drawable.tvo_player_round);
+        }
+        View bar = pv.findViewById(androidx.media3.ui.R.id.exo_progress);
+        if (bar instanceof androidx.media3.ui.DefaultTimeBar) {
+            androidx.media3.ui.DefaultTimeBar tb = (androidx.media3.ui.DefaultTimeBar) bar;
+            tb.setPlayedColor(0xFF3D7CFF); tb.setScrubberColor(0xFFFFFFFF); tb.setBufferedColor(0x80FFFFFF); tb.setUnplayedColor(0x40FFFFFF);
+        }
+
+        android.widget.LinearLayout top = new android.widget.LinearLayout(this);
+        top.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        android.widget.ImageButton back = new android.widget.ImageButton(this);
+        back.setImageResource(R.drawable.tvo_player_back);
+        back.setBackgroundResource(R.drawable.tvo_player_round);
+        back.setContentDescription("Fermer le lecteur");
+        back.setOnClickListener(v -> finishWithResult());
+        top.addView(back, new android.widget.LinearLayout.LayoutParams(dp(52), dp(52)));
+        android.widget.TextView name = new android.widget.TextView(this);
+        name.setText(title == null ? "" : title);
+        name.setTextColor(0xFFFFFFFF); name.setTextSize(18); name.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        name.setMaxLines(2); name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        android.widget.LinearLayout.LayoutParams nlp = new android.widget.LinearLayout.LayoutParams(0, -2, 1);
+        nlp.setMarginStart(dp(14));
+        top.addView(name, nlp);
+        top.setPadding(dp(20), dp(16), dp(20), 0);
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(top, (v, insets) -> { // jamais sous la caméra
+            androidx.core.graphics.Insets c = insets.getInsets(WindowInsetsCompat.Type.displayCutout());
+            v.setPadding(dp(20) + c.left, dp(16) + c.top, dp(20) + c.right, 0);
+            return insets;
+        });
+        top.setVisibility(pv.isControllerFullyVisible() ? View.VISIBLE : View.GONE);
+        pv.setControllerVisibilityListener((PlayerView.ControllerVisibilityListener) top::setVisibility);
+        root.addView(top, new android.widget.FrameLayout.LayoutParams(-1, -2, android.view.Gravity.TOP));
     }
 
     private boolean done = false;
