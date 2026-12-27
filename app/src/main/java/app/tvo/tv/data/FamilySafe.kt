@@ -28,6 +28,9 @@ object FamilySafe {
         else -> c.toIntOrNull() ?: 18
     }
 
+    /** Premier tri sur les genres seuls, avant de lire la fiche complète. */
+    fun genresOk(genres: Set<Int>, kidsOnly: Boolean): Boolean = genres.none { it in SCARY } && (!kidsOnly || genres.any { it in KIDS })
+
     /** @param kidsOnly profil enfant : seulement des titres faits pour les enfants. [poster] : affiche seule (Halloween), les genres qui font peur sont admis si le classement est sage. */
     fun ok(fr: List<String>, foreign: List<String>, genres: Set<Int>, keywords: List<String>, kidsOnly: Boolean, poster: Boolean = false): Boolean {
         val forKids = genres.any { it in KIDS }

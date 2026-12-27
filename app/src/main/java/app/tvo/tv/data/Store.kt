@@ -66,6 +66,9 @@ class Store(ctx: Context) {
     /** Bandes-annonces automatiques : après 3 minutes sans télécommande, TVO enchaîne des bandes-annonces au hasard (jamais en profil enfant). */
     val idleTrailers = MutableStateFlow(prefs.getBoolean("idleTrailers", true))
     fun setIdleTrailers(v: Boolean) { idleTrailers.value = v; prefs.edit().putBoolean("idleTrailers", v).apply() }
+    /** Titres déjà passés sur l'écran de veille pour ce profil, du plus ancien au plus récent (gardés d'une fois sur l'autre). */
+    fun idlePlayed(): List<String> = prefs.getString("idlePlayed_${currentProfile.value?.id}", null)?.split("|").orEmpty()
+    fun addIdlePlayed(id: String) { prefs.edit().putString("idlePlayed_${currentProfile.value?.id}", (idlePlayed() - id + id).takeLast(300).joinToString("|")).apply() }
     val tmdbKey = MutableStateFlow(prefs.getString("tmdb_key", null))
     @Volatile var fanartKey: String? = prefs.getString("fanart_key", null)
     fun saveFanartKey(k: String?) { fanartKey = k?.trim()?.ifBlank { null }; prefs.edit().putString("fanart_key", fanartKey).putLong("fanart_t", now()).apply(); onChange() }
