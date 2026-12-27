@@ -268,6 +268,7 @@ object Tmdb {
             if (maxMinutes != null) put("with_runtime.lte", maxMinutes.toString())
             if (kids) put("without_genres", "27,53,80,10749,10752")
         }
+        android.util.Log.i("VERIF", "soiree kids=$kids envie=$genres with=${params["with_genres"]} without=${params["without_genres"]}")
         val results = runCatching { get("/discover/movie", params).arr("results")?.mapNotNull { it as? JsonObject } }.getOrNull().orEmpty()
         val candidates = results.mapNotNull { o -> preview(o, "movie")?.let { p -> p to (o.i("id") ?: -1) } }.filter { (p, _) -> p.poster != null }.take(20)
         if (candidates.isEmpty()) return emptyList()

@@ -26,6 +26,15 @@ PY
 k() { adb shell input keyevent "$1"; sleep 1.5; dump "$2"; }
 adb install -r -g /tmp/apres.apk
 adb logcat -c
-for c in "long grid" "long classic"; do set -- $c; open $1 $2; dump "$1-$2"; shot "$1-$2"; done
+foc() { grep '| focus:' shots/focus.txt | tail -1; }
+soiree() { # profil interface nombre d'envies
+  open "$1" "$2"; dump "$1-$2 accueil"; shot "$1-$2-accueil"
+  k 19 "haut"; k 19 "haut"
+  for i in 1 2 3 4 5 6 7; do foc | grep -qi 'QUOI REGARDER' && break; k 22 "droite $i"; done
+  k 23 "ok onglet"; sleep 3; dump "ecran envies"; shot "$1-envies"
+  for i in $(seq 1 "$3"); do foc; adb shell input keyevent 23; sleep 5; dump "apres envie $i"; adb shell input keyevent 22; sleep 1; dump "envie suivante"; done
+}
+soiree kids grid 3
+soiree adulte grid 1
 echo "=== VERIF"; adb logcat -d -s VERIF:I | cut -c1-600
 echo "=== PLANTAGES"; adb logcat -d -s AndroidRuntime:E | head -40
