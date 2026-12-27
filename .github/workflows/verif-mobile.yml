@@ -1,6 +1,6 @@
 name: Vérification visuel mobile (temporaire)
 on: { push: { branches: [ci/mobile-verif] } }
-permissions: { contents: read }
+permissions: { contents: write }
 jobs:
   mobile:
     runs-on: ubuntu-latest
@@ -44,3 +44,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: captures-mobile, path: shots/ }
+      - name: Déposer les captures sur cette branche temporaire
+        if: always()
+        run: |
+          sudo apt-get install -y -q imagemagick >/dev/null; for f in shots/*.png; do convert "$f" -resize 1200x1200 "${f%.png}.jpg" && rm "$f"; done
+          git config user.name ci; git config user.email ci@users.noreply.github.com
+          git add -f shots && git commit -qm "Captures de vérification (temporaire)" && git push -q origin HEAD:ci/mobile-verif
