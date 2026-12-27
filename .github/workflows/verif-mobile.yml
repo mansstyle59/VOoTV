@@ -1,0 +1,46 @@
+name: Vérification visuel mobile (temporaire)
+on: { push: { branches: [ci/mobile-verif] } }
+permissions: { contents: read }
+jobs:
+  mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env: { BUILD_NUMBER: "1", UPDATE_REPO: "${{ github.repository }}" }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: "22" }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: "21" }
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Préparer l'appli mobile
+        working-directory: mobile
+        run: |
+          npm ci
+          printf 'window.TVO_VERSION = { code: 1, name: "1.0.1", repo: "%s" };\n' "$UPDATE_REPO" > www/version.js
+          cp node_modules/hls.js/dist/hls.min.js www/vendor/hls.min.js
+          node --check www/boot.js
+          node --check www/app.js
+          npx cap sync android
+      - name: Compiler l'APK mobile (comme en publication)
+        working-directory: mobile/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk /tmp/mobile.apk
+      - run: |
+          sudo apt-get install -y -q ffmpeg >/dev/null
+          ffmpeg -loglevel error -f lavfi -i testsrc2=size=1280x720:rate=24 -f lavfi -i sine=440 -t 300 -c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a aac /tmp/demo.mp4
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: bash .github/verif/mobile.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: captures-mobile, path: shots/ }
