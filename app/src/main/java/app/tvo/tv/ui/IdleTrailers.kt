@@ -327,14 +327,14 @@ internal fun IdleTrailerPanel(r: FreshReleases.Ready, note: String? = null, info
                             Box(Modifier.height(46.dp).padding(end = 10.dp), contentAlignment = Alignment.Center) {
                                 Text("Pas encore disponible", fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, color = Color.White.copy(alpha = 0.7f), maxLines = 1)
                             }
-                            return@forEachIndexed
-                        }
-                        val on = i == IdleTrailerState.choice
-                        val icon = when (i) { 0 -> Icons.Default.PlayArrow; 2 -> if (inList) Icons.Default.Check else Icons.Default.Add; else -> null }
-                        Row(Modifier.height(46.dp).background(if (on) Color.White else Color.White.copy(alpha = 0.2f), RoundedCornerShape(50)).padding(horizontal = 22.dp),
-                            verticalAlignment = Alignment.CenterVertically) {
-                            if (icon != null) androidx.tv.material3.Icon(icon, null, Modifier.padding(end = 8.dp).size(20.dp), tint = if (on) Color.Black else Color.White)
-                            Text(if (i == 2 && inList) "Dans ma liste" else name, fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold, color = if (on) Color.Black else Color.White, maxLines = 1)
+                        } else {
+                            val on = i == IdleTrailerState.choice
+                            val icon = when (i) { 0 -> Icons.Default.PlayArrow; 2 -> if (inList) Icons.Default.Check else Icons.Default.Add; else -> null }
+                            Row(Modifier.height(46.dp).background(if (on) Color.White else Color.White.copy(alpha = 0.2f), RoundedCornerShape(50)).padding(horizontal = 22.dp),
+                                verticalAlignment = Alignment.CenterVertically) {
+                                if (icon != null) androidx.tv.material3.Icon(icon, null, Modifier.padding(end = 8.dp).size(20.dp), tint = if (on) Color.Black else Color.White)
+                                Text(if (i == 2 && inList) "Dans ma liste" else name, fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold, color = if (on) Color.Black else Color.White, maxLines = 1)
+                            }
                         }
                     }
                 }
