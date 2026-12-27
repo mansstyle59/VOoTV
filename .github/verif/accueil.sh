@@ -29,7 +29,7 @@ adb logcat -c
 foc() { grep '| focus:' shots/focus.txt | tail -1; }
 soiree() { # profil interface nombre d'envies
   open "$1" "$2"; dump "$1-$2 accueil"; shot "$1-$2-accueil"
-  k 19 "haut"; k 19 "haut"
+  k 19 "haut"; k 19 "haut"; k 19 "haut"; for i in 1 2 3 4 5 6 7 8; do adb shell input keyevent 21; sleep 0.5; done; dump "bout gauche"
   for i in 1 2 3 4 5 6 7; do foc | grep -qi 'QUOI REGARDER' && break; k 22 "droite $i"; done
   k 23 "ok onglet"; sleep 3; dump "ecran envies"; shot "$1-envies"
   for i in $(seq 1 "$3"); do foc; adb shell input keyevent 23; sleep 5; dump "apres envie $i"; adb shell input keyevent 22; sleep 1; dump "envie suivante"; done
