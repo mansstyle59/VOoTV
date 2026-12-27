@@ -1,0 +1,8 @@
+--------- beginning of system
+--------- beginning of main
+12-27 11:37:13.298  3161  3161 I VEILLE  : PASSE CINEMA Film essai CINEMA 2 verrou=true
+12-27 11:37:27.227  3161  3161 I VEILLE  : PASSE TREND_DAY Film essai TREND_DAY 2 verrou=false
+12-27 11:37:37.296  3161  3161 I VEILLE  : PASSE TREND_WEEK Film essai TREND_WEEK 2 verrou=false
+12-27 11:40:46.063  4855  4855 I VEILLE  : PASSE CINEMA Film essai CINEMA 1 verrou=true
+12-27 11:40:55.323  4855  4855 I VEILLE  : PASSE TREND_DAY Film essai TREND_DAY 1 verrou=false
+12-27 11:41:00.283  4855  4855 I VEILLE  : ACTION 1 Voir la fiche sur Film essai TREND_DAY 1 verrou=false
