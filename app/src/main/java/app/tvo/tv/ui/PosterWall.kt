@@ -28,7 +28,8 @@ import app.tvo.tv.data.Tmdb
  * le mur est donc là dès l'ouverture, sans attendre Internet.
  */
 object PosterWall {
-    val Dark = Color(0xFF141414)
+    /** Bleu nuit en interface Grille, noir en Classique. */
+    val Dark: Color get() = if (UiStyle.grid) TvoColors.Bg else Color(0xFF141414)
     val posters = mutableStateOf<List<String>>(emptyList())
     private const val KEY = "poster_wall"
     private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences("tvo_ui", Context.MODE_PRIVATE)
@@ -69,6 +70,6 @@ fun PosterWallBackdrop(modifier: Modifier = Modifier) {
             }
         }
         // Voile : très noir en haut et en bas, plus clair au milieu pour laisser voir les affiches
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(PosterWall.Dark, Color(0xCC141414), Color(0x66141414), Color(0xCC141414), PosterWall.Dark))))
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(PosterWall.Dark, PosterWall.Dark.copy(alpha = 0.80f), PosterWall.Dark.copy(alpha = 0.40f), PosterWall.Dark.copy(alpha = 0.80f), PosterWall.Dark))))
     }
 }

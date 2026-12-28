@@ -442,7 +442,7 @@ private fun AccountGate(onOk: () -> Unit) {
         return
     }
     androidx.activity.compose.BackHandler(enabled = entering) { entering = false; codeMsg = null; typed = "" }
-    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.radialGradient(listOf(androidx.compose.ui.graphics.Color(0xFF1F1F1F), TvoColors.Bg), radius = 1300f)),
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.radialGradient(listOf(if (app.tvo.tv.ui.UiStyle.grid) TvoColors.Surface else androidx.compose.ui.graphics.Color(0xFF1F1F1F), TvoColors.Bg), radius = 1300f)),
         contentAlignment = androidx.compose.ui.Alignment.Center) {
         Row(horizontalArrangement = Arrangement.spacedBy(56.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             Column(Modifier.width(560.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
