@@ -29,6 +29,11 @@ jobs:
           ./gradlew assembleRelease --no-daemon
           mkdir -p dist && cp app/build/outputs/apk/release/app-release.apk "dist/TVO-TV-1.0.${BUILD_NUMBER}.apk"
           cp app/build/outputs/apk/release/app-release.apk dist/TVO-TV.apk
+      - name: Signer avec la clé rangée dans les secrets
+        env:
+          TVO_CLE_B64: ${{ secrets.TVO_CLE_B64 }}
+          TVO_CLE_MDP: ${{ secrets.TVO_CLE_MDP }}
+        run: bash .github/scripts/signer.sh dist/*.apk
       - uses: actions/upload-artifact@v4
         with: { name: tv, path: dist/* }
 
@@ -58,6 +63,11 @@ jobs:
           ./gradlew assembleRelease --no-daemon
           mkdir -p ../../dist && cp app/build/outputs/apk/release/app-release.apk "../../dist/Android-Mobile-1.0.${BUILD_NUMBER}.apk"
           cp app/build/outputs/apk/release/app-release.apk ../../dist/Android-Mobile.apk
+      - name: Signer avec la clé rangée dans les secrets
+        env:
+          TVO_CLE_B64: ${{ secrets.TVO_CLE_B64 }}
+          TVO_CLE_MDP: ${{ secrets.TVO_CLE_MDP }}
+        run: bash .github/scripts/signer.sh dist/*.apk
       - uses: actions/upload-artifact@v4
         with: { name: mobile, path: dist/* }
 
