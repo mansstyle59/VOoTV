@@ -138,6 +138,7 @@ class MainActivity : ComponentActivity() {
             i.getStringExtra("tvo_test_sync")?.takeIf { it.length > 20 }?.let { id -> Tvo.store.setSyncId(id); app.tvo.tv.data.Sync.syncInBackground() }
             if (t != null && id != null) t to id else null
         } else null
+        if (BuildConfig.DEBUG && intent?.getStringExtra("tvo_test_kids") == "1") Tvo.store.selectProfile(app.tvo.tv.data.Profile("essai", "Léa", 0xFFF59E0B, kids = true))
         TvoColors.amb = getSharedPreferences("tvo_ui", MODE_PRIVATE).getString("amb", "profil") ?: "profil"
         app.tvo.tv.ui.UiStyle.grid = getSharedPreferences("tvo_ui", MODE_PRIVATE).getString("ui_style", "classic") == "grid"
         if (BuildConfig.DEBUG) intent?.getStringExtra("tvo_test_ui")?.takeIf { it.isNotBlank() }?.let { app.tvo.tv.ui.UiStyle.grid = it == "grid" }
