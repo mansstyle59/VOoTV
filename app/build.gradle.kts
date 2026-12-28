@@ -11,7 +11,7 @@ val updateRepo = System.getenv("UPDATE_REPO") ?: "mansstyle59/VOoTV"
 android {
     packaging { jniLibs { pickFirsts += listOf("**/libc++_shared.so") } }
     namespace = "app.tvo.tv"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "app.tvo.tv"
@@ -67,16 +67,16 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     implementation("androidx.navigation:navigation-compose:2.8.5")
-    implementation("androidx.media3:media3-exoplayer:1.5.1")
+    implementation("androidx.media3:media3-exoplayer:1.9.5")
     // Décodeur FFmpeg (comme Nuvio) : sons AC3, EAC3, DTS, TrueHD lus même si la télé ne sait pas les décoder
-    implementation("org.jellyfin.media3:media3-ffmpeg-decoder:1.5.0+1")
-    implementation("androidx.media3:media3-exoplayer-hls:1.5.1")
-    implementation("androidx.media3:media3-exoplayer-dash:1.5.1")
-    implementation("androidx.media3:media3-exoplayer-rtsp:1.5.1")
+    implementation("org.jellyfin.media3:media3-ffmpeg-decoder:1.9.0+1")
+    implementation("androidx.media3:media3-exoplayer-hls:1.9.5")
+    implementation("androidx.media3:media3-exoplayer-dash:1.9.5")
+    implementation("androidx.media3:media3-exoplayer-rtsp:1.9.5")
     implementation("org.videolan.android:libvlc-all:3.6.2")
     implementation("dev.jdtech.mpv:libmpv:0.5.1")
-    implementation("androidx.media3:media3-datasource-okhttp:1.5.1")
-    implementation("androidx.media3:media3-ui:1.5.1")
+    implementation("androidx.media3:media3-datasource-okhttp:1.9.5")
+    implementation("androidx.media3:media3-ui:1.9.5")
     implementation("io.coil-kt:coil-compose:2.7.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
