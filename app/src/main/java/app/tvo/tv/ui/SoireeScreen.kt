@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
@@ -58,22 +59,22 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** Une envie : une tuile colorée. [genre] vide = tuile spéciale (au hasard ou sur mesure). */
-private class Mood(val label: String, val sub: String, val genre: String, val emoji: String, val c1: Color, val c2: Color)
+private class Mood(val label: String, val sub: String, val genre: String, val icon: androidx.compose.ui.graphics.vector.ImageVector, val c1: Color, val c2: Color)
 
 private val MOODS = listOf(
-    Mood("Rire", "Comédie", "Comedy", "😂", Color(0xFFF59E0B), Color(0xFFEF4444)),
-    Mood("En famille", "Pour tous", "Family", "🏠", Color(0xFF22C55E), Color(0xFF0EA5E9)),
-    Mood("Action", "Ça bouge", "Action", "💥", Color(0xFFEF4444), Color(0xFF7C3AED)),
-    Mood("Romance", "À deux", "Romance", "❤️", Color(0xFFEC4899), Color(0xFF8B5CF6)),
-    Mood("Évasion", "Science-fiction", "Sci-Fi", "🚀", Color(0xFF3B82F6), Color(0xFF06B6D4)),
-    Mood("Dessins animés", "Animation", "Animation", "🎨", Color(0xFF14B8A6), Color(0xFF65A30D)),
-    Mood("Aventure", "En route", "Adventure", "🗺️", Color(0xFFF97316), Color(0xFFCA8A04)),
-    Mood("Frissons", "Thriller", "Thriller", "🔦", Color(0xFF475569), Color(0xFF0F172A)),
+    Mood("Rire", "Comédie", "Comedy", KidsIcons.Smile, Color(0xFFF59E0B), Color(0xFFEF4444)),
+    Mood("En famille", "Pour tous", "Family", KidsIcons.Home, Color(0xFF22C55E), Color(0xFF0EA5E9)),
+    Mood("Action", "Ça bouge", "Action", KidsIcons.Bolt, Color(0xFFEF4444), Color(0xFF7C3AED)),
+    Mood("Romance", "À deux", "Romance", KidsIcons.Heart, Color(0xFFEC4899), Color(0xFF8B5CF6)),
+    Mood("Évasion", "Science-fiction", "Sci-Fi", KidsIcons.Rocket, Color(0xFF3B82F6), Color(0xFF06B6D4)),
+    Mood("Dessins animés", "Animation", "Animation", KidsIcons.Palette, Color(0xFF14B8A6), Color(0xFF65A30D)),
+    Mood("Aventure", "En route", "Adventure", KidsIcons.Compass, Color(0xFFF97316), Color(0xFFCA8A04)),
+    Mood("Frissons", "Thriller", "Thriller", KidsIcons.Torch, Color(0xFF475569), Color(0xFF0F172A)),
 )
 private val KIDS_MOODS = listOf(MOODS[0], MOODS[1], MOODS[5], MOODS[6],
-    Mood("Magie", "Fantastique", "Fantasy", "✨", Color(0xFF8B5CF6), Color(0xFFDB2777)))
-private val SURPRISE = Mood("Surprends-moi", "Au hasard", "", "🎲", Color(0xFF1D4ED8), Color(0xFF0EA5E9))
-private val CUSTOM = Mood("Sur mesure", "À composer", "", "🎛️", Color(0xFF334155), Color(0xFF64748B))
+    Mood("Magie", "Fantastique", "Fantasy", KidsIcons.Sparkle, Color(0xFF8B5CF6), Color(0xFFDB2777)))
+private val SURPRISE = Mood("Surprends-moi", "Au hasard", "", KidsIcons.Dice, Color(0xFF1D4ED8), Color(0xFF0EA5E9))
+private val CUSTOM = Mood("Sur mesure", "À composer", "", KidsIcons.Tune, Color(0xFF334155), Color(0xFF64748B))
 
 private val DURATIONS = listOf(null to "Peu importe", 90 to "1 h 30 max", 120 to "2 h max", 150 to "2 h 30 max", 180 to "3 h max")
 
@@ -88,7 +89,7 @@ private fun MoodTile(m: Mood, width: Dp, modifier: Modifier = Modifier, onClick:
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.06f),
     ) {
         Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(m.c1, m.c2)), shape).padding(horizontal = 14.dp, vertical = 14.dp)) {
-            Text(m.emoji, Modifier.align(Alignment.TopStart), fontSize = 28.sp, lineHeight = 34.sp)
+            androidx.tv.material3.Icon(m.icon, null, Modifier.align(Alignment.TopStart).size(32.dp), tint = Color.White)
             Column(Modifier.align(Alignment.BottomStart)) {
                 Text(m.label, fontSize = if (width < 170.dp) 15.sp else 18.sp, lineHeight = 21.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1)
                 Text(m.sub, fontSize = 13.sp, lineHeight = 16.sp, color = Color(0xE6FFFFFF), maxLines = 1)
