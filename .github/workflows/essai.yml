@@ -20,15 +20,3 @@ jobs:
       - run: |
           git config user.name essai; git config user.email essai@users.noreply.github.com
           git checkout -b ci/essai-captures; git add -f shots; git commit -qm "captures"; git push -f origin ci/essai-captures
-  telephone:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with: { node-version: "22" }
-      - uses: actions/setup-java@v5
-        with: { distribution: temurin, java-version: "21" }
-      - uses: gradle/actions/setup-gradle@v4
-      - run: |
-          cd mobile && npm ci && mkdir -p www/vendor && echo 'window.TVO_VERSION={code:1,name:"essai",repo:""};' > www/version.js && cp node_modules/hls.js/dist/hls.min.js www/vendor/ && npx cap sync android
-          cd android && chmod +x gradlew && ./gradlew assembleRelease --no-daemon
