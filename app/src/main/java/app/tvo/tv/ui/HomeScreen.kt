@@ -1046,15 +1046,15 @@ private fun GenreTiles(nav: Nav, type: String = "movie", all: Boolean = false, o
     }
 }
 
-private class KidsTile(val key: String, val label: String, val emoji: String, val color: Long, val ids: List<String>, val hint: String = "")
+private class KidsTile(val key: String, val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector, val color: Long, val ids: List<String>, val hint: String = "")
 private val KIDS_TILES = listOf(
-    KidsTile("all", "Tout", "🌈", 0L, emptyList(), "Tous les univers"),
-    KidsTile("new", "Nouveautés", "🎬", 0xFFEF4444, listOf("kids_new"), "Fraîchement arrivés"),
-    KidsTile("tiny", "Tout-petits", "🧸", 0xFFF59E0B, listOf("kids_tiny"), "Dès 2 ans"),
-    KidsTile("anim", "Animation", "🎨", 0xFFA855F7, listOf("kids_anim", "kids_tv"), "Films et dessins animés"),
-    KidsTile("fam", "En famille", "🏠", 0xFF22C55E, listOf("kids", "kids_fun", "kids_adv"), "À regarder ensemble"),
-    KidsTile("plat", "Disney · Netflix · Prime", "🏰", 0xFF0EA5E9, listOf("kids_disney", "kids_netflix", "kids_prime"), "Par plateforme"),
-    KidsTile("sagas", "Sagas", "⭐", 0xFFEC4899, listOf("none"), "Tous les épisodes"),
+    KidsTile("all", "Tout", KidsIcons.Apps, 0L, emptyList(), "Tous les univers"),
+    KidsTile("new", "Nouveautés", KidsIcons.Movie, 0xFFEF4444, listOf("kids_new"), "Fraîchement arrivés"),
+    KidsTile("tiny", "Tout-petits", KidsIcons.Baby, 0xFFF59E0B, listOf("kids_tiny"), "Dès 2 ans"),
+    KidsTile("anim", "Animation", KidsIcons.Palette, 0xFFA855F7, listOf("kids_anim", "kids_tv"), "Films et dessins animés"),
+    KidsTile("fam", "En famille", KidsIcons.Home, 0xFF22C55E, listOf("kids", "kids_fun", "kids_adv"), "À regarder ensemble"),
+    KidsTile("plat", "Disney · Netflix · Prime", KidsIcons.Castle, 0xFF0EA5E9, listOf("kids_disney", "kids_netflix", "kids_prime"), "Par plateforme"),
+    KidsTile("sagas", "Sagas", KidsIcons.Star, 0xFFEC4899, listOf("none"), "Tous les épisodes"),
 )
 
 /** Tuiles thématiques de la page Kids : grosses bulles colorées, un appui filtre les rangées par thème. */
@@ -1080,8 +1080,8 @@ private fun KidsTiles(selected: String, onPick: (String) -> Unit) {
                     Box(Modifier.fillMaxSize().background(Brush.linearGradient(
                         0f to c.copy(alpha = if (on) 1f else 0.78f), 1f to c.copy(alpha = if (on) 0.55f else 0.30f)))) {
                         // Grosse bulle claire en décor, en haut à droite
-                        Box(Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 10.dp).size(64.dp).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.20f)),
-                            contentAlignment = Alignment.Center) { Text(t.emoji, fontSize = 36.sp) }
+                        Box(Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 10.dp).size(64.dp).clip(RoundedCornerShape(50)).background(Color.White),
+                            contentAlignment = Alignment.Center) { androidx.tv.material3.Icon(t.icon, null, Modifier.size(38.dp), tint = c) }
                         Column(Modifier.align(Alignment.BottomStart).padding(start = 16.dp, bottom = 14.dp, end = 12.dp)) {
                             Text(t.label, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 25.sp)
                             if (t.hint.isNotEmpty()) Text(t.hint, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color.White.copy(alpha = 0.85f), maxLines = 1, overflow = TextOverflow.Ellipsis)

@@ -72,14 +72,14 @@ import kotlinx.coroutines.launch
 
 /**
  * Interface « Grille » (réglage Apparence > Interface) : barre du haut, grande affiche à gauche, tuiles à droite.
- * Palette violette commune : fond indigo, accent violet (voir TvoColors, qui suit UiStyle.grid).
+ * Palette commune : fond bleu nuit, accent bleu (voir TvoColors, qui suit UiStyle.grid).
  */
-/** Accent : violet en interface Grille, sinon la couleur du profil. */
-private val gAccent: Color get() = if (UiStyle.grid) Color(UiStyle.PURPLE) else TvoColors.Blue
+/** Accent : bleu en interface Grille, sinon la couleur du profil. */
+private val gAccent: Color get() = if (UiStyle.grid) Color(UiStyle.ACCENT) else TvoColors.Blue
 
 object UiStyle {
     var grid by mutableStateOf(false)
-    const val PURPLE = 0xFF7C5CFF
+    const val ACCENT = 0xFF3D7CFF
 }
 
 val GridBarHeight = 68.dp
@@ -103,7 +103,7 @@ fun GridTopBar(current: Section, profile: Profile?, onSelect: (Section) -> Unit,
     // Recherche, Réglages et profil gardent toujours leur place : ce sont les onglets qui prennent la largeur restante
     // (et qui défilent s'il en manque). Avant, un onglet de plus poussait ces boutons hors de l'écran.
     Row(
-        modifier.fillMaxWidth().height(GridBarHeight).background(Color(0xFF0B0820)).onFocusChanged { barHasFocus = it.hasFocus }
+        modifier.fillMaxWidth().height(GridBarHeight).background(Color(0xFF0A1122)).onFocusChanged { barHasFocus = it.hasFocus }
             .padding(horizontal = 48.dp).focusProperties { enter = { currentFr } },
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -155,7 +155,7 @@ fun GridTopBar(current: Section, profile: Profile?, onSelect: (Section) -> Unit,
 }
 
 /** Textes secondaires de la barre du haut. */
-private val BarMuted = Color(0xFFC4BFE8)
+private val BarMuted = Color(0xFFB4C0DA)
 
 /** Bouton « Réglages » de la barre du haut : icône et nom, pour qu'on le trouve du premier coup d'œil. */
 @Composable
@@ -175,9 +175,9 @@ private fun BarSettingsButton(on: Boolean, modifier: Modifier, onClick: () -> Un
     }
 }
 
-/** Une tuile de l'accueil. [emoji] et [tint] : tuiles colorées du profil enfant. */
+/** Une tuile de l'accueil. [badge] et [tint] : tuiles colorées du profil enfant ; [emoji] : catégories reçues du serveur. */
 internal class GridTile(val label: String, val image: String?, val icon: androidx.compose.ui.graphics.vector.ImageVector? = null, val res: Int = 0,
-    val emoji: String? = null, val tint: Color? = null, val onClick: () -> Unit)
+    val emoji: String? = null, val tint: Color? = null, val badge: androidx.compose.ui.graphics.vector.ImageVector? = null, val onClick: () -> Unit)
 
 /** Texte de l'affiche : il s'efface quand le menu s'ouvre, pour ne jamais se retrouver dessous. Les tuiles, elles, ne bougent pas. */
 @Composable
@@ -474,12 +474,14 @@ internal fun GridTileView(t: GridTile, modifier: Modifier) {
             else Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf((tint ?: gAccent).copy(alpha = 0.55f), TvoColors.Surface2))))
             // Dégradé de lecture sous le titre ; aux couleurs de la tuile pour les enfants
             if (tint != null) Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.15f to tint.copy(alpha = 0.25f), 0.62f to tint.copy(alpha = 0.88f), 1f to tint)))
-            else Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.2f to Color(0x1405030D), 0.6f to Color(0xC205030D), 1f to Color(0xFA05030D))))
-            if (t.emoji != null) Text(t.emoji, Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 10.dp), fontSize = 30.sp)
+            else Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.2f to Color(0x14030812), 0.6f to Color(0xC2030812), 1f to Color(0xFA030812))))
+            if (t.badge != null) Box(Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 8.dp).size(38.dp).clip(SquircleShape(12.dp)).background(Color.White),
+                contentAlignment = Alignment.Center) { androidx.tv.material3.Icon(t.badge, null, Modifier.size(24.dp), tint = tint ?: gAccent) }
+            else if (t.emoji != null) Text(t.emoji, Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 10.dp), fontSize = 30.sp)
             Row(Modifier.align(Alignment.BottomStart).padding(start = 12.dp, end = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (t.icon != null) androidx.tv.material3.Icon(t.icon, null, Modifier.size(18.dp), tint = TvoColors.Cyan)
                 else if (t.res != 0) androidx.tv.material3.Icon(androidx.compose.ui.res.painterResource(t.res), null, Modifier.size(18.dp), tint = TvoColors.Cyan)
-                Text(t.label, Modifier.padding(start = if (t.icon != null || t.res != 0) 8.dp else 0.dp), fontSize = if (t.emoji != null) 17.sp else 16.sp,
+                Text(t.label, Modifier.padding(start = if (t.icon != null || t.res != 0) 8.dp else 0.dp), fontSize = if (t.emoji != null || t.badge != null) 17.sp else 16.sp,
                     lineHeight = 19.sp, fontWeight = FontWeight.Bold, color = Color.White, style = HeroShadow, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
@@ -507,12 +509,12 @@ fun TopClock(modifier: Modifier = Modifier) {
 
 
 /** Un thème de l'accueil enfant : un catalogue enfants (films ou séries), sa couleur et son dessin. */
-private class KidsCat(val label: String, val type: String, val id: String, val emoji: String, val color: Color)
+private class KidsCat(val label: String, val type: String, val id: String, val icon: androidx.compose.ui.graphics.vector.ImageVector, val color: Color)
 private val KIDS_CATS = listOf(
-    KidsCat("Nouveautés", "movie", "kids_new", "🎬", Color(0xFFDC2626)), KidsCat("Dessins animés", "series", "kids_tv", "🎨", Color(0xFF7C3AED)),
-    KidsCat("Tout-petits", "series", "kids_tiny", "🧸", Color(0xFFDB2777)), KidsCat("Films d'animation", "movie", "kids_anim", "🍿", Color(0xFF2563EB)),
-    KidsCat("Aventures", "movie", "kids_adv", "🗺️", Color(0xFF0F766E)), KidsCat("Pour rire", "movie", "kids_fun", "😄", Color(0xFFC2410C)),
-    KidsCat("Disney+", "movie", "kids_disney", "🏰", Color(0xFF1E40AF)),
+    KidsCat("Nouveautés", "movie", "kids_new", KidsIcons.Movie, Color(0xFFDC2626)), KidsCat("Dessins animés", "series", "kids_tv", KidsIcons.Palette, Color(0xFF7C3AED)),
+    KidsCat("Tout-petits", "series", "kids_tiny", KidsIcons.Baby, Color(0xFFDB2777)), KidsCat("Films d'animation", "movie", "kids_anim", KidsIcons.Film, Color(0xFF2563EB)),
+    KidsCat("Aventures", "movie", "kids_adv", KidsIcons.Compass, Color(0xFF0F766E)), KidsCat("Pour rire", "movie", "kids_fun", KidsIcons.Smile, Color(0xFFC2410C)),
+    KidsCat("Disney+", "movie", "kids_disney", KidsIcons.Castle, Color(0xFF1E40AF)),
 )
 
 /**
@@ -566,10 +568,10 @@ fun KidsHome(nav: Nav, inset: androidx.compose.ui.unit.Dp = 0.dp, go: (Section) 
         if (artReady) { KIDS_CATS.forEach { c -> out[c.type + c.id] = a.pick(lists[c.type + c.id].orEmpty()) }; val all = lists.values.flatten(); out["all"] = a.pick(all); if (last == null) out["soiree"] = a.pick(all) }
         out
     }
-    val tiles = KIDS_CATS.map { c -> GridTile(c.label, art[c.type + c.id], emoji = c.emoji, tint = c.color) { pageKey = c.type + c.id } } +
-        (if (last != null) GridTile("Reprendre", art["resume"], emoji = "⏯️", tint = Color(0xFF15803D)) { resumeFast(kctx, kscope, nav, last.type, last.metaId, last.videoId) }
-        else GridTile("Quoi regarder ?", art["soiree"], emoji = "🎲", tint = Color(0xFF15803D)) { go(Section.SOIREE) }) +
-        GridTile("Tout voir", art["all"], emoji = "🌈", tint = Color(0xFF334155)) { go(Section.KIDS) }
+    val tiles = KIDS_CATS.map { c -> GridTile(c.label, art[c.type + c.id], badge = c.icon, tint = c.color) { pageKey = c.type + c.id } } +
+        (if (last != null) GridTile("Reprendre", art["resume"], badge = KidsIcons.Play, tint = Color(0xFF15803D)) { resumeFast(kctx, kscope, nav, last.type, last.metaId, last.videoId) }
+        else GridTile("Quoi regarder ?", art["soiree"], badge = KidsIcons.Dice, tint = Color(0xFF15803D)) { go(Section.SOIREE) }) +
+        GridTile("Tout voir", art["all"], badge = KidsIcons.Apps, tint = Color(0xFF334155)) { go(Section.KIDS) }
 
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
         val tileW = homeTileWidth(maxWidth, inset)
@@ -592,7 +594,7 @@ fun KidsHome(nav: Nav, inset: androidx.compose.ui.unit.Dp = 0.dp, go: (Section) 
             tiles.chunked(3).forEachIndexed { r, row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { row.forEachIndexed { c, t ->
                     val i = r * 3 + c
-                    GridTileView(GridTile(t.label, t.image, emoji = t.emoji, tint = t.tint) { lastTile = i; t.onClick() }, Modifier.width(tileW).focusRequester(tileFr[i]))
+                    GridTileView(GridTile(t.label, t.image, emoji = t.emoji, tint = t.tint, badge = t.badge) { lastTile = i; t.onClick() }, Modifier.width(tileW).focusRequester(tileFr[i]))
                 } }
             }
         }
