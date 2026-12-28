@@ -3036,24 +3036,86 @@ var qrcode = function() {
       .then((r) => (r.ok ? r.json() : null)).then((j) => (j && !j.error ? j : null)).catch(() => null).finally(() => clearTimeout(to));
     FANART_CACHE.set(key, p); return p;
   }
-  /** Titre d'un add-on sans fiche ni affiche (ex. French Stream) : on le retrouve sur TMDB par son nom (et son année). */
+  /** Titre d'un add-on (ex. French Stream) retrouvé sur TMDB par son nom et son année. Même règle que la télé (TitleMatch.kt) :
+   *  le titre (ou le titre original) doit correspondre ; dans le doute, rien, et l'affiche de l'add-on reste. */
+  function cleanTitle(name, year) {
+    const y = (String(year || "").match(/(19|20)\d{2}/) || [])[0] || (String(name).match(/[[(]\s*((?:19|20)\d{2})[^\])]*[\])]/) || [])[1];
+    const t = String(name)
+      .replace(/\[[^\]]*\]|\((?:[^)]*(?:19|20)\d{2}[^)]*|\s*(?:vf|vff|vfq|vostfr|vost|vo|multi|french|truefrench|hd|4k)\s*)\)/gi, " ")
+      .replace(/\s*[-–:|]?\s*\b(?:saison\s*\d+|season\s*\d+|s\d{1,2}(?:e\d{1,3})?)\b.*$/i, "")
+      .replace(/(?:\s*[-–|]?\s*\b(?:vf|vff|vfq|vostfr|vost|multi|french|truefrench|fullhd|hdrip|webrip|web-dl|bdrip|dvdrip|hdcam|1080p|720p|2160p))+\s*$/i, "")
+      .replace(/\s+/g, " ").trim().replace(/^[-–|:]+|[-–|:]+$/g, "").trim();
+    return [t || String(name).trim(), y ? Number(y) : null];
+  }
+  const ARTICLES = ["le", "la", "les", "l", "un", "une", "the", "a", "an", "et", "and"];
+  const titleWords = (s) => String(s).toLowerCase().replace(/œ/g, "oe").replace(/æ/g, "ae").normalize("NFD").replace(/\p{Mn}+/gu, "")
+    .split(/[^\p{L}\p{N}]+/u).filter((w) => w && !ARTICLES.includes(w));
+  function pickMatch(results, title, year, tv, recent, hasPoster, now) {
+    const q = titleWords(title); if (!q.length) return null;
+    const key = q.join("");
+    const yearOf = (o) => Number(String(o.release_date || o.first_air_date || "").slice(0, 4)) || null;
+    const names = (o) => [o.title, o.name, o.original_title, o.original_name].filter(Boolean).map(titleWords);
+    // Une série porte parfois l'année de sa saison : elle peut avoir commencé avant
+    const yearOk = (o) => !year || (yearOf(o) !== null && (tv ? yearOf(o) <= year + 1 : Math.abs(yearOf(o) - year) <= 1));
+    const usable = results.filter((o) => o.poster_path && yearOk(o));
+    let found = usable.filter((o) => names(o).some((n) => n.join("") === key));
+    if (!found.length && year) {
+      // Sous-titre en plus ou en moins, seulement avec la même année et un début de titre presque complet
+      found = usable.filter((o) => yearOf(o) === year && names(o).some((n) => {
+        const [short, long] = n.length < q.length ? [n, q] : [q, n];
+        return short.length > 0 && short.every((w, i) => long[i] === w) && short.join("").length * 10 >= long.join("").length * 6;
+      }));
+      if (found.length > 1) return null;
+    }
+    if (!found.length) return null;
+    const pop = (o) => o.popularity || 0;
+    if (year) return found.sort((a, b) => Math.abs(yearOf(a) - year) - Math.abs(yearOf(b) - year) || pop(b) - pop(a))[0];
+    if (recent) { const r = found.filter((o) => (yearOf(o) || 0) >= now - 1); if (r.length === 1) return r[0]; }
+    found.sort((a, b) => pop(b) - pop(a));
+    // Plusieurs titres du même nom et aucun qui domine nettement : on garde l'affiche de l'add-on
+    if (found.length > 1 && hasPoster && pop(found[0]) < 5 * pop(found[1])) return null;
+    return found[0];
+  }
   const tfindCache = new Map();
-  async function tmdbFind(type, name, year) {
-    if (!tmdbOn() || !name) return null;
-    const clean = String(name).replace(/\s*[[(](?:19|20)\d{2}[\])]\s*$/, "").replace(/\s*-\s*Saison\s*\d+.*$/i, "").trim();
-    const y = (String(year || "").match(/(19|20)\d{2}/) || [])[0];
-    const key = `${type}|${clean}|${y}`;
+  function tmdbFind(type, name, year, recent = false, hasPoster = false) {
+    if (!tmdbOn() || !name) return Promise.resolve(null);
+    const [title, y] = cleanTitle(name, year);
+    const key = `${type}|${title}|${y}|${recent}|${hasPoster}`;
     if (tfindCache.has(key)) return tfindCache.get(key);
-    const k = tkind(type);
+    const k = tkind(type), now = new Date().getFullYear();
     const p = (async () => {
-      try {
-        let r = (await tget(`/search/${k}`, { query: clean, ...(y ? { [k === "tv" ? "first_air_date_year" : "year"]: y } : {}) })).results || [];
-        if (!r.length && y) r = (await tget(`/search/${k}`, { query: clean })).results || [];
-        return r[0] ? { id: String(r[0].id), poster: timg(r[0].poster_path, "w342") } : null;
-      } catch { return null; }
+      let failed = false;
+      // Année d'abord, puis sans l'année, puis en anglais (titre international d'un film étranger)
+      for (const params of [y ? { [k === "tv" ? "first_air_date_year" : "year"]: String(y) } : null, {}, { language: "en-US" }]) {
+        if (!params) continue;
+        const r = await tget(`/search/${k}`, { query: title, ...params }).then((d) => d.results || []).catch(() => { failed = true; return []; });
+        const o = pickMatch(r, title, y, k === "tv", recent, hasPoster, now);
+        if (o) return { id: String(o.id), poster: timg(o.poster_path, "w342") };
+      }
+      // Une panne réseau n'est pas un « introuvable » : on réessaiera
+      if (failed) tfindCache.delete(key);
+      return null;
     })();
     tfindCache.set(key, p);
     return p;
+  }
+  /** Cartes d'un catalogue d'add-on : l'affiche TMDB quand le titre est retrouvé sûrement, sinon celle de l'add-on. */
+  async function matchPosters(list, recent) {
+    if (!tmdbOn()) return;
+    const todo = list.filter((m) => /^(movie|series)$/.test(m.type));
+    let next = 0, late = false;
+    const one = async (m) => {
+      const k = tkind(m.type);
+      let hit = null;
+      if (m.id.startsWith("tmdb:")) hit = await tget(`/${k}/${m.id.split(":").pop()}`).catch(() => null);
+      else if (m.id.startsWith("tt")) hit = await tget(`/find/${m.id.split(":")[0]}`, { external_source: "imdb_id" }).then((f) => ((k === "tv" ? f.tv_results : f.movie_results) || [])[0]).catch(() => null);
+      const poster = hit ? timg(hit.poster_path, "w342") : ((await tmdbFind(m.type, m.name, m.releaseInfo, recent, !!m.poster)) || {}).poster;
+      if (poster && !late) m.poster = poster;
+    };
+    const worker = async () => { while (next < todo.length && !late) await one(todo[next++]); };
+    // Au plus 8 secondes : ce qui n'est pas prêt garde l'affiche de l'add-on
+    await Promise.race([Promise.all(Array.from({ length: 8 }, worker)), new Promise((r) => setTimeout(r, 8000))]);
+    late = true;
   }
   /** Affiche cassée ou absente dans une carte : on la cherche sur TMDB (une seule fois), sinon le titre reste affiché. */
   window.tvoImgFb = async (img) => {
@@ -3480,9 +3542,8 @@ var qrcode = function() {
     const seen = new Set();
     const list = (d.metas || []).map((m) => preview(m, c.type)).filter((m) => m && !seen.has(m.id) && seen.add(m.id))
       .map((m) => (a.manifest.id === "com.linvo.cinemeta" ? { ...m, description: null } : m)); // pas de résumés anglais
-    // Add-on sans affiches (ex. French Stream) : affiches TMDB retrouvées par le nom
-    if (tmdbOn()) await Promise.all(list.filter((m) => !m.poster && /^(movie|series)$/.test(m.type)).slice(0, 30)
-      .map(async (m) => { const f = await tmdbFind(m.type, m.name, m.releaseInfo); if (f && f.poster) m.poster = f.poster; }));
+    // Catalogues d'add-ons (ex. French Stream) : affiches TMDB quand le titre est retrouvé sûrement
+    await matchPosters(list, /derni|nouve|récent|sortie|latest|new/i.test(c.name || ""));
     list.forEach((m) => previewCache.set(m.id, m));
     cache.set(url, list);
     return list;
@@ -3496,13 +3557,17 @@ var qrcode = function() {
     const tmdbId = id.startsWith("tmdb:") ? id.split(":")[2] : null;
     const realId = tmdbId ? (await tmdbImdb(id)) || id : id;
     let m = metaCache.get(type + "/" + realId) || (realId.startsWith("tmdb:") ? null : await addonMeta(type, realId));
-    if (tmdbOn()) m = await tmdbEnrich(type, realId.startsWith("tt") ? realId : null, tmdbId, m);
+    if (tmdbOn()) {
+      // Identifiant propre à l'add-on (ni IMDb ni TMDB) : le titre est retrouvé par son nom
+      const own = m && !tmdbId && !realId.startsWith("tt") ? await tmdbFind(type, m.name, m.releaseInfo, false, !!m.poster) : null;
+      m = await tmdbEnrich(type, realId.startsWith("tt") ? realId : null, tmdbId || (own && own.id), m);
+    }
     // Add-on sans fiche (ex. French Stream) : fiche faite à partir de la carte du catalogue, complétée par TMDB retrouvé par le nom.
     // L'identifiant de l'add-on est gardé pour que ses sources fonctionnent.
     if (!m && previewCache.has(id)) {
       const p = previewCache.get(id);
       const base = { ...p, people: [], runtime: null, videos: [], cast: [], director: [], defaultVideoId: type === "movie" ? id : null };
-      const f = await tmdbFind(type, p.name, p.releaseInfo);
+      const f = await tmdbFind(type, p.name, p.releaseInfo, false, !!p.poster);
       m = f ? { ...(await tmdbEnrich(type, null, f.id, base) || base), id, defaultVideoId: base.defaultVideoId } : base;
     }
     if (m) m = await completeMeta(type, m);
