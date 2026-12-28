@@ -102,14 +102,17 @@ class AddonClient(private val http: OkHttpClient) {
         val ex = if (extra.isEmpty()) "" else "/" + extra.entries.joinToString("&") { "${it.key}=${enc(it.value)}" }
         val url = "${addon.url}/catalog/${cat.type}/${enc(cat.id)}$ex.json"
         catalogCache[url]?.let { return it }
-        val list = getJson(url).arr("metas")
+        val raw = getJson(url).arr("metas")
             ?.mapNotNull { (it as? JsonObject)?.let { o -> parsePreview(o, cat.type) } }
             ?.map { if (addon.manifest.id == "com.linvo.cinemeta") it.copy(description = null) else it } // résumés anglais masqués
             ?.distinctBy { it.id } ?: emptyList()
+        val list = Tmdb.matchPosters(raw, NEW_CATALOG.containsMatchIn(cat.name))
         catalogCache[url] = list
         list.forEach { previewCache[it.id] = it }
         return list
     }
+
+    private val NEW_CATALOG = Regex("derni|nouve|récent|sortie|latest|new", RegexOption.IGNORE_CASE)
 
     suspend fun meta(addons: List<Addon>, type: String, id: String): MetaDetail? {
         metaCache["$type/$id"]?.let { return it }
@@ -125,14 +128,20 @@ class AddonClient(private val http: OkHttpClient) {
                     ?.let { if (a.manifest.id == "com.linvo.cinemeta") it.copy(preview = it.preview.copy(description = null), videos = it.videos.map { v -> v.copy(overview = null) }) else it }
                 if (m != null) break
             }
-            if (m != null && Tmdb.enabled) m = Tmdb.enrich(type, realId, tmdbId, m)
+            if (m != null && Tmdb.enabled) {
+                // Identifiant propre à l'add-on (ni IMDb ni TMDB) : le titre est retrouvé par son nom
+                val own = tmdbId == null && !realId.startsWith("tt")
+                m = if (!own) Tmdb.enrich(type, realId, tmdbId, m)
+                    else Tmdb.findId(type, m.preview.name, m.preview.releaseInfo, hasPoster = m.preview.poster != null)
+                        ?.let { Tmdb.enrich(type, null, it, m) } ?: m
+            }
         }
         if (m == null && Tmdb.enabled) m = Tmdb.enrich(type, realId.takeIf { it.startsWith("tt") }, tmdbId, null)
         // Add-on sans fiche (ex. French Stream) : fiche faite à partir de la carte du catalogue, complétée par TMDB
         // (affiche, résumé en français, acteurs) retrouvé par le nom. L'identifiant de l'add-on est gardé pour ses sources.
         if (m == null) previewCache[id]?.let { p ->
             val base = MetaDetail(p, null, emptyList(), emptyList(), emptyList(), if (type == "movie") id else null)
-            val tid = runCatching { Tmdb.findId(type, p.name, p.releaseInfo) }.getOrNull()
+            val tid = runCatching { Tmdb.findId(type, p.name, p.releaseInfo, hasPoster = p.poster != null) }.getOrNull()
             m = (if (tid != null) runCatching { Tmdb.enrich(type, null, tid, base) }.getOrNull() else null)
                 ?.let { e -> e.copy(preview = e.preview.copy(id = id), defaultVideoId = base.defaultVideoId) } ?: base
         }

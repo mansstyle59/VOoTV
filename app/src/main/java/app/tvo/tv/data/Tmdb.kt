@@ -4,6 +4,7 @@ import app.tvo.tv.Tvo
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
 import java.util.concurrent.ConcurrentHashMap
 
@@ -201,32 +202,66 @@ object Tmdb {
     private fun kind(type: String) = if (type == "series") "tv" else "movie"
 
     private val findCache = java.util.concurrent.ConcurrentHashMap<String, String>()
-    /** Titre d'un add-on sans fiche ni affiche (ex. French Stream) : on retrouve le titre sur TMDB par son nom (et son année).
-     *  Renvoie l'identifiant TMDB ("" si introuvable, mis en cache). */
-    suspend fun findId(type: String, name: String, year: String?): String? {
+    /** Titre d'un add-on (ex. French Stream) retrouvé sur TMDB par son nom et son année (voir [TitleMatch]).
+     *  Renvoie l'identifiant TMDB, ou nul si aucun titre ne correspond sûrement. */
+    suspend fun findId(type: String, name: String, year: String?, recent: Boolean = false, hasPoster: Boolean = false): String? {
         if (!enabled || name.isBlank()) return null
-        val clean = name.replace(Regex("\\s*[\\[(](?:19|20)\\d{2}[\\])]\\s*$"), "").replace(Regex("\\s*-\\s*Saison\\s*\\d+.*$", RegexOption.IGNORE_CASE), "").trim()
-        val y = year?.let { Regex("(19|20)\\d{2}").find(it)?.value }
-        val key = "$type|$clean|$y"
+        val (title, y) = TitleMatch.clean(name, year)
+        val key = "$type|$title|$y|$recent|$hasPoster"
         findCache[key]?.let { return it.ifEmpty { null } }
         val k = kind(type)
-        val id = runCatching {
-            fun q(withYear: Boolean) = buildMap { put("query", clean); if (withYear && y != null) put(if (k == "tv") "first_air_date_year" else "year", y) }
-            val r = get("/search/$k", q(true)).arr("results")?.mapNotNull { it as? JsonObject }.orEmpty()
-                .ifEmpty { get("/search/$k", q(false)).arr("results")?.mapNotNull { it as? JsonObject }.orEmpty() }
-            r.firstOrNull()?.i("id")?.toString()
-        }.getOrNull()
-        findCache[key] = id ?: ""
+        val now = java.time.LocalDate.now().year
+        var failed = false
+        suspend fun search(params: Map<String, String>) = runCatching {
+            get("/search/$k", mapOf("query" to title) + params).arr("results")?.mapNotNull { it as? JsonObject }.orEmpty()
+        }.getOrElse { failed = true; emptyList() }
+        val yearParam = y?.let { mapOf((if (k == "tv") "first_air_date_year" else "year") to "$it") }
+        // Année d'abord, puis sans l'année, puis en anglais (titre international d'un film étranger)
+        var id: String? = null
+        for (params in listOfNotNull(yearParam, emptyMap(), mapOf("language" to "en-US"))) {
+            id = TitleMatch.pick(search(params), title, y, k == "tv", recent, hasPoster, now)
+            if (id != null) break
+        }
+        // Une panne réseau n'est pas un « introuvable » : on réessaiera
+        if (id != null || !failed) findCache[key] = id ?: ""
         return id
     }
     private val posterCache = java.util.concurrent.ConcurrentHashMap<String, String>()
-    /** Affiche TMDB d'un titre retrouvé par son nom (affiche manquante ou cassée dans l'add-on). */
-    suspend fun posterFor(type: String, name: String, year: String?): String? {
-        val tid = findId(type, name, year) ?: return null
+    private suspend fun posterOf(type: String, tid: String): String? {
         posterCache["$type/$tid"]?.let { return it.ifEmpty { null } }
-        val p = runCatching { img(get("/${kind(type)}/$tid").s("poster_path"), "w342") }.getOrNull()
+        val d = runCatching { get("/${kind(type)}/$tid") }.getOrNull() ?: return null
+        val p = img(d.s("poster_path"), "w342")
         posterCache["$type/$tid"] = p ?: ""
         return p
+    }
+    /** Affiche TMDB d'un titre retrouvé par son nom (affiche manquante ou cassée dans l'add-on). */
+    suspend fun posterFor(type: String, name: String, year: String?): String? =
+        findId(type, name, year)?.let { posterOf(type, it) }
+
+    /** Cartes d'un catalogue d'add-on : l'affiche TMDB quand le titre est retrouvé sûrement, sinon celle de l'add-on. */
+    suspend fun matchPosters(list: List<MetaPreview>, recent: Boolean): List<MetaPreview> {
+        if (!enabled) return list
+        val gate = kotlinx.coroutines.sync.Semaphore(8)
+        val found = java.util.concurrent.ConcurrentHashMap<String, String>()
+        // Au plus 8 secondes : ce qui n'est pas prêt garde l'affiche de l'add-on
+        kotlinx.coroutines.withTimeoutOrNull(8_000) {
+            coroutineScope {
+                list.filter { it.type == "movie" || it.type == "series" }.forEach { m -> launch {
+                    gate.acquire()
+                    try {
+                        val k = kind(m.type)
+                        val tid = when {
+                            m.id.startsWith("tmdb:") -> m.id.substringAfterLast(":").takeIf { it.toIntOrNull() != null }
+                            m.id.startsWith("tt") -> runCatching { (get("/find/${m.id.substringBefore(":")}", mapOf("external_source" to "imdb_id"))
+                                .arr(if (k == "tv") "tv_results" else "movie_results")?.firstOrNull() as? JsonObject)?.i("id")?.toString() }.getOrNull()
+                            else -> null
+                        } ?: findId(m.type, m.name, m.releaseInfo, recent, m.poster != null)
+                        tid?.let { posterOf(m.type, it) }?.let { found[m.id] = it }
+                    } finally { gate.release() }
+                } }
+            }
+        }
+        return list.map { m -> found[m.id]?.let { m.copy(poster = it) } ?: m }
     }
     private fun img(path: String?, size: String) = path?.takeIf { it.isNotBlank() }?.let { IMG + size + it }
 
