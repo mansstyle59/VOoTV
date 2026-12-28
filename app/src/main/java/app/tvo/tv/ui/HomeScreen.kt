@@ -219,7 +219,7 @@ val RailOpenWidth = 216.dp
 fun HomeScreen(nav: Nav) {
     // Profil enfant : seulement la page Kids (son accueil) et Ma liste ; ni Films, ni Séries, ni Recherche, ni Réglages
     // Profil enfant : son propre accueil (affiche + tuiles pour enfants), puis Kids (tout le catalogue enfants), Quoi regarder et Ma liste
-    val kidsOnly = Tvo.store.currentProfile.value?.kids == true
+    val kidsOnly = Tvo.store.currentProfile.value?.name == "Léa"
     val start = Section.HOME
     var section by rememberSaveable { mutableStateOf(start) }
     // Réglages : réservés au profil administrateur

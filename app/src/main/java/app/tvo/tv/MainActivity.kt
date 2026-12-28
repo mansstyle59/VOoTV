@@ -187,7 +187,7 @@ private fun AppNav(testTarget: Pair<String, String>? = null) {
         composable("test") {
             LaunchedEffect(Unit) { testTarget?.let { (t, id) ->
                 // « home » : parcours client depuis l'accueil (premier profil choisi d'office)
-                if (t == "home") { (if (id == "kids") app.tvo.tv.data.Profile("essai", "Léa", 0xFFF59E0B, kids = true) else Tvo.store.profiles.value.firstOrNull() ?: Tvo.store.upsertProfile(null, "Test", 0xFF3B82F6)).let { Tvo.store.selectProfile(it) }; nc.navigate("home") { popUpTo("test") { inclusive = true } } }
+                if (t == "home") { (if (id == "kids") Tvo.store.upsertProfile(null, "Léa", 0xFFF59E0B) else Tvo.store.profiles.value.firstOrNull() ?: Tvo.store.upsertProfile(null, "Test", 0xFF3B82F6)).let { Tvo.store.selectProfile(it) }; nc.navigate("home") { popUpTo("test") { inclusive = true } } }
                 // « profiles » : écran « Qui regarde ? » avec deux profils d'essai
                 else if (t == "profiles") {
                     if (Tvo.store.profiles.value.size < 2) { Tvo.store.upsertProfile(null, "Test", 0xFF3B82F6); Tvo.store.upsertProfile(null, "Famille", 0xFFE11D48) }
