@@ -14,7 +14,7 @@ s(){ adb exec-out screencap -p > shots/$1.png; }
 k(){ for c in "$@"; do adb shell input keyevent $c; sleep 1.2; done; }
 adb logcat -c
 go --es tvo_test_type home --es tvo_test_id x; s grille-1; k 22 22; s grille-2
-go --es tvo_test_type home --es tvo_test_id x --es tvo_test_kids 1; s kids-1; k 22 22 20; s kids-2
+go --es tvo_test_type home --es tvo_test_id kids; s kids-1; k 22 22 20; s kids-2
 k 20 20; s kids-3; k 4 4; sleep 3; s kids-4
 adb logcat -d | grep -A25 "FATAL EXCEPTION" > shots/plantages.txt || true
 wc -l shots/plantages.txt

@@ -187,16 +187,16 @@ private fun AppNav(testTarget: Pair<String, String>? = null) {
         composable("test") {
             LaunchedEffect(Unit) { testTarget?.let { (t, id) ->
                 // « home » : parcours client depuis l'accueil (premier profil choisi d'office)
-                if (t == "home") { if (intent?.getStringExtra("tvo_test_kids") == "1") Tvo.store.selectProfile(app.tvo.tv.data.Profile("essai", "Léa", 0xFFF59E0B, kids = true)) else (Tvo.store.profiles.value.firstOrNull() ?: Tvo.store.upsertProfile(null, "Test", 0xFF3B82F6)).let { Tvo.store.selectProfile(it) }; nc.navigate("home") { popUpTo("test") { inclusive = true } } }
+                if (t == "home") { (if (id == "kids") app.tvo.tv.data.Profile("essai", "Léa", 0xFFF59E0B, kids = true) else Tvo.store.profiles.value.firstOrNull() ?: Tvo.store.upsertProfile(null, "Test", 0xFF3B82F6)).let { Tvo.store.selectProfile(it) }; nc.navigate("home") { popUpTo("test") { inclusive = true } } }
                 // « profiles » : écran « Qui regarde ? » avec deux profils d'essai
                 else if (t == "profiles") {
                     if (Tvo.store.profiles.value.size < 2) { Tvo.store.upsertProfile(null, "Test", 0xFF3B82F6); Tvo.store.upsertProfile(null, "Famille", 0xFFE11D48) }
                     nc.navigate("profiles") { popUpTo("test") { inclusive = true } }
                 }
                 // « genre » : page de genre/saga (ex. type genre, id « movie@sagas » ou « movie@col:119 ») pour les tests de captures
-                else if (t == "genre") { if (intent?.getStringExtra("tvo_test_kids") == "1") Tvo.store.selectProfile(app.tvo.tv.data.Profile("essai", "Léa", 0xFFF59E0B, kids = true)) else (Tvo.store.profiles.value.firstOrNull() ?: Tvo.store.upsertProfile(null, "Test", 0xFF3B82F6)).let { Tvo.store.selectProfile(it) }; nc.navigate("genre/${e(id.substringBefore("@"))}/${e(id.substringAfter("@"))}") { popUpTo("test") { inclusive = true } } }
+                else if (t == "genre") { (Tvo.store.profiles.value.firstOrNull() ?: Tvo.store.upsertProfile(null, "Test", 0xFF3B82F6)).let { Tvo.store.selectProfile(it) }; nc.navigate("genre/${e(id.substringBefore("@"))}/${e(id.substringAfter("@"))}") { popUpTo("test") { inclusive = true } } }
                 // « person » : page acteur fictive (id « demo ») pour les captures sans clé TMDB
-                else if (t == "person") { if (intent?.getStringExtra("tvo_test_kids") == "1") Tvo.store.selectProfile(app.tvo.tv.data.Profile("essai", "Léa", 0xFFF59E0B, kids = true)) else (Tvo.store.profiles.value.firstOrNull() ?: Tvo.store.upsertProfile(null, "Test", 0xFF3B82F6)).let { Tvo.store.selectProfile(it) }; nc.navigate("person/${e(id)}") { popUpTo("test") { inclusive = true } } }
+                else if (t == "person") { (Tvo.store.profiles.value.firstOrNull() ?: Tvo.store.upsertProfile(null, "Test", 0xFF3B82F6)).let { Tvo.store.selectProfile(it) }; nc.navigate("person/${e(id)}") { popUpTo("test") { inclusive = true } } }
                 else nc.navigate("detail/${e(t)}/${e(id)}") { popUpTo("test") { inclusive = true } }
             } }
         }
