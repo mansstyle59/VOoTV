@@ -2810,12 +2810,11 @@ var qrcode = function() {
     cache.set(url, d);
     return d;
   }
-  /** Catalogues d'événements selon la date (récents puis classiques). */
+  /** Catalogues d'événements selon la date : Noël (jusqu'au 25 décembre) et Halloween seulement. */
   function seasonCats() {
     const d = new Date(), mo = d.getMonth() + 1, day = d.getDate();
-    const ev = mo === 12 || (mo === 11 && day >= 15) ? ["christmas", "Noël"] : mo === 10 || (mo === 11 && day <= 2) ? ["halloween", "Halloween"]
-      : mo === 2 && day <= 15 ? ["valentine's day", "Saint-Valentin"] : (mo === 3 && day >= 15) || (mo === 4 && day <= 25) ? ["easter", "Pâques"]
-      : mo === 7 || mo === 8 ? ["summer vacation", "Vacances d'été"] : mo === 1 && day <= 7 ? ["new year's eve", "Nouvel An"] : null;
+    const ev = (mo === 12 && day <= 25) || (mo === 11 && day >= 15) ? ["christmas", "Noël"] : mo === 10 || (mo === 11 && day <= 2) ? ["halloween", "Halloween"]
+      : null;
     if (!ev) return [];
     const base = [tcat("movie", `ev_${ev[0]}_new`, `Films de ${ev[1]} récents`), tcat("series", `ev_${ev[0]}_tv`, `Séries de ${ev[1]}`), tcat("movie", `ev_${ev[0]}_old`, `Classiques de ${ev[1]}`)];
     // Noël : 3 rangées seulement (tous les films, en famille, séries), comme sur la télé
@@ -2842,6 +2841,42 @@ var qrcode = function() {
     return { id: `tmdb:${type}:${o.id}`, type, name: o.title || o.name || "", poster: timg(o.poster_path, "w342"), background: timg(o.backdrop_path, "w780"),
       logo: null, description: o.overview || null, releaseInfo: date.slice(0, 4) || null, imdbRating: rating(o.vote_average), genres: (o.genre_ids || []).map((g) => rev[g]).filter(Boolean) };
   }
+  // « Similaires » : même règle que la télé (Similar.kt), garder les deux identiques
+  function similarRank(origin, rec, sim, kids) {
+    const FAMILY = [10751, 10762], NOT_KIDS = [27, 53, 80, 10749, 10752, 10768], SHOWS = [10763, 10764, 10766, 10767];
+    const weight = (g) => (g === 18 ? 0.5 : g === 35 || g === 10751 ? 0.7 : g === 16 ? 0.3 : 1);
+    const ids = (o) => [...new Set(o.genre_ids || (o.genres || []).map((g) => g.id))];
+    const year = (o) => Number(String(o.release_date || o.first_air_date || "").slice(0, 4)) || null;
+    const og = ids(origin), total = og.reduce((n, g) => n + weight(g), 0);
+    const forKids = og.includes(10762) || (og.includes(16) && og.includes(10751));
+    const scored = [];
+    const add = (list, fromRec) => list.forEach((c, i) => {
+      const g = ids(c);
+      if (String(c.id) === String(origin.id) || c.adult === true || !c.poster_path) return;
+      if ((kids || forKids) && !g.some((x) => FAMILY.includes(x))) return;
+      if (kids && g.some((x) => NOT_KIDS.includes(x))) return;
+      if (g.includes(16) !== og.includes(16) || g.includes(99) !== og.includes(99)) return;
+      if (g.includes(27) && !og.includes(27)) return;
+      if (g.some((x) => SHOWS.includes(x) && !og.includes(x))) return;
+      const share = total === 0 ? 0 : og.filter((x) => g.includes(x)).reduce((n, x) => n + weight(x), 0) / total;
+      if (total > 0 && share < (fromRec ? 0.34 : 0.6)) return;
+      if (!fromRec && (total === 0 || (c.vote_count || 0) < 50)) return;
+      let score = (fromRec ? 1 : 0.4) + 1.5 * share - 0.1 * g.filter((x) => !og.includes(x)).length - 0.005 * i;
+      if (c.original_language === origin.original_language) score += 0.3;
+      const a = year(origin), b = year(c);
+      if (a && b) score += 0.2 * (1 - Math.min(Math.abs(a - b), 20) / 20);
+      scored.push([score, c]);
+    });
+    add(rec, true);
+    add(sim, false);
+    const seen = new Set();
+    return scored.sort((x, y) => y[0] - x[0]).map((x) => x[1]).filter((c) => !seen.has(c.id) && seen.add(c.id)).slice(0, 20);
+  }
+  async function similarTitles(kind, id, kids) {
+    const list = async (path) => (await Promise.all([1, 2].map((n) => tget(`/${kind}/${id}/${path}`, { page: String(n) }).then((r) => r.results || []).catch(() => [])))).flat();
+    const [origin, rec, sim] = await Promise.all([tget(`/${kind}/${id}`), list("recommendations"), list("similar")]);
+    return similarRank(origin, rec, sim, kids);
+  }
   async function tmdbCatalog(c, extra) {
     const k = tkind(c.type), page = String(Math.floor((Number(extra.skip) || 0) / 20) + 1);
     const g = extra.genre && (c.type === "series" ? TMDB.TV : TMDB.MOVIE)[extra.genre];
@@ -2865,7 +2900,9 @@ var qrcode = function() {
       : c.id.startsWith("kids_") && ["disney", "netflix", "prime"].includes(c.id.slice(5)) ? await tget("/discover/movie", { page, watch_region: "FR", with_watch_providers: { disney: "337", netflix: "8", prime: "119" }[c.id.slice(5)], with_watch_monetization_types: "flatrate",
           with_genres: "10751|16", without_genres: "27,53,80,10749", sort_by: "popularity.desc", "primary_release_date.gte": monthsAgo(36), "primary_release_date.lte": today(), "vote_count.gte": "20" })
       : c.id === "recent_pop" ? await tget("/discover/movie", { page, region: "FR", sort_by: "popularity.desc", "primary_release_date.gte": monthsAgo(8), "primary_release_date.lte": today(), "vote_count.gte": "40" })
-      : c.id === "latest_tv" ? await tget("/discover/tv", { page, sort_by: "popularity.desc", "first_air_date.gte": monthsAgo(8), "first_air_date.lte": today(), "vote_count.gte": "15" })
+      // /tv/popular est envahi de plateaux et de feuilletons quotidiens
+      : c.id === "popular" && k === "tv" ? await tget("/discover/tv", { page, sort_by: "popularity.desc", without_genres: "10763,10764,10766,10767", "vote_count.gte": "100" })
+      : c.id === "latest_tv" ? await tget("/discover/tv", { page, sort_by: "popularity.desc", without_genres: "10763,10764,10766,10767", "first_air_date.gte": monthsAgo(8), "first_air_date.lte": today(), "vote_count.gte": "15" })
       : c.id.startsWith("ev_") ? await (async () => { const [, q, kind] = c.id.split("_"); const kw = await eventKeywords(q); if (!kw) return { results: [] };
           const now = today();
           // Rangées d'événement : 3 pages TMDB par chargement (~60 titres au lieu de 20)
@@ -6263,10 +6300,10 @@ var qrcode = function() {
           <span class="sg">SAGA · ${i + 1}/${parts.length}</span>${cur ? `<span class="now">Ce film</span>` : ""}<span class="ov"><b>${esc(mv.name)}</b><small>${[mv.releaseInfo, mv.imdbRating ? "★ " + mv.imdbRating : ""].filter(Boolean).map(esc).join(" · ")}</small></span></span></button>`;
       }).join("")}</div></section>`;
     }).catch(() => {});
-    if (m.tmdbId && tmdbOn()) tget(`/${m.tmdbKind}/${m.tmdbId}/recommendations`).then((r) => {
+    if (m.tmdbId && tmdbOn()) similarTitles(m.tmdbKind, m.tmdbId, !!(S.profile && S.profile.kids)).then((found) => {
       const box = $("#dtSim"); if (!box) return;
-      const list = (r.results || []).filter((o) => String(o.id) !== String(m.tmdbId)).map((o) => tpreview(o, series ? "series" : "movie")).filter((p) => p && p.poster && p.id !== m.id);
-      if (list.length) box.innerHTML = `<section class="nv-sec"><h2 class="nv-h">À voir aussi</h2><div class="nv-row nv-posters">${list.slice(0, 20).map(portraitHTML).join("")}</div></section>`;
+      const list = found.map((o) => tpreview(o, series ? "series" : "movie")).filter((p) => p && p.poster && p.id !== m.id);
+      if (list.length) box.innerHTML = `<section class="nv-sec"><h2 class="nv-h">À voir aussi</h2><div class="nv-row nv-posters">${list.map(portraitHTML).join("")}</div></section>`;
     }).catch(() => {});
 
     // Actions

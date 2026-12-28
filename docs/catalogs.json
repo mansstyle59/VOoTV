@@ -117,7 +117,7 @@
     "first_air_date.lte": "{today}",
     "vote_count.gte": "10",
     "with_genres": "10751",
-    "without_genres": "18,10768,80"
+    "without_genres": "18,10768,80,10763,10764,10766,10767"
    }
   },
   {

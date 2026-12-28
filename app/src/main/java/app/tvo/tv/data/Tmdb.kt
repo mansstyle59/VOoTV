@@ -74,16 +74,12 @@ object Tmdb {
     private fun event(): Pair<String, String>? {
         val d = fixedDate ?: java.time.LocalDate.now(); val m = d.monthValue; val day = d.dayOfMonth
         return when {
-            m == 12 || (m == 11 && day >= 15) -> "christmas" to "Noël"
+            (m == 12 && day <= 25) || (m == 11 && day >= 15) -> "christmas" to "Noël"
             m == 10 || (m == 11 && day <= 2) -> "halloween" to "Halloween"
-            m == 2 && day <= 15 -> "valentine's day" to "Saint-Valentin"
-            (m == 3 && day >= 15) || (m == 4 && day <= 25) -> "easter" to "Pâques"
-            m == 7 || m == 8 -> "summer vacation" to "Vacances d'été"
-            m == 1 && day <= 7 -> "new year's eve" to "Nouvel An"
             else -> null
         }
     }
-    /** Catalogues d'événements selon la date : récents puis classiques. */
+    /** Catalogues d'événements selon la date : Noël (jusqu'au 25 décembre) et Halloween seulement. */
     private fun seasonCats(): List<CatalogDef> {
         val ev = event() ?: return emptyList()
         val base = listOf(cat("movie", "ev_${ev.first}_new", "Films de ${ev.second} récents"), cat("series", "ev_${ev.first}_tv", "Séries de ${ev.second}"), cat("movie", "ev_${ev.first}_old", "Classiques de ${ev.second}"))
@@ -326,7 +322,9 @@ object Tmdb {
             }
             cat.id == "latest" -> get("/discover/movie", mapOf("page" to page, "region" to "FR", "sort_by" to "primary_release_date.desc",
                 "primary_release_date.lte" to java.time.LocalDate.now().toString(), "vote_count.gte" to "20", "with_release_type" to "3|4|6"))
-            cat.id == "latest_tv" -> get("/discover/tv", mapOf("page" to page, "sort_by" to "popularity.desc",
+            // /tv/popular est envahi de plateaux et de feuilletons quotidiens
+            cat.id == "popular" && k == "tv" -> get("/discover/tv", mapOf("page" to page, "sort_by" to "popularity.desc", "without_genres" to "10763,10764,10766,10767", "vote_count.gte" to "100"))
+            cat.id == "latest_tv" -> get("/discover/tv", mapOf("page" to page, "sort_by" to "popularity.desc", "without_genres" to "10763,10764,10766,10767",
                 "first_air_date.gte" to monthsAgo(8), "first_air_date.lte" to today(), "vote_count.gte" to "15"))
             PAGE_ID.matches(cat.id) -> get("/discover/$k", (pageParams(cat.id, k) ?: return emptyList()) + ("page" to page))
             else -> get("/$k/${cat.id}", mapOf("page" to page))
@@ -455,8 +453,8 @@ object Tmdb {
                 Person(id.toString(), o.s("name") ?: "", img(o.s("profile_path"), "w185"), kf) } } ?: emptyList()
     }.getOrDefault(emptyList())
 
-    /** Titres similaires (recommandations TMDB, puis « similaires » si vide). */
-    suspend fun similar(type: String, id: String): List<MetaPreview> = runCatching {
+    /** Titres similaires : voir [Similar]. [kids] : profil enfant, titres pour enfants seulement. */
+    suspend fun similar(type: String, id: String, kids: Boolean = false): List<MetaPreview> = runCatching {
         val k = kind(type)
         val tid = when {
             id.startsWith("tmdb:") -> id.split(":").getOrNull(2)
@@ -464,9 +462,8 @@ object Tmdb {
                 .arr(if (k == "tv") "tv_results" else "movie_results")?.firstOrNull() as? JsonObject)?.i("id")?.toString()
             else -> null
         } ?: return@runCatching emptyList()
-        val rec = get("/$k/$tid/recommendations").arr("results")?.mapNotNull { (it as? JsonObject)?.let { o -> preview(o, type) } } ?: emptyList()
-        (if (rec.size >= 6) rec else rec + (get("/$k/$tid/similar").arr("results")?.mapNotNull { (it as? JsonObject)?.let { o -> preview(o, type) } } ?: emptyList()))
-            .filter { it.poster != null }.distinctBy { it.id }.take(20)
+        suspend fun list(path: String) = (1..2).flatMap { n -> runCatching { get("/$k/$tid/$path", mapOf("page" to "$n")).arr("results")?.mapNotNull { it as? JsonObject } }.getOrNull().orEmpty() }
+        Similar.rank(get("/$k/$tid"), list("recommendations"), list("similar"), kids).mapNotNull { preview(it, type) }
     }.getOrDefault(emptyList())
 
     data class Saga(val id: String, val name: String, val poster: String?, val backdrop: String?)
