@@ -1,0 +1,14 @@
+Performing Streamed Install
+Success
+Signé avec la nouvelle clé : /tmp/n.apk
+Performing Streamed Install
+Success
+retour ancienne cle:
+
+Starting: Intent { cmp=app.tvo.tv/.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: app.tvo.tv/.MainActivity
+TotalTime: 1629
+WaitTime: 1635
+Complete
