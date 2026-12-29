@@ -1,0 +1,12 @@
+name: Essai Kids (compilation seule)
+on: { push: { branches: ["ci/kids-0-8"] } }
+permissions: { contents: read }
+jobs:
+  tv:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: "17" }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: chmod +x gradlew && ./gradlew :app:compileDebugKotlin --no-daemon
