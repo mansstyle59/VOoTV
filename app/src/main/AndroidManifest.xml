@@ -11,6 +11,11 @@
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <uses-feature android:name="android.hardware.screen.landscape" android:required="false" />
 
+    <!-- Savoir si la télé sait écouter (bouton « Dicter » de la recherche) -->
+    <queries>
+        <intent><action android:name="android.speech.action.RECOGNIZE_SPEECH" /></intent>
+    </queries>
+
     <uses-sdk tools:overrideLibrary="dev.jdtech.mpv" />
 
     <application

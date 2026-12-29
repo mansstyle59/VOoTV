@@ -144,18 +144,16 @@ elif part in ('recherche','recherche-kids','recherche-classic'):
     for _ in range(6):
         if not clavier(): break
         key(RIGHT)
-    key(OK); time.sleep(8); shot(n+'-4-fiche'); print('fiche',every()[:12]); key(BACK); time.sleep(4); shot(n+'-5-retour'); t=' | '.join(every()); check('retour de la fiche : recherche gardee',mot in t and 'Espace' in t); print('focus',foc()); check('focus sur la carte',bool(foc()) and not clavier(),foc())
+    choisi=foc(); key(OK); time.sleep(8); shot(n+'-4-fiche'); print('fiche',every()[:12]); key(BACK); time.sleep(4); shot(n+'-5-retour'); t=' | '.join(every()); check('retour de la fiche : recherche gardee',mot in t and 'Espace' in t); print('focus',foc()); check('focus sur la carte quittee',foc()==choisi,choisi+' / '+foc())
     # Deux autres recherches gardées, puis la page vide
     adb("run-as app.tvo.tv cat shared_prefs/tvo_ui.xml > /dev/null"); print(adb('run-as app.tvo.tv cat shared_prefs/tvo_ui.xml'))
     adb('am force-stop app.tvo.tv'); x=adb('run-as app.tvo.tv cat shared_prefs/tvo_ui.xml'); x=re.sub(r'(<string name="recent_search_p">)[^<]*',r'\g<1>'+mot+'&#10;parrain&#10;spider&#10;un titre vraiment très long pour voir la coupure&#10;shining',x); open('/tmp/ui.xml','w').write(x)
     sh('adb push /tmp/ui.xml /data/local/tmp/ui.xml'); adb('chmod 644 /data/local/tmp/ui.xml'); adb('run-as app.tvo.tv cp /data/local/tmp/ui.xml shared_prefs/tvo_ui.xml')
     ouvre(); shot(n+'-6-recentes'); t=' | '.join(every()); print(t); check('5 recentes','Recherches récentes' in t and 'parrain' in t and 'shining' in t)
-    for _ in range(6): key(RIGHT); print('   droite',foc()); 
-    for _ in range(9):
-        if 'Effacer «' in foc(): break
-        key(RIGHT if clavier() else LEFT)
+    for _ in range(6): key(RIGHT); print('   droite',foc())
+    check('droite va a la premiere recente',foc()==mot,foc()); key(RIGHT)
     f=foc(); check('croix atteinte','Effacer «' in f,f); shot(n+'-7-croix'); key(OK); time.sleep(1); g=foc(); shot(n+'-8-effacee'); t=' | '.join(every()); check('une effacee',f not in t and 'Effacer «' in g,g)
-    key(LEFT); f=foc(); print('relance',f); key(OK); time.sleep(6); shot(n+'-9-relancee'); print('focus',foc()); t=' | '.join(every()); check('relancee','Recherches récentes' not in t); check('focus vivant apres relance',bool(foc()))
+    key(LEFT); f=foc(); print('relance',f); check('sur une recente',not clavier() and 'effacer' not in f.lower(),f); key(OK); time.sleep(6); shot(n+'-9-relancee'); print('focus',foc()); t=' | '.join(every()); check('relancee','Recherches récentes' not in t); check('focus vivant apres relance',bool(foc()))
     if not clavier(): key(BACK)
     adb('input text toto'); time.sleep(3); shot(n+'-10-clavier-physique'); print(every()[:8])
 elif part=='soiree':
