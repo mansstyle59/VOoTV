@@ -40,6 +40,7 @@ def check(n,c,x=''):
 def start(ui,wait=22):
     adb('am force-stop app.tvo.tv'); adb(f'am start -n app.tvo.tv/.MainActivity --es tvo_test_type home --es tvo_test_id x --es tvo_test_ui {ui}'); time.sleep(wait)
 def tab(name):
+    start('grid')
     key(UP,UP,UP,UP); key(*[LEFT]*6)
     for _ in range(9):
         f=foc(); print('   onglet:',f,flush=True)
@@ -49,7 +50,10 @@ def tab(name):
 sh('adb install -r -g app/build/outputs/apk/debug/app-debug.apk')
 if os.environ['PART']=='std':
     seed(False); start('grid'); shot('1-accueil')
-    pr=json.loads(re.search(r'name="progress_p">(.*?)</string>',adb('run-as app.tvo.tv cat shared_prefs/tvo.xml'),re.S).group(1).replace('&quot;','"').replace('&amp;','&'))
+    for _ in range(12):
+        pr=json.loads(re.search(r'name="progress_p">(.*?)</string>',adb('run-as app.tvo.tv cat shared_prefs/tvo.xml'),re.S).group(1).replace('&quot;','"').replace('&amp;','&'))
+        if any(x['videoId']=='tt0903747:1:2' for x in pr): break
+        time.sleep(6)
     check('épisode suivant noté', any(x['videoId']=='tt0903747:1:2' and x['duration']==0 for x in pr), [x['videoId'] for x in pr])
     check('série terminée non relancée', not any(x['metaId']=='tt7366338' and x['videoId']!='tt7366338:1:5' for x in pr))
     check('onglet Films',tab('Films')); t=texts(); shot('2-films'); check('Films à terminer','Films à terminer' in t and 'Film commence' in t,t)
