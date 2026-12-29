@@ -2381,33 +2381,7 @@ var qrcode = function() {
   // Logo TVO (fond transparent) ; lettres foncées en thème clair
   const LOGO_SVG = `<span class="tvo-logo" role="img" aria-label="TVO">${BIMG("logo-tvo.png", "tl-w", "TVO")}${BIMG("logo-tvo-sombre.png", "tl-d")}</span>`;
   const LOGO = `<span class="logo">${LOGO_SVG}</span>`;
-  /**
-   * Plongée dans le logo : le triangle « lecture » vient au centre de l'écran pendant que l'on zoome,
-   * avec un zoom régulier à l'œil (chaque étape multiplie la taille), puis le bleu du triangle s'efface sur l'accueil.
-   */
-  function spDive(sp) {
-    const logo = sp.querySelector(".sp-logo");
-    sp.classList.add("zoom");
-    if (!logo || !logo.animate) { document.body.classList.add("app-reveal"); return; }
-    const r = logo.getBoundingClientRect();
-    // Centre du triangle dans le logo : 79 % de la largeur, 50 % de la hauteur
-    const px = r.left + r.width * 0.79, py = r.top + r.height * 0.5;
-    const dx = innerWidth / 2 - px, dy = innerHeight / 2 - py;
-    const S = Math.max(40, (Math.hypot(innerWidth, innerHeight) / (r.width * 0.14)) * 1.6);
-    const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
-    const frames = [];
-    for (let i = 0; i <= 24; i++) {
-      const t = i / 24, e = ease(t);
-      const k = t < 0.12 ? 1 - 0.05 * Math.sin((t / 0.12) * Math.PI) : Math.pow(S, e); // petit recul avant la plongée
-      const m = Math.min(1, e * 1.8);
-      frames.push({ offset: t, transform: `translate(${(dx * m).toFixed(1)}px, ${(dy * m).toFixed(1)}px) scale(${k.toFixed(3)})` });
-    }
-    logo.style.transformOrigin = "79% 50%";
-    logo.animate(frames, { duration: 1050, fill: "forwards" });
-    sp.animate([{ opacity: 1 }, { opacity: 1, offset: 0.62 }, { opacity: 0 }], { duration: 1100, easing: "ease-in", fill: "forwards" });
-    setTimeout(() => document.body.classList.add("app-reveal"), 450);
-  }
-  // ---------- Son d'ouverture (fabriqué en direct, aucun fichier) : souffle puis « boum » + accord lumineux à la plongée.
+  // ---------- Son d'ouverture (fabriqué en direct, aucun fichier) : souffle puis « boum » + accord lumineux quand l'accueil apparaît.
   // Désactivable dans Réglages › Apparence. Respecte le bouton silencieux de l'iPhone.
   let IA = null;
   const introOn = () => { try { return JSON.parse(localStorage.getItem("tvo.intro_sound") || "true") !== false; } catch { return true; } };
@@ -2426,7 +2400,7 @@ var qrcode = function() {
   function introBoom() {
     const c = introCtx(); if (!c) return;
     try {
-      const t = c.currentTime + 0.62, out = c.createGain(); out.gain.value = 0.5; out.connect(c.destination);
+      const t = c.currentTime + 0.05, out = c.createGain(); out.gain.value = 0.5; out.connect(c.destination);
       // Boum grave qui descend
       const o = c.createOscillator(), g = c.createGain(); o.type = "sine"; o.frequency.setValueAtTime(75, t); o.frequency.exponentialRampToValueAtTime(38, t + 0.9);
       g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.9, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.4);
@@ -2446,7 +2420,7 @@ var qrcode = function() {
     return Array.from({ length: rows }, (_, r) => `<div>${Array.from({ length: per }, (_, i) => `<img src="https://image.tmdb.org/t/p/w185${mix[(r * per + i) % mix.length]}" alt="" decoding="async" onload="this.className='on'">`).join("")}</div>`).join("");
   };
   /**
-   * Écran d'ouverture : le logo se pose sur le mur d'affiches, puis on plonge dans le rond « lecture » vers l'accueil.
+   * Écran d'ouverture : le logo se pose sur le mur d'affiches, puis tout s'efface en fondu sur l'accueil.
    * Créé ici (l'ancienne page d'origine peut ne pas l'avoir). Tout vient du téléphone : rien n'attend Internet.
    */
   const SP_HOLD = 1300, SP_T0 = performance.now();
@@ -4792,11 +4766,21 @@ var qrcode = function() {
   // Ombre sous l'en-tête au défilement
   window.addEventListener("scroll", () => { const h = $(".header"); if (h) h.classList.toggle("scrolled", window.scrollY > 4); document.body.classList.toggle("scrolled-bg", window.scrollY > 4); }, { passive: true });
 
+  // Icônes du menu : une seule famille au trait (elles se remplissent quand l'onglet est ouvert)
+  const tabIco = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  const TAB_ICO = {
+    home: tabIco('<path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z"/>'),
+    movies: tabIco('<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m10.2 9 4.8 3-4.8 3z"/>'),
+    series: tabIco('<rect x="3" y="7" width="18" height="12.5" rx="2.5"/><path d="m8.5 3 3.5 4 3.5-4"/>'),
+    kids: tabIco('<circle cx="12" cy="12" r="9"/><path d="M8.2 14.2s1.4 2.1 3.8 2.1 3.8-2.1 3.8-2.1M9 9.6h.01M15 9.6h.01"/>'),
+    search: tabIco('<circle cx="11" cy="11" r="7"/><path d="m20.5 20.5-4.4-4.4"/>'),
+    list: tabIco('<path d="M12 20s-7-4.4-8.6-8.6C2.2 8.1 4.1 5.2 7.2 5.2c1.9 0 3.3 1 4.8 2.7 1.5-1.7 2.9-2.7 4.8-2.7 3.1 0 5 2.9 3.8 6.2C19 15.6 12 20 12 20z"/>'),
+  };
   function setTabs(active) {
     if (!active) { tabs.hidden = true; document.body.classList.add("no-tabs"); return; }
     document.body.classList.remove("no-tabs");
     tabs.hidden = false;
-    const items = (S.profile && S.profile.kids) ? [["kids", "Accueil", ICON.home], ["search", "Recherche", ICON.search], ["list", "Ma liste", ICON.heart]] : [["home", "Accueil", ICON.home], ["movies", "Films", ICON.movie], ["series", "Séries", ICON.series], ["kids", "Kids", ICON.smile], ["discover", "Découvrir", ICON.search, 1], ["live", "Live TV", ICON.live, 1], ["search", "Recherche", ICON.search, 2], ["list", "Ma liste", ICON.heart, 1], ["settings", "Profil", ICON.settings, 1]].filter(([k]) => k !== "live" || hasLive());
+    const items = (S.profile && S.profile.kids) ? [["kids", "Accueil", TAB_ICO.home], ["search", "Recherche", TAB_ICO.search], ["list", "Ma liste", TAB_ICO.list]] : [["home", "Accueil", TAB_ICO.home], ["movies", "Films", TAB_ICO.movies], ["series", "Séries", TAB_ICO.series], ["kids", "Kids", TAB_ICO.kids], ["discover", "Découvrir", TAB_ICO.search, 1], ["live", "Live TV", ICON.live, 1], ["search", "Recherche", TAB_ICO.search, 2], ["list", "Ma liste", TAB_ICO.list, 1], ["settings", "Profil", ICON.settings, 1]].filter(([k]) => k !== "live" || hasLive());
     tabs.classList.toggle("many", items.filter((x) => x[3] !== 1).length > 6);
     tabs.innerHTML = `<span class="tlogo" data-tab="home">${LOGO_SVG}</span>` + items.map(([k, l, i, desk]) => `<button class="tab ${desk === 2 ? "mob-only" : desk ? "desk-only" : ""} ${k === active || (k === "search" && active === "discover") ? "active" : ""}" data-tab="${k}"><span class="ico">${i}</span><span>${l}</span></button>`).join("")
       + (S.profile ? `<span class="tright"><button class="icon-btn" data-tab="search" aria-label="Rechercher">${ICON.search}</button><button class="tav" data-tab="profiles" aria-label="Changer de profil">${avatar(S.profile, "sm")}</button></span>` : "");
@@ -4932,7 +4916,8 @@ var qrcode = function() {
         if (pause) await wait(pause);
       }
       if (!list || !list.length) return sec.remove();
-      sec.querySelector(".row").innerHTML = list.map(isDesk() ? netCard : portraitHTML).join("");
+      const line = sec.querySelector(".row"); if (!line) return; // page changée ou rangée refaite pendant le chargement
+      line.innerHTML = list.map(isDesk() ? netCard : portraitHTML).join("");
       sec.hidden = false;
       if (onFirst) onFirst(list);
     };
@@ -8979,16 +8964,14 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
         if (seen !== null && VERSION.code > seen) releaseNotes(seen, VERSION.code).then((l) => showWhatsNew(l, VERSION.name)).catch(() => {});
         LS.set("seen_code", VERSION.code);
       }
-      // Le logo a le temps de se poser avant la plongée ; un appui sur l'écran passe directement à la suite
+      // Le logo a le temps de se poser avant le fondu ; un appui sur l'écran passe directement à la suite
       let left = false;
       const leave = () => {
         if (left || !sp || !sp.isConnected) return;
         left = true;
-        const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-        if (calm) { sp.classList.add("hide"); setTimeout(() => sp.remove(), 500); return; }
-        introBoom(); spDive(sp);
-        setTimeout(() => sp.remove(), 1300);
-        setTimeout(() => document.body.classList.remove("app-reveal"), 1700);
+        introBoom();
+        // Une seule couche bouge : l'écran d'ouverture s'efface, l'accueil est déjà affiché dessous, immobile
+        sp.classList.add("hide"); setTimeout(() => sp.remove(), 500);
       };
       if (sp) sp.addEventListener("pointerdown", leave, { once: true });
       setTimeout(leave, Math.max(0, SP_HOLD - (performance.now() - SP_T0)));
