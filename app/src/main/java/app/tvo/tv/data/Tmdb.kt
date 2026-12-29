@@ -276,7 +276,7 @@ object Tmdb {
             val own = Featured.plain(m.name).let { it != Featured.plain(name) && it != Featured.plain(o.s("original_title") ?: o.s("original_name")) }
             // Pas de titre français sur TMDB : on garde celui de l'add-on s'il en a un à lui, sinon la carte n'est pas mise en avant
             if (foreign && !own) return@mapNotNull m.takeIf { all }
-            m.copy(name = Featured.showName(m.type, if (foreign || name.isBlank()) m.name else name), poster = img(o.s("poster_path"), "w342") ?: m.poster,
+            m.copy(name = if (foreign || name.isBlank()) m.name else name, poster = img(o.s("poster_path"), "w342") ?: m.poster,
                 background = m.background ?: img(o.s("backdrop_path"), "w780"), releaseInfo = m.releaseInfo ?: (o.s("release_date") ?: o.s("first_air_date"))?.take(4)?.takeIf { it.isNotBlank() })
         }.filter { m -> all || (m !in seen).also { if (it) seen.add(m) } }
     }
@@ -289,7 +289,7 @@ object Tmdb {
         val date = o.s("release_date") ?: o.s("first_air_date")
         return MetaPreview(
             id = "tmdb:$type:$id", type = type,
-            name = Featured.showName(type, o.s("title") ?: o.s("name") ?: ""),
+            name = o.s("title") ?: o.s("name") ?: "",
             poster = img(o.s("poster_path"), "w780"),
             background = img(o.s("backdrop_path"), "w780"),
             description = o.s("overview"),
