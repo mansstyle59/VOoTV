@@ -78,13 +78,15 @@ elif part=='reglages':
     shot('reglages-0')
     if not ok:
         for _ in range(4): key(RIGHT); print(foc())
+    key(LEFT); print('rubrique:',foc())
     f=''
     for _ in range(9):
         f=foc()
-        if f.startswith('Lecture'): key(RIGHT); time.sleep(1); shot('lecture'); key(LEFT)
-        if f.startswith('Add-ons'): break
+        if f.startswith('Lecture'): print(f); key(RIGHT); time.sleep(1); shot('lecture'); key(LEFT)
+        print('  ',f)
+        if 'add-on' in f.lower(): break
         key(DOWN)
-    check('rubrique Add-ons',f.startswith('Add-ons'),f)
+    check('rubrique Add-ons','add-on' in f.lower(),f)
     time.sleep(1); shot('addons-0'); key(RIGHT); key(DOWN); print(foc()); check('sur l add-on','French Stream' in foc(),foc()); shot('addons-1')
     key(OK); time.sleep(1); t=every(); shot('addons-2'); check('add-on ouvert','État général' in t,t)
     key(DOWN); print(foc()); key(OK); time.sleep(1); shot('addons-3'); check('interrupteur','\"off\":true' in adb('run-as app.tvo.tv cat shared_prefs/tvo.xml').replace('&quot;','\"')); key(LEFT); print('gauche:',foc())
