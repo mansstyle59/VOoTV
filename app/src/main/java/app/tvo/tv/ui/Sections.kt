@@ -1123,16 +1123,18 @@ private fun AddonRow(a: Addon, index: Int) {
             if (m.description.isNotBlank()) Text(m.description, fontSize = 15.sp, color = TvoColors.Muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (m.configurable && a.url.startsWith("http")) Text("Configurer depuis le téléphone : ${a.url}/configure", fontSize = 13.sp, color = Color(0xFF8FA2FF), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.08f)))
+            // ◀ au bout d'une ligne : retour à la rubrique (la recherche automatique sautait sur la ligne d'à côté)
+            val line = Modifier.fillMaxWidth().focusProperties { exit = { d -> if (d == androidx.compose.ui.focus.FocusDirection.Left) menu else FocusRequester.Default } }.then(Modifier.focusGroup())
             // Interrupteur général : désactivé = l'add-on n'est utilisé pour aucun profil (en plus du réglage par profil ci-dessous)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(line, horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("État général", Modifier.width(120.dp), fontSize = 14.sp, color = TvoColors.Muted) // même largeur que la ligne suivante : ◀ ne saute plus d'un interrupteur à l'autre
                 AddonSwitch(!a.off) { store.setAddonOff(a.url, !a.off); Tvo.client.clearCaches() }
                 if (a.off) Text("Désactivé pour tout le monde : il n'est pas utilisé.", fontSize = 13.sp, color = TvoColors.Muted)
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(line, horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 prof?.let { pr -> Text("Pour ${pr.name}", Modifier.width(120.dp), fontSize = 14.sp, color = TvoColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis); AddonSwitch(enabled) { store.setAddonForProfile(pr.id, m.id, !enabled); Tvo.client.clearCaches() } }
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(line, horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (index > 0) AddonAction("Monter", Icons.Default.KeyboardArrowUp, { store.moveAddon(a.url, -1) }, iconOnly = true)
                 if (index < store.addons.value.size - 1) AddonAction("Descendre", Icons.Default.KeyboardArrowDown, { store.moveAddon(a.url, 1) }, iconOnly = true)
                 if (a.url.startsWith("http")) {
