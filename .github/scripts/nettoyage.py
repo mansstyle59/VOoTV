@@ -78,7 +78,8 @@ elif part=='reglages':
     shot('reglages-0')
     if not ok:
         for _ in range(4): key(RIGHT); print(foc())
-    key(LEFT); print('rubrique:',foc())
+    key(DOWN); key(LEFT); f=foc(); print('rubrique:',f)
+    if 'rofil' in f and 'Changer' in f: key(LEFT); print('rubrique:',foc())
     f=''
     for _ in range(9):
         f=foc()
