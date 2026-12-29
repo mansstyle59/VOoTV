@@ -2381,33 +2381,7 @@ var qrcode = function() {
   // Logo TVO (fond transparent) ; lettres foncées en thème clair
   const LOGO_SVG = `<span class="tvo-logo" role="img" aria-label="TVO">${BIMG("logo-tvo.png", "tl-w", "TVO")}${BIMG("logo-tvo-sombre.png", "tl-d")}</span>`;
   const LOGO = `<span class="logo">${LOGO_SVG}</span>`;
-  /**
-   * Plongée dans le logo : le triangle « lecture » vient au centre de l'écran pendant que l'on zoome,
-   * avec un zoom régulier à l'œil (chaque étape multiplie la taille), puis le bleu du triangle s'efface sur l'accueil.
-   */
-  function spDive(sp) {
-    const logo = sp.querySelector(".sp-logo");
-    sp.classList.add("zoom");
-    if (!logo || !logo.animate) { document.body.classList.add("app-reveal"); return; }
-    const r = logo.getBoundingClientRect();
-    // Centre du triangle dans le logo : 79 % de la largeur, 50 % de la hauteur
-    const px = r.left + r.width * 0.79, py = r.top + r.height * 0.5;
-    const dx = innerWidth / 2 - px, dy = innerHeight / 2 - py;
-    const S = Math.max(40, (Math.hypot(innerWidth, innerHeight) / (r.width * 0.14)) * 1.6);
-    const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
-    const frames = [];
-    for (let i = 0; i <= 24; i++) {
-      const t = i / 24, e = ease(t);
-      const k = t < 0.12 ? 1 - 0.05 * Math.sin((t / 0.12) * Math.PI) : Math.pow(S, e); // petit recul avant la plongée
-      const m = Math.min(1, e * 1.8);
-      frames.push({ offset: t, transform: `translate(${(dx * m).toFixed(1)}px, ${(dy * m).toFixed(1)}px) scale(${k.toFixed(3)})` });
-    }
-    logo.style.transformOrigin = "79% 50%";
-    logo.animate(frames, { duration: 1050, fill: "forwards" });
-    sp.animate([{ opacity: 1 }, { opacity: 1, offset: 0.62 }, { opacity: 0 }], { duration: 1100, easing: "ease-in", fill: "forwards" });
-    setTimeout(() => document.body.classList.add("app-reveal"), 450);
-  }
-  // ---------- Son d'ouverture (fabriqué en direct, aucun fichier) : souffle puis « boum » + accord lumineux à la plongée.
+  // ---------- Son d'ouverture (fabriqué en direct, aucun fichier) : souffle puis « boum » + accord lumineux quand l'accueil apparaît.
   // Désactivable dans Réglages › Apparence. Respecte le bouton silencieux de l'iPhone.
   let IA = null;
   const introOn = () => { try { return JSON.parse(localStorage.getItem("tvo.intro_sound") || "true") !== false; } catch { return true; } };
@@ -2426,7 +2400,7 @@ var qrcode = function() {
   function introBoom() {
     const c = introCtx(); if (!c) return;
     try {
-      const t = c.currentTime + 0.62, out = c.createGain(); out.gain.value = 0.5; out.connect(c.destination);
+      const t = c.currentTime + 0.05, out = c.createGain(); out.gain.value = 0.5; out.connect(c.destination);
       // Boum grave qui descend
       const o = c.createOscillator(), g = c.createGain(); o.type = "sine"; o.frequency.setValueAtTime(75, t); o.frequency.exponentialRampToValueAtTime(38, t + 0.9);
       g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.9, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.4);
@@ -2446,7 +2420,7 @@ var qrcode = function() {
     return Array.from({ length: rows }, (_, r) => `<div>${Array.from({ length: per }, (_, i) => `<img src="https://image.tmdb.org/t/p/w185${mix[(r * per + i) % mix.length]}" alt="" decoding="async" onload="this.className='on'">`).join("")}</div>`).join("");
   };
   /**
-   * Écran d'ouverture : le logo se pose sur le mur d'affiches, puis on plonge dans le rond « lecture » vers l'accueil.
+   * Écran d'ouverture : le logo se pose sur le mur d'affiches, puis tout s'efface en fondu sur l'accueil.
    * Créé ici (l'ancienne page d'origine peut ne pas l'avoir). Tout vient du téléphone : rien n'attend Internet.
    */
   const SP_HOLD = 1300, SP_T0 = performance.now();
@@ -2809,29 +2783,35 @@ var qrcode = function() {
   TMDB.addon = { url: TMDB.URL, manifest: { id: "tmdb", name: "TMDB", version: "3", description: "Catalogues, titres et résumés en français",
     types: ["movie", "series"], resources: [{ name: "catalog" }], idPrefixes: null, catalogs: [
       ...seasonCats(),
-      tcat("movie", "latest", "Derniers films sortis"), tcat("movie", "now_playing", "Au cinéma en ce moment"),
-      tcat("movie", "recent_pop", "Nouveautés populaires"), tcat("movie", "trending", "Films tendance cette semaine"),
+      tcat("movie", "latest", "Dernières sorties"), tcat("movie", "now_playing", "Au cinéma en ce moment"),
+      tcat("movie", "recent_pop", "Nouveautés du moment"), tcat("movie", "trending", "Films tendance cette semaine"),
       tcat("movie", "popular", "Films populaires", TMDB.MOVIE, true),
       tcat("movie", "prov_8", "Nouveaux films sur Netflix"), tcat("movie", "prov_119", "Nouveaux films sur Prime Video"), tcat("movie", "prov_337", "Nouveautés Disney+"),
-      tcat("series", "latest_tv", "Nouvelles séries"), tcat("series", "trending", "Séries tendance cette semaine"),
+      tcat("series", "latest_tv", "Nouvelles séries du moment"), tcat("series", "trending", "Séries tendance cette semaine"),
       tcat("series", "on_the_air", "Séries en cours de diffusion"), tcat("series", "popular", "Séries populaires", TMDB.TV, true),
       tcat("series", "prov_8", "Nouvelles séries sur Netflix"), tcat("series", "prov_119", "Nouvelles séries sur Prime Video"),
       tcat("series", "prov_381", "Nouveautés Canal+"), tcat("series", "prov_350", "Nouveautés Apple TV+"),
       // Catalogues par mood (films et séries)
       // Page Kids (jamais mélangés au reste) : beaucoup de films récents, peu de séries
-      tcat("movie", "kids_new", "Nouveaux films pour enfants"), tcat("movie", "kids", "Films pour enfants"),
-      tcat("movie", "kids_anim", "Films d'animation"), tcat("movie", "kids_fun", "Comédies en famille"),
-      tcat("movie", "kids_adv", "Aventures en famille"), tcat("movie", "kids_disney", "Disney+ pour enfants"),
-      tcat("movie", "kids_netflix", "Films famille sur Netflix"), tcat("movie", "kids_prime", "Films famille sur Prime Video"),
-      tcat("series", "kids_tv", "Dessins animés"), tcat("series", "kids", "Séries pour enfants"), tcat("series", "kids_tiny", "Pour les tout-petits")] } };
+      tcat("movie", "kids_new", "Nouveautés pour les enfants"), tcat("movie", "kids", "Tous les films pour enfants"),
+      tcat("movie", "kids_anim", "Films d'animation"), tcat("movie", "kids_fun", "Films pour rire"),
+      tcat("movie", "kids_adv", "Films d'aventure"), tcat("movie", "kids_disney", "Films pour enfants sur Disney+"),
+      tcat("movie", "kids_netflix", "Films pour enfants sur Netflix"), tcat("movie", "kids_prime", "Films pour enfants sur Prime Video"),
+      tcat("series", "kids_tv", "Dessins animés"), tcat("series", "kids", "Toutes les séries pour enfants"), tcat("series", "kids_tiny", "Pour les tout-petits")] } };
   // Catalogues à jour sans réinstaller : liste publiée sur GitHub (docs/catalogs.json), lue en arrière-plan
   const REMOTE_URL = "https://raw.githubusercontent.com/mansstyle59/VOoTV/main/docs/catalogs.json";
   const REMOTE = {};
   /** Humeurs publiées en ligne (docs/catalogs.json, « moods ») : montrées en tuiles, pas en rangées. */
   let MOOD_CATS = [];
   // Ordre logique des catalogues (nouveautés d'abord, puis tendances, plateformes, genres, classiques) ; surchargeable par catalogs.json
-  const DEFAULT_ORDER = ["ev:new", "ev:tv", "now_playing", "recent_pop", "trending", "series:trending", "latest", "latest_tv", "prov_8", "prov_119", "prov_337", "r_m_toprated", "on_the_air", "r_s_toprated", "r_m_action", "r_s_action", "r_m_comedy", "r_s_comedy", "r_m_scifi", "r_s_scifi", "r_m_thriller", "r_s_crime", "r_m_crime", "r_m_drama", "r_s_drama", "r_m_romance", "r_m_fantasy", "r_m_anim", "r_s_anime", "r_m_horror", "r_m_french", "r_s_french", "r_m_apple", "prov_381", "prov_350", "r_s_disney", "r_m_doc", "r_s_doc", "r_s_mystery", "r_m_war", "popular", "ev:old", "movie:kids_new", "movie:kids", "movie:kids_anim", "kids_fun", "kids_adv", "kids_disney", "kids_netflix", "kids_prime", "kids_r_toprated", "kids_tv", "kids_r_tv_disney", "kids_r_tv_netflix", "series:kids", "kids_tiny", "kids_r_tv_family", "kids_r_fantasy", "kids_r_music", "kids_r_french"];
+  const DEFAULT_ORDER = ["ev:new", "ev:tv", "recent_pop", "latest_tv", "c_m_french", "c_s_crime", "c_m_top", "c_s_top", "c_m_psy", "c_s_french", "c_m_gems", "c_s_scifi", "c_m_true", "f_s_mini", "c_m_8090", "c_s_gems", "c_s_doc", "ev:old", "kids_new", "kids_tv", "kids_anim", "kids_tiny", "kids_disney", "kids_fun", "kids_adv", "kids_r_toprated", "c_m_box", "kids_netflix", "kids_prime", "kids"];
   let ORDER = DEFAULT_ORDER;
+  /** Catalogues ouverts par une tuile, sans rangée à eux (ils font double emploi) ; surchargeable par catalogs.json (« norow »). */
+  const DEFAULT_NOROW = ["c_m_box", "kids_netflix", "kids_prime", "kids"];
+  let NOROW = DEFAULT_NOROW;
+  const ADDON_ROWS = 3; // rangées d'add-ons par page, au plus (le reste s'ouvre depuis Découvrir)
+  /** Rangées d'une page : sans les catalogues réservés aux tuiles, et pas plus de 3 rangées d'add-ons. Même règle sur la télé (pageRows). */
+  const pageRows = (rows) => { let n = 0; return rows.filter((r) => (r.a.url === TMDB.URL ? !NOROW.includes(String(r.c.id)) : ++n <= ADDON_ROWS)); };
   /** Rang d'un catalogue : « type:id » puis « id » ; événements de saison : nouveautés en tête, classiques en fin ; genres en dernier. */
   function catRank(r) {
     if (r.extra && r.extra.genre) return 800;
@@ -2846,6 +2826,7 @@ var qrcode = function() {
     if (!o || !Array.isArray(o.catalogs)) return false;
     Object.keys(REMOTE).forEach((k) => delete REMOTE[k]);
     ORDER = Array.isArray(o.order) && o.order.length ? o.order : DEFAULT_ORDER;
+    NOROW = Array.isArray(o.norow) ? o.norow : DEFAULT_NOROW;
     const hide = new Set(o.hide || []);
     const add = [];
     o.catalogs.forEach((c) => { if (c && c.id && c.type && c.name && c.path && !hide.has(c.id)) { REMOTE[c.id] = c; add.push(tcat(c.type, c.id, c.name)); } });
@@ -2916,6 +2897,41 @@ var qrcode = function() {
   const tkind = (t) => (t === "series" ? "tv" : "movie");
   const timg = (p, size) => (p ? TMDB.IMG + size + p : null);
   const rating = (v) => (v > 0 ? v.toFixed(1) : null);
+  // ---- Titres mis en avant (rangées, Top 10, affiches du haut, tuiles). Même règle que la télé (Featured.kt), garder les deux identiques.
+  const plain = (t) => String(t || "").toLowerCase().replace(/œ/g, "oe").normalize("NFD").replace(/\p{Mn}+/gu, "");
+  const XMAS_NAME = /\b(noel|christmas|xmas|santa claus|santa clause|pole express|polar express|grinch|krampus)\b/;
+  const XMAS_TEXT = /\b(noel|christmas)\b/;
+  const ADULT_NAME = /\b(hentai|nukitashi|redo of healer|kaifuku jutsushi|interspecies reviewers|ishuzoku reviewers|yosuga no sora)\b/;
+  const ADULT_TEXT = /\b(hentai|ecchi|erotique|erotic|pornographique)\b/;
+  /** Période de Noël : du 15 novembre au 25 décembre. */
+  const xmasTime = (d = new Date()) => (d.getMonth() === 11 && d.getDate() <= 25) || (d.getMonth() === 10 && d.getDate() >= 15);
+  const gids = (o) => o.genre_ids || (o.genres || []).map((g) => g.id);
+  const adultTitle = (o) => o.adult === true || ADULT_NAME.test(plain([o.title, o.name, o.original_title, o.original_name].join(" | "))) || (gids(o).includes(16) && ADULT_TEXT.test(plain(o.overview)));
+  const xmasTitle = (o) => XMAS_NAME.test(plain([o.title, o.name, o.original_title, o.original_name].join(" | "))) || (gids(o).some((g) => [16, 10751, 10749, 10770].includes(g)) && XMAS_TEXT.test(plain(o.overview)));
+  /** Titre resté dans sa langue : écriture étrangère, fiche sans résumé français, ou titre étranger identique à l'original et peu connu ici (La casa de papel reste). */
+  function untranslated(o) {
+    const name = o.title || o.name || "", lang = o.original_language || "fr";
+    if (/[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af\u0600-\u06ff\u0400-\u04ff\u0e00-\u0e7f\u0900-\u097f]/.test(name)) return true;
+    if (lang === "fr") return false;
+    if (!String(o.overview || "").trim()) return true;
+    return lang !== "en" && name === (o.original_title || o.original_name) && (o.vote_count || 0) < 1000;
+  }
+  const featured = (o) => !!o && !adultTitle(o) && !untranslated(o) && (xmasTime() || !xmasTitle(o));
+  /** Carte d'add-on introuvable sur TMDB : même tri, avec le peu qu'on sait d'elle. */
+  const featuredCard = (m) => { const t = plain(m.name + " | " + (m.description || "")); return !ADULT_NAME.test(t) && !ADULT_TEXT.test(t) && (xmasTime() || !XMAS_NAME.test(plain(m.name))); };
+  /** Deux cartes du même titre : même nom, à un an près pour un film (une nouvelle version garde sa carte), quelle que soit la saison pour une série. */
+  function seenTitles() {
+    const ids = new Set(), names = new Map();
+    const key = (m) => m.type + "|" + titleWords(cleanTitle(m.name)[0]).join(""), year = (m) => Number(String(m.releaseInfo || "").slice(0, 4)) || 0;
+    return { has: (m) => ids.has(m.id) || (names.get(key(m)) || []).some((y) => m.type !== "movie" || !y || !year(m) || Math.abs(y - year(m)) <= 1),
+      add: (m) => { ids.add(m.id); const k = key(m); names.set(k, [...(names.get(k) || []), year(m)]); } };
+  }
+  /** Saga d'un film d'après le début de son titre (« harry potter », « toy story ») : évite dix films de la même saga sur une page. */
+  function sagaKey(m) {
+    if (m.type !== "movie") return null;
+    const w = titleWords(cleanTitle(m.name)[0]).filter((x) => !/^(\d+|i{2,3}|iv|vi{0,3}|chapitre|partie|volume|episode)$/.test(x)); if (!w.length) return null;
+    return w.slice(0, w.length > 2 && ["de", "du", "des", "d", "en", "au", "aux", "sur", "dans", "pour", "sans", "est", "qui", "n", "s", "of", "in"].includes(w[1]) ? 3 : 2).join(" ");
+  }
   function tpreview(o, type) {
     if (!o || !o.id) return null;
     const rev = Object.fromEntries(Object.entries(type === "series" ? TMDB.TV : TMDB.MOVIE).map(([k, v]) => [v, k]));
@@ -3035,6 +3051,8 @@ var qrcode = function() {
         r.ok.forEach((m) => { if (!l.items.some((x) => x.id === m.id)) l.items.push(m); }); l.page++;
       }
       if (missed) kidsLists.delete(key); // connexion hésitante : la liste sera refaite à la prochaine ouverture
+      // Rien à montrer parce que les classifications n'ont pas pu être lues : c'est une panne, pas un catalogue vide
+      if (missed && l.items.length <= from) throw new Error("classifications indisponibles");
       return l.items.slice(from, want);
     });
     l.run = job.catch(() => {});
@@ -3090,12 +3108,12 @@ var qrcode = function() {
       : c.id === "upcoming" ? await tget("/movie/upcoming", { page, region: "FR" })
       : c.id === "kids" ? await tget(`/discover/${k}`, k === "tv" ? { page, with_genres: "10762", sort_by: "popularity.desc", "vote_count.gte": "5" }
           : { page, with_genres: "10751", without_genres: "27,53,80", sort_by: "popularity.desc", "primary_release_date.lte": today(), "vote_count.gte": "30", ...KIDS_G })
-      : c.id === "kids_new" ? await tget("/discover/movie", { page, with_genres: "10751|16", without_genres: "27,53,80,10749", sort_by: "primary_release_date.desc", "primary_release_date.lte": today(), "vote_count.gte": "8", ...KIDS_G })
+      : c.id === "kids_new" ? await tget("/discover/movie", { page, with_genres: "10751|16", without_genres: "27,53,80,10749", sort_by: "popularity.desc", "primary_release_date.gte": monthsAgo(36), "primary_release_date.lte": today(), "vote_count.gte": "15", ...KIDS_G })
       : c.id === "kids_anim" ? await tget("/discover/movie", { page, with_genres: "16", without_genres: "27,53,80,10749", sort_by: "popularity.desc", "primary_release_date.lte": today(), "vote_count.gte": "30", ...KIDS_G })
       : c.id === "kids_fun" ? await tget("/discover/movie", { page, with_genres: "35,10751", without_genres: "27,53,80", sort_by: "popularity.desc", "primary_release_date.lte": today(), "vote_count.gte": "20", ...KIDS_G })
-      : c.id === "kids_adv" ? await tget("/discover/movie", { page, with_genres: "10751", without_genres: "27,53,80,35,10749", sort_by: "popularity.desc", "primary_release_date.lte": today(), "vote_count.gte": "20", ...KIDS_G })
-      : c.id === "kids_tiny" ? await tget("/discover/tv", { page, with_genres: "10762", without_genres: "10768,18", sort_by: "popularity.desc", "first_air_date.lte": today(), "vote_count.gte": "5" })
-      : c.id === "kids_tv" ? await tget("/discover/tv", { page, with_genres: "16|10762", without_genres: "18,10768", sort_by: "popularity.desc", "first_air_date.gte": monthsAgo(180), "first_air_date.lte": today(), "vote_count.gte": "10" })
+      : c.id === "kids_adv" ? await tget("/discover/movie", { page, with_genres: "12,10751", without_genres: "27,53,80,10749", sort_by: "popularity.desc", "primary_release_date.lte": today(), "vote_count.gte": "20", ...KIDS_G })
+      : c.id === "kids_tiny" ? await tget("/discover/tv", { page, with_networks: "281|35", without_genres: "18,10768", sort_by: "popularity.desc", "first_air_date.lte": today(), "vote_count.gte": "3" })
+      : c.id === "kids_tv" ? await tget("/discover/tv", { page, with_genres: "16,10762", without_genres: "18,10768", sort_by: "popularity.desc", "first_air_date.lte": today(), "vote_count.gte": "10" })
       : c.id.startsWith("kids_") && ["disney", "netflix", "prime"].includes(c.id.slice(5)) ? await tget("/discover/movie", { page, watch_region: "FR", with_watch_providers: { disney: "337", netflix: "8", prime: "119" }[c.id.slice(5)], with_watch_monetization_types: "flatrate",
           with_genres: "10751|16", without_genres: "27,53,80,10749", sort_by: "popularity.desc", "primary_release_date.lte": today(), "vote_count.gte": "20", ...KIDS_G })
       : c.id === "recent_pop" ? await tget("/discover/movie", { page, region: "FR", sort_by: "popularity.desc", "primary_release_date.gte": monthsAgo(8), "primary_release_date.lte": today(), "vote_count.gte": "40" })
@@ -3114,7 +3132,7 @@ var qrcode = function() {
           if (kind === "tvm") return tget3("/discover/movie", { with_keywords: kw, with_genres: "10770", sort_by: "popularity.desc", "primary_release_date.lte": now, "vote_count.gte": "1" });
           if (kind === "new") return tget3("/discover/movie", { with_keywords: kw, sort_by: "primary_release_date.desc", "primary_release_date.lte": now, "primary_release_date.gte": monthsAgo(60), "vote_count.gte": "2" });
           return tget3("/discover/movie", { with_keywords: kw, sort_by: "vote_average.desc", "primary_release_date.lte": now, "vote_count.gte": "80" }); })()
-      : c.id === "latest" ? await tget("/discover/movie", { page, region: "FR", sort_by: "primary_release_date.desc", "primary_release_date.lte": today(), "vote_count.gte": "20", with_release_type: "3|4|6" })
+      : c.id === "latest" ? await tget("/discover/movie", { page, region: "FR", sort_by: "primary_release_date.desc", "primary_release_date.lte": today(), "vote_count.gte": "100", with_release_type: "3|4|6" })
       : c.id.startsWith("pv_") ? await (async () => { const [, pid, sort, genre] = c.id.split("_");
           return tget(`/discover/${k}`, { page, watch_region: "FR", with_watch_providers: pid, with_watch_monetization_types: "flatrate", ...(genre ? { with_genres: genre } : {}),
             sort_by: sort === "new" ? (k === "tv" ? "first_air_date.desc" : "primary_release_date.desc") : sort === "top" ? "vote_average.desc" : "popularity.desc",
@@ -3123,7 +3141,9 @@ var qrcode = function() {
       : c.id.startsWith("prov_") ? await tget(`/discover/${k}`, { page, watch_region: "FR", with_watch_providers: c.id.slice(5), with_watch_monetization_types: "flatrate",
           sort_by: k === "tv" ? "first_air_date.desc" : "primary_release_date.desc", [k === "tv" ? "first_air_date.lte" : "primary_release_date.lte"]: today(), "vote_count.gte": "5" })
       : await tget(`/${k}/${c.id}`, { page });
-    return (d.results || []).map((o) => tpreview(o, c.type)).filter(Boolean);
+    // Une recherche ou une rangée de fête montre tout ; ailleurs, seulement les titres qui peuvent être mis en avant
+    const free = extra.search || c.id.startsWith("ev_");
+    return (d.results || []).filter((o) => free || featured(o)).map((o) => tpreview(o, c.type)).filter(Boolean);
   }
   /** Pages Studio (comp_12), Chaîne (net_213), Plateforme (prov_8) et Catégorie (gen_Action) : même logique et mêmes tris que sur la télé
    *  (_pop, _new, _top, puis un genre en option). Null si la catégorie n'existe pas pour ce type. */
@@ -3290,7 +3310,7 @@ var qrcode = function() {
         if (!params) continue;
         const r = await tget(`/search/${k}`, { query: title, ...params }).then((d) => d.results || []).catch(() => { failed = true; return []; });
         const o = pickMatch(r, title, y, k === "tv", recent, hasPoster, now);
-        if (o) return { id: String(o.id), poster: timg(o.poster_path, "w342") };
+        if (o) return { id: String(o.id), poster: timg(o.poster_path, "w342"), o: params.language ? null : o };
       }
       // Une panne réseau n'est pas un « introuvable » : on réessaiera
       if (failed) tfindCache.delete(key);
@@ -3299,23 +3319,36 @@ var qrcode = function() {
     tfindCache.set(key, p);
     return p;
   }
-  /** Cartes d'un catalogue d'add-on : l'affiche TMDB quand le titre est retrouvé sûrement, sinon celle de l'add-on. */
-  async function matchPosters(list, recent) {
-    if (!tmdbOn()) return;
-    const todo = list.filter((m) => /^(movie|series)$/.test(m.type));
-    let next = 0, late = false;
-    const one = async (m) => {
-      const k = tkind(m.type);
-      let hit = null;
-      if (m.id.startsWith("tmdb:")) hit = await tget(`/${k}/${m.id.split(":").pop()}`).catch(() => null);
-      else if (m.id.startsWith("tt")) hit = await tget(`/find/${m.id.split(":")[0]}`, { external_source: "imdb_id" }).then((f) => ((k === "tv" ? f.tv_results : f.movie_results) || [])[0]).catch(() => null);
-      const poster = hit ? timg(hit.poster_path, "w342") : ((await tmdbFind(m.type, m.name, m.releaseInfo, recent, !!m.poster)) || {}).poster;
-      if (poster && !late) m.poster = poster;
-    };
-    const worker = async () => { while (next < todo.length && !late) await one(todo[next++]); };
-    // Au plus 8 secondes : ce qui n'est pas prêt garde l'affiche de l'add-on
-    await Promise.race([Promise.all(Array.from({ length: 8 }, worker)), new Promise((r) => setTimeout(r, 8000))]);
-    late = true;
+  /** Cartes d'un catalogue d'add-on. Titre retrouvé sûrement sur TMDB : l'affiche ET le nom français viennent de la même fiche,
+   *  jamais l'une sans l'autre. Sinon, l'affiche et le nom de l'add-on. Contenus adultes, Noël hors saison et doublons retirés. */
+  async function matchCards(list, recent, all) {
+    const out = new Map();
+    if (tmdbOn()) {
+      const todo = list.filter((m) => /^(movie|series)$/.test(m.type));
+      let next = 0, late = false;
+      const one = async (m) => {
+        const k = tkind(m.type), details = (id) => tget(`/${k}/${id}`).catch(() => null);
+        let hit = null;
+        if (m.id.startsWith("tmdb:")) hit = await details(m.id.split(":").pop());
+        else if (m.id.startsWith("tt")) hit = await tget(`/find/${m.id.split(":")[0]}`, { external_source: "imdb_id" }).then((f) => ((k === "tv" ? f.tv_results : f.movie_results) || [])[0]).catch(() => null);
+        if (!hit) { const f = await tmdbFind(m.type, m.name, m.releaseInfo, recent, !!m.poster); if (f) hit = f.o || await details(f.id); }
+        if (hit && !late) out.set(m, hit);
+      };
+      const worker = async () => { while (next < todo.length && !late) await one(todo[next++]); };
+      // Au plus 8 secondes : ce qui n'est pas prêt garde le nom et l'affiche de l'add-on
+      await Promise.race([Promise.all(Array.from({ length: 8 }, worker)), new Promise((r) => setTimeout(r, 8000))]);
+      late = true;
+    }
+    const seen = seenTitles();
+    return list.map((m) => {
+      const o = out.get(m); if (!o) return all || featuredCard(m) ? m : null;
+      if (!all && (adultTitle(o) || (!xmasTime() && xmasTitle(o)))) return null;
+      const name = o.title || o.name || "", foreign = untranslated(o), own = plain(m.name) !== plain(name) && plain(m.name) !== plain(o.original_title || o.original_name);
+      // Pas de titre français sur TMDB : on garde celui de l'add-on s'il en a un à lui, sinon la carte n'est pas mise en avant
+      if (foreign && !own) return all ? m : null;
+      return { ...m, name: foreign || !name ? m.name : name, poster: timg(o.poster_path, "w342") || m.poster, background: m.background || timg(o.backdrop_path, "w780"),
+        releaseInfo: m.releaseInfo || String(o.release_date || o.first_air_date || "").slice(0, 4) || null };
+    }).filter((m) => m && (all || (!seen.has(m) && (seen.add(m), true))));
   }
   /** Affiche cassée ou absente dans une carte : on la cherche sur TMDB (une seule fois), sinon le titre reste affiché. */
   window.tvoImgFb = async (img) => {
@@ -3734,7 +3767,8 @@ var qrcode = function() {
     if (a.url === TMDB.URL) {
       // 50 titres par catalogue : 3 pages TMDB fusionnées, dédoublonnées
       const base = Number(extra.skip) || 0;
-      const pages = await Promise.all([0, 20, 40].map((o) => tmdbCatalog(c, { ...extra, skip: base + o }).catch(() => [])));
+      const pages = await Promise.all([0, 20, 40].map((o) => tmdbCatalog(c, { ...extra, skip: base + o }).catch(() => null)));
+      if (pages.every((x) => x === null)) throw new Error("catalogue injoignable"); // panne : à ne pas confondre avec un catalogue vide
       const seen = new Set();
       return pages.flat().filter((m) => m && !seen.has(m.id) && seen.add(m.id)).slice(0, 50);
     }
@@ -3746,10 +3780,10 @@ var qrcode = function() {
     if (cache.has(url)) return cache.get(url);
     const d = await getJson(url);
     const seen = new Set();
-    const list = (d.metas || []).map((m) => preview(m, c.type)).filter((m) => m && !seen.has(m.id) && seen.add(m.id))
+    let list = (d.metas || []).map((m) => preview(m, c.type)).filter((m) => m && !seen.has(m.id) && seen.add(m.id))
       .map((m) => (a.manifest.id === "com.linvo.cinemeta" ? { ...m, description: null } : m)); // pas de résumés anglais
-    // Catalogues d'add-ons (ex. French Stream) : affiches TMDB quand le titre est retrouvé sûrement
-    await matchPosters(list, /derni|nouve|récent|sortie|latest|new/i.test(c.name || ""));
+    // Catalogues d'add-ons (ex. French Stream) : nom et affiche de la fiche TMDB quand le titre est retrouvé sûrement
+    list = await matchCards(list, /derni|nouve|récent|sortie|latest|new/i.test(c.name || ""), !!extra.search);
     list.forEach((m) => previewCache.set(m.id, m));
     cache.set(url, list);
     return list;
@@ -3809,7 +3843,7 @@ var qrcode = function() {
   };
   const qLabel = (q) => ["Auto", "SD", "720p", "1080p", "4K"][q];
   // Qualité souhaitée (réglage) : all | 1080 | 720 ; synchronisée avec la télé (l'ancien « 4k » vaut « all »)
-  const QPREFS = [["all", "Toutes"], ["1080", "1080p"], ["720", "720p et moins"]];
+  const QPREFS = [["all", "Toutes"], ["1080", "1080p", "Full HD seulement"], ["720", "720p et moins", "Pour une connexion lente"]];
   const qpref = () => { const v = (LS.get("qpref", { v: "all", t: 0 }) || {}).v; return !v || v === "4k" ? "all" : v; };
   const qpass = (s) => { const p = qpref(); if (p === "all" || !s.quality) return true;
     return p === "1080" ? s.quality === 3 : s.quality <= 2; };
@@ -4705,8 +4739,7 @@ var qrcode = function() {
   const netCard = (m) => (m.type === "tv" || m.type === "channel") ? landCard(m) : `<button class="ncard" data-open="${esc(m.type)}|${esc(m.id)}" aria-label="${esc(m.name)}">
       <span class="nimg">${m.background || m.poster ? `<img src="${esc(m.background || m.poster)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ""}</span>
       <span class="nshade"></span><span class="ninfo"><b>${esc(m.name)}</b><span>${[m.releaseInfo, m.imdbRating ? "★ " + m.imdbRating : "", (m.genres || []).slice(0, 2).map(genreLabel).join(" · ")].filter(Boolean).map(esc).join("  ·  ")}</span></span></button>`;
-  const isLandRow = (title) => /^(Nouv|Dernier|Actuellement|Bientôt)/.test(title);
-  const KIDS_EMO = [[/tout-petits/i, "🧸"], [/disney/i, "🏰"], [/netflix|prime/i, "🍿"], [/animation|dessins/i, "🎨"], [/aventure/i, "🧭"], [/com[eé]die/i, "😄"], [/nouveaux/i, "🎬"], [/s[eé]ries/i, "📺"], [/enfants|famille/i, "🌈"]];
+  const KIDS_EMO = [[/tout-petits/i, "🧸"], [/disney/i, "🏰"], [/netflix|prime/i, "🍿"], [/animation|dessins/i, "🎨"], [/aventure/i, "🧭"], [/com[eé]die|rire/i, "😄"], [/nouve/i, "🎬"], [/music/i, "🎵"], [/mieux not/i, "⭐"], [/s[eé]ries/i, "📺"], [/enfants|famille/i, "🌈"]];
   /** Titre de rangée : pastille de couleur nette à la place des émojis de statut (🟢 🟠 🔴…), sinon l'icône habituelle. */
   const ST_DOTS = { "🟢": "#34c759", "🟠": "#ff9f0a", "🔴": "#ff453a", "🟡": "#ffd60a", "🔵": "#0a84ff", "🟣": "#bf5af2", "⚪": "#e5e5ea" };
   const stTitle = (t) => { const s = String(t || "").trim(); const k = Object.keys(ST_DOTS).find((e) => s.startsWith(e));
@@ -4733,11 +4766,21 @@ var qrcode = function() {
   // Ombre sous l'en-tête au défilement
   window.addEventListener("scroll", () => { const h = $(".header"); if (h) h.classList.toggle("scrolled", window.scrollY > 4); document.body.classList.toggle("scrolled-bg", window.scrollY > 4); }, { passive: true });
 
+  // Icônes du menu : une seule famille au trait (elles se remplissent quand l'onglet est ouvert)
+  const tabIco = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  const TAB_ICO = {
+    home: tabIco('<path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z"/>'),
+    movies: tabIco('<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m10.2 9 4.8 3-4.8 3z"/>'),
+    series: tabIco('<rect x="3" y="7" width="18" height="12.5" rx="2.5"/><path d="m8.5 3 3.5 4 3.5-4"/>'),
+    kids: tabIco('<circle cx="12" cy="12" r="9"/><path d="M8.2 14.2s1.4 2.1 3.8 2.1 3.8-2.1 3.8-2.1M9 9.6h.01M15 9.6h.01"/>'),
+    search: tabIco('<circle cx="11" cy="11" r="7"/><path d="m20.5 20.5-4.4-4.4"/>'),
+    list: tabIco('<path d="M12 20s-7-4.4-8.6-8.6C2.2 8.1 4.1 5.2 7.2 5.2c1.9 0 3.3 1 4.8 2.7 1.5-1.7 2.9-2.7 4.8-2.7 3.1 0 5 2.9 3.8 6.2C19 15.6 12 20 12 20z"/>'),
+  };
   function setTabs(active) {
     if (!active) { tabs.hidden = true; document.body.classList.add("no-tabs"); return; }
     document.body.classList.remove("no-tabs");
     tabs.hidden = false;
-    const items = (S.profile && S.profile.kids) ? [["kids", "Accueil", ICON.home], ["search", "Recherche", ICON.search], ["list", "Ma liste", ICON.heart]] : [["home", "Accueil", ICON.home], ["movies", "Films", ICON.movie], ["series", "Séries", ICON.series], ["kids", "Kids", ICON.smile], ["discover", "Découvrir", ICON.search, 1], ["live", "Live TV", ICON.live, 1], ["search", "Recherche", ICON.search, 2], ["list", "Ma liste", ICON.heart, 1], ["settings", "Profil", ICON.settings, 1]].filter(([k]) => k !== "live" || hasLive());
+    const items = (S.profile && S.profile.kids) ? [["kids", "Accueil", TAB_ICO.home], ["search", "Recherche", TAB_ICO.search], ["list", "Ma liste", TAB_ICO.list]] : [["home", "Accueil", TAB_ICO.home], ["movies", "Films", TAB_ICO.movies], ["series", "Séries", TAB_ICO.series], ["kids", "Kids", TAB_ICO.kids], ["discover", "Découvrir", TAB_ICO.search, 1], ["live", "Live TV", ICON.live, 1], ["search", "Recherche", TAB_ICO.search, 2], ["list", "Ma liste", TAB_ICO.list, 1], ["settings", "Profil", ICON.settings, 1]].filter(([k]) => k !== "live" || hasLive());
     tabs.classList.toggle("many", items.filter((x) => x[3] !== 1).length > 6);
     tabs.innerHTML = `<span class="tlogo" data-tab="home">${LOGO_SVG}</span>` + items.map(([k, l, i, desk]) => `<button class="tab ${desk === 2 ? "mob-only" : desk ? "desk-only" : ""} ${k === active || (k === "search" && active === "discover") ? "active" : ""}" data-tab="${k}"><span class="ico">${i}</span><span>${l}</span></button>`).join("")
       + (S.profile ? `<span class="tright"><button class="icon-btn" data-tab="search" aria-label="Rechercher">${ICON.search}</button><button class="tav" data-tab="profiles" aria-label="Changer de profil">${avatar(S.profile, "sm")}</button></span>` : "");
@@ -4825,26 +4868,61 @@ var qrcode = function() {
     const sec = document.createElement("section");
     sec.className = "section"; sec.dataset.key = row.key;
     sec.innerHTML = `<h2 class="section-title"><span class="st">${stTitle(row.title)}</span><a href="#/catalog/${enc(row.key)}" aria-label="Voir tout">Voir tout ›</a></h2>
-      <div class="row">${Array.from({ length: 4 }, () => isLandRow(row.title) && !isDesk() ? '<div class="lcard"><span class="limg skeleton"></span></div>' : '<div class="pcard"><span class="pimg skeleton"></span></div>').join("")}</div>`;
+      <div class="row">${Array.from({ length: 6 }, () => isDesk() ? '<div class="ncard skeleton"></div>' : '<div class="pcard"><span class="pimg skeleton"></span></div>').join("")}</div>`;
     return sec;
   }
-  function lazyRows(container, rows, onFirst) {
-    const seen = new Set(); // une affiche n'apparaît qu'une seule fois sur la page (pas de doublons entre rangées)
-    const io = new IntersectionObserver((entries) => entries.forEach(async (en) => {
-      if (!en.isIntersecting) return;
-      io.unobserve(en.target);
-      const row = en.target._row;
+  /** Rangées de titres, remplies à l'approche. Règles communes avec la télé (SeenRows dans HomeScreen.kt), à garder identiques :
+   *  un titre n'apparaît qu'une seule fois par page (la rangée la plus haute le garde), une saga au plus deux fois, les titres sans affiche sont écartés,
+   *  une rangée est complétée avec les pages suivantes, et une rangée trop courte n'est pas montrée.
+   *  « top » : titres déjà montrés plus haut (Top 10). « min » : nombre de titres au-dessous duquel une rangée TMDB est retirée. */
+  function lazyRows(container, rows, onFirst, { top = null, min = 6 } = {}) {
+    const took = (m) => { seen.add(m); const k = sagaKey(m); if (k) sagas.set(k, (sagas.get(k) || 0) + 1); };
+    const FULL = 20, seen = seenTitles(), sagas = new Map(), busy = new Map(), wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const topIds = top ? top.then((l) => (l || []).forEach(took), () => {}) : null;
+    /** Titres de la rangée (vide : à retirer). Lève une erreur si la connexion a échoué : ce n'est pas une rangée vide. */
+    const load = async (row, n) => {
+      let end; busy.set(n, new Promise((r) => (end = r)));
       try {
-        const all = await catalog(row.a, row.c, row.extra);
-        const fresh = all.filter((m) => !seen.has(m.id));
-        const list = fresh.length >= 4 || (all.length < 4 && fresh.length === all.length) ? fresh : [];
-        if (!list.length) { en.target.remove(); return; }
-        list.forEach((m) => seen.add(m.id));
-        en.target.querySelector(".row").innerHTML = list.map(isDesk() ? netCard : isLandRow(row.title) ? landCard : portraitHTML).join("");
-        onFirst && onFirst(list);
-      } catch { en.target.remove(); }
-    }), { rootMargin: "400px 0px" });
-    rows.forEach((r) => { const s = rowShell(r); s._row = r; container.appendChild(s); io.observe(s); });
+        const tmdb = row.a.url === TMDB.URL;
+        let all = await catalog(row.a, row.c, row.extra);
+        // Les rangées du dessus choisissent d'abord ; au plus 4 s, pour qu'un catalogue lent ne bloque pas la page
+        await Promise.race([Promise.all([topIds, ...[...busy].filter(([k]) => k < n).map(([, p]) => p)]), wait(4000)]);
+        const raw = all.length;
+        const kids = kidsNow() || String(row.c.id).startsWith("kids");
+        // Une saga : un film par rangée et deux par page (Kids : deux par rangée)
+        const fresh = () => { const here = seenTitles(), inRow = new Map();
+          const l = all.filter((m) => { if (seen.has(m) || here.has(m)) return false; const k = sagaKey(m), n = inRow.get(k) || 0;
+            if (k && (kids ? n >= 2 : n >= 1 || (sagas.get(k) || 0) >= 2)) return false; inRow.set(k, n + 1); here.add(m); return true; });
+          const p = l.filter((m) => m.poster); return tmdb || p.length >= 6 ? p : l; };
+        // Un lot fait 60 titres, ou 30 pour un catalogue Kids (déjà filtré)
+        const step = kidsNow() || String(row.c.id).startsWith("kids") || row.extra.kids === "1" ? 30 : 60;
+        for (let skip = step; tmdb && raw && skip <= 2 * step && fresh().length < FULL; skip += step) {
+          const more = await catalog(row.a, row.c, { ...row.extra, skip }).catch(() => []);
+          if (!more.length) break;
+          const ids = new Set(all.map((m) => m.id)); all = all.concat(more.filter((m) => !ids.has(m.id)));
+        }
+        const f = fresh(), list = f.length >= (tmdb ? min : 4) || ((!tmdb || min < 6) && raw < 4 && f.length === raw) ? f : [];
+        list.forEach(took);
+        return list;
+      } finally { busy.delete(n); end(); }
+    };
+    const fill = async (sec) => {
+      const row = sec._row;
+      // Panne de connexion : deux essais rapprochés, puis la rangée se cache et revient toute seule quand le catalogue répond
+      let list = null;
+      for (const pause of [1500, 4000, 15000, 30000, 60000, 0]) {
+        if (!sec.isConnected) return;
+        try { list = await load(row, sec._n); break; } catch { if (pause !== 1500) sec.hidden = true; }
+        if (pause) await wait(pause);
+      }
+      if (!list || !list.length) return sec.remove();
+      const line = sec.querySelector(".row"); if (!line) return; // page changée ou rangée refaite pendant le chargement
+      line.innerHTML = list.map(isDesk() ? netCard : portraitHTML).join("");
+      sec.hidden = false;
+      if (onFirst) onFirst(list);
+    };
+    const io = new IntersectionObserver((entries) => entries.forEach((en) => { if (en.isIntersecting) { io.unobserve(en.target); fill(en.target); } }), { rootMargin: "400px 0px" });
+    rows.forEach((r, n) => { const s = rowShell(r); s._row = r; s._n = n; container.appendChild(s); io.observe(s); });
   }
 
   // ------------------------------------------------------------------ écrans
@@ -4971,14 +5049,13 @@ var qrcode = function() {
   async function top10Items(type) {
     const path = type === "movie" ? "/trending/movie/week" : type === "series" ? "/trending/tv/week" : "/trending/all/week";
     const r = await tget(path);
-    const kids = S.profile && S.profile.kids;
-    const out = [], ids = new Set();
+    const out = [], seen = seenTitles();
     for (const o of r.results || []) {
       const t = o.media_type === "tv" || type === "series" ? "series" : o.media_type === "movie" || type === "movie" ? "movie" : null;
-      if (!t || (kids && o.adult)) continue;
+      if (!t || !featured(o)) continue;
       const m = tpreview(o, t);
-      if (!m || !m.poster || ids.has(m.id)) continue;
-      ids.add(m.id); out.push(m);
+      if (!m || !m.poster || seen.has(m)) continue;
+      seen.add(m); out.push(m);
       if (out.length === 10) break;
     }
     return out;
@@ -5091,8 +5168,8 @@ var qrcode = function() {
       rowsEl.appendChild(sec);
     }
     // Profil enfant : pas de Top 10 (titres pour adultes), comme sur la télé
-    if (type && type !== "none" && !hidden.includes("top10") && !(S.profile && S.profile.kids)) rowsEl.appendChild(top10Section(type));
-    if (type && !(S.profile && S.profile.kids)) { const ms = moodSection(type); if (ms) rowsEl.appendChild(ms); if (type !== "none" && tmdbOn()) rowsEl.appendChild(studioSection(type)); }
+    const withTop = !!type && type !== "none" && !hidden.includes("top10") && !(S.profile && S.profile.kids);
+    if (withTop) rowsEl.appendChild(top10Section(type));
     if (false && !hidden.includes("genres")) rowsEl.appendChild(categoriesSection());
     // Plateformes (Netflix, Prime Video, Disney+…) : ouvre le catalogue de la plateforme ; pas pour les profils enfants
     if (false && tmdbOn() && !hidden.includes("platforms") && !(S.profile && S.profile.kids)) {
@@ -5107,7 +5184,7 @@ var qrcode = function() {
       rowsEl.appendChild(cs);
       loadCollections((list) => { const r = $("#colrow"); if (r) r.innerHTML = list.slice(0, 24).map(colCard).join(""); }, S.profile && S.profile.kids);
     }
-    const rows = applyHome(buildRows(type || null));
+    const rows = pageRows(applyHome(buildRows(type || null)));
     if (type && !rows.length) rowsEl.insertAdjacentHTML("beforeend", `<div class="empty"><h2>Aucun catalogue</h2>Ajoute un add-on de catalogue dans Réglages.</div>`);
     let heroDone = false;
     // En revenant sur l'accueil : l'en-tête déjà connu s'affiche tout de suite, avant les rangées
@@ -5143,10 +5220,15 @@ var qrcode = function() {
         const sig = l.slice(0, 10).map((m) => m.id).join(",");
         if (HERO_CACHE.home && HERO_CACHE.home.sig === sig && $("#hero").childElementCount) return; // même en-tête : on ne le refait pas (pas de clignotement)
         HERO_CACHE.home = { sig, list: l, top }; (isDesk() ? renderHero : renderCarousel)($("#hero"), l, top); fillTiles(l); };
-      if (tmdbOn() && !(S.profile && S.profile.kids)) top10Items(null).then((t) => (t && t.length >= 3 ? show(t.slice(0, 10), true) : show(list))).catch(() => show(list));
+      if (tmdbOn() && !(S.profile && S.profile.kids)) top10Items(null).then((t) => (t && t.length >= 3 ? show(t, true) : show(list))).catch(() => show(list));
       else show(list);
     };
-    if (type || !(tmdbOn() && !(S.profile && S.profile.kids))) lazyRows(type ? rowsEl : document.createElement("div"), rows, onRows); else onRows([]);
+    if (type || !(tmdbOn() && !(S.profile && S.profile.kids))) lazyRows(type ? rowsEl : document.createElement("div"), rows, onRows, { top: withTop && tmdbOn() ? top10Items(type) : null, min: rows.length <= 3 ? 1 : 6 }); else onRows([]);
+    // Films et Séries : les meilleurs catalogues d'abord, puis « Selon ton humeur » et « Studios » glissés entre les rangées (même ordre que la télé)
+    if (type && !(S.profile && S.profile.kids)) {
+      const cats = [...rowsEl.children].filter((x) => x._row), put = (sec, n) => sec && rowsEl.insertBefore(sec, cats[n] || null);
+      put(moodSection(type), 3); if (type !== "none" && tmdbOn()) put(studioSection(type), 6);
+    }
   }
 
 
@@ -5166,10 +5248,11 @@ var qrcode = function() {
       <div id="kidscont"></div>
       <div class="hometiles kidtiles" id="ktl"><a class="htile htile-w mob-only" href="#/soiree/kids" data-ksoi><span class="hshade"></span><span class="hlab">Quoi regarder ?<small>Une idée selon ton envie</small></span><span class="hx-go">Choisir</span></a>${KTILES.map(([l, t, id]) => { const r = allRows.find((x) => x.c.type === t && String(x.c.id) === id);
         return r ? `<a class="htile" href="#/catalog/${enc(r.key)}" data-kt="${esc(r.key)}"><span class="hshade"></span><span class="hlab">${esc(l)}</span></a>` : ""; }).join("")}
-        <a class="htile" href="#/list"><span class="hshade"></span><span class="hlab">Ma liste</span></a></div>
+        ${kidsNow() ? `<a class="htile" href="#/list"><span class="hshade"></span><span class="hlab">Ma liste</span></a>` : ""}</div>
       <div id="rows"></div></div>`;
     // Profil enfant : « Continuer à regarder » aussi sur la page Kids, pour reprendre film ou série
-    const drawCont = () => { const cont = continueWatching(); const kc = $("#kidscont");
+    // Seulement les reprises du profil enfant : ouverte depuis un profil adulte, la page Kids ne montre rien de ce qu'il regarde
+    const drawCont = () => { const cont = kidsNow() ? continueWatching() : []; const kc = $("#kidscont");
       if (kc && cont.length) {
         kc.innerHTML = `<section class="section"><h2 class="section-title"><span class="st">${ICON.play}Continuer à regarder</span></h2><div class="row">${cont.map(contCard).join("")}</div></section>`;
         kc.querySelectorAll("[data-resume]").forEach((b) => b.addEventListener("click", () => {
@@ -5185,27 +5268,28 @@ var qrcode = function() {
     $("#ktl").querySelectorAll("[data-kt]").forEach((el) => { const r = allRows.find((x) => x.key === el.dataset.kt);
       if (r) catalog(r.a, r.c, {}).then((l) => { ktImg(el, l); if (r.c.id === "kids") ktImg($("#ktl [data-ksoi]"), l); }).catch(() => {}); });
     const listTile = $("#ktl").querySelector('[href="#/list"]');
-    ktImg(listTile, myList());
-    kidsWarm(() => { if (!listTile.isConnected) return; drawCont(); ktImg(listTile, myList()); });
+    if (listTile) ktImg(listTile, myList());
+    kidsWarm(() => { if (!listTile || !listTile.isConnected) return; drawCont(); ktImg(listTile, myList()); });
     const rowsEl = $("#rows");
     let heroDone = false;
     const sagas = () => {
       if (!tmdbOn()) return;
       const cs = document.createElement("section"); cs.className = "section";
       cs.innerHTML = `<h2 class="section-title"><span class="st"><span class="kemo">🎞️</span>Sagas pour enfants</span><a href="#/collections/kids" aria-label="Voir tout">Voir tout ›</a></h2><div class="row colrow" id="colrow"></div>`;
-      rowsEl.insertBefore(cs, st.f === "all" ? rowsEl.children[2] || null : rowsEl.firstChild);
-      loadCollections((list) => { const r = $("#colrow"); if (r) r.innerHTML = list.slice(0, 24).map(colCard).join(""); }, true);
+      cs.hidden = true; // montrée seulement quand il y a des sagas dedans
+      rowsEl.insertBefore(cs, st.f === "all" ? rowsEl.children[4] || null : rowsEl.firstChild);
+      loadCollections((list) => { if (!list.length) return; cs.querySelector(".row").innerHTML = list.slice(0, 24).map(colCard).join(""); cs.hidden = false; }, true);
     };
     const draw = () => {
       rowsEl.innerHTML = "";
       const ids = (GROUPS.find((g) => g[0] === st.f) || [])[2];
-      const rows = ids ? allRows.filter((r) => ids.includes(String(r.c.id))) : st.f === "all" ? allRows : [];
+      const rows = ids ? allRows.filter((r) => ids.includes(String(r.c.id))) : st.f === "all" ? pageRows(allRows) : [];
       if (!allRows.length) rowsEl.innerHTML = `<div class="empty"><h2>Pas de catalogue</h2>Ajoute ta clé TMDB dans Réglages pour voir les films pour enfants.</div>`;
       else if (st.f !== "sagas") {
         if (HERO_CACHE.kids && $("#hero")) (isDesk() ? renderHero : renderCarousel)($("#hero"), HERO_CACHE.kids.list);
         lazyRows(rowsEl, rows, (list) => { if (!heroDone && list.length) { heroDone = true; const sig = list.slice(0, 10).map((m) => m.id).join(",");
           if (HERO_CACHE.kids && HERO_CACHE.kids.sig === sig && $("#hero") && $("#hero").childElementCount) return;
-          HERO_CACHE.kids = { sig, list }; (isDesk() ? renderHero : renderCarousel)($("#hero"), list); } });
+          HERO_CACHE.kids = { sig, list }; (isDesk() ? renderHero : renderCarousel)($("#hero"), list); } }, { min: rows.length <= 3 ? 1 : 6 });
       }
       if (st.f === "all" || st.f === "sagas") sagas();
     };
@@ -5559,8 +5643,10 @@ var qrcode = function() {
     drawC("asc");
   }
 
+  /** Nombre de titres dans la grande affiche du haut (décision de Denis, 29/12/2026) ; pareil sur la télé (HERO_MAX). */
+  const HERO_MAX = 6;
   function renderHero(el, list) {
-    const items = list.slice(0, 5);
+    const items = list.slice(0, HERO_MAX);
     let i = 0, timer;
     const draw = () => {
       const m = items[i];
@@ -5864,7 +5950,7 @@ var qrcode = function() {
       const f = t === "movie", own = kd === "gen" ? String((f ? TMDB.MOVIE : TMDB.TV)[sid]) : "";
       $("#rows").innerHTML = "";
       lazyRows($("#rows"), [mk("pop", f ? "Films populaires" : "Séries populaires"), mk("new", f ? "Nouveaux films" : "Nouvelles séries"), mk("top", f ? "Films les mieux notés" : "Séries les mieux notées"),
-        ...PROV_GENRES.map(([g, n]) => { const a = g.split("|"); return [f ? a[0] : a[1] || a[0], n]; }).filter(([g]) => !(f && /^107/.test(g)) && g !== own && !kids).map(([g, n]) => mk("pop", n, g))]);
+        ...PROV_GENRES.map(([g, n]) => { const a = g.split("|"); return [f ? a[0] : a[1] || a[0], n]; }).filter(([g]) => !(f && /^107/.test(g)) && g !== own && !kids).map(([g, n]) => mk("pop", n, g))], null, { min: 4 });
     };
     const seg = $("#stk"); if (seg) seg.addEventListener("click", (e) => { const b = e.target.closest("[data-k]"); if (b && b.dataset.k !== t) { t = b.dataset.k; draw(); } });
     draw();
@@ -5944,7 +6030,7 @@ var qrcode = function() {
   function renderCarousel(el, list, top) {
     // Titres sans affiche ou dont le nom n'est pas traduit (écriture chinoise, japonaise, coréenne…) : pas dans l'en-tête
     const foreign = /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af\u0600-\u06ff\u0400-\u04ff]/;
-    const items = (list.filter((m) => m.poster && !foreign.test(m.name || "")).length >= 3 ? list.filter((m) => m.poster && !foreign.test(m.name || "")) : list.filter((m) => m.poster)).slice(0, 10);
+    const items = (list.filter((m) => m.poster && !foreign.test(m.name || "")).length >= 3 ? list.filter((m) => m.poster && !foreign.test(m.name || "")) : list.filter((m) => m.poster)).slice(0, HERO_MAX);
     clearInterval(carTimer);
     el.innerHTML = `<div class="car-wrap"><div class="car-bg" id="carBg"></div>
       <div class="carousel" id="car">${items.map((m, i) => `<button class="cslide" data-i="${i}" data-open="${esc(m.type)}|${esc(m.id)}" aria-label="${esc(m.name)}">
@@ -6053,7 +6139,7 @@ var qrcode = function() {
     // Images des tuiles et Top 10 : films tendance (rafraîchis une fois par jour)
     if (tmdbOn()) (async () => {
       try {
-        const [mv, tv] = await Promise.all([tget("/trending/movie/week"), tget("/trending/tv/week")]);
+        const [mv, tv] = (await Promise.all([tget("/trending/movie/week"), tget("/trending/tv/week")])).map((d) => ({ ...d, results: (d.results || []).filter(featured) }));
         const taken = new Set(); // jamais deux fois la même image sur les tuiles
         const pick = (l, n) => { const x = (l.results || []).filter((o) => o.backdrop_path && !taken.has(o.backdrop_path)); if (!x.length) return null; const b = x[n % x.length].backdrop_path; taken.add(b); return timg(b, "w780"); };
         const day = new Date().getDate();
@@ -6317,7 +6403,7 @@ var qrcode = function() {
       $("#qActors").hidden = !l.length;
     }).catch(() => {});
     tget("/trending/all/day").then((d) => {
-      const l = (d.results || []).filter((o) => o.media_type === "movie" || o.media_type === "tv");
+      const l = (d.results || []).filter((o) => (o.media_type === "movie" || o.media_type === "tv") && featured(o));
       const ideas = $("#qIdeasL"), tr = $("#qTrendR"); if (!ideas || !tr) return;
       ideas.innerHTML = l.slice(0, 8).map((o) => `<button class="qchip i" data-q="${esc(o.title || o.name)}">${ICON.trend || ICON.search}<span>${esc(o.title || o.name)}</span></button>`).join("");
       ideas.querySelectorAll("[data-q]").forEach((b) => b.addEventListener("click", () => pickQ(b.dataset.q)));
@@ -7266,6 +7352,10 @@ var qrcode = function() {
     if (left.length) { const w = document.createElement("section"); w.className = "sect-block"; w.innerHTML = `<div class="sect-group"></div>`; left.forEach((d) => w.firstElementChild.appendChild(d)); groups.push(w); }
     anchor.replaceWith(...groups);
   }
+  let openAd = null; // add-on déplié dans les réglages
+  /** Choix unique : une option par ligne, avec son explication. Le texte passe à la ligne, il n'est jamais coupé. */
+  const optList = (title, attr, opts, cur) => `<div class="opt-l">${title}</div><div class="opts" role="radiogroup" aria-label="${title}">${opts.map(([v, l, d]) =>
+    `<button class="opt ${cur === v ? "on" : ""}" role="radio" aria-checked="${cur === v}" data-${attr}="${v}"><i></i><span><b>${l}</b>${d ? `<small>${d}</small>` : ""}</span></button>`).join("")}</div>`;
   function screenSettings() {
     setTabs(null);
     const p = S.profile;
@@ -7342,11 +7432,10 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
             <button class="btn primary" id="claimGo">Relier</button></div></div></details>
       </div>
       <h2 class="section-title section"><span>Lecteur</span></h2>
-      <div class="chips">${[["tvo", "Lecteur TVO (recommandé)"], ["vlc", "Appli VLC"], ...(isIOS ? [["infuse", "Infuse"]] : [])].map(([k, l]) => `<button class="chip ${S.player === k ? "on" : ""}" data-pl="${k}">${l}</button>`).join("")}</div>
-      ${isIOS && window.Capacitor && Capacitor.isPluginAvailable && Capacitor.isPluginAvailable("TvoMpv") ? `<div class="chips" style="margin-top:8px">${[[true, "Moteur MPV (MKV, DTS…)"], [false, "Moteur Apple"]].map(([k, l]) => `<button class="chip ${LS.get("mpv", true) === k ? "on" : ""}" data-mpv="${k}">${l}</button>`).join("")}</div>` : ""}
-      <div class="pad small" style="margin:12px 0 6px;font-weight:700">Qualité des films</div>
-      <div class="chips">${QPREFS.map(([k, l]) => `<button class="chip ${qpref() === k ? "on" : ""}" data-qp="${k}">${l}</button>`).join("")}</div>
-      <p class="pad small muted">Choisis la qualité proposée dans les sources : « 1080p » ne montre que le Full HD, « 720p et moins » pour une connexion lente. Si aucune source n'a cette qualité, toutes sont affichées. La 4K n'est pas proposée. Synchronisé avec la télé.</p>
+      ${optList("Lecteur vidéo", "pl", [["tvo", "Lecteur TVO", "Recommandé"], ["vlc", "VLC", "Ouvre l'appli VLC, si elle est installée"], ...(isIOS ? [["infuse", "Infuse", "Ouvre l'appli Infuse, si elle est installée"]] : [])], S.player)}
+      ${isIOS && window.Capacitor && Capacitor.isPluginAvailable && Capacitor.isPluginAvailable("TvoMpv") ? optList("Moteur du lecteur TVO", "mpv", [[true, "MPV", "Lit presque tout : MKV, HEVC, DTS"], [false, "Apple", "MP4 et HLS seulement"]], LS.get("mpv", true)) : ""}
+      ${optList("Qualité des films", "qp", QPREFS, qpref())}
+      <p class="pad small muted">Si aucune source n'a cette qualité, toutes sont affichées. La 4K n'est pas proposée. Réglage partagé avec la télé.</p>
       <p class="pad small muted">${isIOS ? "Le moteur MPV lit presque tout (MKV, HEVC, DTS, TrueHD, sous-titres intégrés), comme Nuvio. Le moteur Apple ne lit que MP4 et HLS." : ANDROID_APP() && MPV() ? "Le lecteur TVO lit presque tout (MKV, HEVC, sons Dolby et DTS, sous-titres intégrés) et te laisse choisir la langue audio, comme sur l'iPhone." : "Le lecteur TVO lit MP4, HLS et la plupart des MKV. Pour un fichier au son illisible (DTS, TrueHD), choisis VLC ou Infuse s'ils sont installés."}</p>
       <h2 class="section-title section"><span>Sous-titres</span></h2>
       <div class="pad" id="subSet">
@@ -7374,11 +7463,11 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
 `}
       <h2 class="section-title section"><span>Add-ons</span></h2>
       <p class="pad small muted ad-intro" style="margin-top:-4px">Compatible avec les add-ons Stremio / Nuvio existants : colle l'adresse de leur manifest.json. Le premier est prioritaire. Les sources torrent seules ne sont pas lisibles.</p>
-      <div class="list">${S.addons.length ? (() => { const act = S.addons.filter((a) => !a.off).length; const cats = S.addons.reduce((n, a) => n + ((a.manifest.catalogs || []).length), 0); return `<div class="ad-cat">Aperçu</div><div class="card ad-stats"><div class="ad-stat"><b>${S.addons.length}</b><span>${S.addons.length > 1 ? "Add-ons installés" : "Add-on installé"}</span></div><div class="ad-stat"><b>${act}</b><span>Actifs</span></div><div class="ad-stat"><b>${cats}</b><span>Catalogues</span></div></div>`; })() : ""}
+      <div class="list">${S.addons.length ? (() => { const act = S.addons.filter((a) => !a.off).length; const cats = S.addons.reduce((n, a) => n + ((a.manifest.catalogs || []).length), 0); return `<p class="small muted ad-sum">${S.addons.length} add-on${S.addons.length > 1 ? "s" : ""} · ${act} actif${act > 1 ? "s" : ""} · ${cats} catalogue${cats > 1 ? "s" : ""}. Touche un add-on pour ses réglages.</p>`; })() : ""}
         ${isAdmin(p) ? `<button class="btn accent block ad-addbtn" id="addA">${ICON.plus} Ajouter un add-on</button>` : ""}
         ${["Streaming", "Sous-titres", "Chaînes TV", "Catalogues", "Autres"].map((cat) => [cat, S.addons.map((a, i) => [a, i]).filter(([a]) => addonCategory(a) === cat)]).filter(([, g]) => g.length).map(([cat, g]) => g.map(([a, i]) => {
         const kinds = a.manifest.resources.map((r) => ({ catalog: "catalogues", meta: "fiches", stream: "vidéos", subtitles: "sous-titres" }[r.name])).filter(Boolean);
-        const nRes = (a.manifest.resources || []).length, nCat = (a.manifest.catalogs || []).length;
+        const nCat = (a.manifest.catalogs || []).length;
         const typeLbl = (a.manifest.types || []).map((t) => ({ movie: "Films", series: "Séries", tv: "Chaînes TV" }[t] || t)).join(" / ");
         const metaLine = [typeLbl, kinds.join(", "), (a.manifest.idPrefixes || []).length ? `${a.manifest.idPrefixes.length} règle${a.manifest.idPrefixes.length > 1 ? "s" : ""} d'ID` : ""].filter(Boolean).join(" • ");
         const ini = esc((a.manifest.name || "?").trim().charAt(0).toUpperCase() || "?");
@@ -7386,24 +7475,27 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
         let host = ""; try { host = new URL(a.url).host; } catch {}
         const icUrl = a.manifest.logo || (host ? "https://www.google.com/s2/favicons?domain=" + encodeURIComponent(host) + "&sz=128" : "");
         const mono = `<span class=&quot;ad-ic mono&quot; style=&quot;--h:${hue}&quot;>${ini}</span>`;
-        return `<div class="card addon${a.off ? " ad-off" : ""}"><div class="top">${icUrl ? `<span class="ad-ic logo"><img src="${esc(icUrl)}" alt="" loading="lazy" decoding="async" data-fb="${host ? esc("https://www.google.com/s2/favicons?domain=" + encodeURIComponent(host) + "&sz=128") : ""}" onerror="if(this.dataset.fb&&this.src!==this.dataset.fb){this.src=this.dataset.fb;this.dataset.fb=''}else{this.parentNode.outerHTML='${mono}'}"></span>` : `<span class="ad-ic mono" style="--h:${hue}">${ini}</span>`}
-          <div class="ad-head"><b class="ad-name2">${esc(a.manifest.name)}</b>${a.manifest.version ? `<span class="ad-ver2">Version ${esc(String(a.manifest.version).replace(/^v/i, ""))}</span>` : ""}</div>
-          ${isAdmin(p) ? `<label class="sw ad-sw" title="État général : activé ou désactivé pour tout le monde"><input type="checkbox" data-master="${i}" aria-label="État général de ${esc(a.manifest.name)}" ${a.off ? "" : "checked"}><i></i></label>` : ""}</div>
-          ${!isAdmin(p) ? "" : `<div class="actions ad-acts">${i > 0 ? `<button class="ab" data-up="${i}" aria-label="Monter" title="Monter">${ICON.up}</button>` : ""}${i < S.addons.length - 1 ? `<button class="ab dn" data-up="${i + 1}" aria-label="Descendre" title="Descendre">${ICON.up}</button>` : ""}${/^https?:/.test(a.url) ? `<button class="ab rf" data-rf="${i}" aria-label="Actualiser" title="Actualiser"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button>` : ""}${a.manifest.configurable && /^https?:/.test(a.url) ? `<a class="ab cfg" href="${esc(a.url)}/configure" target="_blank" rel="noopener" aria-label="Configurer" title="Configurer">${ICON.settings}</a>` : ""}<button class="ab rm" data-rm="${i}" aria-label="Retirer" title="Retirer">${ICON.trash}</button></div>`}
-          <div class="ad-chips"><i class="${a.off ? "" : "on"}">${a.off ? "Désactivé" : "Actif"}</i><i>${nRes} ressource${nRes > 1 ? "s" : ""}</i><i>${nCat} catalogue${nCat > 1 ? "s" : ""}</i>${a.manifest.configurable ? "<i>Configurable</i>" : ""}</div>
-          ${a.manifest.description ? `<div class="small muted ad-desc">${esc(a.manifest.description)}</div>` : ""}
-          ${metaLine ? `<div class="ad-meta">${esc(metaLine)}</div>` : ""}
-          ${a.off && isAdmin(p) ? `<div class="small muted">Désactivé pour tout le monde : il n'est pas utilisé.</div>` : ""}
+        const offFor = S.profiles.filter((pp) => (pp.off || []).includes(a.manifest.id)).length;
+        const state = a.off ? "Désactivé" : !isAdmin(p) || !offFor ? "Actif" : S.profiles.length === 1 ? "Désactivé pour ton profil" : `Actif pour ${S.profiles.length - offFor} profil${S.profiles.length - offFor > 1 ? "s" : ""} sur ${S.profiles.length}`;
+        // Une ligne par add-on ; actions, profils et détails s'ouvrent au toucher (et restent ouverts après un changement)
+        return `<details class="card addon adl${a.off ? " ad-off" : ""}" data-ad="${esc(a.manifest.id)}" ${openAd === a.manifest.id ? "open" : ""}><summary class="top">${icUrl ? `<span class="ad-ic logo"><img src="${esc(icUrl)}" alt="" loading="lazy" decoding="async" data-fb="${host ? esc("https://www.google.com/s2/favicons?domain=" + encodeURIComponent(host) + "&sz=128") : ""}" onerror="if(this.dataset.fb&&this.src!==this.dataset.fb){this.src=this.dataset.fb;this.dataset.fb=''}else{this.parentNode.outerHTML='${mono}'}"></span>` : `<span class="ad-ic mono" style="--h:${hue}">${ini}</span>`}
+          <span class="ad-head"><b class="ad-name2">${esc(a.manifest.name)}</b><span class="ad-ver2">${state}${isAdmin(p) && isAccountAdmin() && shareUrls().includes(a.url) ? " · partagé" : ""}</span></span>
+          ${isAdmin(p) ? `<label class="sw ad-sw" title="État général : activé ou désactivé pour tout le monde"><input type="checkbox" data-master="${i}" aria-label="État général de ${esc(a.manifest.name)}" ${a.off ? "" : "checked"}><i></i></label>` : ""}<i class="chev"></i></summary>
+          <div class="ad-more">
           ${isAdmin(p) && S.profiles.length === 1 ? `<div class="ptog"><span class="small muted">Add-on</span><button class="chip pa ${((p.off || []).includes(a.manifest.id)) ? "" : "on"}" data-pa="${i}|${esc(p.id)}">${(p.off || []).includes(a.manifest.id) ? "Désactivé" : "Activé"}</button></div>` : ""}
           ${isAdmin(p) && S.profiles.length > 1 ? `<div class="ptog"><span class="small muted">Activé pour</span>${S.profiles.map((pp) => `<button class="chip ${((pp.off || []).includes(a.manifest.id)) ? "" : "on"}" data-pa="${i}|${esc(pp.id)}">${esc(pp.name)}</button>`).join("")}</div>` : ""}
           ${isAdmin(p) && isAccountAdmin() && /^https?:/.test(a.url) ? `<div class="ptog"><span class="small muted">Famille</span><button class="chip ${shareUrls().includes(a.url) ? "on" : ""}" data-share="${i}">${shareUrls().includes(a.url) ? "✓ Partagé avec les comptes autorisés" : "Non partagé"}</button></div>` : ""}
-          </div>`;
+          ${!isAdmin(p) ? "" : `<div class="actions ad-acts">${i > 0 ? `<button class="ab" data-up="${i}" aria-label="Monter" title="Monter">${ICON.up}</button>` : ""}${i < S.addons.length - 1 ? `<button class="ab dn" data-up="${i + 1}" aria-label="Descendre" title="Descendre">${ICON.up}</button>` : ""}${/^https?:/.test(a.url) ? `<button class="ab rf" data-rf="${i}" aria-label="Actualiser" title="Actualiser"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button>` : ""}${a.manifest.configurable && /^https?:/.test(a.url) ? `<a class="ab cfg" href="${esc(a.url)}/configure" target="_blank" rel="noopener" aria-label="Configurer" title="Configurer">${ICON.settings}</a>` : ""}<button class="ab rm" data-rm="${i}" aria-label="Retirer" title="Retirer">${ICON.trash}</button></div>`}
+          <div class="ad-meta">${esc([a.manifest.version ? "Version " + String(a.manifest.version).replace(/^v/i, "") : "", nCat ? `${nCat} catalogue${nCat > 1 ? "s" : ""}` : "", metaLine].filter(Boolean).join(" • "))}</div>
+          ${a.manifest.description ? `<div class="small muted ad-desc">${esc(a.manifest.description)}</div>` : ""}
+          ${a.off && isAdmin(p) ? `<div class="small muted">Désactivé pour tout le monde : il n'est pas utilisé.</div>` : ""}
+          </div></details>`;
       }).join("")).join("")}
         ${(SHARED.addons || []).length ? `<div class="ad-cat">Partagés par l'administrateur<span>${SHARED.addons.length}</span></div>${SHARED.addons.map((x) => `<div class="card addon shared-ad"><div class="top">${x.manifest.logo ? `<img src="${esc(x.manifest.logo)}" alt="" onerror="this.remove()">` : ""}<div style="min-width:0"><b>${esc(x.manifest.name)}</b> <span class="sh-tag">Partagé</span><div class="small muted">Ajouté par l'administrateur du compte TVO, toujours à jour.</div></div></div></div>`).join("")}` : ""}
         ${isAccountAdmin() && isAdmin(p) && S.addons.length ? `<div class="card small muted ad-note">« Famille » : les add-ons partagés sont donnés aux comptes à qui tu ouvres l'accès dans Gestion des comptes (téléphone et télé). Attention : si l'adresse d'un add-on contient ta clé AllDebrid, ces comptes utilisent ton abonnement.</div>` : ""}
         ${isAdmin(p) ? "" : `<div class="card small muted ad-note">Seul le profil principal peut ajouter, retirer ou activer des add-ons pour chaque profil.</div>`}</div>
       <h2 class="section-title section"><span>Rangées des pages</span></h2>
-      <p class="pad small muted" style="margin-top:-4px">Choisis les rangées des pages Films et Séries, et leur ordre. Chaque catalogue d'add-on peut devenir une rangée.</p>
+      <p class="pad small muted" style="margin-top:-4px">Choisis les rangées des pages Films et Séries, et leur ordre. Chaque catalogue d'add-on peut devenir une rangée : les ${ADDON_ROWS} premiers de chaque page sont affichés.</p>
       <div class="list" id="homeEd"></div>
       <h2 class="section-title section"><span>Apparence</span></h2>
       
@@ -7456,7 +7548,7 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
         const h = homeLayout();
         const special = [["continue", "Continuer à regarder", "Reprends là où tu t'es arrêté"], ["library", "Ma liste", "Tes films et séries enregistrés"], ["top10", "Top 10 de la semaine", "Les films et séries les plus regardés"], ["genres", "Catégories", "Action, comédie, horreur…"], ["collections", "Sagas et collections", "Toy Story, Fast & Furious, Harry Potter…"], ["platforms", "Plateformes", "Netflix, Prime Video, Disney+, Canal+…"]];
         const idx = (k) => { const i = h.order.indexOf(k); return i < 0 ? 1e9 : i; };
-        const all = buildRows(null).sort((a, b) => idx(a.key) - idx(b.key)).map((r) => [r.key, r.title]);
+        const all = buildRows(null).filter((r) => r.a.url !== TMDB.URL || !NOROW.includes(String(r.c.id))).sort((a, b) => idx(a.key) - idx(b.key)).map((r) => [r.key, r.title]);
         const shown = all.filter(([k]) => !h.hidden.includes(k)), off = all.filter(([k]) => h.hidden.includes(k));
         const rt = window.__rowsTab || "movie";
         const tOf = (k) => String(k).split("|")[1];
@@ -7633,6 +7725,7 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
         };
         drawP();
       }
+      app.querySelectorAll("details.adl").forEach((d) => d.addEventListener("toggle", () => { if (d.open) openAd = d.dataset.ad; else if (openAd === d.dataset.ad) openAd = null; }));
       app.querySelectorAll("[data-pa]").forEach((b) => b.addEventListener("click", () => {
         const [i, pid] = b.dataset.pa.split("|"); const a = S.addons[+i]; const pp = S.profiles.find((x) => x.id === pid); if (!a || !pp) return;
         const off = new Set(pp.off || []); off.has(a.manifest.id) ? off.delete(a.manifest.id) : off.add(a.manifest.id);
@@ -7964,7 +8057,7 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
         let d = await tget("/discover/movie", params);
         // Kids : moins de films, la page tirée au hasard peut être vide
         if (kidsMode && !(d.results || []).length) d = await tget("/discover/movie", { ...params, page: "1" });
-        let cand = (d.results || []).filter((o) => o.poster_path).slice(0, 20);
+        let cand = (d.results || []).filter((o) => o.poster_path && featured(o)).slice(0, 20);
         if (kidsMode) { const ok = new Set((await filterKids(cand.map((o) => tpreview(o, "movie")))).map((x) => x.id)); cand = cand.filter((o) => ok.has("tmdb:movie:" + o.id)); }
         const films = await Promise.all(cand.map(async (o) => {
           const rt = await tget("/movie/" + o.id).then((x) => x.runtime || null).catch(() => null);
@@ -8871,16 +8964,14 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
         if (seen !== null && VERSION.code > seen) releaseNotes(seen, VERSION.code).then((l) => showWhatsNew(l, VERSION.name)).catch(() => {});
         LS.set("seen_code", VERSION.code);
       }
-      // Le logo a le temps de se poser avant la plongée ; un appui sur l'écran passe directement à la suite
+      // Le logo a le temps de se poser avant le fondu ; un appui sur l'écran passe directement à la suite
       let left = false;
       const leave = () => {
         if (left || !sp || !sp.isConnected) return;
         left = true;
-        const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-        if (calm) { sp.classList.add("hide"); setTimeout(() => sp.remove(), 500); return; }
-        introBoom(); spDive(sp);
-        setTimeout(() => sp.remove(), 1300);
-        setTimeout(() => document.body.classList.remove("app-reveal"), 1700);
+        introBoom();
+        // Une seule couche bouge : l'écran d'ouverture s'efface, l'accueil est déjà affiché dessous, immobile
+        sp.classList.add("hide"); setTimeout(() => sp.remove(), 500);
       };
       if (sp) sp.addEventListener("pointerdown", leave, { once: true });
       setTimeout(leave, Math.max(0, SP_HOLD - (performance.now() - SP_T0)));

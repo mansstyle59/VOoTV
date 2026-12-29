@@ -257,21 +257,6 @@ fun PosterRow(
     if (requestFocus) LaunchedEffect(Unit) { delay(80); runCatching { fr.requestFocus() } }
 }
 
-@Composable
-fun LoadingRow(title: String) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionTitle(title)
-        Row(Modifier.padding(RowPadding), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            // La 1re affiche est sélectionnable : la flèche s'arrête sur la rangée au lieu de la sauter pendant le chargement
-            repeat(7) { i ->
-                var f by remember { mutableStateOf(false) }
-                Box(Modifier.width(128.dp).aspectRatio(2f / 3f).clip(SquircleShape(12.dp)).background(if (f) TvoColors.Surface2 else TvoColors.Surface)
-                    .then(if (i == 0) Modifier.onFocusChanged { f = it.isFocused }.focusable() else Modifier))
-            }
-        }
-    }
-}
-
 /** Fond coloré commun aux pages (plus de navy plat) : teinte d'accent en haut à gauche, lueur opposée en bas à droite. */
 fun tvoBrush(accent: Color, accent2: Color = TvoColors.Blue): androidx.compose.ui.graphics.Brush =
     androidx.compose.ui.graphics.Brush.linearGradient(

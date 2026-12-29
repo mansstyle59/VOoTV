@@ -767,6 +767,13 @@ fun buildRows(addons: List<Addon>, type: String?, kidsAllowed: Boolean = addons.
     return rows.withIndex().sortedWith(compareBy({ app.tvo.tv.data.Tmdb.rank(it.value.cat.type, it.value.cat.id, it.value.extra.containsKey("genre")) }, { it.index })).map { it.value }
 }
 
+private const val ADDON_ROWS = 3
+/** Rangées d'une page : sans les catalogues réservés aux tuiles, et pas plus de 3 rangées d'add-ons (le reste s'ouvre depuis Découvrir). Même règle dans app.js. */
+fun pageRows(rows: List<RowSource>): List<RowSource> {
+    var n = 0
+    return rows.filter { if (it.addon.url == app.tvo.tv.data.Tmdb.URL) it.cat.id !in app.tvo.tv.data.Tmdb.noRow else ++n <= ADDON_ROWS }
+}
+
 @Composable
 fun BrowseSection(type: String?, nav: Nav) {
     val store = Tvo.store
@@ -787,13 +794,19 @@ fun BrowseSection(type: String?, nav: Nav) {
     val rows = remember(addons, type, home, kidsFilter) {
         if (kidsPage) buildRows(addons, null, true).filter { r ->
             r.cat.id.startsWith("kids") && (kidsFilter == "all" || KIDS_TILES.firstOrNull { it.key == kidsFilter }?.ids?.contains(r.cat.id) == true)
-        }
-        else applyHome(buildRows(addons, type), home)
+        }.let { if (kidsFilter == "all") pageRows(it) else it }
+        else pageRows(applyHome(buildRows(addons, type), home))
     }
     val epoch = Tvo.refreshEpoch.intValue
-    val seen = remember(rows, epoch) { SeenRows() }
+    val kidsAny = kidsPage || prof?.kids == true
+    // Films et Séries : les titres du Top 10, déjà en haut de la page, ne reviennent pas dans les rangées
+    val seen = remember(rows, epoch) {
+        SeenRows(rows.map { it.key }, if (rows.size <= 3) 1 else SeenRows.MIN,
+            if (kidsAny || type == null || "top10" in home.hidden) null else suspend { app.tvo.tv.data.Tmdb.top10(type) })
+    }
     val hidden = if (type == null) home.hidden else emptyList()
-    val cont = kidsOnlyList(remember(progress, type) { store.continueWatching(progress).filter { kidsPage || type == null || it.type == type } }) { MetaPreview(it.metaId, it.type, it.name, it.poster, it.background) } // page Kids aussi : l'enfant reprend son film ou sa série
+    // Page Kids : seulement les reprises du profil enfant. Ouverte depuis un profil adulte, elle ne montre rien de ce qu'il regarde
+    val cont = kidsOnlyList(remember(progress, type, prof) { if (kidsPage && prof?.kids != true) emptyList() else store.continueWatching(progress).filter { kidsPage || type == null || it.type == type } }) { MetaPreview(it.metaId, it.type, it.name, it.poster, it.background) } // page Kids aussi : l'enfant reprend son film ou sa série
     val lib = kidsOnlyList(remember(library, progress, type) { if (kidsPage) emptyList() else app.tvo.tv.data.Started.myList(library, store.continueWatching(progress)).filter { type == null || it.type == type } }) { it.toPreview() }
     // En-tête : à l'allumage de la télé, la connexion n'est pas toujours prête. On réessaie (jusqu'à ~30 s)
     // et on passe aux rangées suivantes si la première ne répond pas, au lieu de laisser l'en-tête vide.
@@ -804,12 +817,12 @@ fun BrowseSection(type: String?, nav: Nav) {
         for (attempt in 0 until 6) {
             if (top) {
                 val t = runCatching { app.tvo.tv.data.Tmdb.top10(null) }.getOrNull().orEmpty().filter { it.background != null || it.poster != null }
-                if (t.size >= 3) { value = t.take(10); return@produceState }
+                if (t.size >= 3) { value = t.take(app.tvo.tv.data.Featured.HERO_MAX); return@produceState }
             }
             for (r in cands) {
                 val got = runCatching { Tvo.client.catalog(r.addon, r.cat, r.extra) }.getOrNull().orEmpty()
                     .filter { it.background != null || it.poster != null }
-                if (got.isNotEmpty()) { value = got.take(5); return@produceState }
+                if (got.isNotEmpty()) { value = got.take(app.tvo.tv.data.Featured.HERO_MAX); return@produceState }
             }
             delay(2000L + attempt * 2000L)
         }
@@ -841,18 +854,36 @@ fun BrowseSection(type: String?, nav: Nav) {
         }
         if (lib.isNotEmpty() && "library" !in hidden) item(key = "library") { LandscapePanel("Ma liste", lib.map { it.toPreview() }, nav) }
         if (kidsPage) item(key = "kidstiles") { KidsTiles(kidsFilter) { kidsFilter = it } }
-        if (kidsPage && (kidsFilter == "all" || kidsFilter == "sagas")) item(key = "sagas") { SagaTiles(nav, kids = true) }
         // Profil enfant : pas de Top 10 ni de plateformes (titres pour adultes) ; sagas pour enfants seulement
         val kidsProf = prof?.kids == true
-        // Raccourcis en tuiles, comme sur l'accueil : chacun ouvre sa page complète
-        if (!kidsProf && (type == "movie" || type == "series")) item(key = "explore") { ExploreTiles(type, nav) }
-        if (!kidsPage && !kidsProf && "top10" !in hidden) item(key = "top10") { Top10Row(type, nav) }
-        if (!kidsProf && (type == "movie" || type == "series")) item(key = "moods") { MoodTiles(type, nav) }
-        if (!kidsPage && (type != null || "genres" !in hidden)) item(key = "genres") { GenreTiles(nav, type ?: "movie", all = type == "movie" || type == "series") { } }
-        if (!kidsPage && !kidsProf && (type != null || "platforms" !in hidden)) item(key = "platforms") { PlatformTiles(nav, type) }
-        if (!kidsPage && !kidsProf && (type != null || "platforms" !in hidden)) item(key = "studios") { StudioTiles(nav, type ?: "movie") }
-        if (!kidsPage && ((type == null && "collections" !in hidden) || type == "movie")) item(key = "sagas") { SagaTiles(nav, kids = kidsProf) }
-        items(rows.distinctBy { it.key }, key = { it.key }) { row -> CatalogRow(row, nav, seen) }
+        val list = rows.distinctBy { it.key }
+        fun catalogs(part: List<RowSource>) = items(part, key = { it.key }) { row -> CatalogRow(row, nav, seen) }
+        if (type == "movie" || type == "series") {
+            // Films et Séries : le plus intéressant d'abord (Top 10, puis les meilleurs catalogues) ; les raccourcis en tuiles sont glissés entre les rangées
+            if (!kidsProf && "top10" !in hidden) item(key = "top10") { Top10Row(type, nav) }
+            catalogs(list.take(3))
+            if (!kidsProf) item(key = "explore") { ExploreTiles(type, nav) }
+            catalogs(list.drop(3).take(3))
+            if (!kidsProf) item(key = "moods") { MoodTiles(type, nav) }
+            item(key = "genres") { GenreTiles(nav, type, all = true) { } }
+            catalogs(list.drop(6).take(3))
+            if (!kidsProf) item(key = "platforms") { PlatformTiles(nav, type) }
+            if (type == "movie") item(key = "sagas") { SagaTiles(nav, kids = kidsProf) }
+            catalogs(list.drop(9).take(3))
+            if (!kidsProf) item(key = "studios") { StudioTiles(nav, type) }
+            catalogs(list.drop(12))
+        } else if (kidsPage) {
+            catalogs(list.take(4))
+            if (kidsFilter == "all" || kidsFilter == "sagas") item(key = "sagas") { SagaTiles(nav, kids = true) }
+            catalogs(list.drop(4))
+        } else {
+            if (!kidsProf && "top10" !in hidden) item(key = "top10") { Top10Row(type, nav) }
+            if ("genres" !in hidden) item(key = "genres") { GenreTiles(nav, type ?: "movie") { } }
+            if (!kidsProf && "platforms" !in hidden) item(key = "platforms") { PlatformTiles(nav, type) }
+            if (!kidsProf && "platforms" !in hidden) item(key = "studios") { StudioTiles(nav, type ?: "movie") }
+            if ("collections" !in hidden) item(key = "sagas") { SagaTiles(nav, kids = kidsProf) }
+            catalogs(list)
+        }
         if (rows.isEmpty() && kidsFilter != "sagas") item { CenterMessage("Aucun catalogue", "Ajoute un add-on de catalogue dans Réglages.") }
     }
 }
@@ -861,7 +892,7 @@ fun BrowseSection(type: String?, nav: Nav) {
 /** Petite icône devant chaque titre de rangée, cohérente avec le contenu. */
 internal fun titleIcon(t: String): ImageVector? = when {
     t.startsWith("Continuer", ignoreCase = true) || t.endsWith("à terminer") -> Icons.Default.Refresh
-    Regex("top 10|box-office|mieux not|humeur", RegexOption.IGNORE_CASE).containsMatchIn(t) -> Icons.Default.Star
+    Regex("top 10|succès|cultes|pépites|mieux not|humeur", RegexOption.IGNORE_CASE).containsMatchIn(t) -> Icons.Default.Star
     Regex("halloween|no[eë]l|nouvel an|p[aâ]ques|valentin|vacances|ma liste", RegexOption.IGNORE_CASE).containsMatchIn(t) -> Icons.Default.Favorite
     Regex("saga|collection", RegexOption.IGNORE_CASE).containsMatchIn(t) -> Icons.Default.Menu
     Regex("cat[eé]gor|explorer", RegexOption.IGNORE_CASE).containsMatchIn(t) -> Icons.AutoMirrored.Filled.List
@@ -908,22 +939,87 @@ fun LandscapePanel(title: String, items: List<MetaPreview>, nav: Nav) {
     }
 }
 
-/** Titres déjà affichés plus haut sur la page : une affiche n'apparaît qu'une seule fois (pas de doublons entre rangées). */
-class SeenRows { val ids = HashSet<String>(); val byRow = HashMap<String, List<MetaPreview>>() }
+/** Même place et même titre que la rangée remplie : rien ne bouge quand les affiches arrivent. */
+@Composable
+private fun LoadingPanel(title: String) = PanelSection(title) {
+    Row(Modifier.padding(horizontal = 48.dp, vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        // La 1re affiche est sélectionnable : la flèche s'arrête sur la rangée au lieu de la sauter pendant le chargement
+        repeat(6) { i ->
+            var f by remember { mutableStateOf(false) }
+            Box(Modifier.width(128.dp).height(192.dp).clip(SquircleShape(16.dp)).background(if (f) TvoColors.Surface2 else TvoColors.Surface)
+                .then(if (i == 0) Modifier.onFocusChanged { f = it.isFocused }.focusable() else Modifier))
+        }
+    }
+}
+
+/**
+ * Contenu des rangées d'une page. Règles communes avec le mobile (lazyRows dans app.js), à garder identiques :
+ * un titre n'apparaît qu'une seule fois par page (la rangée la plus haute le garde), une saga au plus deux fois, les titres sans affiche sont écartés,
+ * une rangée est complétée avec les pages suivantes, et une rangée trop courte n'est pas montrée.
+ */
+class SeenRows(private val order: List<String> = emptyList(), private val min: Int = MIN, private val top: (suspend () -> List<MetaPreview>)? = null) {
+    companion object { const val MIN = 6; const val FULL = 20; const val PAGES = 4 }
+    val byRow = HashMap<String, List<MetaPreview>>()
+    private val seen = app.tvo.tv.data.Featured.Titles()
+    private val sagas = HashMap<String, Int>()
+    private fun took(m: MetaPreview) { seen.add(m); app.tvo.tv.data.Featured.sagaKey(m)?.let { sagas[it] = (sagas[it] ?: 0) + 1 } }
+    private var topDone = top == null
+    private val busy = HashMap<String, kotlinx.coroutines.CompletableDeferred<Unit>>()
+
+    /** Titres de la rangée (vide : à cacher). Lève une erreur si la connexion a échoué : ce n'est pas une rangée vide. */
+    suspend fun load(row: RowSource): List<MetaPreview> {
+        byRow[row.key]?.let { return it }
+        val turn = kotlinx.coroutines.CompletableDeferred<Unit>()
+        busy[row.key] = turn
+        try {
+            val tmdb = row.addon.manifest.id == "tmdb"
+            var all = Tvo.client.catalog(row.addon, row.cat, row.extra)
+            // Les rangées du dessus choisissent d'abord ; au plus 4 s, pour qu'un catalogue lent ne bloque pas la page
+            val me = order.indexOf(row.key)
+            kotlinx.coroutines.withTimeoutOrNull(4_000) {
+                if (!topDone) { top!!().forEach(::took); topDone = true }
+                order.take(me.coerceAtLeast(0)).mapNotNull { busy[it] }.forEach { it.await() }
+            }
+            val raw = all.size
+            val kids = app.tvo.tv.data.Tmdb.kidsNow || row.cat.id.startsWith("kids")
+            // Une saga : un film par rangée et deux par page (Kids : deux par rangée)
+            fun one(): List<MetaPreview> {
+                val here = app.tvo.tv.data.Featured.Titles(); val inRow = HashMap<String, Int>()
+                return all.filter { m ->
+                    val k = app.tvo.tv.data.Featured.sagaKey(m); val n = inRow[k] ?: 0
+                    if (m in seen || m in here || (k != null && (if (kids) n >= 2 else n >= 1 || (sagas[k] ?: 0) >= 2))) false
+                    else { if (k != null) inRow[k] = n + 1; here.add(m); true }
+                }
+            }
+            fun fresh() = one().let { l -> val p = l.filter { it.poster != null }; if (tmdb || p.size >= MIN) p else l }
+            if (tmdb) {
+                val step = if (row.cat.id.startsWith("ev_")) 60 else FULL
+                var page = 1
+                while (page < PAGES && raw > 0 && fresh().size < FULL) {
+                    val more = runCatching { Tvo.client.catalog(row.addon, row.cat, row.extra + ("skip" to "${page * step}")) }
+                        .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.getOrDefault(emptyList())
+                    if (more.isEmpty()) break
+                    all = (all + more).distinctBy { it.id }; page++
+                }
+            }
+            val f = fresh()
+            val kept = if (if (tmdb) f.size >= min else f.size >= 4 || (raw < 4 && f.size == raw)) (if (tmdb) f.take(40) else f) else emptyList()
+            kept.forEach(::took); byRow[row.key] = kept
+            return kept
+        } finally { busy.remove(row.key); turn.complete(Unit) }
+    }
+}
 
 @Composable
-private fun CatalogRow(row: RowSource, nav: Nav, seen: SeenRows = SeenRows()) {
+private fun CatalogRow(row: RowSource, nav: Nav, seen: SeenRows = remember { SeenRows() }) {
     // Valeur de départ = rangée déjà chargée (sinon, en revenant dessus, elle redevenait « en chargement » un instant et la flèche la sautait)
-    val state by produceState<List<MetaPreview>?>(seen.byRow[row.key], row.key, Tvo.refreshEpoch.intValue) {
-        value = seen.byRow[row.key] ?: run {
-            var all = runCatching { Tvo.client.catalog(row.addon, row.cat, row.extra) }.getOrDefault(emptyList())
-            // Beaucoup de titres déjà montrés plus haut : on complète avec la page suivante au lieu de laisser une rangée presque vide
-            if (row.addon.manifest.id == "tmdb" && all.size >= 18 && all.count { it.id !in seen.ids } < 12)
-                all = (all + runCatching { Tvo.client.catalog(row.addon, row.cat, row.extra + ("skip" to "20")) }.getOrDefault(emptyList())).distinctBy { it.id }
-            val fresh = all.filter { it.id !in seen.ids }
-            // Trop de doublons : on masque la rangée plutôt que d'en afficher 1 ou 2
-            val kept = if (fresh.size >= 4 || (all.size < 4 && fresh.size == all.size)) fresh else emptyList()
-            seen.ids.addAll(kept.map { it.id }); seen.byRow[row.key] = kept; kept
+    val state by produceState<List<MetaPreview>?>(seen.byRow[row.key], row.key, seen, Tvo.refreshEpoch.intValue) {
+        // Panne de connexion : deux essais rapprochés, puis la rangée se cache et revient toute seule quand le catalogue répond
+        for (pause in listOf(1_500L, 4_000L, 15_000L, 30_000L, 60_000L, 0L)) {
+            try { value = seen.load(row); return@produceState }
+            catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (e: Exception) { if (pause !in 1L..1_500L) value = emptyList() }
+            delay(pause)
         }
     }
     // Si on était sur la rangée pendant son chargement, la sélection passe sur sa 1re affiche dès qu'elle arrive
@@ -938,7 +1034,7 @@ private fun CatalogRow(row: RowSource, nav: Nav, seen: SeenRows = SeenRows()) {
     var parkDone by remember(emptyNow) { mutableStateOf(false) }
     Box(Modifier.focusRequester(fr).onFocusChanged { hadFocus = it.hasFocus }.focusGroup()) {
         when {
-            state == null -> LoadingRow(row.title)
+            state == null -> LoadingPanel(row.title)
             state!!.isEmpty() -> if (parkWanted && !parkDone) Spacer(Modifier.height(1.dp).focusRequester(park).focusable()) else Spacer(Modifier.height(0.dp))
             else -> PortraitPanel(row.title, state!!, nav)
         }

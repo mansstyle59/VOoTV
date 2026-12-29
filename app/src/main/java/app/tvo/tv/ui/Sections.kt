@@ -848,7 +848,7 @@ fun SettingsSection(nav: Nav) {
                 }
                 "apparence" -> {
                     item {
-                        SettingRow("Interface", "Classique : menu à gauche. Grille : barre en haut, grande affiche et tuiles, en violet.",
+                        SettingRow("Interface", "Classique : menu à gauche. Grille : barre en haut, grande affiche et tuiles.",
                             listOf("classic" to "Classique", "grid" to "Grille violette"), if (UiStyle.grid) "grid" else "classic") { k ->
                             UiStyle.grid = k == "grid"; ctx.getSharedPreferences("tvo_ui", android.content.Context.MODE_PRIVATE).edit().putString("ui_style", k).apply()
                         }
@@ -995,7 +995,7 @@ private fun SettingRow(title: String, desc: String, options: List<Pair<String, S
             val onLight = androidx.tv.material3.LocalContentColor.current == Color.Black
             Column(Modifier.width(170.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(options[i].second, Modifier.clip(RoundedCornerShape(50)).background(if (onLight) TvoColors.Blue else Color.White.copy(alpha = 0.12f))
-                    .padding(horizontal = 14.dp, vertical = 6.dp), fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, color = Color.White)
+                    .padding(horizontal = 14.dp, vertical = 6.dp), fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Color.White)
                 if (options.size > 1) Row(Modifier.padding(top = 7.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     options.indices.forEach { k ->
                         Box(Modifier.size(width = if (k == i) 14.dp else 5.dp, height = 5.dp).clip(RoundedCornerShape(50))
@@ -1064,14 +1064,14 @@ private fun AddonIcon(a: Addon) {
     val ini = m.name.trim().take(1).uppercase().ifBlank { "?" }
     val monogram: @Composable () -> Unit = {
         Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color.hsv(hue, 0.45f, 0.62f), Color.hsv((hue + 35f) % 360f, 0.55f, 0.38f)))), contentAlignment = Alignment.Center) {
-            Text(ini, fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Color.White)
+            Text(ini, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White)
         }
     }
     val favicon = host?.let { "https://www.google.com/s2/favicons?domain=$it&sz=128" }
-    Box(Modifier.size(64.dp).clip(SquircleShape(16.dp)).border(1.dp, Color.White.copy(alpha = 0.16f), SquircleShape(16.dp))) {
+    Box(Modifier.size(44.dp).clip(SquircleShape(12.dp)).border(1.dp, Color.White.copy(alpha = 0.16f), SquircleShape(12.dp))) {
         val url = if (!m.logo.isNullOrBlank()) m.logo else favicon
         if (url == null) monogram() else coil.compose.SubcomposeAsyncImage(
-            model = url, contentDescription = m.name, modifier = Modifier.fillMaxSize().background(Color(0xFF1B2238)).padding(7.dp),
+            model = url, contentDescription = m.name, modifier = Modifier.fillMaxSize().background(Color(0xFF1B2238)).padding(5.dp),
             contentScale = androidx.compose.ui.layout.ContentScale.Fit,
             loading = { monogram() }, error = {
                 // Logo de l'add-on introuvable : icône officielle du site, sinon l'initiale
@@ -1097,41 +1097,44 @@ private fun AddonRow(a: Addon, index: Int) {
     val active = enabled && !a.off // interrupteur général + réglage du profil
     val shape = SquircleShape(20.dp)
     val menu = LocalSettingsMenu.current
-    // ◀ depuis la carte d'un add-on : retour à la rubrique (partait sur « Ajouter un add-on »)
-    Row(Modifier.fillMaxWidth().focusProperties { exit = { d -> if (d == androidx.compose.ui.focus.FocusDirection.Left) menu else FocusRequester.Default } }.then(Modifier.focusGroup())
+    var open by rememberSaveable(a.url) { mutableStateOf(false) }
+    // Une ligne par add-on ; OK l'ouvre pour voir ses réglages. ◀ : retour à la rubrique (partait sur « Ajouter un add-on »)
+    Column(Modifier.fillMaxWidth().focusProperties { exit = { d -> if (d == androidx.compose.ui.focus.FocusDirection.Left) menu else FocusRequester.Default } }.then(Modifier.focusGroup())
         .clip(shape).background(Color(0xFF12172A)).border(1.dp, Color.White.copy(alpha = 0.12f), shape)) {
-        // Liseré d'état : vert = activé pour ce profil, gris = désactivé
-        Box(Modifier.width(6.dp).fillMaxHeight().background(if (active) Color(0xFF22C55E) else Color(0xFF4A536B)))
-        Column(Modifier.weight(1f).padding(horizontal = 20.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(Modifier.alpha(if (active) 1f else 0.55f), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                AddonIcon(a)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(m.name, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                        if (m.version.isNotBlank()) Text("v${m.version.removePrefix("v")}", fontSize = 13.sp, color = TvoColors.Muted,
-                            modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(Color(0x22FFFFFF)).padding(horizontal = 8.dp, vertical = 2.dp))
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        kinds.ifEmpty { listOf("—") }.forEach { k ->
-                            Text(k, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFB9C6FF),
-                                modifier = Modifier.clip(RoundedCornerShape(50)).background(Color(0x264C6BFF)).padding(horizontal = 11.dp, vertical = 3.dp))
-                        }
-                    }
+        Surface(
+            onClick = { open = !open }, modifier = Modifier.fillMaxWidth(),
+            shape = ClickableSurfaceDefaults.shape(shape), scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+            colors = ClickableSurfaceDefaults.colors(containerColor = Color.Transparent, contentColor = TvoColors.Text, focusedContainerColor = Color.White, focusedContentColor = Color.Black),
+        ) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.alpha(if (active) 1f else 0.55f)) { AddonIcon(a) }
+                Column(Modifier.weight(1f)) {
+                    Text(m.name, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(kinds.joinToString(", ").ifEmpty { "Add-on" }, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = androidx.tv.material3.LocalContentColor.current.copy(alpha = 0.65f))
                 }
+                // État : vert = activé pour ce profil, gris = désactivé
+                Box(Modifier.size(11.dp).clip(RoundedCornerShape(50)).background(if (active) Color(0xFF22C55E) else Color(0xFF8A93AB)))
+                Text(if (active) "Activé" else "Désactivé", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+                Icon(if (open) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown, if (open) "Fermer" else "Ouvrir", Modifier.size(24.dp))
             }
+        }
+        if (open) Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (m.version.isNotBlank()) Text("Version ${m.version.removePrefix("v")}", fontSize = 13.sp, color = TvoColors.Muted)
             if (m.description.isNotBlank()) Text(m.description, fontSize = 15.sp, color = TvoColors.Muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (m.configurable && a.url.startsWith("http")) Text("Configurer depuis le téléphone : ${a.url}/configure", fontSize = 13.sp, color = Color(0xFF8FA2FF), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.08f)))
+            // ◀ au bout d'une ligne : retour à la rubrique (la recherche automatique sautait sur la ligne d'à côté)
+            val line = Modifier.fillMaxWidth().focusProperties { exit = { d -> if (d == androidx.compose.ui.focus.FocusDirection.Left) menu else FocusRequester.Default } }.then(Modifier.focusGroup())
             // Interrupteur général : désactivé = l'add-on n'est utilisé pour aucun profil (en plus du réglage par profil ci-dessous)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("État général", fontSize = 14.sp, color = TvoColors.Muted)
+            Row(line, horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("État général", Modifier.width(120.dp), fontSize = 14.sp, color = TvoColors.Muted) // même largeur que la ligne suivante : ◀ ne saute plus d'un interrupteur à l'autre
                 AddonSwitch(!a.off) { store.setAddonOff(a.url, !a.off); Tvo.client.clearCaches() }
                 if (a.off) Text("Désactivé pour tout le monde : il n'est pas utilisé.", fontSize = 13.sp, color = TvoColors.Muted)
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                prof?.let { pr -> Text("Pour ${pr.name}", fontSize = 14.sp, color = TvoColors.Muted, maxLines = 1); AddonSwitch(enabled) { store.setAddonForProfile(pr.id, m.id, !enabled); Tvo.client.clearCaches() } }
+            Row(line, horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                prof?.let { pr -> Text("Pour ${pr.name}", Modifier.width(120.dp), fontSize = 14.sp, color = TvoColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis); AddonSwitch(enabled) { store.setAddonForProfile(pr.id, m.id, !enabled); Tvo.client.clearCaches() } }
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(line, horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (index > 0) AddonAction("Monter", Icons.Default.KeyboardArrowUp, { store.moveAddon(a.url, -1) }, iconOnly = true)
                 if (index < store.addons.value.size - 1) AddonAction("Descendre", Icons.Default.KeyboardArrowDown, { store.moveAddon(a.url, 1) }, iconOnly = true)
                 if (a.url.startsWith("http")) {
