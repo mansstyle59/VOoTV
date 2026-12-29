@@ -208,6 +208,8 @@ class Store(ctx: Context) {
     // ---- progress ----
     fun saveProgress(profileId: String, p: Progress) {
         val current = if (currentProfile.value?.id == profileId) progress.value else load("progress_$profileId") ?: emptyList()
+        // Titre déjà vu, rouvert quelques secondes : il reste « Vu ». Même règle sur le téléphone (saveProgress, app.js).
+        if (p.duration > 1 && p.position > 0 && !p.finished && !Started.begun(p) && current.any { it.videoId == p.videoId && it.finished }) return
         val list = (listOf(p) + current.filterNot { it.videoId == p.videoId }).take(400)
         if (currentProfile.value?.id == profileId) progress.value = list
         save("progress_$profileId", list)

@@ -2645,8 +2645,52 @@ var qrcode = function() {
   const finished = (p) => fraction(p) >= 0.9;
   // Regardé jusqu'au générique : seule règle qui autorise à effacer un épisode téléchargé (jamais dès 90 %)
   const atCredits = (p) => fraction(p) >= 0.92 || (!!p && p.duration >= 20 * 60000 && p.position > 0 && p.duration - p.position <= 90000);
-  const seenMovie = (id) => S.prog.some((p) => p.metaId === id && p.type === "movie" && finished(p));
+  /** Libellé « Vu » : le même partout (affiches, épisodes, listes, lecteur, téléchargements). */
+  const SEEN_TAG = '<span class="seen">✓ Vu</span>';
+  // Films vus. Un film lu est noté avec son numéro IMDb, alors que les catalogues le montrent avec son numéro TMDB :
+  // la correspondance est cherchée une seule fois par film vu, puis gardée sur l'appareil.
+  const SEEN = { of: null, ids: new Set(), tmdb: LS.get("seen_tmdb", {}), busy: false };
+  const movieKeys = (p) => (SEEN.tmdb[p.metaId] ? [p.metaId, `tmdb:movie:${SEEN.tmdb[p.metaId]}`] : [p.metaId]);
+  const seenMovie = (id) => {
+    if (SEEN.of !== S.prog) { SEEN.of = S.prog; SEEN.ids = new Set(S.prog.filter((p) => p.type === "movie" && finished(p)).flatMap(movieKeys)); }
+    return SEEN.ids.has(id);
+  };
+  /** « Marquer comme non vu » : sous tous les numéros connus du film. */
+  function unseeMovie(ids) {
+    S.prog = S.prog.map((p) => (p.type === "movie" && finished(p) && movieKeys(p).some((k) => ids.includes(k)) ? { ...p, position: 0, duration: 1, updatedAt: Date.now() } : p));
+    saveProg();
+  }
+  async function fillSeen() {
+    if (SEEN.busy || !S.profile || !tmdbOn()) return;
+    SEEN.busy = true; let n = 0;
+    try {
+      for (const p of S.prog.filter((x) => x.type === "movie" && finished(x) && /^tt\d+$/.test(x.metaId) && !(x.metaId in SEEN.tmdb))) {
+        const f = await tget(`/find/${p.metaId}`, { external_source: "imdb_id" }).catch(() => null);
+        if (!f) break; // hors connexion : au prochain passage
+        SEEN.tmdb[p.metaId] = ((f.movie_results || [])[0] || {}).id || 0; n++;
+      }
+    } finally { SEEN.busy = false; }
+    if (!n) return;
+    LS.set("seen_tmdb", SEEN.tmdb); SEEN.of = null;
+    // Les affiches déjà à l'écran reçoivent leur libellé sans recharger la page
+    document.querySelectorAll('[data-open^="movie|"]').forEach((b) => {
+      const box = b.matches(".poster, .land") ? b : b.querySelector(".pimg, .limg, .nimg, .mli, .img");
+      if (box && !box.querySelector(".seen") && seenMovie(b.dataset.open.slice(6))) box.insertAdjacentHTML("beforeend", SEEN_TAG);
+    });
+  }
+  /** Progression des épisodes d'une série : par identifiant, sinon par saison et numéro (épisode vu sur un autre appareil ou depuis un autre add-on). */
+  function episodeProgress(m) {
+    const ids = new Set([m.id]), num = (p) => `${p.season}:${p.episode}`;
+    if (m.tmdbId) ids.add(`tmdb:series:${m.tmdbId}`).add(`tmdb:tv:${m.tmdbId}`);
+    (m.episodes || []).forEach((e) => { const t = /^(tt\d+):/.exec(e.id); if (t) ids.add(t[1]); });
+    const mine = S.prog.filter((p) => p.type === "series" && ids.has(p.metaId) && p.season != null && p.episode != null);
+    const byId = new Map(S.prog.map((p) => [p.videoId, p])), done = new Map(mine.filter(finished).map((p) => [num(p), p])), any = new Map([...mine].reverse().map((p) => [num(p), p]));
+    return (e) => { const p = byId.get(e.id); return p && finished(p) ? p : (e.episode != null && done.get(num(e))) || p || (e.episode != null && any.get(num(e))) || null; };
+  }
   function saveProgress(p) {
+    // Titre déjà vu, rouvert quelques secondes : il reste « Vu ». Même règle sur la télé (Store.kt).
+    const old = S.prog.find((x) => x.videoId === p.videoId);
+    if (old && finished(old) && p.duration > 1 && p.position > 0 && !finished(p) && !begun(p)) return;
     S.prog = [p, ...S.prog.filter((x) => x.videoId !== p.videoId)].slice(0, 400);
     saveProg();
   }
@@ -2709,7 +2753,7 @@ var qrcode = function() {
   };
   const NEXT = { timer: null, busy: false, again: false, wait: 30000, done: new Map() };
   /** Note l'épisode suivant des séries entamées, quel que soit le lecteur ; jamais pendant une vidéo. */
-  function noteNext(ms = 400) { clearTimeout(NEXT.timer); NEXT.timer = setTimeout(fillNext, ms); }
+  function noteNext(ms = 400) { clearTimeout(NEXT.timer); NEXT.timer = setTimeout(() => { fillNext(); fillSeen(); }, ms); }
   async function fillNext() {
     if (!S.profile) return;
     if (!$("#player").hidden) return noteNext(1500);
@@ -4739,11 +4783,12 @@ var qrcode = function() {
       });
     });
   }
+  const seenTag = (m) => (m.type === "movie" && seenMovie(m.id) ? SEEN_TAG : "");
   const posterHTML = (m) => `<button class="poster" data-open="${esc(m.type)}|${esc(m.id)}" aria-label="${esc(m.name)}">
-      <span class="fallback">${esc(m.name)}</span>${m.poster ? `<img src="${esc(m.poster)}" alt="" loading="lazy" decoding="async" onerror="tvoImgFb(this)">` : ""}</button>`;
+      <span class="fallback">${esc(m.name)}</span>${m.poster ? `<img src="${esc(m.poster)}" alt="" loading="lazy" decoding="async" onerror="tvoImgFb(this)">` : ""}${seenTag(m)}</button>`;
   const landHTML = (m) => `<button class="land ${m.type === "tv" || m.type === "channel" ? "channel" : ""}" data-open="${esc(m.type)}|${esc(m.id)}" aria-label="${esc(m.name)}">
       ${m.background || m.poster ? `<img src="${esc(m.type === "tv" || m.type === "channel" ? m.poster : m.background || m.poster)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ""}
-      <span class="cap"><b>${esc(m.name)}</b><span>${[m.releaseInfo, typeLabel(m.type, false), m.imdbRating ? "★ " + m.imdbRating : ""].filter(Boolean).map(esc).join(" · ")}</span></span></button>`;
+      <span class="cap"><b>${esc(m.name)}</b><span>${[m.releaseInfo, typeLabel(m.type, false), m.imdbRating ? "★ " + m.imdbRating : ""].filter(Boolean).map(esc).join(" · ")}</span></span>${seenTag(m)}</button>`;
   // ---- Photos d'acteurs et de réalisateurs : cadrées sur le visage, avec une silhouette tant qu'il n'y a pas de photo (absente, en route ou cassée)
   const FACE_SVG = `<svg class="ph-no" viewBox="0 0 48 48" fill="currentColor" aria-hidden="true"><circle cx="24" cy="18.5" r="8.5"/><path d="M24 30c-9.4 0-16 5.4-16 13v5h32v-5c0-7.6-6.6-13-16-13z"/></svg>`;
   /** Cadrage automatique sur le visage fourni par TMDB ; en cas d'échec, la photo simple, puis la silhouette. */
@@ -4754,18 +4799,18 @@ var qrcode = function() {
     const tv = m.type === "tv" || m.type === "channel";
     return `<button class="pcard" data-open="${esc(m.type)}|${esc(m.id)}" aria-label="${esc(m.name)}">
       <span class="pimg ${tv ? "channel" : ""}">${m.poster || m.background ? `<img src="${esc(m.poster || m.background)}" alt="" loading="lazy" decoding="async" onerror="tvoImgFb(this)">` : `<span class="pfall">${esc(m.name)}</span>`}
-        ${m.imdbRating ? `<span class="rate">★ ${esc(m.imdbRating)}</span>` : tv ? '<span class="rate live">● En direct</span>' : ""}${m.type === "movie" && seenMovie(m.id) ? '<span class="seen">✓ Vu</span>' : ""}</span>
+        ${m.imdbRating ? `<span class="rate">★ ${esc(m.imdbRating)}</span>` : tv ? '<span class="rate live">● En direct</span>' : ""}${seenTag(m)}</span>
       <span class="pname">${esc(m.name)}</span></button>`;
   };
   const landCard = (m) => `<button class="lcard" data-open="${esc(m.type)}|${esc(m.id)}" aria-label="${esc(m.name)}">
-      <span class="limg">${m.background || m.poster ? `<img src="${esc(m.background || m.poster)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ""}${m.imdbRating ? `<span class="rate">★ ${esc(m.imdbRating)}</span>` : ""}</span>
+      <span class="limg">${m.background || m.poster ? `<img src="${esc(m.background || m.poster)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ""}${m.imdbRating ? `<span class="rate">★ ${esc(m.imdbRating)}</span>` : ""}${seenTag(m)}</span>
       <span class="pname">${esc(m.name)}</span></button>`;
   /** Titres longs : taille réduite (classe) au lieu d'une coupure « … ». */
   const longCls = (n) => { const l = String(n || "").length; return l > 40 ? " t-xlong" : l > 22 ? " t-long" : ""; };
   const isDesk = () => matchMedia("(min-width: 1024px)").matches;
   /** Ordinateur et TV : grandes images horizontales, qui s'agrandissent au survol (titre, année, note). */
   const netCard = (m) => (m.type === "tv" || m.type === "channel") ? landCard(m) : `<button class="ncard" data-open="${esc(m.type)}|${esc(m.id)}" aria-label="${esc(m.name)}">
-      <span class="nimg">${m.background || m.poster ? `<img src="${esc(m.background || m.poster)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ""}</span>
+      <span class="nimg">${m.background || m.poster ? `<img src="${esc(m.background || m.poster)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ""}${seenTag(m)}</span>
       <span class="nshade"></span><span class="ninfo"><b>${esc(m.name)}</b><span>${[m.releaseInfo, m.imdbRating ? "★ " + m.imdbRating : "", (m.genres || []).slice(0, 2).map(genreLabel).join(" · ")].filter(Boolean).map(esc).join("  ·  ")}</span></span></button>`;
   const KIDS_EMO = [[/tout-petits/i, "🧸"], [/disney/i, "🏰"], [/netflix|prime/i, "🍿"], [/animation|dessins/i, "🎨"], [/aventure/i, "🧭"], [/com[eé]die|rire/i, "😄"], [/nouve/i, "🎬"], [/music/i, "🎵"], [/mieux not/i, "⭐"], [/s[eé]ries/i, "📺"], [/enfants|famille/i, "🌈"]];
   /** Titre de rangée : pastille de couleur nette à la place des émojis de statut (🟢 🟠 🔴…), sinon l'icône habituelle. */
@@ -5492,8 +5537,8 @@ var qrcode = function() {
       if (type === "movie") {
         const seen = seenMovie(id);
         acts.push({ label: seen ? "Marquer comme non vu" : "Marquer comme vu", icon: I_CHECKC, run: () => {
-          saveProgress({ videoId: id, metaId: id, type, name, poster: m.poster, background: m.background, season: null, episode: null, episodeTitle: null,
-            position: seen ? 0 : 1, duration: 1, updatedAt: Date.now() }); toast(seen ? "Marqué non vu" : "Marqué comme vu ✓"); route(); } });
+          if (seen) unseeMovie([id]); else saveProgress({ videoId: id, metaId: id, type, name, poster: m.poster, background: m.background, season: null, episode: null, episodeTitle: null,
+            position: 1, duration: 1, updatedAt: Date.now() }); toast(seen ? "Marqué non vu" : "Marqué comme vu ✓"); route(); } });
       }
     } else acts.push({ label: "Ouvrir", icon: I_PLAY, run: () => el.click() });
     acts.push({ label: "Partager", icon: I_SHARE, run: async () => { try { await navigator.share({ title: name, text: name + " — à regarder sur TVO" }); } catch { try { await navigator.clipboard.writeText(name); toast("Copié"); } catch {} } } });
@@ -5722,7 +5767,7 @@ var qrcode = function() {
     const yr = (w) => Number(String(w.releaseInfo || "").slice(0, 4)) || 0;
     const role = (m) => p.roles.get(m.id) || (p.directed.has(m.id) ? "Réalisation" : "");
     const wide = (m) => { const sub = [m.when || yr(m) || "", role(m)].filter(Boolean).join(" · "), img = m.background || m.poster;
-      return `<button class="mlb per-w" data-open="${esc(m.type)}|${esc(m.id)}" aria-label="${esc(m.name)}, ${esc(sub)}"><span class="mli"><span class="mlf">${esc(m.name)}</span>${img ? `<img src="${esc(img)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ""}${seen(m) ? '<span class="mlv">✓ Vu</span>' : ""}</span><b>${esc(m.name)}</b><small>${esc(sub)}</small></button>`; };
+      return `<button class="mlb per-w" data-open="${esc(m.type)}|${esc(m.id)}" aria-label="${esc(m.name)}, ${esc(sub)}"><span class="mli"><span class="mlf">${esc(m.name)}</span>${img ? `<img src="${esc(img)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ""}${seen(m) ? SEEN_TAG : ""}</span><b>${esc(m.name)}</b><small>${esc(sub)}</small></button>`; };
     const tall = (m) => portraitHTML(m).replace(/<\/button>$/, `<span class="per-sub">${[yr(m) || "", role(m)].filter(Boolean).map(esc).join(" · ")}</span></button>`);
     const sec = (t, html, cls = "") => `<section class="per-sec ${cls}"><h2>${t}</h2><div class="per-row">${html}</div></section>`;
     const pool = (() => { const l = p.knownFor.length ? p.knownFor : p.works, n = l.filter((m) => !seen(m)); return n.length ? n : l; })();
@@ -6328,7 +6373,7 @@ var qrcode = function() {
       const sub = pr && isNextEp(pr) ? `S${pr.season} · É${pr.episode} · Épisode suivant` : pr ? `${pr.season != null ? `S${pr.season} · É${pr.episode} · reste` : "Reste"} ${fmtMin(Math.max(1, (pr.duration - pr.position) / 60000))}` : [kind, ago(x.addedAt)].filter(Boolean).join(" · ");
       return `<div class="mlc"><button class="mlb" data-open="${esc(x.type)}|${esc(x.id)}" aria-label="${esc(x.name)}, ${esc(sub)}">
           <span class="mli"><span class="mlf">${esc(x.name)}</span>${art ? `<img src="${esc(art)}" alt="" loading="lazy" decoding="async" onerror="if(this.dataset.p!=1&&'${esc(x.poster || "")}'){this.dataset.p=1;this.src='${esc(x.poster || "")}'}else this.remove()">` : ""}
-            ${seen ? '<span class="mlv">✓ Vu</span>' : ""}${pr && !isNextEp(pr) ? `<span class="mlp"><i style="width:${Math.max(4, Math.round(fraction(pr) * 100))}%"></i></span>` : ""}</span>
+            ${seen ? SEEN_TAG : ""}${pr && !isNextEp(pr) ? `<span class="mlp"><i style="width:${Math.max(4, Math.round(fraction(pr) * 100))}%"></i></span>` : ""}</span>
           <b>${esc(x.name)}</b><small>${esc(sub)}</small></button>
         ${edit ? `<button class="ldel" data-del="${esc(x.id)}" aria-label="Retirer ${esc(x.name)} de Ma liste">✕</button>` : ""}</div>`;
     };
@@ -6651,6 +6696,11 @@ var qrcode = function() {
     let season = tv && tv.season != null ? tv.season : seasons.find((x) => x > 0) ?? seasons[0];
     const x = m.extra || {};
     const series = m.type === "series";
+    // « Vu » sur la fiche : film vu, ou série dont tous les épisodes déjà sortis sont vus
+    const movieIds = [m.id, vid, ...(m.tmdbId ? [`tmdb:movie:${m.tmdbId}`] : [])], today = new Date().toISOString().slice(0, 10);
+    const outEps = series ? m.episodes.filter((e) => e.season > 0 && (!e.released || String(e.released).slice(0, 10) <= today)) : [];
+    const allSeen = () => { if (!series) return movieIds.some(seenMovie); const at = episodeProgress(m); return outEps.length > 0 && outEps.every((e) => finished(at(e))); };
+    const isSeen = series ? !!(prog && finished(prog)) : allSeen();
     const desk = isDesk();
     const heroImg = m.background || m.poster; // image du film (sans texte de préférence), l'affiche seulement en secours
     const year = (m.releaseInfo || "").slice(0, 4);
@@ -6676,13 +6726,13 @@ var qrcode = function() {
       <div class="nv-body">
         <div class="nv-cta">
           <button class="nv-play" id="play">${ICON.play}<span>${esc(label)}</span></button>
-          <button class="nv-rb ${prog && finished(prog) ? "on" : ""}" id="seen" aria-label="Marquer comme vu">${I_CHECKC}</button>
+          <button class="nv-rb ${isSeen ? "on" : ""}" id="seen" aria-label="${isSeen ? "Marquer comme non vu" : "Marquer comme vu"}">${I_CHECKC}</button>
           <button class="nv-rb" id="lib" aria-label="Ma liste">${inLib(m.id) ? ICON.check : I_PLUS}</button>
           <button class="nv-rb nv-white" id="more" aria-label="Plus d'options"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="12" cy="19" r="2.2"/></svg></button>
         </div>
         ${started ? `<div class="nv-prog"><i style="width:${Math.round(fraction(prog) * 100)}%"></i></div>` : ""}
         ${m.type === "movie" && DLP() ? `<button class="nv-dl" id="dlBtn">${dlBtnInner(resumeTarget(m).vid)}</button>` : ""}
-        <div class="nv-facts">${year ? `<b>${esc(year)}</b>` : ""}${series && x.seasons ? `<b>${x.seasons} saison${x.seasons > 1 ? "s" : ""}</b>` : m.runtime ? `<b>${esc(fmtRuntime(m.runtime))}</b>` : ""}${x.cert ? `<span class="nv-cert">${esc(x.cert)}</span>` : ""}</div>
+        <div class="nv-facts">${allSeen() ? SEEN_TAG : ""}${year ? `<b>${esc(year)}</b>` : ""}${series && x.seasons ? `<b>${x.seasons} saison${x.seasons > 1 ? "s" : ""}</b>` : m.runtime ? `<b>${esc(fmtRuntime(m.runtime))}</b>` : ""}${x.cert ? `<span class="nv-cert">${esc(x.cert)}</span>` : ""}</div>
         ${x.tmdb || m.imdbRating ? `<div class="nv-rates">${m.imdbRating ? `<span class="nv-r imdb"><i>IMDb</i>${esc(m.imdbRating)}</span>` : ""}${x.tmdb ? `<span class="nv-r tmdb"><i>TMDB</i>${x.tmdb}</span>` : ""}</div>` : ""}
         ${directors.length ? `<p class="nv-line"><span>${dirLabel} :</span> ${esc(directors.slice(0, 2).join(", "))}</p>` : ""}
         ${m.writers && m.writers.length ? `<p class="nv-line"><span>Scénariste${m.writers.length > 1 ? "s" : ""} :</span> ${esc(m.writers.join(", "))}</p>` : ""}
@@ -6715,14 +6765,14 @@ var qrcode = function() {
     const drawEps = () => {
       const box = $("#nvEps"); if (!box) return;
       const eps = m.episodes.filter((e) => e.season === season);
-      const epBg = m.background || m.poster || ""; // image de la série si l'épisode n'a pas sa propre image (ou si elle ne charge pas)
+      const at = episodeProgress(m), epBg = m.background || m.poster || ""; // image de la série si l'épisode n'a pas sa propre image (ou si elle ne charge pas)
       box.innerHTML = `<h2 class="nv-h">Épisodes</h2><div class="snum">${seasons.map((s2) => `<button class="${s2 === season ? "on" : ""}" data-s="${s2}">${s2 === 0 ? "Bonus" : "Saison " + s2}</button>`).join("")}</div>
         <div class="eplist">${eps.map((e) => {
-          const p = S.prog.find((q) => q.videoId === e.id);
+          const p = at(e), done = finished(p);
           return `<button class="ep" data-v="${esc(e.id)}"><span class="th${e.thumbnail ? "" : " nost"}"${epBg ? ` style="background-image:url('${esc(epBg)}')"` : ""}>${e.thumbnail ? `<img src="${esc(e.thumbnail)}" alt="" loading="lazy" decoding="async" onerror="this.parentNode.classList.add('nost');this.remove()">` : ""}
-              <span class="pl">${ICON.play}</span>${p && p.position > 0 ? `<span class="bar"><i style="width:${Math.round(fraction(p) * 100)}%"></i></span>` : ""}</span>
+              <span class="pl">${ICON.play}</span>${done ? SEEN_TAG : p && p.position > 0 ? `<span class="bar"><i style="width:${Math.round(fraction(p) * 100)}%"></i></span>` : ""}</span>
             <span class="tx"><b>${e.episode ?? "?"}. ${esc(e.title || "Épisode " + (e.episode ?? ""))}</b>
-              <small>${p && finished(p) ? "Vu · " : ""}${e.released ? new Date(e.released).toLocaleDateString("fr-FR") : ""}</small>
+              <small>${e.released ? new Date(e.released).toLocaleDateString("fr-FR") : ""}</small>
               ${e.overview ? `<span class="ov">${esc(e.overview)}</span>` : ""}</span>${DLP() ? `<span class="ep-dl" role="button" aria-label="Télécharger l'épisode" data-dlep="${esc(e.id)}">${dlBadge(e.id)}</span>` : ""}</button>`;
         }).join("")}</div>`;
       box.querySelectorAll("[data-s]").forEach((b) => b.addEventListener("click", () => { season = Number(b.dataset.s); drawEps(); }));
@@ -6769,7 +6819,7 @@ var qrcode = function() {
         const mv = tpreview(p, "movie"); if (!mv) return "";
         const cur = mv.id === m.id || String(p.id) === m.tmdbId;
         return `<button class="nv-saga${cur ? " cur" : ""}" data-open="movie|${esc(mv.id)}"><span class="img">${mv.background || mv.poster ? `<img src="${esc(mv.background || mv.poster)}" alt="" loading="lazy" decoding="async">` : ""}
-          <span class="sg">SAGA · ${i + 1}/${parts.length}</span>${cur ? `<span class="now">Ce film</span>` : ""}<span class="ov"><b>${esc(mv.name)}</b><small>${[mv.releaseInfo, mv.imdbRating ? "★ " + mv.imdbRating : ""].filter(Boolean).map(esc).join(" · ")}</small></span></span></button>`;
+          <span class="sg">SAGA · ${i + 1}/${parts.length}</span>${cur ? `<span class="now">Ce film</span>` : ""}<span class="ov"><b>${esc(mv.name)}</b><small>${[mv.releaseInfo, mv.imdbRating ? "★ " + mv.imdbRating : ""].filter(Boolean).map(esc).join(" · ")}</small></span>${seenTag(mv) || (cur && seenMovie(m.id) ? SEEN_TAG : "")}</span></button>`;
       }).join("")}</div></section>`;
     }).catch(() => {});
     if (m.tmdbId && tmdbOn()) similarTitles(m.tmdbKind, m.tmdbId, !!(S.profile && S.profile.kids)).then(async (found) => {
@@ -6821,8 +6871,9 @@ var qrcode = function() {
     paintL();
     ["#libTop", "#lib"].forEach((q) => { const b = $(q); if (!b) return; b.addEventListener("pointerup", toggleL); b.addEventListener("click", (e) => e.preventDefault()); });
     $("#seen").addEventListener("click", () => {
-      const was = !!(prog && finished(prog));
-      saveProgress({ videoId: vid, metaId: m.id, type: m.type, name: m.name, poster: m.poster, background: m.background,
+      const was = isSeen;
+      if (was && !series) unseeMovie(movieIds);
+      else saveProgress({ videoId: vid, metaId: m.id, type: m.type, name: m.name, poster: m.poster, background: m.background,
         season: tv ? tv.season : null, episode: tv ? tv.episode : null, episodeTitle: tv ? tv.title : null,
         position: was ? 0 : 1, duration: 1, updatedAt: Date.now() });
       toast(was ? "Marqué non vu" : "Marqué comme vu ✓"); route();
@@ -7271,7 +7322,7 @@ var qrcode = function() {
       : d.state === "expired" || d.state === "failed" ? `<button class="dl-act again" data-dlagain="${esc(d.videoId)}" aria-label="Télécharger à nouveau">${I_DL}</button>`
       : `<span class="dl-ring" style="--p:${d.total > 0 ? Math.round(d.bytes / d.total * 100) : 0}"><i></i></span>`;
     const item = (d, ep) => `<div class="dl-item ${d.state}" data-dlid="${esc(d.videoId)}"><button class="dl-main" ${d.state === "done" ? `data-dlplay="${esc(d.videoId)}"` : `data-open="${esc(d.type)}|${esc(d.metaId)}"`}>
-        <span class="dl-th ${ep ? "dlw" : ""}">${(ep ? (d.backgroundPath ? dlSrc(d.backgroundPath) : d.background) : img(d)) ? `<img src="${esc(ep ? (d.backgroundPath ? dlSrc(d.backgroundPath) : d.background) : img(d))}" alt="" onerror="this.remove()">` : ""}</span>
+        <span class="dl-th ${ep ? "dlw" : ""}">${(ep ? (d.backgroundPath ? dlSrc(d.backgroundPath) : d.background) : img(d)) ? `<img src="${esc(ep ? (d.backgroundPath ? dlSrc(d.backgroundPath) : d.background) : img(d))}" alt="" onerror="this.remove()">` : ""}${finished(S.prog.find((p) => p.videoId === d.videoId)) || (d.type === "movie" && seenMovie(d.metaId)) ? SEEN_TAG : ""}</span>
         <span class="dl-tx"><b>${ep ? `${d.episode}. ${esc(d.epTitle || "Épisode " + d.episode)}` : esc(d.name)}</b>${ep ? `<small>Saison ${d.season}</small>` : ""}<small>${stateLine(d)}</small>
           ${d.state === "running" ? `<span class="dl-bar"><i style="width:${d.total > 0 ? Math.round(d.bytes / d.total * 100) : 3}%"></i></span>` : ""}</span></button>
         ${action(d)}<button class="dl-del" data-dldel="${esc(d.videoId)}" aria-label="Supprimer">${ICON.trash || "✕"}</button></div>`;
@@ -8607,13 +8658,13 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
     const curSeason = ctx.v && ctx.v.season;
     const seasons = [...new Set(ctx.m.episodes.map((e) => e.season).filter((x) => x != null))].sort((x, y) => (x === 0) - (y === 0) || x - y);
     const ss = season != null ? season : curSeason != null ? curSeason : seasons[0];
-    const eps = ctx.m.episodes.filter((e) => e.season === ss);
+    const eps = ctx.m.episodes.filter((e) => e.season === ss), at = episodeProgress(ctx.m);
     const fdate = (d) => { const t = d ? new Date(d) : null; return t && !isNaN(t) ? t.toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }) : ""; };
     sh.hidden = false; sh.className = "nf-sheet nv2-side";
     sh.innerHTML = `<div class="sd-head"><h2>Épisodes</h2><button class="sd-close" id="epClose">Fermer</button></div>
       <div class="sd-seasons">${seasons.map((n) => `<button class="${n === ss ? "on" : ""}" data-ss="${n}">${n === 0 ? "Bonus" : "Saison " + n}</button>`).join("")}</div>
       <div class="sd-list">${eps.map((e) => `<button class="sd-ep${e.id === ctx.videoId ? " cur" : ""}" data-ep="${esc(e.id)}">
-          <span class="th">${e.thumbnail || ctx.m.background ? `<img src="${esc(e.thumbnail || ctx.m.background)}" alt="" loading="lazy" decoding="async">` : ""}<i>S${e.season}E${e.episode}</i></span>
+          <span class="th">${e.thumbnail || ctx.m.background ? `<img src="${esc(e.thumbnail || ctx.m.background)}" alt="" loading="lazy" decoding="async">` : ""}<i>S${e.season}E${e.episode}</i>${finished(at(e)) ? SEEN_TAG : ""}</span>
           <span class="tx"><b>${esc(e.title || "Épisode " + e.episode)}</b>${fdate(e.released) ? `<small>${fdate(e.released)}</small>` : ""}${e.overview ? `<span class="ov">${esc(e.overview)}</span>` : ""}</span></button>`).join("") || `<div class="small muted">Aucun épisode.</div>`}</div>`;
     sh.onclick = (ev) => { if (ev.target === sh) sh.hidden = true; ev.stopPropagation(); };
     $("#epClose").onclick = (ev) => { ev.stopPropagation(); sh.hidden = true; };

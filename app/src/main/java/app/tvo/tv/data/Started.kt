@@ -23,7 +23,7 @@ object Started {
         return all.sortedByDescending { it.updatedAt }.distinctBy { it.metaId }.filter { started(it, it.metaId in seen) }
     }
 
-    private fun begun(p: Progress) = p.position >= 30_000 || p.fraction >= 0.02f
+    internal fun begun(p: Progress) = p.position >= 30_000 || p.fraction >= 0.02f
 
     /** [seenBefore] : un autre épisode de la même série est déjà vu. */
     private fun started(p: Progress, seenBefore: Boolean) =
