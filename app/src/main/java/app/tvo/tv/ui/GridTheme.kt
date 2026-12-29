@@ -317,7 +317,7 @@ fun GridHome(nav: Nav, inset: androidx.compose.ui.unit.Dp = 0.dp, go: (Section) 
     val top by produceState<List<MetaPreview>>(emptyList(), epoch) {
         for (attempt in 0 until 6) {
             val t = runCatching { app.tvo.tv.data.Tmdb.top10(null) }.getOrNull().orEmpty().filter { it.background != null || it.poster != null }
-            if (t.isNotEmpty()) { value = t; return@produceState }
+            if (t.isNotEmpty()) { value = t.take(app.tvo.tv.data.Featured.HERO_MAX); return@produceState }
             delay(2000L + attempt * 2000L)
         }
     }
@@ -539,8 +539,8 @@ fun KidsHome(nav: Nav, inset: androidx.compose.ui.unit.Dp = 0.dp, go: (Section) 
         }
     }
     val top = remember(lists) {
-        (lists["moviekids_new"].orEmpty().take(4) + lists["serieskids_tv"].orEmpty().take(3) + lists["moviekids_anim"].orEmpty().take(3))
-            .filter { it.background != null }.distinctBy { it.id }
+        (lists["moviekids_new"].orEmpty().take(3) + lists["serieskids_tv"].orEmpty().take(2) + lists["moviekids_anim"].orEmpty().take(4))
+            .filter { it.background != null }.distinctBy { it.id }.take(app.tvo.tv.data.Featured.HERO_MAX)
     }
     var idx by remember { mutableStateOf(0) }
     LaunchedEffect(top.size) { while (top.size > 1) { delay(9000); idx = (idx + 1) % top.size } }

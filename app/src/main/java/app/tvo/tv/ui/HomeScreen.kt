@@ -767,6 +767,13 @@ fun buildRows(addons: List<Addon>, type: String?, kidsAllowed: Boolean = addons.
     return rows.withIndex().sortedWith(compareBy({ app.tvo.tv.data.Tmdb.rank(it.value.cat.type, it.value.cat.id, it.value.extra.containsKey("genre")) }, { it.index })).map { it.value }
 }
 
+private const val ADDON_ROWS = 3
+/** Rangées d'une page : sans les catalogues réservés aux tuiles, et pas plus de 3 rangées d'add-ons (le reste s'ouvre depuis Découvrir). Même règle dans app.js. */
+fun pageRows(rows: List<RowSource>): List<RowSource> {
+    var n = 0
+    return rows.filter { if (it.addon.url == app.tvo.tv.data.Tmdb.URL) it.cat.id !in app.tvo.tv.data.Tmdb.noRow else ++n <= ADDON_ROWS }
+}
+
 @Composable
 fun BrowseSection(type: String?, nav: Nav) {
     val store = Tvo.store
@@ -787,8 +794,8 @@ fun BrowseSection(type: String?, nav: Nav) {
     val rows = remember(addons, type, home, kidsFilter) {
         if (kidsPage) buildRows(addons, null, true).filter { r ->
             r.cat.id.startsWith("kids") && (kidsFilter == "all" || KIDS_TILES.firstOrNull { it.key == kidsFilter }?.ids?.contains(r.cat.id) == true)
-        }
-        else applyHome(buildRows(addons, type), home)
+        }.let { if (kidsFilter == "all") pageRows(it) else it }
+        else pageRows(applyHome(buildRows(addons, type), home))
     }
     val epoch = Tvo.refreshEpoch.intValue
     val kidsAny = kidsPage || prof?.kids == true
@@ -798,7 +805,8 @@ fun BrowseSection(type: String?, nav: Nav) {
             if (kidsAny || type == null || "top10" in home.hidden) null else suspend { app.tvo.tv.data.Tmdb.top10(type) })
     }
     val hidden = if (type == null) home.hidden else emptyList()
-    val cont = kidsOnlyList(remember(progress, type) { store.continueWatching(progress).filter { kidsPage || type == null || it.type == type } }) { MetaPreview(it.metaId, it.type, it.name, it.poster, it.background) } // page Kids aussi : l'enfant reprend son film ou sa série
+    // Page Kids : seulement les reprises du profil enfant. Ouverte depuis un profil adulte, elle ne montre rien de ce qu'il regarde
+    val cont = kidsOnlyList(remember(progress, type, prof) { if (kidsPage && prof?.kids != true) emptyList() else store.continueWatching(progress).filter { kidsPage || type == null || it.type == type } }) { MetaPreview(it.metaId, it.type, it.name, it.poster, it.background) } // page Kids aussi : l'enfant reprend son film ou sa série
     val lib = kidsOnlyList(remember(library, progress, type) { if (kidsPage) emptyList() else app.tvo.tv.data.Started.myList(library, store.continueWatching(progress)).filter { type == null || it.type == type } }) { it.toPreview() }
     // En-tête : à l'allumage de la télé, la connexion n'est pas toujours prête. On réessaie (jusqu'à ~30 s)
     // et on passe aux rangées suivantes si la première ne répond pas, au lieu de laisser l'en-tête vide.
@@ -809,12 +817,12 @@ fun BrowseSection(type: String?, nav: Nav) {
         for (attempt in 0 until 6) {
             if (top) {
                 val t = runCatching { app.tvo.tv.data.Tmdb.top10(null) }.getOrNull().orEmpty().filter { it.background != null || it.poster != null }
-                if (t.size >= 3) { value = t.take(10); return@produceState }
+                if (t.size >= 3) { value = t.take(app.tvo.tv.data.Featured.HERO_MAX); return@produceState }
             }
             for (r in cands) {
                 val got = runCatching { Tvo.client.catalog(r.addon, r.cat, r.extra) }.getOrNull().orEmpty()
                     .filter { it.background != null || it.poster != null }
-                if (got.isNotEmpty()) { value = got.take(5); return@produceState }
+                if (got.isNotEmpty()) { value = got.take(app.tvo.tv.data.Featured.HERO_MAX); return@produceState }
             }
             delay(2000L + attempt * 2000L)
         }
@@ -946,13 +954,15 @@ private fun LoadingPanel(title: String) = PanelSection(title) {
 
 /**
  * Contenu des rangées d'une page. Règles communes avec le mobile (lazyRows dans app.js), à garder identiques :
- * une affiche n'apparaît qu'une seule fois par page (la rangée la plus haute la garde), les titres sans affiche sont écartés,
+ * un titre n'apparaît qu'une seule fois par page (la rangée la plus haute le garde), une saga au plus deux fois, les titres sans affiche sont écartés,
  * une rangée est complétée avec les pages suivantes, et une rangée trop courte n'est pas montrée.
  */
 class SeenRows(private val order: List<String> = emptyList(), private val min: Int = MIN, private val top: (suspend () -> List<MetaPreview>)? = null) {
     companion object { const val MIN = 6; const val FULL = 20; const val PAGES = 4 }
     val byRow = HashMap<String, List<MetaPreview>>()
-    private val ids = HashSet<String>()
+    private val seen = app.tvo.tv.data.Featured.Titles()
+    private val sagas = HashMap<String, Int>()
+    private fun took(m: MetaPreview) { seen.add(m); app.tvo.tv.data.Featured.sagaKey(m)?.let { sagas[it] = (sagas[it] ?: 0) + 1 } }
     private var topDone = top == null
     private val busy = HashMap<String, kotlinx.coroutines.CompletableDeferred<Unit>>()
 
@@ -967,11 +977,21 @@ class SeenRows(private val order: List<String> = emptyList(), private val min: I
             // Les rangées du dessus choisissent d'abord ; au plus 4 s, pour qu'un catalogue lent ne bloque pas la page
             val me = order.indexOf(row.key)
             kotlinx.coroutines.withTimeoutOrNull(4_000) {
-                if (!topDone) { ids.addAll(top!!().map { it.id }); topDone = true }
+                if (!topDone) { top!!().forEach(::took); topDone = true }
                 order.take(me.coerceAtLeast(0)).mapNotNull { busy[it] }.forEach { it.await() }
             }
             val raw = all.size
-            fun fresh() = all.filter { it.id !in ids }.let { l -> val p = l.filter { it.poster != null }; if (tmdb || p.size >= MIN) p else l }
+            val kids = app.tvo.tv.data.Tmdb.kidsNow || row.cat.id.startsWith("kids")
+            // Une saga : un film par rangée et deux par page (Kids : deux par rangée)
+            fun one(): List<MetaPreview> {
+                val here = app.tvo.tv.data.Featured.Titles(); val inRow = HashMap<String, Int>()
+                return all.filter { m ->
+                    val k = app.tvo.tv.data.Featured.sagaKey(m); val n = inRow[k] ?: 0
+                    if (m in seen || m in here || (k != null && (if (kids) n >= 2 else n >= 1 || (sagas[k] ?: 0) >= 2))) false
+                    else { if (k != null) inRow[k] = n + 1; here.add(m); true }
+                }
+            }
+            fun fresh() = one().let { l -> val p = l.filter { it.poster != null }; if (tmdb || p.size >= MIN) p else l }
             if (tmdb) {
                 val step = if (row.cat.id.startsWith("ev_")) 60 else FULL
                 var page = 1
@@ -984,7 +1004,7 @@ class SeenRows(private val order: List<String> = emptyList(), private val min: I
             }
             val f = fresh()
             val kept = if (if (tmdb) f.size >= min else f.size >= 4 || (raw < 4 && f.size == raw)) (if (tmdb) f.take(40) else f) else emptyList()
-            ids.addAll(kept.map { it.id }); byRow[row.key] = kept
+            kept.forEach(::took); byRow[row.key] = kept
             return kept
         } finally { busy.remove(row.key); turn.complete(Unit) }
     }

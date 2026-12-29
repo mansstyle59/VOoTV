@@ -112,7 +112,7 @@ class AddonClient(private val http: OkHttpClient) {
             ?.mapNotNull { (it as? JsonObject)?.let { o -> parsePreview(o, cat.type) } }
             ?.map { if (addon.manifest.id == "com.linvo.cinemeta") it.copy(description = null) else it } // résumés anglais masqués
             ?.distinctBy { it.id } ?: emptyList()
-        val list = Tmdb.matchPosters(raw, NEW_CATALOG.containsMatchIn(cat.name))
+        val list = Tmdb.matchCards(raw, NEW_CATALOG.containsMatchIn(cat.name), all = "search" in extra)
         catalogCache[url] = list
         list.forEach { previewCache[it.id] = it }
         return list

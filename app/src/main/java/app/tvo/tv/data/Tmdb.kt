@@ -126,8 +126,12 @@ object Tmdb {
     @Volatile private var remote: Map<String, RC> = emptyMap()
     @Volatile private var hidden: Set<String> = emptySet()
     // Ordre logique des catalogues (nouveautés, tendances, plateformes, genres, classiques) ; surchargeable par catalogs.json
-    private val DEFAULT_ORDER: List<String> = listOf("ev:new", "ev:tv", "recent_pop", "latest_tv", "c_m_box", "c_s_top", "latest", "c_s_crime", "c_m_top", "c_s_scifi", "c_m_gems", "f_s_mini", "c_m_french", "c_s_french", "c_m_true", "c_s_gems", "c_m_psy", "c_s_done", "c_m_hero", "c_s_kdrama", "c_m_heist", "c_s_doc", "c_m_time", "c_s_short", "c_m_boxall", "c_s_cult", "c_m_short", "c_m_8090", "c_m_2000", "ev:old", "kids_new", "kids_tv", "kids_anim", "kids_tiny", "kids_disney", "kids_fun", "kids_adv", "kids_r_tv_disney", "kids_r_toprated", "kids_r_tv_netflix", "kids_netflix", "kids_r_music", "kids_r_french", "kids_prime", "series:kids", "movie:kids")
+    private val DEFAULT_ORDER: List<String> = listOf("ev:new", "ev:tv", "recent_pop", "latest_tv", "c_m_french", "c_s_crime", "c_m_top", "c_s_top", "c_m_psy", "c_s_french", "c_m_gems", "c_s_scifi", "c_m_true", "f_s_mini", "c_m_8090", "c_s_gems", "c_s_doc", "ev:old", "kids_new", "kids_tv", "kids_anim", "kids_tiny", "kids_disney", "kids_fun", "kids_adv", "kids_r_toprated", "c_m_box", "kids_netflix", "kids_prime", "kids")
     @Volatile private var order: List<String> = DEFAULT_ORDER
+    /** Catalogues ouverts par une tuile, sans rangée à eux (ils font double emploi) ; surchargeable par catalogs.json (« norow »). */
+    private val DEFAULT_NOROW = setOf("c_m_box", "kids_netflix", "kids_prime", "kids")
+    @Volatile var noRow: Set<String> = DEFAULT_NOROW
+        private set
     /** Rang d'un catalogue : « type:id » puis « id » ; saison : nouveautés en tête, classiques en fin ; genres en dernier. */
     fun rank(type: String, id: String, genre: Boolean): Int {
         if (genre) return 800
@@ -138,6 +142,7 @@ object Tmdb {
     private fun applyRemote(o: JsonObject) {
         order = o.arr("order")?.mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }?.takeIf { it.isNotEmpty() } ?: DEFAULT_ORDER
         hidden = o.arr("hide")?.mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }?.toSet() ?: emptySet()
+        noRow = o.arr("norow")?.mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }?.toSet() ?: DEFAULT_NOROW
         fun list(k: String) = o.arr(k)?.mapNotNull { it as? JsonObject }?.mapNotNull { c ->
             val id = c.s("id") ?: return@mapNotNull null; val type = c.s("type") ?: return@mapNotNull null
             val name = c.s("name") ?: return@mapNotNull null; val path = c.s("path") ?: return@mapNotNull null
@@ -238,30 +243,42 @@ object Tmdb {
     suspend fun posterFor(type: String, name: String, year: String?): String? =
         findId(type, name, year)?.let { posterOf(type, it) }
 
-    /** Cartes d'un catalogue d'add-on : l'affiche TMDB quand le titre est retrouvé sûrement, sinon celle de l'add-on. */
-    suspend fun matchPosters(list: List<MetaPreview>, recent: Boolean): List<MetaPreview> {
-        if (!enabled) return list
+    /** Cartes d'un catalogue d'add-on. Titre retrouvé sûrement sur TMDB : l'affiche ET le nom français viennent de la même fiche,
+     *  jamais l'une sans l'autre. Sinon, l'affiche et le nom de l'add-on. Contenus adultes, Noël hors saison et doublons retirés
+     *  (sauf dans une recherche, [all]). Même règle sur mobile (matchCards dans app.js). */
+    suspend fun matchCards(list: List<MetaPreview>, recent: Boolean, all: Boolean): List<MetaPreview> {
+        val found = java.util.concurrent.ConcurrentHashMap<String, JsonObject>()
         val gate = kotlinx.coroutines.sync.Semaphore(8)
-        val found = java.util.concurrent.ConcurrentHashMap<String, String>()
-        // Au plus 8 secondes : ce qui n'est pas prêt garde l'affiche de l'add-on
-        kotlinx.coroutines.withTimeoutOrNull(8_000) {
+        // Au plus 8 secondes : ce qui n'est pas prêt garde le nom et l'affiche de l'add-on
+        if (enabled) kotlinx.coroutines.withTimeoutOrNull(8_000) {
             coroutineScope {
                 list.filter { it.type == "movie" || it.type == "series" }.forEach { m -> launch {
                     gate.acquire()
                     try {
                         val k = kind(m.type)
-                        val tid = when {
-                            m.id.startsWith("tmdb:") -> m.id.substringAfterLast(":").takeIf { it.toIntOrNull() != null }
-                            m.id.startsWith("tt") -> runCatching { (get("/find/${m.id.substringBefore(":")}", mapOf("external_source" to "imdb_id"))
-                                .arr(if (k == "tv") "tv_results" else "movie_results")?.firstOrNull() as? JsonObject)?.i("id")?.toString() }.getOrNull()
+                        suspend fun details(id: String) = try { get("/$k/$id", keep = false) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { null }
+                        val hit = when {
+                            m.id.startsWith("tmdb:") -> m.id.substringAfterLast(":").takeIf { it.toIntOrNull() != null }?.let { details(it) }
+                            m.id.startsWith("tt") -> runCatching { get("/find/${m.id.substringBefore(":")}", mapOf("external_source" to "imdb_id"))
+                                .arr(if (k == "tv") "tv_results" else "movie_results")?.firstOrNull() as? JsonObject }.getOrNull()
                             else -> null
-                        } ?: findId(m.type, m.name, m.releaseInfo, recent, m.poster != null)
-                        tid?.let { posterOf(m.type, it) }?.let { found[m.id] = it }
+                        } ?: findId(m.type, m.name, m.releaseInfo, recent, m.poster != null)?.let { details(it) }
+                        if (hit != null) found["${m.type}/${m.id}"] = hit
                     } finally { gate.release() }
                 } }
             }
         }
-        return list.map { m -> found[m.id]?.let { m.copy(poster = it) } ?: m }
+        val seen = Featured.Titles()
+        return list.mapNotNull { m ->
+            val o = found["${m.type}/${m.id}"] ?: return@mapNotNull m.takeIf { all || Featured.ok(it) }
+            if (!all && Featured.banned(o)) return@mapNotNull null
+            val name = o.s("title") ?: o.s("name") ?: ""; val foreign = Featured.untranslated(o)
+            val own = Featured.plain(m.name).let { it != Featured.plain(name) && it != Featured.plain(o.s("original_title") ?: o.s("original_name")) }
+            // Pas de titre français sur TMDB : on garde celui de l'add-on s'il en a un à lui, sinon la carte n'est pas mise en avant
+            if (foreign && !own) return@mapNotNull m.takeIf { all }
+            m.copy(name = Featured.showName(m.type, if (foreign || name.isBlank()) m.name else name), poster = img(o.s("poster_path"), "w342") ?: m.poster,
+                background = m.background ?: img(o.s("backdrop_path"), "w780"), releaseInfo = m.releaseInfo ?: (o.s("release_date") ?: o.s("first_air_date"))?.take(4)?.takeIf { it.isNotBlank() })
+        }.filter { m -> all || (m !in seen).also { if (it) seen.add(m) } }
     }
     private fun img(path: String?, size: String) = path?.takeIf { it.isNotBlank() }?.let { IMG + size + it }
 
@@ -272,7 +289,7 @@ object Tmdb {
         val date = o.s("release_date") ?: o.s("first_air_date")
         return MetaPreview(
             id = "tmdb:$type:$id", type = type,
-            name = o.s("title") ?: o.s("name") ?: "",
+            name = Featured.showName(type, o.s("title") ?: o.s("name") ?: ""),
             poster = img(o.s("poster_path"), "w780"),
             background = img(o.s("backdrop_path"), "w780"),
             description = o.s("overview"),
@@ -302,7 +319,7 @@ object Tmdb {
         suspend fun page(p: Map<String, String>) = runCatching { get("/discover/movie", p).arr("results")?.mapNotNull { it as? JsonObject } }.getOrNull().orEmpty()
         // Kids : moins de films, la page tirée au hasard peut être vide
         val results = page(params).ifEmpty { if (kids) page(params + ("page" to "1")) else emptyList() }
-        val found = results.mapNotNull { o -> preview(o, "movie")?.let { p -> p to (o.i("id") ?: -1) } }.filter { (p, _) -> p.poster != null }.take(20)
+        val found = results.filter { Featured.ok(it) }.mapNotNull { o -> preview(o, "movie")?.let { p -> p to (o.i("id") ?: -1) } }.filter { (p, _) -> p.poster != null }.take(20)
         val candidates = if (kids) filterKids(found.map { it.first }).map { it.id }.toSet().let { ok -> found.filter { it.first.id in ok } } else found
         if (candidates.isEmpty()) return emptyList()
         val withRuntime = coroutineScope {
@@ -442,7 +459,9 @@ object Tmdb {
             PAGE_ID.matches(cat.id) -> get("/discover/$k", (pageParams(cat.id, k) ?: return emptyList()) + ("page" to page))
             else -> get("/$k/${cat.id}", mapOf("page" to page))
         }
-        return o.arr("results")?.mapNotNull { (it as? JsonObject)?.let { r -> preview(r, cat.type) } } ?: emptyList()
+        // Une recherche ou une rangée de fête montre tout ; ailleurs, seulement les titres qui peuvent être mis en avant
+        val free = search != null || cat.id.startsWith("ev_")
+        return o.arr("results")?.mapNotNull { it as? JsonObject }?.filter { free || Featured.ok(it) }?.mapNotNull { r -> preview(r, cat.type) } ?: emptyList()
     }
 
     private val PAGE_ID = Regex("^(comp|net|prov|gen)_[^_]+(_(pop|new|top))?$")
@@ -588,10 +607,11 @@ object Tmdb {
     suspend fun top10(type: String?, limit: Int = 10): List<MetaPreview> = runCatching {
         // Vrai classement TMDB de la semaine ; accueil = films et séries mélangés selon leur popularité réelle
         val path = when (type) { "movie" -> "/trending/movie/week"; "series" -> "/trending/tv/week"; else -> "/trending/all/week" }
-        get(path).arr("results").orEmpty().mapNotNull { it as? JsonObject }.mapNotNull { o ->
+        val seen = Featured.Titles()
+        get(path).arr("results").orEmpty().mapNotNull { it as? JsonObject }.filter { Featured.ok(it) }.mapNotNull { o ->
             val t = when { type != null -> type; o.s("media_type") == "tv" -> "series"; o.s("media_type") == "movie" -> "movie"; else -> null } ?: return@mapNotNull null
             preview(o, t)
-        }.filter { it.poster != null }.distinctBy { it.id }.take(limit)
+        }.filter { it.poster != null }.filter { m -> (m !in seen).also { if (it) seen.add(m) } }.take(limit)
     }.getOrDefault(emptyList())
 
     /** Recherche pour profil enfant : films et séries pour les 0 à 8 ans seulement (voir [KidsRating]). */
@@ -741,7 +761,7 @@ object Tmdb {
     }
 
     suspend fun trending(type: String): List<MetaPreview> = runCatching {
-        get("/trending/${kind(type)}/week").arr("results")?.mapNotNull { (it as? JsonObject)?.let { o -> preview(o, type) } }
+        get("/trending/${kind(type)}/week").arr("results")?.mapNotNull { it as? JsonObject }?.filter { Featured.ok(it) }?.mapNotNull { o -> preview(o, type) }
             ?.filter { it.poster != null } ?: emptyList()
     }.getOrDefault(emptyList())
 
@@ -789,7 +809,7 @@ object Tmdb {
             .mapNotNull { it as? JsonObject }.mapNotNull { o ->
                 val type = when (o.s("media_type")) { null, "movie" -> "movie"; "tv" -> "series"; else -> return@mapNotNull null } // pas les acteurs
                 val genres = o.arr("genre_ids").orEmpty().mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.content?.toIntOrNull() }.toSet()
-                if (FamilySafe.genresOk(genres, kidsOnly)) preview(o, type) else null
+                if (FamilySafe.genresOk(genres, kidsOnly) && Featured.ok(o)) preview(o, type) else null
             }.filter { it.poster != null }.distinctBy { it.id }
 
     /** Film à l'affiche en France et pas encore sorti en VOD ni en disque : rien à lire pour l'instant (voir CinemaOnly). */

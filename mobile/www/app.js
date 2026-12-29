@@ -6156,7 +6156,7 @@ var qrcode = function() {
     // Images des tuiles et Top 10 : films tendance (rafraîchis une fois par jour)
     if (tmdbOn()) (async () => {
       try {
-        const [mv, tv] = await Promise.all([tget("/trending/movie/week"), tget("/trending/tv/week")]);
+        const [mv, tv] = (await Promise.all([tget("/trending/movie/week"), tget("/trending/tv/week")])).map((d) => ({ ...d, results: (d.results || []).filter(featured) }));
         const taken = new Set(); // jamais deux fois la même image sur les tuiles
         const pick = (l, n) => { const x = (l.results || []).filter((o) => o.backdrop_path && !taken.has(o.backdrop_path)); if (!x.length) return null; const b = x[n % x.length].backdrop_path; taken.add(b); return timg(b, "w780"); };
         const day = new Date().getDate();
@@ -6420,7 +6420,7 @@ var qrcode = function() {
       $("#qActors").hidden = !l.length;
     }).catch(() => {});
     tget("/trending/all/day").then((d) => {
-      const l = (d.results || []).filter((o) => o.media_type === "movie" || o.media_type === "tv");
+      const l = (d.results || []).filter((o) => (o.media_type === "movie" || o.media_type === "tv") && featured(o));
       const ideas = $("#qIdeasL"), tr = $("#qTrendR"); if (!ideas || !tr) return;
       ideas.innerHTML = l.slice(0, 8).map((o) => `<button class="qchip i" data-q="${esc(o.title || o.name)}">${ICON.trend || ICON.search}<span>${esc(o.title || o.name)}</span></button>`).join("");
       ideas.querySelectorAll("[data-q]").forEach((b) => b.addEventListener("click", () => pickQ(b.dataset.q)));
@@ -8074,7 +8074,7 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
         let d = await tget("/discover/movie", params);
         // Kids : moins de films, la page tirée au hasard peut être vide
         if (kidsMode && !(d.results || []).length) d = await tget("/discover/movie", { ...params, page: "1" });
-        let cand = (d.results || []).filter((o) => o.poster_path).slice(0, 20);
+        let cand = (d.results || []).filter((o) => o.poster_path && featured(o)).slice(0, 20);
         if (kidsMode) { const ok = new Set((await filterKids(cand.map((o) => tpreview(o, "movie")))).map((x) => x.id)); cand = cand.filter((o) => ok.has("tmdb:movie:" + o.id)); }
         const films = await Promise.all(cand.map(async (o) => {
           const rt = await tget("/movie/" + o.id).then((x) => x.runtime || null).catch(() => null);
