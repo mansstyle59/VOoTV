@@ -63,7 +63,16 @@ class H(BaseHTTPRequestHandler):
             return self.out(200,json.dumps(dict(metas=metas(s[3].replace('.json','')) if s[1]=='catalog' else [])).encode())
         if s[0]=='find': return self.out(200,json.dumps(dict(movie_results=[SP[7005]],tv_results=[])).encode())
         if s[0]=='search':
-            import re; w=lambda t:re.sub(r'\W','',t.lower()); a=w(q.get('query','')); return self.out(200,json.dumps(dict(results=[o for o in (M if kind=='movie' else V) if a in (w(o.get('title') or o.get('name')),w(o.get('original_title') or o.get('original_name')))])).encode())
+            import re, unicodedata
+            w=lambda t:re.sub(r'\W','',unicodedata.normalize('NFD',(t or '').lower()).encode('ascii','ignore').decode()); a=w(q.get('query',''))
+            if a=='zpanne': return self.out(500,b'{}')
+            if a.startswith('harr'): time.sleep(.3 if s[1]=='movie' else .9)
+            if s[1]=='person': r=[dict(id=1,name=n,profile_path=f'/p{900+k}.jpg',popularity=9,known_for=[dict(title='Harry Potter')]) for k,n in enumerate(['Harry Melling','Harrison Ford','Woody Harrelson','Daniel Radcliffe','Emma Watson']) if a in w(n)]
+            elif s[1]=='collection': r=[dict(id=1241+k,name=n,poster_path=f'/p{800+k}.jpg',backdrop_path=f'/b{800+k}.jpg') for k,n in enumerate(['Harry Potter - Saga','Le Parrain - Saga','Toy Story - Saga']) if a in w(n)]
+            else:
+                P=[obj(4000+i,kind,True) for i in range(len(T['kids']))]
+                r=[o for o in (M if kind=='movie' else V)+P if a and (a in w(o.get('title') or o.get('name')) or a in w(o.get('original_title') or o.get('original_name')))]
+            return self.out(200,json.dumps(dict(results=r[:20])).encode())
         if len(s)==2 and s[1].isdigit() and int(s[1]) in SP: return self.out(200,json.dumps(SP[int(s[1])]).encode())
         kw=q.get('with_keywords')
         if kw=='12565': return self.out(500,b'{}')                       # toujours en panne

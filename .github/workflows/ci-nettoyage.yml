@@ -22,7 +22,7 @@ jobs:
   tele:
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    strategy: { fail-fast: false, matrix: { part: [sans, recherche] } }
+    strategy: { fail-fast: false, matrix: { part: [recherche, recherche-kids, recherche-classic] } }
     env: { PART: "${{ matrix.part }}" }
     steps:
       - uses: actions/checkout@v5

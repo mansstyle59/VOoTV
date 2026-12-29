@@ -101,15 +101,63 @@ elif part=='sans':
             if ui=='classic':
                 for _ in range(5): key(LEFT)
                 shot('sans-'+n+'-menu'); t=' | '.join(every()); check(n+' menu',not re.search('Quoi regarder',t)); print(t)
-elif part=='recherche':
-    seed(False); start('grid',30); key(UP,UP,UP,UP)
-    for _ in range(10):
-        if 'Recherche' in foc(): break
+elif part in ('recherche','recherche-kids','recherche-classic'):
+    kids='kids' in part; ui='classic' if 'classic' in part else 'grid'; n={'recherche':'r','recherche-kids':'rk','recherche-classic':'rc'}[part]
+    def ouvre():
+        start(ui,30)
+        if ui=='grid':
+            key(UP,UP,UP,UP)
+            for _ in range(10):
+                if 'Recherche' in foc(): break
+                key(RIGHT)
+        else:
+            key(LEFT,LEFT,LEFT); 
+            for _ in range(8):
+                if 'Recherche' in foc(): break
+                key(UP)
+        print('menu',foc()); key(OK); time.sleep(5)
+    def clavier(): return foc() in list('ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789')+['Espace','Corriger','Tout effacer','Dicter']
+    def tape(mot):
+        c='abcdefghijklmnopqrstuvwxyz0123456789'
+        for x in mot:
+            f=foc().lower(); i=c.index(f) if f in c and len(f)==1 else 0; j=c.index(x); d=j//6-i//6; e=j%6-i%6
+            key(*([DOWN]*d if d>0 else [UP]*-d),*([RIGHT]*e if e>0 else [LEFT]*-e))
+            if foc().lower()!=x: print('   touche ratée',x,foc())
+            key(OK)
+    seed(kids); ouvre(); shot(n+'-0-vide'); t=' | '.join(every()); print(t); check('arrivee sur la touche A',foc()=='A',foc()); check('pas de recentes','Recherches récentes' not in t)
+    mot='toy' if kids else 'harry'
+    tape(mot); time.sleep(4); shot(n+'-1-resultats'); t=' | '.join(every()); print(t); check('texte tape',mot in t); check('focus reste au clavier',clavier(),foc())
+    check('resultats','résultat' in t and 'Aucun' not in t); check('clavier toujours visible','Espace' in t and 'Tout effacer' in t); check('clavier de la tele ferme','mInputShown=true' not in adb('dumpsys input_method'))
+    for _ in range(6):
+        if not clavier(): break
         key(RIGHT)
-    print('focus',foc()); key(OK); time.sleep(5); shot('rech-0'); print(every()); print('focus',foc())
-    adb('input text harry'); time.sleep(5); shot('rech-1'); print(every()); print('focus',foc())
-    for i in range(4): key(DOWN); shot(f'rech-bas{i}'); print('focus',foc())
-    key(BACK); time.sleep(2); shot('rech-retour'); print('focus',foc())
+    f=foc(); check('droite va aux resultats',not clavier() and bool(f),f); shot(n+'-2-carte')
+    for i in range(5): key(DOWN); g=foc(); print('   bas',g); check('focus vivant '+str(i),bool(g))
+    shot(n+'-3-bas'); key(BACK); time.sleep(1); check('retour revient au clavier',clavier(),foc())
+    for _ in range(6):
+        if not clavier(): break
+        key(RIGHT)
+    for _ in range(4): key(LEFT)
+    if ui=='grid': check('gauche revient au clavier',clavier(),foc())
+    else: print('gauche',foc()); key(RIGHT)
+    if not clavier(): key(BACK)
+    for _ in range(6):
+        if not clavier(): break
+        key(RIGHT)
+    key(OK); time.sleep(8); shot(n+'-4-fiche'); print('fiche',every()[:12]); key(BACK); time.sleep(4); shot(n+'-5-retour'); t=' | '.join(every()); check('retour de la fiche : recherche gardee',mot in t and 'Espace' in t); print('focus',foc()); check('focus sur la carte',bool(foc()) and not clavier(),foc())
+    # Deux autres recherches gardées, puis la page vide
+    adb("run-as app.tvo.tv cat shared_prefs/tvo_ui.xml > /dev/null"); print(adb('run-as app.tvo.tv cat shared_prefs/tvo_ui.xml'))
+    adb('am force-stop app.tvo.tv'); x=adb('run-as app.tvo.tv cat shared_prefs/tvo_ui.xml'); x=re.sub(r'(<string name="recent_search_p">)[^<]*',r'\g<1>'+mot+'&#10;parrain&#10;spider&#10;un titre vraiment très long pour voir la coupure&#10;shining',x); open('/tmp/ui.xml','w').write(x)
+    sh('adb push /tmp/ui.xml /data/local/tmp/ui.xml'); adb('chmod 644 /data/local/tmp/ui.xml'); adb('run-as app.tvo.tv cp /data/local/tmp/ui.xml shared_prefs/tvo_ui.xml')
+    ouvre(); shot(n+'-6-recentes'); t=' | '.join(every()); print(t); check('5 recentes','Recherches récentes' in t and 'parrain' in t and 'shining' in t)
+    for _ in range(6): key(RIGHT); print('   droite',foc()); 
+    for _ in range(9):
+        if 'Effacer «' in foc(): break
+        key(RIGHT if clavier() else LEFT)
+    f=foc(); check('croix atteinte','Effacer «' in f,f); shot(n+'-7-croix'); key(OK); time.sleep(1); g=foc(); shot(n+'-8-effacee'); t=' | '.join(every()); check('une effacee',f not in t and 'Effacer «' in g,g)
+    key(LEFT); f=foc(); print('relance',f); key(OK); time.sleep(6); shot(n+'-9-relancee'); print('focus',foc()); t=' | '.join(every()); check('relancee','Recherches récentes' not in t); check('focus vivant apres relance',bool(foc()))
+    if not clavier(): key(BACK)
+    adb('input text toto'); time.sleep(3); shot(n+'-10-clavier-physique'); print(every()[:8])
 elif part=='soiree':
     seed(False); start('grid',30); key(UP,UP,UP); f=''
     def go(want):

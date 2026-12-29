@@ -48,6 +48,7 @@ class H(m0.H):
                 if s[2]=='keywords': return J(dict(results=[dict(id=kid(k),name=k) for k in KTV[i]]))
                 if s[2] in('recommendations','similar'): return J(dict(results=TVS if q.get('page','1')=='1' else []))
                 if s[2] in('credits','aggregate_credits'): return J(CR)
+        if s[0]=='person' and s[1]=='popular': return J(dict(results=[dict(id=1+k,name=n,profile_path=f'/f{k+1}.jpg',popularity=9) for k,n in enumerate(['Emma Thompson','Omar Sy','Léa Seydoux','Jean Dujardin'])]))
         if s[0]=='person': return J(dict(id=int(s[1]),name='Emma Thompson',gender=1,known_for_department='Acting',birthday='1959-04-15',place_of_birth='Londres',biography='Biographie en français. '*12,profile_path={'1':'/f1.jpg','3':'/broken.jpg'}.get(s[1]),combined_credits=dict(cast=[dict(o,media_type='movie',character='Rôle',credit_id=str(o['id'])) for o in ALL[:40]],crew=[]),images=dict(profiles=[]),external_ids={}))
         return super().do_GET()
 ThreadingHTTPServer(('0.0.0.0',int(sys.argv[1])),H).serve_forever()
