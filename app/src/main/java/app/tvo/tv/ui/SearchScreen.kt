@@ -344,6 +344,7 @@ private fun SearchMessage(title: String, body: String?) {
 private val fullLine: LazyGridItemSpanScope.() -> GridItemSpan = { GridItemSpan(maxLineSpan) }
 
 /** Rien de tapé : les recherches récentes, puis des idées. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun SearchIdeas(nav: Nav, kids: Boolean, recents: List<String>, rf: RowFocus, movies: List<MetaPreview>, series: List<MetaPreview>, people: List<Person>, card: Dp,
                         onRelaunch: (String) -> Unit, onDelete: (String) -> Unit, onClearAll: () -> Unit) {
