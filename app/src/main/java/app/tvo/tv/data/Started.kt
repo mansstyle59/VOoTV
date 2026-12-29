@@ -49,8 +49,7 @@ object Started {
         val known = library.mapNotNull { of(it, started)?.metaId }.toSet()
         val extra = started.filter { it.metaId !in known && (it.type == "movie" || it.type == "series") }
             .map { LibraryItem(it.metaId, it.type, it.name, it.poster, it.background, it.updatedAt) }
-        return (if (extra.isEmpty()) library else (extra + library).sortedByDescending { it.addedAt })
-            .map { x -> Featured.showName(x.type, x.name).let { if (it == x.name) x else x.copy(name = it) } }
+        return if (extra.isEmpty()) library else (extra + library).sortedByDescending { it.addedAt }
     }
 
     /** Épisode à voir après [last] : le premier pas encore vu et déjà sorti, bonus exclus. Rien : la série est terminée (ou à jour). */

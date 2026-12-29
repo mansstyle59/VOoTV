@@ -2704,7 +2704,7 @@ var qrcode = function() {
     const lib = myLib(), known = new Set(lib.map((x) => (startedOf(x, cont) || {}).metaId));
     const extra = cont.filter((p) => !known.has(p.metaId) && (p.type === "movie" || p.type === "series"))
       .map((p) => ({ id: p.metaId, type: p.type, name: p.name || "", poster: p.poster, background: p.background, addedAt: p.updatedAt }));
-    return (extra.length ? [...extra, ...lib].sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0)) : [...lib]).map((x) => { const n = showName(x.type, x.name); return n === x.name ? x : { ...x, name: n }; });
+    return extra.length ? [...extra, ...lib].sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0)) : [...lib];
   }
   /** Retire un titre commencé sans le marquer « Vu » ; les épisodes déjà vus le restent. */
   function removeStarted(metaId) {
@@ -2945,8 +2945,6 @@ var qrcode = function() {
   const featured = (o) => !!o && !adultTitle(o) && !untranslated(o) && (xmasTime() || !xmasTitle(o));
   /** Carte d'add-on introuvable sur TMDB : même tri, avec le peu qu'on sait d'elle. */
   const featuredCard = (m) => { const t = plain(m.name + " | " + (m.description || "")); return !ADULT_NAME.test(t) && !ADULT_TEXT.test(t) && (xmasTime() || !XMAS_NAME.test(plain(m.name))); };
-  /** La série Harry Potter (HBO, 2026) porte le même nom que les films : on le précise. */
-  const showName = (type, name) => (type === "series" && plain(name).trim() === "harry potter" ? "Harry Potter, la série" : name);
   /** Deux cartes du même titre : même nom, à un an près pour un film (une nouvelle version garde sa carte), quelle que soit la saison pour une série. */
   function seenTitles() {
     const ids = new Set(), names = new Map();
@@ -2964,7 +2962,7 @@ var qrcode = function() {
     if (!o || !o.id) return null;
     const rev = Object.fromEntries(Object.entries(type === "series" ? TMDB.TV : TMDB.MOVIE).map(([k, v]) => [v, k]));
     const date = o.release_date || o.first_air_date || "";
-    return { id: `tmdb:${type}:${o.id}`, type, name: showName(type, o.title || o.name || ""), poster: timg(o.poster_path, "w342"), background: timg(o.backdrop_path, "w780"),
+    return { id: `tmdb:${type}:${o.id}`, type, name: o.title || o.name || "", poster: timg(o.poster_path, "w342"), background: timg(o.backdrop_path, "w780"),
       logo: null, description: o.overview || null, releaseInfo: date.slice(0, 4) || null, imdbRating: rating(o.vote_average), genres: (o.genre_ids || []).map((g) => rev[g]).filter(Boolean) };
   }
   // ---- Profil Kids : uniquement des titres pour les 0 à 8 ans (décision de Denis, 29/12/2026)
@@ -3374,7 +3372,7 @@ var qrcode = function() {
       const name = o.title || o.name || "", foreign = untranslated(o), own = plain(m.name) !== plain(name) && plain(m.name) !== plain(o.original_title || o.original_name);
       // Pas de titre français sur TMDB : on garde celui de l'add-on s'il en a un à lui, sinon la carte n'est pas mise en avant
       if (foreign && !own) return all ? m : null;
-      return { ...m, name: showName(m.type, foreign || !name ? m.name : name), poster: timg(o.poster_path, "w342") || m.poster, background: m.background || timg(o.backdrop_path, "w780"),
+      return { ...m, name: foreign || !name ? m.name : name, poster: timg(o.poster_path, "w342") || m.poster, background: m.background || timg(o.backdrop_path, "w780"),
         releaseInfo: m.releaseInfo || String(o.release_date || o.first_air_date || "").slice(0, 4) || null };
     }).filter((m) => m && (all || (!seen.has(m) && (seen.add(m), true))));
   }

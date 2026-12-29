@@ -54,9 +54,6 @@ object Featured {
         return !ADULT_NAME.containsMatchIn(t) && !ADULT_TEXT.containsMatchIn(t) && (xmasTime || !XMAS_NAME.containsMatchIn(plain(m.name)))
     }
 
-    /** La série Harry Potter (HBO, 2026) porte le même nom que les films : on le précise. */
-    fun showName(type: String, name: String): String = if (type == "series" && plain(name).trim() == "harry potter") "Harry Potter, la série" else name
-
     /** Titres déjà montrés : même identifiant, ou même nom (à un an près pour un film, quelle que soit la saison pour une série). */
     class Titles {
         private val ids = HashSet<String>()
