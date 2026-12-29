@@ -55,14 +55,14 @@ object Tmdb {
             cat("series", "anime", "Animés et mangas"),
             // Page Kids : beaucoup de films récents, peu de séries
             cat("movie", "kids_new", "Nouveaux films pour enfants"),
-            cat("movie", "kids", "Films pour enfants du moment"),
-            cat("movie", "kids_anim", "Films d'animation récents"),
+            cat("movie", "kids", "Films pour enfants"),
+            cat("movie", "kids_anim", "Films d'animation"),
             cat("movie", "kids_fun", "Comédies en famille"),
             cat("movie", "kids_adv", "Aventures en famille"),
             cat("movie", "kids_disney", "Disney+ pour enfants"),
             cat("movie", "kids_netflix", "Films famille sur Netflix"),
             cat("movie", "kids_prime", "Films famille sur Prime Video"),
-            cat("series", "kids_tv", "Dessins animés récents"),
+            cat("series", "kids_tv", "Dessins animés"),
             cat("series", "kids", "Séries pour enfants"),
             cat("series", "kids_tiny", "Pour les tout-petits"),
         ),
@@ -111,7 +111,7 @@ object Tmdb {
         return proxyOk
     }
     private val cache = BoundedCache<String, JsonObject>(150) // réponses complètes, lourdes : nombre limité
-    fun clearCache() = cache.clear()
+    fun clearCache() { cache.clear(); kidsLists.clear(); kidsSagasReady.clear() }
     private fun today() = java.time.LocalDate.now().toString()
     private fun monthsAgo(n: Long) = java.time.LocalDate.now().minusMonths(n).toString()
 
@@ -177,12 +177,12 @@ object Tmdb {
         }
     }
 
-    private suspend fun get(path: String, params: Map<String, String> = emptyMap(), k: String? = key): JsonObject {
+    private suspend fun get(path: String, params: Map<String, String> = emptyMap(), k: String? = key, keep: Boolean = true): JsonObject {
         if (k == null) {
             val q = (mapOf("path" to path, "language" to "fr-FR") + params).entries.joinToString("&") { "${it.key}=${enc(it.value)}" }
             val url = "$PROXY?$q"
             cache[url]?.let { return it }
-            return Tvo.client.getJson(url).also { cache[url] = it }
+            return Tvo.client.getJson(url).also { if (keep) cache[url] = it }
         }
         val kk = k
         val bearer = kk.startsWith("eyJ")
@@ -191,7 +191,7 @@ object Tmdb {
         val url = "$API$path?$q"
         cache[url]?.let { return it }
         val o = if (bearer) Tvo.client.getJson(url, mapOf("Authorization" to "Bearer $kk")) else Tvo.client.getJson(url)
-        cache[url] = o
+        if (keep) cache[url] = o
         return o
     }
 
@@ -294,13 +294,16 @@ object Tmdb {
             // Kids : toujours croisé avec « Famille » (10751), sinon « Rire » propose des comédies pour adultes. Même règle dans app.js.
             put("with_genres", (if (kids) gid + 10751 else gid).distinct().joinToString(","))
             put("sort_by", "popularity.desc")
-            put("vote_count.gte", "150")
+            put("vote_count.gte", if (kids) "50" else "150")
             put("page", (1..3).random().toString())
             if (maxMinutes != null) put("with_runtime.lte", maxMinutes.toString())
-            if (kids) put("without_genres", "27,53,80,10749,10752")
+            if (kids) { put("without_genres", "27,53,80,10749,10752"); putAll(KIDS_G) }
         }
-        val results = runCatching { get("/discover/movie", params).arr("results")?.mapNotNull { it as? JsonObject } }.getOrNull().orEmpty()
-        val candidates = results.mapNotNull { o -> preview(o, "movie")?.let { p -> p to (o.i("id") ?: -1) } }.filter { (p, _) -> p.poster != null }.take(20)
+        suspend fun page(p: Map<String, String>) = runCatching { get("/discover/movie", p).arr("results")?.mapNotNull { it as? JsonObject } }.getOrNull().orEmpty()
+        // Kids : moins de films, la page tirée au hasard peut être vide
+        val results = page(params).ifEmpty { if (kids) page(params + ("page" to "1")) else emptyList() }
+        val found = results.mapNotNull { o -> preview(o, "movie")?.let { p -> p to (o.i("id") ?: -1) } }.filter { (p, _) -> p.poster != null }.take(20)
+        val candidates = if (kids) filterKids(found.map { it.first }).map { it.id }.toSet().let { ok -> found.filter { it.first.id in ok } } else found
         if (candidates.isEmpty()) return emptyList()
         val withRuntime = coroutineScope {
             candidates.map { (p, tid) -> async { p to if (tid > 0) runCatching { get("/movie/$tid").i("runtime") }.getOrNull() else null } }.awaitAll()
@@ -308,7 +311,80 @@ object Tmdb {
         return withRuntime.filter { (_, rt) -> maxMinutes == null || (rt != null && rt <= maxMinutes) }.shuffled().take(10)
     }
 
+    // ---- Profil Kids : 0 à 8 ans seulement (règle dans [KidsRating]) ----
+    /** Films classés « G » aux États-Unis, demandés directement à TMDB ; chaque titre est quand même vérifié ensuite. */
+    private val KIDS_G = mapOf("certification_country" to "US", "certification" to "G")
+    val kidsNow: Boolean get() = Tvo.store.currentProfile.value?.kids == true
+    private val kidsGate = kotlinx.coroutines.sync.Semaphore(10)
+    private const val DAY = 86_400_000L
+
+    /** Verdict déjà connu, sans réseau ; nul si le titre n'a jamais été vérifié. */
+    fun kidsKnown(m: MetaPreview): Boolean? = Tvo.store.kidsVerdict("${m.type}/${m.id}")?.first
+
+    /** Vrai : titre pour les 0-8 ans. Faux : refusé ou classification inconnue. Nul : pas de réponse (réseau), donc à cacher et à revérifier. */
+    private suspend fun kidsCheck(m: MetaPreview): Boolean? {
+        if (m.type != "movie" && m.type != "series") return false
+        val key = "${m.type}/${m.id}"
+        val known = Tvo.store.kidsVerdict(key)
+        // Un refus est revérifié plus tôt : la classification a pu être ajoutée depuis
+        if (known != null && System.currentTimeMillis() - known.second < (if (known.first) 60 else 14) * DAY) return known.first
+        if (!enabled) return known?.first
+        val k = kind(m.type); val tv = k == "tv"
+        kidsGate.acquire()
+        try {
+            repeat(2) { n ->
+                try {
+                    val tid = when {
+                        m.id.startsWith("tmdb:") -> m.id.split(":").getOrNull(2)
+                        m.id.startsWith("tt") -> (get("/find/${m.id.substringBefore(":")}", mapOf("external_source" to "imdb_id"), keep = false)
+                            .arr(if (tv) "tv_results" else "movie_results")?.firstOrNull() as? JsonObject)?.i("id")?.toString()
+                        // Titre d'un add-on : retrouvé par son nom, sinon refusé (sans l'enregistrer, une panne donne la même réponse)
+                        else -> findId(m.type, m.name, m.releaseInfo, hasPoster = true) ?: return false
+                    }
+                    val ok = tid != null && KidsRating.ok(get("/$k/$tid", mapOf("append_to_response" to if (tv) "content_ratings" else "release_dates"), keep = false), tv)
+                    Tvo.store.setKidsVerdict(key, ok)
+                    return ok
+                } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { if (n == 0) kotlinx.coroutines.delay(900) }
+            }
+        } finally { kidsGate.release() }
+        return known?.first
+    }
+    suspend fun kidsOk(m: MetaPreview): Boolean = kidsCheck(m) == true
+
+    /** Les titres autorisés, dans le même ordre ; et vrai si au moins un titre n'a pas pu être vérifié. */
+    private suspend fun kidsSort(list: List<MetaPreview>): Pair<List<MetaPreview>, Boolean> = coroutineScope {
+        val v = list.map { m -> async { kidsCheck(m) } }.awaitAll()
+        list.filterIndexed { i, _ -> v[i] == true } to v.any { it == null }
+    }
+    suspend fun filterKids(list: List<MetaPreview>): List<MetaPreview> = kidsSort(list).first
+
+    private class KidsList { val lock = kotlinx.coroutines.sync.Mutex(); val items = ArrayList<MetaPreview>(); var page = 0; var done = false; val at = System.currentTimeMillis() }
+    private val kidsLists = ConcurrentHashMap<String, KidsList>()
+
+    /** Un catalogue TMDB. En Kids (profil ou page Kids), il est filtré et complété avec les pages suivantes pour rester rempli. */
     suspend fun catalog(cat: CatalogDef, extra: Map<String, String>): List<MetaPreview> {
+        if (!kidsNow && !cat.id.startsWith("kids") && extra["kids"] != "1") return rawCatalog(cat, extra)
+        val base = extra - "skip"; val skip = extra["skip"]?.toIntOrNull() ?: 0
+        val key = "${cat.type}|${cat.id}|$base"
+        val l = kidsLists[key]?.takeIf { System.currentTimeMillis() - it.at < 30 * 60_000L } ?: KidsList().also { kidsLists[key] = it }
+        l.lock.lock()
+        try {
+            var pages = 0; var missed = false
+            while (l.items.size < skip + 20 && !l.done) {
+                // Six pages sans remplir la rangée : la suite n'apporterait presque rien
+                if (pages++ == 6) { l.done = true; break }
+                val raw = rawCatalog(cat, base + ("skip" to "${l.page * 20}"))
+                if (raw.isEmpty()) { l.done = true; break }
+                val (ok, miss) = kidsSort(raw)
+                if (miss) missed = true
+                l.items += ok.filter { n -> l.items.none { it.id == n.id } }; l.page++
+            }
+            if (missed) kidsLists.remove(key) // connexion hésitante : la liste sera refaite à la prochaine ouverture
+            return l.items.drop(skip).take(20)
+        } finally { l.lock.unlock() }
+    }
+
+    private suspend fun rawCatalog(cat: CatalogDef, extra: Map<String, String>): List<MetaPreview> {
         val k = kind(cat.type)
         val page = ((extra["skip"]?.toIntOrNull() ?: 0) / 20 + 1).toString()
         val search = extra["search"]
@@ -318,22 +394,22 @@ object Tmdb {
             search != null -> get("/search/$k", mapOf("query" to search, "page" to page))
             // Profil enfant : le genre est croisé avec « Famille » (films) ou « Enfants » (séries), et les genres adultes sont exclus
             genre != null && extra["kids"] == "1" -> get("/discover/$k", mapOf("with_genres" to (if (genre == 10751 || genre == 10762) "$genre" else if (k == "tv") "$genre,10762" else "$genre,10751"),
-                "without_genres" to "27,53,80,10749,10752", "sort_by" to "popularity.desc", "page" to page, "vote_count.gte" to "10"))
+                "without_genres" to "27,53,80,10749,10752", "sort_by" to "popularity.desc", "page" to page, "vote_count.gte" to "10") + (if (k == "movie") KIDS_G else emptyMap()))
             genre != null -> get("/discover/$k", mapOf("with_genres" to genre.toString(), "sort_by" to "popularity.desc", "page" to page, "vote_count.gte" to "50"))
             cat.id == "trending" -> get("/trending/$k/week", mapOf("page" to page))
             cat.id == "now_playing" -> get("/movie/now_playing", mapOf("page" to page, "region" to "FR"))
             cat.id == "upcoming" -> get("/movie/upcoming", mapOf("page" to page, "region" to "FR"))
-            cat.id == "kids" -> get("/discover/$k", if (k == "tv") mapOf("page" to page, "with_genres" to "10762", "sort_by" to "popularity.desc", "first_air_date.gte" to monthsAgo(36))
-                else mapOf("page" to page, "with_genres" to "10751", "without_genres" to "27,53,80", "sort_by" to "popularity.desc", "primary_release_date.gte" to monthsAgo(30), "primary_release_date.lte" to today(), "vote_count.gte" to "30"))
-            cat.id == "kids_new" -> get("/discover/movie", mapOf("page" to page, "with_genres" to "10751|16", "without_genres" to "27,53,80,10749", "sort_by" to "primary_release_date.desc", "primary_release_date.gte" to monthsAgo(14), "primary_release_date.lte" to today(), "vote_count.gte" to "8"))
-            cat.id == "kids_anim" -> get("/discover/movie", mapOf("page" to page, "with_genres" to "16", "without_genres" to "27,53,80,10749", "sort_by" to "popularity.desc", "primary_release_date.gte" to monthsAgo(30), "primary_release_date.lte" to today(), "vote_count.gte" to "30"))
-            cat.id == "kids_fun" -> get("/discover/movie", mapOf("page" to page, "with_genres" to "35,10751", "without_genres" to "27,53,80", "sort_by" to "popularity.desc", "primary_release_date.gte" to monthsAgo(30), "primary_release_date.lte" to today(), "vote_count.gte" to "20"))
-            cat.id == "kids_adv" -> get("/discover/movie", mapOf("page" to page, "with_genres" to "10751", "without_genres" to "27,53,80,35,10749", "sort_by" to "popularity.desc", "primary_release_date.gte" to monthsAgo(30), "primary_release_date.lte" to today(), "vote_count.gte" to "20"))
-            cat.id == "kids_tiny" -> get("/discover/tv", mapOf("page" to page, "with_genres" to "10762", "without_genres" to "10768,18", "sort_by" to "popularity.desc", "first_air_date.gte" to monthsAgo(48), "first_air_date.lte" to today(), "vote_count.gte" to "5"))
-            cat.id == "kids_tv" -> get("/discover/tv", mapOf("page" to page, "with_genres" to "16|10762", "without_genres" to "18,10768", "sort_by" to "popularity.desc", "first_air_date.gte" to monthsAgo(30), "first_air_date.lte" to today(), "vote_count.gte" to "10"))
+            cat.id == "kids" -> get("/discover/$k", if (k == "tv") mapOf("page" to page, "with_genres" to "10762", "sort_by" to "popularity.desc", "vote_count.gte" to "5")
+                else mapOf("page" to page, "with_genres" to "10751", "without_genres" to "27,53,80", "sort_by" to "popularity.desc", "primary_release_date.lte" to today(), "vote_count.gte" to "30") + KIDS_G)
+            cat.id == "kids_new" -> get("/discover/movie", mapOf("page" to page, "with_genres" to "10751|16", "without_genres" to "27,53,80,10749", "sort_by" to "primary_release_date.desc", "primary_release_date.lte" to today(), "vote_count.gte" to "8") + KIDS_G)
+            cat.id == "kids_anim" -> get("/discover/movie", mapOf("page" to page, "with_genres" to "16", "without_genres" to "27,53,80,10749", "sort_by" to "popularity.desc", "primary_release_date.lte" to today(), "vote_count.gte" to "30") + KIDS_G)
+            cat.id == "kids_fun" -> get("/discover/movie", mapOf("page" to page, "with_genres" to "35,10751", "without_genres" to "27,53,80", "sort_by" to "popularity.desc", "primary_release_date.lte" to today(), "vote_count.gte" to "20") + KIDS_G)
+            cat.id == "kids_adv" -> get("/discover/movie", mapOf("page" to page, "with_genres" to "10751", "without_genres" to "27,53,80,35,10749", "sort_by" to "popularity.desc", "primary_release_date.lte" to today(), "vote_count.gte" to "20") + KIDS_G)
+            cat.id == "kids_tiny" -> get("/discover/tv", mapOf("page" to page, "with_genres" to "10762", "without_genres" to "10768,18", "sort_by" to "popularity.desc", "first_air_date.lte" to today(), "vote_count.gte" to "5"))
+            cat.id == "kids_tv" -> get("/discover/tv", mapOf("page" to page, "with_genres" to "16|10762", "without_genres" to "18,10768", "sort_by" to "popularity.desc", "first_air_date.gte" to monthsAgo(180), "first_air_date.lte" to today(), "vote_count.gte" to "10"))
             cat.id in listOf("kids_disney", "kids_netflix", "kids_prime") -> get("/discover/movie", mapOf("page" to page, "watch_region" to "FR",
                 "with_watch_providers" to mapOf("kids_disney" to "337", "kids_netflix" to "8", "kids_prime" to "119").getValue(cat.id), "with_watch_monetization_types" to "flatrate",
-                "with_genres" to "10751|16", "without_genres" to "27,53,80,10749", "sort_by" to "popularity.desc", "primary_release_date.gte" to monthsAgo(36), "primary_release_date.lte" to today(), "vote_count.gte" to "20"))
+                "with_genres" to "10751|16", "without_genres" to "27,53,80,10749", "sort_by" to "popularity.desc", "primary_release_date.lte" to today(), "vote_count.gte" to "20") + KIDS_G)
             cat.id == "recent_pop" -> get("/discover/movie", mapOf("page" to page, "region" to "FR", "sort_by" to "popularity.desc", "primary_release_date.gte" to monthsAgo(8), "primary_release_date.lte" to today(), "vote_count.gte" to "40"))
             cat.id.startsWith("tvtype_") -> get("/discover/tv", mapOf("page" to page, "with_type" to cat.id.removePrefix("tvtype_"), "sort_by" to "popularity.desc", "vote_count.gte" to "20"))
             cat.id == "anime" -> get("/discover/tv", mapOf("page" to page, "with_genres" to "16", "with_original_language" to "ja", "sort_by" to "popularity.desc", "vote_count.gte" to "50"))
@@ -498,7 +574,7 @@ object Tmdb {
             else -> null
         } ?: return@runCatching emptyList()
         suspend fun list(path: String) = (1..2).flatMap { n -> runCatching { get("/$k/$tid/$path", mapOf("page" to "$n")).arr("results")?.mapNotNull { it as? JsonObject } }.getOrNull().orEmpty() }
-        Similar.rank(get("/$k/$tid"), list("recommendations"), list("similar"), kids).mapNotNull { preview(it, type) }
+        Similar.rank(get("/$k/$tid"), list("recommendations"), list("similar"), kids).mapNotNull { preview(it, type) }.let { if (kids) filterKids(it).take(20) else it }
     }.getOrDefault(emptyList())
 
     data class Saga(val id: String, val name: String, val poster: String?, val backdrop: String?)
@@ -516,14 +592,14 @@ object Tmdb {
         }.filter { it.poster != null }.distinctBy { it.id }.take(limit)
     }.getOrDefault(emptyList())
 
-    /** Recherche pour profil enfant : films et séries d'animation, famille ou jeunesse seulement (genres adultes exclus). */
+    /** Recherche pour profil enfant : films et séries pour les 0 à 8 ans seulement (voir [KidsRating]). */
     suspend fun searchKids(q: String): List<MetaPreview> = coroutineScope {
         val ok = setOf(16, 10751, 10762); val no = setOf(27, 53, 80, 10749, 10752, 10768)
         listOf("movie", "series").map { t -> async { runCatching {
             get("/search/${kind(t)}", mapOf("query" to q, "include_adult" to "false")).arr("results").orEmpty().mapNotNull { it as? JsonObject }
                 .filter { o -> val g = o.arr("genre_ids").orEmpty().mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.content?.toIntOrNull() }
                     g.any { it in ok } && g.none { it in no } }
-                .mapNotNull { preview(it, t) }
+                .mapNotNull { preview(it, t) }.let { filterKids(it) }
         }.getOrDefault(emptyList()) } }.awaitAll().flatten()
     }
 
@@ -537,18 +613,20 @@ object Tmdb {
             .awaitAll().filterNotNull()
     }
 
-    private val KIDS_SAGAS = listOf("Toy Story", "Shrek", "L'Âge de glace", "Moi, moche et méchant", "Madagascar", "Kung Fu Panda", "Cars", "Le Monde de Nemo",
-        "Les Indestructibles", "Dragons", "Hôtel Transylvanie", "Paddington", "Le Livre de la jungle", "Les Minions", "Les Schtroumpfs", "Garfield", "La Nuit au musée", "Le Monde de Narnia", "Jumanji",
-        "La Reine des neiges", "Vaiana", "Monstres et Cie", "Le Roi lion", "Comme des bêtes", "Les Croods", "Rio", "Le Chat potté", "Spider-Verse", "Les Trolls", "Baby Boss", "Les Mondes de Ralph",
-        "Lilo & Stitch", "Stuart Little", "Alvin et les Chipmunks", "Scooby-Doo", "Tous en scène", "Les Bad Guys", "Planes", "Arthur et les Minimoys", "Belle et Sébastien", "Beethoven", "Maman, j'ai raté l'avion", "Pokémon", "Bob l'éponge", "Astérix")
+    // Sagas où au moins un film est classé « G » ; les films au-dessus de 8 ans en sont retirés (même liste dans app.js)
+    private val KIDS_SAGAS = listOf("Toy Story", "Cars", "Le Roi lion", "Le Monde de Nemo", "Monstres et Cie", "Le Livre de la jungle", "Aladdin", "La Petite Sirène", "La Belle et la Bête",
+        "Les 101 Dalmatiens", "Winnie l'ourson", "La Fée Clochette", "Rio", "Mulan", "Bambi", "Cendrillon", "Peter Pan", "La Belle et le Clochard", "Rox et Rouky", "Les Aventures de Bernard et Bianca",
+        "Pocahontas", "Tarzan", "Frère des ours", "Kuzco", "Dingo et Max", "Chicken Run", "Wallace et Gromit", "Pat' Patrouille", "Pokémon", "Astérix", "Babe", "Les Muppets", "Le Petit Dinosaure", "Belle et Sébastien")
 
-    /** Sagas adaptées aux enfants (page Kids). */
-    suspend fun kidsSagas(): List<Saga> = coroutineScope {
-        KIDS_SAGAS.take(12).map { q -> async { runCatching {
+    private val kidsSagasReady = ConcurrentHashMap<Int, List<Saga>>()
+    /** Sagas du profil Kids : seulement celles qui gardent au moins un film pour les 0-8 ans. */
+    suspend fun kidsSagas(max: Int = 16): List<Saga> = kidsSagasReady[max] ?: coroutineScope {
+        KIDS_SAGAS.take(max).map { q -> async { runCatching {
             val o = get("/search/collection", mapOf("query" to q)).arr("results")?.mapNotNull { it as? JsonObject }
                 ?.firstOrNull { !it.s("poster_path").isNullOrBlank() && !it.s("backdrop_path").isNullOrBlank() }
-            o?.let { r -> r.i("id")?.let { saga(r, it.toString()) } } }.getOrNull() } }
-            .awaitAll().filterNotNull().distinctBy { it.id }
+            val sg = o?.let { r -> r.i("id")?.let { saga(r, it.toString()) } } ?: return@runCatching null
+            sg.takeIf { filterKids(films(get("/collection/${sg.id}"))).isNotEmpty() } }.getOrNull() } }
+            .awaitAll().filterNotNull().distinctBy { it.id }.also { if (it.isNotEmpty()) kidsSagasReady[max] = it }
     }
 
     private val sagaCache = ConcurrentHashMap<String, List<Saga>>()
@@ -574,12 +652,13 @@ object Tmdb {
             ?.mapNotNull { o -> o.i("id")?.let { saga(o, it.toString()) } } ?: emptyList()
     }.getOrDefault(emptyList())
 
-    /** Une saga et ses films, dans l'ordre de sortie. */
+    private fun films(o: JsonObject): List<MetaPreview> = o.arr("parts")?.mapNotNull { it as? JsonObject }?.sortedBy { it.s("release_date") ?: "9999" }
+        ?.mapNotNull { preview(it, "movie") }?.filter { it.poster != null } ?: emptyList()
+
+    /** Une saga et ses films, dans l'ordre de sortie (profil Kids : seulement les films pour les 0-8 ans). */
     suspend fun collection(cid: String): Pair<Saga, List<MetaPreview>>? = runCatching {
         val o = get("/collection/$cid")
-        val parts = o.arr("parts")?.mapNotNull { it as? JsonObject }?.sortedBy { it.s("release_date") ?: "9999" }
-            ?.mapNotNull { preview(it, "movie") }?.filter { it.poster != null } ?: emptyList()
-        saga(o, cid) to parts
+        saga(o, cid) to films(o).let { if (kidsNow) filterKids(it) else it }
     }.getOrNull()
 
     /** La saga à laquelle appartient un film (s'il y en a une avec au moins 2 films). */
@@ -689,12 +768,13 @@ object Tmdb {
      * Les genres refusés par l'écran de veille (horreur, thriller, crime, guerre…) sont écartés dès la demande.
      */
     suspend fun freshVod(kidsOnly: Boolean = false): List<MetaPreview> {
-        fun kids(g: String) = if (kidsOnly) mapOf("with_genres" to g) else emptyMap()
+        // Kids : les films « G » les plus récents (trop peu de sorties dans l'année pour s'y limiter)
+        if (kidsOnly) return listOf(0, 20).flatMap { n -> runCatching { catalog(CatalogDef("movie", "kids_new", ""), mapOf("skip" to "$n")) }.getOrDefault(emptyList()) }
         val from = freshSince().toString(); val to = today()
         suspend fun page(k: String, p: Map<String, String>) = runCatching { get("/discover/$k", p + mapOf("sort_by" to "popularity.desc", "vote_count.gte" to "5")).arr("results")?.mapNotNull { (it as? JsonObject)?.let { o -> preview(o, if (k == "tv") "series" else "movie") } } ?: emptyList() }.getOrDefault(emptyList())
         val films = listOf("FR", "US").flatMap { r -> (1..3).flatMap { n -> page("movie", mapOf("page" to "$n", "region" to r, "with_release_type" to "4|5", "release_date.gte" to from, "release_date.lte" to to,
-            "primary_release_date.gte" to from, "without_genres" to "27,53,80,10752,9648,37") + kids("10751|16")) } }.distinctBy { it.id }
-        val shows = (1..2).flatMap { n -> page("tv", mapOf("page" to "$n", "first_air_date.gte" to from, "first_air_date.lte" to to, "without_genres" to "80,9648,10768,37") + kids("10762|10751|16")) }.distinctBy { it.id }
+            "primary_release_date.gte" to from, "without_genres" to "27,53,80,10752,9648,37")) } }.distinctBy { it.id }
+        val shows = (1..2).flatMap { n -> page("tv", mapOf("page" to "$n", "first_air_date.gte" to from, "first_air_date.lte" to to, "without_genres" to "80,9648,10768,37")) }.distinctBy { it.id }
         return buildList { var i = 0; var j = 0; while (i < films.size || j < shows.size) { repeat(2) { if (i < films.size) add(films[i++]) }; if (j < shows.size) add(shows[j++]) } }
     }
 
@@ -728,7 +808,7 @@ object Tmdb {
     /** Affiche montrable devant des enfants (voir FamilySafe). */
     suspend fun posterOk(id: String, kidsOnly: Boolean = false): Boolean = runCatching {
         val d = get("/movie/${id.split(":").getOrNull(2)}", mapOf("language" to "fr-FR", "append_to_response" to "release_dates,keywords"))
-        FamilySafe.ok(d, tv = false, kidsOnly = kidsOnly, poster = true)
+        FamilySafe.ok(d, tv = false, kidsOnly = kidsOnly, poster = true) && (!kidsOnly || KidsRating.ok(d, tv = false))
     }.getOrDefault(false)
 
     /**
@@ -747,7 +827,7 @@ object Tmdb {
             else -> null
         } ?: return@runCatching null
         val d = get("/$k/$tid", mapOf("language" to "fr-FR", "append_to_response" to if (k == "tv") "content_ratings,keywords" else "release_dates,keywords"))
-        if (!FamilySafe.ok(d, tv = k == "tv", kidsOnly = kidsOnly)) return@runCatching null
+        if (!FamilySafe.ok(d, tv = k == "tv", kidsOnly = kidsOnly) || (kidsOnly && !KidsRating.ok(d, tv = k == "tv"))) return@runCatching null
         val vids = ytVideos(k, tid).filter { it.s("iso_639_1") == "fr" }
             .filter { v -> val n = (v.s("name") ?: "").lowercase(); "red band" !in n && "restricted" !in n && "-16" !in n && "-18" !in n && "interdit" !in n }
             .filter { (it.i("size") ?: 0) >= 1080 } // plein écran sur une télé : Full HD minimum
@@ -940,8 +1020,11 @@ object Tmdb {
             if (t == "series" && o.i("episode_count")?.let { it < 2 } == true) return null
             return preview(o, t)?.takeIf { it.poster != null }?.let { Credit(o, it) }
         }
-        val cast = (cc?.arr("cast") ?: emptyList()).mapNotNull { (it as? JsonObject)?.let(::conv) }
-        val crew = (cc?.arr("crew") ?: emptyList()).mapNotNull { (it as? JsonObject)?.let(::conv) }
+        val cast0 = (cc?.arr("cast") ?: emptyList()).mapNotNull { (it as? JsonObject)?.let(::conv) }
+        val crew0 = (cc?.arr("crew") ?: emptyList()).mapNotNull { (it as? JsonObject)?.let(::conv) }
+        val okIds = if (kids) filterKids((cast0 + crew0).map { it.m }.distinctBy { it.id }).map { it.id }.toSet() else null
+        val cast = if (okIds == null) cast0 else cast0.filter { it.m.id in okIds }
+        val crew = if (okIds == null) crew0 else crew0.filter { it.m.id in okIds }
         val made = crew.filter { it.job in setOf("Director", "Writer", "Screenplay", "Creator") }
         val all = (cast + crew).distinctBy { it.m.id }.sortedByDescending { it.o.s("popularity")?.toDoubleOrNull() ?: 0.0 }
         val (later, out) = all.partition { it.date > today }

@@ -55,6 +55,7 @@ fun SagasScreen(nav: Nav) {
 
     LaunchedEffect(kids) {
         if (!Tmdb.enabled) { done = true; return@LaunchedEffect }
+        if (kids) { Tmdb.kidsSagas(99).forEach { found.add("Animation et famille" to it) }; done = true; return@LaunchedEffect }
         val sem = Semaphore(6)
         coroutineScope {
             cats.forEach { (cat, names) -> names.forEach { q -> launch {

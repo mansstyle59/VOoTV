@@ -116,7 +116,8 @@ private fun leftLabel(p: app.tvo.tv.data.Progress): String {
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun LibrarySection(nav: Nav) {
-    val library by Tvo.store.library.collectAsState()
+    val saved by Tvo.store.library.collectAsState()
+    val library = kidsOnlyList(saved) { it.toPreview() }
     val prog by Tvo.store.progress.collectAsState()
     if (library.isEmpty()) {
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -470,7 +471,7 @@ private fun CollectionScreen(id: String, nav: Nav) {
 private fun CatalogGrid(type: String, id: String, nav: Nav) {
     val label = CAT_LABELS["$type|$id"] ?: CAT_LABELS[id] ?: app.tvo.tv.data.Tmdb.remoteName(id) ?: "Sélection"
     var page by remember { mutableStateOf(0) }
-    val pager = rememberPager("cat|$type|$id") { skip ->
+    val pager = rememberPager("cat|$type|$id|${app.tvo.tv.data.Tmdb.kidsNow}") { skip ->
         // Des titres sans affiche sont écartés : on avance par page et non par nombre de titres affichés
         if (page == 0 && skip > 0) page = (skip + 19) / 20
         if (page >= 15) emptyList() else app.tvo.tv.data.Tmdb.catalog(app.tvo.tv.data.CatalogDef(type, id, label), mapOf("skip" to "${page * 20}")).also { page++ }

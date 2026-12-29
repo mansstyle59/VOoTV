@@ -79,7 +79,6 @@
    "path": "discover/tv",
    "params": {
     "sort_by": "popularity.desc",
-    "first_air_date.gte": "{m:48}",
     "first_air_date.lte": "{today}",
     "vote_count.gte": "5",
     "with_genres": "10762|16",
@@ -96,7 +95,6 @@
    "path": "discover/tv",
    "params": {
     "sort_by": "popularity.desc",
-    "first_air_date.gte": "{m:48}",
     "first_air_date.lte": "{today}",
     "vote_count.gte": "5",
     "with_genres": "10762|16",
@@ -113,7 +111,6 @@
    "path": "discover/tv",
    "params": {
     "sort_by": "popularity.desc",
-    "first_air_date.gte": "{m:36}",
     "first_air_date.lte": "{today}",
     "vote_count.gte": "10",
     "with_genres": "10751",
@@ -128,10 +125,11 @@
    "params": {
     "with_genres": "10751|16",
     "sort_by": "vote_average.desc",
-    "primary_release_date.gte": "{m:36}",
     "primary_release_date.lte": "{today}",
     "vote_count.gte": "200",
-    "without_genres": "27,53,80,10749"
+    "without_genres": "27,53,80,10749",
+    "certification_country": "US",
+    "certification": "G"
    }
   },
   {
@@ -142,10 +140,11 @@
    "params": {
     "with_genres": "14,10751",
     "sort_by": "popularity.desc",
-    "primary_release_date.gte": "{m:36}",
     "primary_release_date.lte": "{today}",
     "vote_count.gte": "15",
-    "without_genres": "27,53,80"
+    "without_genres": "27,53,80",
+    "certification_country": "US",
+    "certification": "G"
    }
   },
   {
@@ -156,10 +155,11 @@
    "params": {
     "with_genres": "10402,10751",
     "sort_by": "popularity.desc",
-    "primary_release_date.gte": "{m:48}",
     "primary_release_date.lte": "{today}",
     "vote_count.gte": "10",
-    "without_genres": "27,53,80"
+    "without_genres": "27,53,80",
+    "certification_country": "US",
+    "certification": "G"
    }
   },
   {
@@ -170,7 +170,6 @@
    "params": {
     "with_genres": "10751|16",
     "sort_by": "popularity.desc",
-    "primary_release_date.gte": "{m:48}",
     "primary_release_date.lte": "{today}",
     "vote_count.gte": "5",
     "with_original_language": "fr",

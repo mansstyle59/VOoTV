@@ -47,6 +47,6 @@ object Similar {
         }
         add(rec, true)
         add(sim, false)
-        return scored.sortedByDescending { it.first }.map { it.second }.distinctBy { str(it, "id") }.take(20)
+        return scored.sortedByDescending { it.first }.map { it.second }.distinctBy { str(it, "id") }.take(if (kids) 40 else 20) // Kids : beaucoup seront refusés ensuite par KidsRating
     }
 }

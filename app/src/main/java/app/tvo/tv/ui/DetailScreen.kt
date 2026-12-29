@@ -89,10 +89,16 @@ private sealed interface Load<out T> { data object Loading : Load<Nothing>; data
 fun DetailScreen(type: String, id: String, nav: Nav) {
     val rawA by Tvo.store.addons.collectAsState()
     val addons = remember(rawA) { Tvo.store.allowed(rawA) }
+    var refused by remember(type, id) { mutableStateOf(false) }
     val state by produceState<Load<MetaDetail>>(Load.Loading, type, id) {
-        value = runCatching { Tvo.client.meta(addons, type, id) }.getOrNull()?.let { Load.Ok(it) } ?: Load.Failed
+        value = runCatching { Tvo.client.meta(addons, type, id) }.getOrNull()?.let {
+            // Profil Kids : dernière barrière, quel que soit le chemin qui mène à la fiche
+            refused = app.tvo.tv.data.Tmdb.kidsNow && !app.tvo.tv.data.Tmdb.kidsOk(it.preview)
+            Load.Ok(it)
+        } ?: Load.Failed
     }
-    when (val s = state) {
+    if (refused) CenterMessage("Pas pour ce profil", "Ce titre n'est pas classé pour les enfants de 8 ans et moins.")
+    else when (val s = state) {
         Load.Loading -> CenterMessage("Chargement…")
         Load.Failed -> CenterMessage("Fiche introuvable", "Aucun add-on n'a pu fournir les informations de ce titre.")
         is Load.Ok -> DetailContent(s.v, nav)
