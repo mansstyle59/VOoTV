@@ -299,39 +299,6 @@ object Tmdb {
         )
     }
 
-    /**
-     * « Quoi regarder ? » : des films tirés au hasard qui correspondent strictement à l'envie ([Moods]),
-     * sous une durée maximale (minutes, null = peu importe), avec affiche obligatoire.
-     * Données TMDB en français, comme partout dans TVO. La durée n'existe pas dans les résultats « discover » :
-     * elle est lue sur la fiche de chaque candidat, en parallèle (requêtes mises en cache par [get]).
-     */
-    suspend fun soiree(rule: Moods.Rule, maxMinutes: Int?, kids: Boolean = false): List<Pair<MetaPreview, Int?>> {
-        // Kids : toujours croisé avec « Famille » (10751), sinon « Rire » propose des comédies pour adultes. Même règle dans app.js.
-        val r = if (kids && 10751 !in rule.genres) Moods.Rule(rule.genres + 10751, rule.no, rule.min) else rule
-        val params = buildMap {
-            put("with_genres", r.genres.joinToString(","))
-            if (r.no.isNotEmpty()) put("without_genres", r.no.joinToString(","))
-            put("sort_by", "popularity.desc")
-            put("vote_count.gte", if (kids) "50" else "300")
-            if (r.min > 0) put("vote_average.gte", r.min.toString())
-            put("with_runtime.gte", "40")
-            if (maxMinutes != null) put("with_runtime.lte", maxMinutes.toString())
-            if (!Featured.xmasTime) put("without_keywords", "207317") // pas de Noël hors saison
-            if (kids) putAll(KIDS_G)
-        }
-        suspend fun page(n: Int) = runCatching { get("/discover/movie", params + ("page" to "$n")).arr("results")?.mapNotNull { it as? JsonObject } }.getOrNull().orEmpty()
-        // Deux pages au hasard ; pour un choix rare, elles peuvent être vides : on reprend alors les premières
-        val n = (1..(if (kids) 3 else 6)).random()
-        val results = coroutineScope { listOf(n, n + 1).map { async { page(it) } }.awaitAll().flatten() }.ifEmpty { page(1) }
-        val found = results.shuffled().filter { r.ok(it) && Featured.ok(it) }.mapNotNull { o -> preview(o, "movie")?.let { p -> p to (o.i("id") ?: -1) } }.filter { (p, _) -> p.poster != null }.distinctBy { it.first.id }.take(20)
-        val candidates = if (kids) filterKids(found.map { it.first }).map { it.id }.toSet().let { ok -> found.filter { it.first.id in ok } } else found
-        if (candidates.isEmpty()) return emptyList()
-        val withRuntime = coroutineScope {
-            candidates.map { (p, tid) -> async { p to if (tid > 0) runCatching { get("/movie/$tid").i("runtime") }.getOrNull() else null } }.awaitAll()
-        }
-        return withRuntime.filter { (_, rt) -> maxMinutes == null || (rt != null && rt <= maxMinutes) }.take(10)
-    }
-
     // ---- Profil Kids : 0 à 8 ans seulement (règle dans [KidsRating]) ----
     /** Films classés « G » aux États-Unis, demandés directement à TMDB ; chaque titre est quand même vérifié ensuite. */
     private val KIDS_G = mapOf("certification_country" to "US", "certification" to "G")

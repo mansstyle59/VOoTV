@@ -91,6 +91,25 @@ elif part=='reglages':
     time.sleep(1); shot('addons-0'); key(RIGHT); key(DOWN); print(foc()); check('sur l add-on','French Stream' in foc(),foc()); shot('addons-1')
     key(OK); time.sleep(1); t=every(); shot('addons-2'); check('add-on ouvert','État général' in t,t)
     key(DOWN); print(foc()); key(OK); time.sleep(1); shot('addons-3'); check('interrupteur','\"off\":true' in adb('run-as app.tvo.tv cat shared_prefs/tvo.xml').replace('&quot;','\"')); key(LEFT); f=foc(); shot('addons-4'); check('gauche revient a la rubrique','Add-ons' in f,f)
+elif part=='sans':
+    for kids in (False,True):
+        for ui in ('grid','classic'):
+            seed(kids); n=('kids' if kids else 'adulte')+'-'+ui; start(ui,30); shot('sans-'+n); t=' | '.join(every()); print(t); check(n+' sans Quoi regarder','Quoi regarder' not in t and len(t)>60)
+            for _ in range(4): key(DOWN)
+            for _ in range(3): key(RIGHT)
+            print('focus',foc()); shot('sans-'+n+'-bas'); check(n+' focus vivant',bool(foc()))
+            if ui=='classic':
+                for _ in range(5): key(LEFT)
+                shot('sans-'+n+'-menu'); t=' | '.join(every()); check(n+' menu',not re.search('Quoi regarder',t)); print(t)
+elif part=='recherche':
+    seed(False); start('grid',30); key(UP,UP,UP,UP)
+    for _ in range(10):
+        if 'Recherche' in foc(): break
+        key(RIGHT)
+    print('focus',foc()); key(OK); time.sleep(5); shot('rech-0'); print(every()); print('focus',foc())
+    adb('input text harry'); time.sleep(5); shot('rech-1'); print(every()); print('focus',foc())
+    for i in range(4): key(DOWN); shot(f'rech-bas{i}'); print('focus',foc())
+    key(BACK); time.sleep(2); shot('rech-retour'); print('focus',foc())
 elif part=='soiree':
     seed(False); start('grid',30); key(UP,UP,UP); f=''
     def go(want):

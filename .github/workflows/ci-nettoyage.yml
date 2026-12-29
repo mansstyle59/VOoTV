@@ -22,7 +22,7 @@ jobs:
   tele:
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    strategy: { fail-fast: false, matrix: { part: [soiree] } }
+    strategy: { fail-fast: false, matrix: { part: [sans, recherche] } }
     env: { PART: "${{ matrix.part }}" }
     steps:
       - uses: actions/checkout@v5
@@ -54,4 +54,4 @@ jobs:
       - if: always()
         run: |
           git config user.name essai; git config user.email essai@users.noreply.github.com
-          git checkout -- . ; git add -f shots && git commit -qm "captures [skip ci]" && for i in 1 2 3; do git push origin HEAD:ci/tvo-nettoyage && break; git pull --rebase origin ci/tvo-nettoyage; done
+          git checkout -- . ; mkdir -p shots; touch shots/ok; git add -f shots && git commit -qm "captures [skip ci]" && for i in 1 2 3; do git push origin HEAD:ci/tvo-nettoyage && break; git pull --rebase origin ci/tvo-nettoyage; done
