@@ -794,7 +794,7 @@ fun BrowseSection(type: String?, nav: Nav) {
     val seen = remember(rows, epoch) { SeenRows() }
     val hidden = if (type == null) home.hidden else emptyList()
     val cont = kidsOnlyList(remember(progress, type) { store.continueWatching(progress).filter { kidsPage || type == null || it.type == type } }) { MetaPreview(it.metaId, it.type, it.name, it.poster, it.background) } // page Kids aussi : l'enfant reprend son film ou sa série
-    val lib = kidsOnlyList(remember(library, type) { if (kidsPage) emptyList() else library.filter { type == null || it.type == type } }) { it.toPreview() }
+    val lib = kidsOnlyList(remember(library, progress, type) { if (kidsPage) emptyList() else app.tvo.tv.data.Started.myList(library, store.continueWatching(progress)).filter { type == null || it.type == type } }) { it.toPreview() }
     // En-tête : à l'allumage de la télé, la connexion n'est pas toujours prête. On réessaie (jusqu'à ~30 s)
     // et on passe aux rangées suivantes si la première ne répond pas, au lieu de laisser l'en-tête vide.
     val heroItems by produceState<List<MetaPreview>>(emptyList(), rows.firstOrNull()?.key, epoch) {
@@ -818,7 +818,7 @@ fun BrowseSection(type: String?, nav: Nav) {
     Immersive(heroItems, nav, key = type) {
         if (cont.isNotEmpty() && "continue" !in hidden) item(key = "continue") {
             val select = LocalSelect.current
-            PanelSection("Continuer à regarder") {
+            PanelSection(when (type) { "movie" -> "Films à terminer"; "series" -> "Séries à terminer"; else -> "Continuer à regarder" }) {
                 val rf = rememberRowFocus()
                 LazyRow(Modifier.rowEnter(rf), contentPadding = PaddingValues(horizontal = 48.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     itemsIndexed(cont, key = { ki, it -> "${it.metaId}#$ki" }) { idx, p -> RowItem(rf, idx) {
@@ -827,8 +827,8 @@ fun BrowseSection(type: String?, nav: Nav) {
                         WideCard(
                             image = p.background ?: p.poster,
                             title = p.name,
-                            subtitle = (if (p.season != null) "S${p.season} : É${p.episode} · " else "") + "Reprendre à ${fmtTime(p.position)} · reste ${((p.duration - p.position) / 60000).coerceAtLeast(1)} min",
-                            progress = p.fraction,
+                            subtitle = app.tvo.tv.data.Started.label(p, fmtTime(p.position)),
+                            progress = if (app.tvo.tv.data.Started.isNext(p)) null else p.fraction,
                             onClick = { resumeFast(ctx, scope, nav, p.type, p.metaId, p.videoId) },
                             onLongClick = { menu = true },
                             width = 216.dp,
@@ -860,7 +860,7 @@ fun BrowseSection(type: String?, nav: Nav) {
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 /** Petite icône devant chaque titre de rangée, cohérente avec le contenu. */
 internal fun titleIcon(t: String): ImageVector? = when {
-    t.startsWith("Continuer", ignoreCase = true) -> Icons.Default.Refresh
+    t.startsWith("Continuer", ignoreCase = true) || t.endsWith("à terminer") -> Icons.Default.Refresh
     Regex("top 10|box-office|mieux not|humeur", RegexOption.IGNORE_CASE).containsMatchIn(t) -> Icons.Default.Star
     Regex("halloween|no[eë]l|nouvel an|p[aâ]ques|valentin|vacances|ma liste", RegexOption.IGNORE_CASE).containsMatchIn(t) -> Icons.Default.Favorite
     Regex("saga|collection", RegexOption.IGNORE_CASE).containsMatchIn(t) -> Icons.Default.Menu

@@ -2622,6 +2622,7 @@ var qrcode = function() {
     S.profile = p; LS.set("current", p.id); applyAccent(accentFor(p));
     S.lib = LS.get("lib." + p.id, []);
     S.prog = LS.get("prog." + p.id, []);
+    noteNext(1500);
   }
   // Profils : enregistrés tout de suite sur le téléphone, puis envoyés aux autres appareils sans attendre
   const saveProfiles = () => { LS.set("profiles", S.profiles); clearTimeout(syncTimer); setTimeout(() => syncNow(), 300); };
@@ -2654,7 +2655,7 @@ var qrcode = function() {
     } catch { /* hors ligne */ }
   }
   const saveLib = () => { if (S.profile) { LS.set("lib." + S.profile.id, S.lib); changed(); } };
-  const saveProg = () => { if (S.profile) { LS.set("prog." + S.profile.id, S.prog); changed(); } };
+  const saveProg = () => { if (S.profile) { LS.set("prog." + S.profile.id, S.prog); changed(); noteNext(); } };
   let syncTimer = null;
   // Synchro au plus toutes les 10 s, même pendant la lecture (la position arrive vite sur les autres appareils)
   function changed() { if (syncTimer) return; syncTimer = setTimeout(() => { syncTimer = null; syncNow(); }, 10000); }
@@ -2682,11 +2683,92 @@ var qrcode = function() {
     const mh = /^tt\d+$/.test(x.metaId) ? `https://images.metahub.space/background/medium/${x.metaId}/img` : "";
     return x.background || li.background || mh || x.poster || li.poster || "";
   }
+  // ---- Titres commencés et pas terminés (décision de Denis, 29/12/2026) : ils restent dans « Continuer à regarder », dans « Ma liste »
+  // et en tête des pages Films et Séries jusqu'à la fin, profils Kids compris. Mêmes règles sur la télé (Started.kt).
+  // Épisode suivant d'une série entamée : position 0 et durée 0. Titre retiré à la main : position 0 et une durée.
+  const begun = (p) => p.position >= 30000 || fraction(p) >= 0.02;
+  /** Épisode suivant, pas encore vraiment commencé : pas de temps restant à afficher. */
+  const isNextEp = (p) => !finished(p) && !begun(p);
   function continueWatching() {
-    const seen = new Set();
+    const ids = new Set(), seen = new Set(S.prog.filter(finished).map((p) => p.metaId));
     return [...S.prog].sort((a, b) => b.updatedAt - a.updatedAt)
-      .filter((p) => (seen.has(p.metaId) ? false : seen.add(p.metaId)))
-      .filter((p) => (p.position >= 30000 || fraction(p) > 0.02) && !finished(p) && (!kidsNow() || kidsKnown({ type: p.type, id: p.metaId }) === true)).slice(0, 20);
+      .filter((p) => (ids.has(p.metaId) ? false : ids.add(p.metaId)))
+      .filter((p) => !kidsNow() || kidsKnown({ type: p.type, id: p.metaId }) === true) // Kids : 0 à 8 ans seulement
+      .filter((p) => !finished(p) && (begun(p) || (p.type === "series" && seen.has(p.metaId) && (p.position > 0 || !p.duration))));
+  }
+  /** Progression d'un titre de Ma liste (ajouté depuis un catalogue : numéro TMDB, retrouvé par son nom). */
+  const startedOf = (x, cont = continueWatching()) => cont.find((p) => p.metaId === x.id)
+    || (/^tmdb:/.test(x.id) && cont.find((p) => !/^tmdb:/.test(p.metaId) && p.type === x.type && String(p.name || "").toLowerCase() === String(x.name || "").toLowerCase())) || null;
+  /** Ma liste affichée : les titres ajoutés à la main, plus les titres commencés. Rien n'est écrit dans la liste enregistrée. */
+  function myList(cont = continueWatching()) {
+    const lib = myLib(), known = new Set(lib.map((x) => (startedOf(x, cont) || {}).metaId));
+    const extra = cont.filter((p) => !known.has(p.metaId) && (p.type === "movie" || p.type === "series"))
+      .map((p) => ({ id: p.metaId, type: p.type, name: p.name || "", poster: p.poster, background: p.background, addedAt: p.updatedAt }));
+    return extra.length ? [...extra, ...lib].sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0)) : [...lib];
+  }
+  /** Retire un titre commencé sans le marquer « Vu » ; les épisodes déjà vus le restent. */
+  function removeStarted(metaId) {
+    const mine = S.prog.filter((p) => p.metaId === metaId).sort((a, b) => b.updatedAt - a.updatedAt); if (!mine.length) return;
+    const t = Date.now();
+    S.prog = S.prog.map((p) => (p.metaId !== metaId || finished(p) ? p : { ...p, position: 0, duration: Math.max(1, p.duration || 0), updatedAt: p === mine[0] ? t : t - 1 }));
+    saveProg();
+  }
+  const removedText = (id) => (continueWatching().some((p) => p.metaId === id) ? "Retiré. Il reste visible tant qu'il n'est pas terminé" : "Retiré de ta liste");
+  /** Épisode à voir après « last » : le premier pas encore vu et déjà sorti, bonus exclus. Rien : la série est terminée (ou à jour). */
+  function nextToWatch(episodes, last, prog, today) {
+    const done = prog.filter((p) => p.metaId === last.metaId && finished(p)), seen = new Set(done.map((p) => p.videoId));
+    const regular = episodes.filter((e) => (e.season || 0) > 0);
+    const from = last.season === 0 ? done.filter((p) => (p.season || 0) > 0).sort((a, b) => b.updatedAt - a.updatedAt)[0] : last;
+    let i = -1;
+    if (from) {
+      i = regular.findIndex((e) => e.id === from.videoId);
+      if (i < 0) i = regular.findIndex((e) => e.season === from.season && e.episode === from.episode);
+      if (i < 0) return null;
+    }
+    const n = regular.slice(i + 1).find((e) => !seen.has(e.id));
+    return n && (!n.released || String(n.released).slice(0, 10) <= today) ? n : null;
+  }
+  /** Ancien bouton « Supprimer » de la télé : tout était marqué vu à la même seconde. Une série retirée ainsi ne revient pas. */
+  const removedBefore = (last, since) => {
+    if (last.updatedAt >= since || last.position !== last.duration) return false;
+    const same = S.prog.filter((p) => p.metaId === last.metaId);
+    return same.length === 1 || same.filter((p) => p.updatedAt === last.updatedAt).length > 1;
+  };
+  const NEXT = { timer: null, busy: false, again: false, wait: 30000, done: new Map() };
+  /** Note l'épisode suivant des séries entamées, quel que soit le lecteur ; jamais pendant une vidéo. */
+  function noteNext(ms = 400) { clearTimeout(NEXT.timer); NEXT.timer = setTimeout(fillNext, ms); }
+  async function fillNext() {
+    if (!S.profile) return;
+    if (!$("#player").hidden) return noteNext(1500);
+    if (NEXT.busy) { NEXT.again = true; return; }
+    NEXT.busy = true; NEXT.again = false;
+    const pid = S.profile.id, d = new Date(), today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    let since = LS.get("started_since", 0); if (!since) { since = Date.now(); LS.set("started_since", since); }
+    let failed = false, wrote = false;
+    try {
+      const ids = new Set();
+      const waiting = [...S.prog].sort((a, b) => b.updatedAt - a.updatedAt).filter((p) => (ids.has(p.metaId) ? false : ids.add(p.metaId)))
+        .filter((p) => p.type === "series" && finished(p) && !removedBefore(p, since));
+      for (const last of waiting) {
+        if ((NEXT.done.get(last.videoId) || 0) > Date.now() - 6 * 36e5) continue;
+        const m = await meta(last.type, last.metaId).catch(() => null);
+        if (!S.profile || S.profile.id !== pid) return;
+        if (!m || !m.episodes || !m.episodes.length) { failed = true; continue; }
+        const n = nextToWatch(m.episodes, last, S.prog, today);
+        if (!n) { NEXT.done.set(last.videoId, Date.now()); continue; }
+        const old = S.prog.find((p) => p.videoId === n.id && p.position > 0); // déjà entamé : on garde sa position
+        saveProgress(old ? { ...old, updatedAt: last.updatedAt + 1 }
+          : { ...last, videoId: n.id, season: n.season, episode: n.episode, episodeTitle: n.title, position: 0, duration: 0, updatedAt: last.updatedAt + 1 });
+        wrote = true;
+      }
+    } finally {
+      NEXT.busy = false;
+      if (NEXT.again) noteNext();
+      else if (failed) { noteNext(NEXT.wait); NEXT.wait = Math.min(NEXT.wait * 2, 18e5); }
+      else NEXT.wait = 30000;
+    }
+    // La page affichée montre la série tout de suite, sauf si on a déjà commencé à la faire défiler
+    if (wrote && window.scrollY < 200 && $("#player").hidden && !document.querySelector(".nvm, .as-sheet") && ["", "#", "#/", "#/home", "#/movies", "#/series", "#/kids", "#/list"].includes(curHash())) route();
   }
 
   // ------------------------------------------------------------------ add-ons (protocole Stremio)
@@ -4962,6 +5044,15 @@ var qrcode = function() {
     return sec;
   }
 
+  /** Carte « Continuer à regarder » : la même sur l'accueil, Films, Séries, Kids et Ma liste. */
+  const contCard = (x) => { const next = isNextEp(x), li = S.lib.find((y) => y.id === x.metaId) || {}, art = contArt(x), po = x.poster || li.poster || ""; return `
+        <button class="ccard" data-resume="${esc(x.type)}|${esc(x.metaId)}|${esc(x.videoId)}" data-menu="cont|${esc(x.videoId)}">
+          <span class="cimg">${art ? `<img src="${esc(art)}" alt="" loading="lazy" decoding="async" onerror="if(this.dataset.p!=1&&'${esc(po)}'){this.dataset.p=1;this.src='${esc(po)}'}else this.remove()">` : ""}</span><span class="cshade"></span>
+          <span class="cplay">${ICON.play}</span>
+          <span class="cinfo"><b>${esc(x.name || li.name || "")}</b><span>${x.season != null ? `S${x.season} · É${x.episode} · ` : ""}${next ? "Épisode suivant" : `<span class="dsk-only">Reprendre à ${fmtClock(x.position / 1000)} · </span>reste ${fmtMin(Math.max(1, (x.duration - x.position) / 60000))}`}</span></span>
+          ${next ? "" : `<span class="cbar"><i style="width:${Math.round(fraction(x) * 100)}%"></i></span>`}
+        </button>`; };
+
   function screenBrowse(type) {
     setTabs(type === "movie" ? "movies" : type === "series" ? "series" : "home");
     const p = S.profile;
@@ -4987,19 +5078,13 @@ var qrcode = function() {
     const cont = continueWatching().filter((x) => !type || x.type === type);
     if (cont.length && !hidden.includes("continue")) {
       const sec = document.createElement("section"); sec.className = "section";
-      sec.innerHTML = `<h2 class="section-title"><span class="st">${ICON.play}Continuer à regarder</span></h2><div class="row">${cont.map((x) => `
-        <button class="ccard" data-resume="${esc(x.type)}|${esc(x.metaId)}|${esc(x.videoId)}" data-menu="cont|${esc(x.videoId)}">
-          <span class="cimg">${contArt(x) ? `<img src="${esc(contArt(x))}" alt="" loading="lazy" decoding="async" onerror="if(this.dataset.p!=1&&'${esc(x.poster || "")}'){this.dataset.p=1;this.src='${esc(x.poster || "")}'}else this.remove()">` : ""}</span><span class="cshade"></span>
-          <span class="cplay">${ICON.play}</span>
-          <span class="cinfo"><b>${esc(x.name || (S.lib.find((y) => y.id === x.metaId) || {}).name || "")}</b><span>${x.season != null ? `S${x.season} · É${x.episode} · ` : ""}<span class="dsk-only">Reprendre à ${fmtClock(x.position / 1000)} · </span>reste ${fmtMin(Math.max(1, (x.duration - x.position) / 60000))}</span></span>
-          <span class="cbar"><i style="width:${Math.round(fraction(x) * 100)}%"></i></span>
-        </button>`).join("")}</div>`;
+      sec.innerHTML = `<h2 class="section-title"><span class="st">${ICON.play}${type === "movie" ? "Films à terminer" : type === "series" ? "Séries à terminer" : "Continuer à regarder"}</span></h2><div class="row">${cont.map(contCard).join("")}</div>`;
       sec.querySelectorAll("[data-resume]").forEach((b) => b.addEventListener("click", () => {
         const [t, m, v] = b.dataset.resume.split("|"); go(`#/sources/${enc(t)}/${enc(m)}/${enc(v)}`);
       }));
       rowsEl.appendChild(sec);
     }
-    const lib = S.lib.filter((x) => !type || x.type === type);
+    const lib = myList().filter((x) => !type || x.type === type);
     if (type && lib.length && !hidden.includes("library")) {
       const sec = document.createElement("section"); sec.className = "section";
       sec.innerHTML = `<h2 class="section-title"><span class="st">${ICON.heart}Ma liste</span><a href="#/list">Voir tout ›</a></h2><div class="row">${lib.map(landHTML).join("")}</div>`;
@@ -5036,8 +5121,8 @@ var qrcode = function() {
       const take = (m) => { const src = m && (m.background || m.poster) || ""; if (!src || usedSrc.has(src) || (m.id && usedId.has(m.id))) return ""; usedSrc.add(src); if (m.id) usedId.add(m.id); return src; };
       const pick = (pred) => { for (const m of l) { if (pred && !pred(m)) continue; const s = take(m); if (s) return s; } return ""; };
       const pickAny = () => pick(null);
-      let liste = ""; for (const x of S.lib) { const s = take(x); if (s) { liste = s; break; } }
-      const n = S.lib.length, nPl = PROVIDERS.slice(0, 3).map((x) => x[1]).join(", ");
+      let liste = ""; const ml = myList(); for (const x of ml) { const s = take(x); if (s) { liste = s; break; } }
+      const n = ml.length, nPl = PROVIDERS.slice(0, 3).map((x) => x[1]).join(", ");
       const card = (h, ic, title, sub, src, wide) => `<a class="hxc${wide ? " hx-w" : ""}" href="${h}">${src ? `<img src="${esc(src)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ""}${ic}<b>${title}</b><small>${esc(sub)}</small>${wide ? '<span class="hx-go">Choisir</span>' : ""}</a>`;
       // Films, Séries, Kids et Recherche sont déjà dans la barre du bas : ici, le reste
       t.innerHTML = `<h2 class="hx-t">Explorer</h2><div class="hx-g">`
@@ -5085,13 +5170,7 @@ var qrcode = function() {
     // Profil enfant : « Continuer à regarder » aussi sur la page Kids, pour reprendre film ou série
     const drawCont = () => { const cont = continueWatching(); const kc = $("#kidscont");
       if (kc && cont.length) {
-        kc.innerHTML = `<section class="section"><h2 class="section-title"><span class="st">${ICON.play}Continuer à regarder</span></h2><div class="row">${cont.map((x) => `
-          <button class="ccard" data-resume="${esc(x.type)}|${esc(x.metaId)}|${esc(x.videoId)}" data-menu="cont|${esc(x.videoId)}">
-            <span class="cimg">${contArt(x) ? `<img src="${esc(contArt(x))}" alt="" loading="lazy" decoding="async">` : ""}</span><span class="cshade"></span>
-            <span class="cplay">${ICON.play}</span>
-            <span class="cinfo"><b>${esc(x.name || "")}</b><span>${x.season != null ? `S${x.season} · É${x.episode} · ` : ""}<span class="dsk-only">Reprendre à ${fmtClock(x.position / 1000)} · </span>reste ${fmtMin(Math.max(1, (x.duration - x.position) / 60000))}</span></span>
-            <span class="cbar"><i style="width:${Math.round(fraction(x) * 100)}%"></i></span>
-          </button>`).join("")}</div></section>`;
+        kc.innerHTML = `<section class="section"><h2 class="section-title"><span class="st">${ICON.play}Continuer à regarder</span></h2><div class="row">${cont.map(contCard).join("")}</div></section>`;
         kc.querySelectorAll("[data-resume]").forEach((b) => b.addEventListener("click", () => {
           const [t, m, v] = b.dataset.resume.split("|"); go(`#/sources/${enc(t)}/${enc(m)}/${enc(v)}`);
         }));
@@ -5105,8 +5184,8 @@ var qrcode = function() {
     $("#ktl").querySelectorAll("[data-kt]").forEach((el) => { const r = allRows.find((x) => x.key === el.dataset.kt);
       if (r) catalog(r.a, r.c, {}).then((l) => { ktImg(el, l); if (r.c.id === "kids") ktImg($("#ktl [data-ksoi]"), l); }).catch(() => {}); });
     const listTile = $("#ktl").querySelector('[href="#/list"]');
-    ktImg(listTile, myLib());
-    kidsWarm(() => { if (!listTile.isConnected) return; drawCont(); ktImg(listTile, myLib()); });
+    ktImg(listTile, myList());
+    kidsWarm(() => { if (!listTile.isConnected) return; drawCont(); ktImg(listTile, myList()); });
     const rowsEl = $("#rows");
     let heroDone = false;
     const sagas = () => {
@@ -5283,7 +5362,7 @@ var qrcode = function() {
         { label: "Reprendre la lecture", icon: I_PLAY, run: () => go(`#/sources/${enc(x.type)}/${enc(x.metaId)}/${enc(x.videoId)}`) },
         { label: "Recommencer depuis le début", icon: I_RESTART, run: () => { setProg(x.videoId, () => ({ position: 0 })); go(`#/sources/${enc(x.type)}/${enc(x.metaId)}/${enc(x.videoId)}`); } },
         { label: "Marquer comme vu", icon: I_CHECKC, run: () => { setProg(x.videoId, (p) => ({ position: p.duration || 1, duration: p.duration || 1 })); toast("Marqué comme vu ✓"); route(); } },
-        { label: "Supprimer", danger: true, icon: I_TRASH, run: () => { S.prog.filter((p) => p.metaId === x.metaId).forEach((p) => setProg(p.videoId, () => ({ position: 0 }))); toast("Retiré ✓"); route(); } },
+        { label: "Supprimer", danger: true, icon: I_TRASH, run: () => { removeStarted(x.metaId); toast("Retiré ✓"); route(); } },
       ], { image: x.background || x.poster, wide: true, progress: x.duration > 1 ? x.position / x.duration : 0,
         sub: (x.season != null ? `Saison ${x.season} · Épisode ${x.episode}` : x.type === "series" ? "Série" : "Film") + (left ? ` · ${left} min restantes` : "") });
       return;
@@ -5295,7 +5374,9 @@ var qrcode = function() {
     const m = { id, type, name, poster: wide ? null : src, background: wide ? src : null };
     const acts = [];
     if (type === "movie" || type === "series") {
-      acts.push({ label: inLib(id) ? "Retirer de Ma liste" : "Ajouter à Ma liste", icon: inLib(id) ? I_MINUS : I_PLUS, run: () => { toggleLib(m); toast(inLib(id) ? "Ajouté à ta liste ✓" : "Retiré de ta liste"); if (curHash() === "#/list" || curHash() === "#/" || curHash() === "") route(); } });
+      // Dans Ma liste, « Retirer » enlève aussi un titre commencé (sinon il y resterait jusqu'à la fin)
+      const pr = curHash() === "#/list" ? startedOf(S.lib.find((x) => x.id === id) || m) : null, has = inLib(id) || !!pr;
+      acts.push({ label: has ? "Retirer de Ma liste" : "Ajouter à Ma liste", icon: has ? I_MINUS : I_PLUS, run: () => { if (!pr || inLib(id)) toggleLib(m); if (pr) removeStarted(pr.metaId); toast(inLib(id) ? "Ajouté à ta liste ✓" : removedText(id)); if (curHash() === "#/list" || curHash() === "#/" || curHash() === "") route(); } });
       if (type === "movie") {
         const seen = seenMovie(id);
         acts.push({ label: seen ? "Marquer comme non vu" : "Marquer comme vu", icon: I_CHECKC, run: () => {
@@ -6125,22 +6206,16 @@ var qrcode = function() {
     const ago = (t) => { if (!t) return ""; const d = Math.floor((Date.now() - t) / 864e5); return d <= 0 ? "Ajouté aujourd'hui" : d === 1 ? "Ajouté hier" : d < 30 ? `Ajouté il y a ${d} j` : `Ajouté il y a ${Math.floor(d / 30)} mois`; };
     const norm = (v) => String(v || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
     const seenItem = (x) => x.type === "movie" ? seenMovie(x.id) : false;
-    const lastProg = (x) => S.prog.filter((p) => p.metaId === x.id && !finished(p) && fraction(p) > 0.02).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))[0];
-    const contCard = (x) => `
-        <button class="ccard" data-resume="${esc(x.type)}|${esc(x.metaId)}|${esc(x.videoId)}" data-menu="cont|${esc(x.videoId)}">
-          <span class="cimg">${contArt(x) ? `<img src="${esc(contArt(x))}" alt="" loading="lazy" decoding="async" onerror="if(this.dataset.p!=1&&'${esc(x.poster || "")}'){this.dataset.p=1;this.src='${esc(x.poster || "")}'}else this.remove()">` : ""}</span><span class="cshade"></span>
-          <span class="cplay">${ICON.play}</span>
-          <span class="cinfo"><b>${esc(x.name || (S.lib.find((y) => y.id === x.metaId) || {}).name || "")}</b><span>${x.season != null ? `S${x.season} · É${x.episode} · ` : ""}reste ${fmtMin(Math.max(1, (x.duration - x.position) / 60000))}</span></span>
-          <span class="cbar"><i style="width:${Math.round(fraction(x) * 100)}%"></i></span>
-        </button>`;
+    let LIB = [], CONT = []; // Ma liste affichée (titres ajoutés et titres commencés), relue à chaque affichage
+    const lastProg = (x) => startedOf(x, CONT);
     /** Carte paysage : image, titre, puis où on en est (temps restant, vu, ou date d'ajout). */
     const card = (x) => {
       const pr = lastProg(x), seen = seenItem(x), kind = x.type === "series" ? "Série" : "Film";
       const art = contArt({ metaId: x.id, background: x.background, poster: x.poster });
-      const sub = pr ? `${pr.season != null ? `S${pr.season} · É${pr.episode} · reste` : "Reste"} ${fmtMin(Math.max(1, (pr.duration - pr.position) / 60000))}` : [kind, ago(x.addedAt)].filter(Boolean).join(" · ");
+      const sub = pr && isNextEp(pr) ? `S${pr.season} · É${pr.episode} · Épisode suivant` : pr ? `${pr.season != null ? `S${pr.season} · É${pr.episode} · reste` : "Reste"} ${fmtMin(Math.max(1, (pr.duration - pr.position) / 60000))}` : [kind, ago(x.addedAt)].filter(Boolean).join(" · ");
       return `<div class="mlc"><button class="mlb" data-open="${esc(x.type)}|${esc(x.id)}" aria-label="${esc(x.name)}, ${esc(sub)}">
           <span class="mli"><span class="mlf">${esc(x.name)}</span>${art ? `<img src="${esc(art)}" alt="" loading="lazy" decoding="async" onerror="if(this.dataset.p!=1&&'${esc(x.poster || "")}'){this.dataset.p=1;this.src='${esc(x.poster || "")}'}else this.remove()">` : ""}
-            ${seen ? '<span class="mlv">✓ Vu</span>' : ""}${pr ? `<span class="mlp"><i style="width:${Math.max(4, Math.round(fraction(pr) * 100))}%"></i></span>` : ""}</span>
+            ${seen ? '<span class="mlv">✓ Vu</span>' : ""}${pr && !isNextEp(pr) ? `<span class="mlp"><i style="width:${Math.max(4, Math.round(fraction(pr) * 100))}%"></i></span>` : ""}</span>
           <b>${esc(x.name)}</b><small>${esc(sub)}</small></button>
         ${edit ? `<button class="ldel" data-del="${esc(x.id)}" aria-label="Retirer ${esc(x.name)} de Ma liste">✕</button>` : ""}</div>`;
     };
@@ -6163,7 +6238,8 @@ var qrcode = function() {
     };
     const draw = () => {
       if (DLP() && st.tab === "dl") return drawDl();
-      let l = [...myLib()];
+      CONT = continueWatching(); LIB = myList(CONT);
+      let l = [...LIB];
       if (st.f === "movie" || st.f === "series") l = l.filter((x) => x.type === st.f);
       const todo = (x) => !seenItem(x) && !lastProg(x);
       if (st.f === "todo") l = l.filter(todo);
@@ -6172,21 +6248,17 @@ var qrcode = function() {
       if (q) l = l.filter((x) => norm(x.name).includes(norm(q)));
       if (st.f === "started") l.sort((a, b) => (lastProg(b).updatedAt || 0) - (lastProg(a).updatedAt || 0));
       if (st.sort === "az") l.sort((a, b) => String(a.name).localeCompare(String(b.name), "fr"));
-      const n = (f) => f === "all" ? myLib().length : f === "todo" ? myLib().filter(todo).length : f === "seen" ? myLib().filter(seenItem).length
-        : f === "started" ? myLib().filter((x) => lastProg(x)).length : myLib().filter((x) => x.type === f).length;
+      const n = (f) => f === "all" ? LIB.length : f === "todo" ? LIB.filter(todo).length : f === "seen" ? LIB.filter(seenItem).length
+        : f === "started" ? LIB.filter((x) => lastProg(x)).length : LIB.filter((x) => x.type === f).length;
       const chips = [["all", "Tout"], ["started", "En cours"], ["todo", "À voir"], ["movie", "Films"], ["series", "Séries"], ["seen", "Vus"]].filter(([k]) => k === "all" || n(k));
       if (!chips.some(([k]) => k === st.f)) st.f = "all";
-      const ids = new Set(myLib().map((x) => x.id));
-      const pool = myLib().filter((x) => !seenItem(x));
-      const cont = st.f === "all" && !edit && !q ? continueWatching().filter((x) => ids.has(x.metaId)).map((x) => {
-        const li = S.lib.find((y) => y.id === x.metaId) || {};
-        return { ...x, name: x.name || li.name || "", background: x.background || li.background, poster: x.poster || li.poster };
-      }) : [];
+      const pool = LIB.filter((x) => !seenItem(x));
+      const cont = st.f === "all" && !edit && !q ? CONT.filter((x) => x.type === "movie" || x.type === "series") : [];
       const sum = [`${n("movie")} film${n("movie") > 1 ? "s" : ""}`, `${n("series")} série${n("series") > 1 ? "s" : ""}`, isDesk() && n("started") ? `${n("started")} en cours` : "", isDesk() && n("seen") ? `${n("seen")} vu${n("seen") > 1 ? "s" : ""}` : ""].filter(Boolean).join(" · ");
-      app.innerHTML = topBar("") + (myLib().length ? `
+      app.innerHTML = topBar("") + (LIB.length ? `
         <div class="lhead pad"><div><h1 class="page-title">Ma liste</h1><span class="small muted">${sum}</span></div>
           <span class="lacts">${pool.length > 2 && !edit ? `<button class="lbtn" id="lRand">Au hasard</button>` : ""}<button class="lbtn ${edit ? "on" : ""}" id="lEdit">${edit ? "Terminé" : "Modifier"}</button></span></div>${tabsHTML()}
-        ${myLib().length >= 6 ? `<div class="pad lsearch">${ICON.search}<input id="lQ" type="search" placeholder="Chercher dans ma liste" value="${esc(q)}" autocomplete="off" enterkeyhint="search"></div>` : ""}
+        ${LIB.length >= 6 ? `<div class="pad lsearch">${ICON.search}<input id="lQ" type="search" placeholder="Chercher dans ma liste" value="${esc(q)}" autocomplete="off" enterkeyhint="search"></div>` : ""}
         <div class="chips lchips">${chips.map(([k, t]) => `<button class="chip ${st.f === k ? "on" : ""}" data-f="${k}">${t} <small>${n(k)}</small></button>`).join("")}</div>
         ${cont.length ? `<section class="section lcont"><h2 class="section-title"><span class="st plain">Reprendre</span></h2><div class="row">${cont.map(contCard).join("")}</div></section>` : ""}
         <div class="pad lsortbar"><h2>${edit ? "Touche ✕ pour retirer" : `${l.length} titre${l.length > 1 ? "s" : ""}`}</h2>
@@ -6201,10 +6273,17 @@ var qrcode = function() {
       const rnd = $("#lRand"); if (rnd) rnd.addEventListener("click", (e) => { e.stopPropagation(); const x = pool[Math.floor(Math.random() * pool.length)]; if (x) go(`#/title/${enc(x.type)}/${enc(x.id)}`); });
       const ed = $("#lEdit"); if (ed) ed.addEventListener("click", () => { edit = !edit; draw(); });
       app.querySelectorAll("[data-del]").forEach((b) => b.addEventListener("click", (e) => {
-        e.stopPropagation(); const x = S.lib.find((y) => y.id === b.dataset.del); if (!x) return;
-        const idx = S.lib.indexOf(x);
-        toggleLib(x); if (!myLib().length) edit = false; draw();
-        undoSnack(`« ${x.name} » retiré`, () => { if (inLib(x.id)) return; toggleLib(x); const k = S.lib.findIndex((y) => y.id === x.id); if (k > -1 && idx > -1) { const [it] = S.lib.splice(k, 1); it.addedAt = x.addedAt; S.lib.splice(Math.min(idx, S.lib.length), 0, it); saveLib(); } if (curHash() === "#/list") draw(); });
+        e.stopPropagation(); const x = LIB.find((y) => y.id === b.dataset.del); if (!x) return;
+        // Titre commencé : il quitte aussi « Continuer à regarder », sinon il resterait affiché
+        const lib0 = S.lib, pr = lastProg(x), old = pr ? S.prog.filter((p) => p.metaId === pr.metaId) : [], was = inLib(x.id);
+        if (was) toggleLib(x); if (pr) removeStarted(pr.metaId);
+        if (LIB.length < 2) edit = false; draw();
+        undoSnack(`« ${x.name} » retiré`, () => {
+          const t = Date.now();
+          if (was && !inLib(x.id)) { toggleLib(x); S.lib = lib0; saveLib(); }
+          if (old.length) { const back = [...old].sort((p, q) => p.updatedAt - q.updatedAt).map((p, i) => ({ ...p, updatedAt: t + i })); S.prog = [...back.reverse(), ...S.prog.filter((p) => p.metaId !== pr.metaId)]; saveProg(); }
+          if (curHash() === "#/list") draw();
+        });
       }));
       if (edit) app.querySelectorAll(".mlg .mlb").forEach((c) => c.addEventListener("click", (e) => { e.preventDefault(); e.stopImmediatePropagation(); }, true));
       app.querySelectorAll("[data-resume]").forEach((b) => b.addEventListener("click", () => {
@@ -6470,7 +6549,7 @@ var qrcode = function() {
         <div class="eplist">${eps.map((e) => {
           const p = S.prog.find((q) => q.videoId === e.id);
           return `<button class="ep" data-v="${esc(e.id)}"><span class="th${e.thumbnail ? "" : " nost"}"${epBg ? ` style="background-image:url('${esc(epBg)}')"` : ""}>${e.thumbnail ? `<img src="${esc(e.thumbnail)}" alt="" loading="lazy" decoding="async" onerror="this.parentNode.classList.add('nost');this.remove()">` : ""}
-              <span class="pl">${ICON.play}</span>${p ? `<span class="bar"><i style="width:${Math.round(fraction(p) * 100)}%"></i></span>` : ""}</span>
+              <span class="pl">${ICON.play}</span>${p && p.position > 0 ? `<span class="bar"><i style="width:${Math.round(fraction(p) * 100)}%"></i></span>` : ""}</span>
             <span class="tx"><b>${e.episode ?? "?"}. ${esc(e.title || "Épisode " + (e.episode ?? ""))}</b>
               <small>${p && finished(p) ? "Vu · " : ""}${e.released ? new Date(e.released).toLocaleDateString("fr-FR") : ""}</small>
               ${e.overview ? `<span class="ov">${esc(e.overview)}</span>` : ""}</span>${DLP() ? `<span class="ep-dl" role="button" aria-label="Télécharger l'épisode" data-dlep="${esc(e.id)}">${dlBadge(e.id)}</span>` : ""}</button>`;
@@ -6567,7 +6646,7 @@ var qrcode = function() {
     let libT = 0;
     const paintL = () => { const on = inLib(m.id); ["#libTop", "#lib"].forEach((q) => { const b = $(q); if (!b) return; b.innerHTML = on ? ICON.check : I_PLUS; b.classList.toggle("in-list", on); b.setAttribute("aria-pressed", on); }); };
     const toggleL = (e) => { if (e) e.preventDefault(); const now = Date.now(); if (now - libT < 700) return; libT = now;
-      toggleLib(m); paintL(); toast(inLib(m.id) ? "Ajouté à ta liste ✓" : "Retiré de ta liste"); if (navigator.vibrate) navigator.vibrate(10); };
+      toggleLib(m); paintL(); toast(inLib(m.id) ? "Ajouté à ta liste ✓" : removedText(m.id)); if (navigator.vibrate) navigator.vibrate(10); };
     paintL();
     ["#libTop", "#lib"].forEach((q) => { const b = $(q); if (!b) return; b.addEventListener("pointerup", toggleL); b.addEventListener("click", (e) => e.preventDefault()); });
     $("#seen").addEventListener("click", () => {

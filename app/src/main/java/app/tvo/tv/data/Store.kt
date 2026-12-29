@@ -214,18 +214,31 @@ class Store(ctx: Context) {
         onChange()
     }
 
+    /** Retire un titre commencé, sans le marquer « Vu » : position à zéro, durée gardée (voir Started). Les épisodes déjà vus le restent. */
     fun removeFromContinue(metaId: String) {
         val pid = currentProfile.value?.id ?: return
         val t = now()
-        val list = progress.value.map { if (it.metaId == metaId) it.copy(position = it.duration, updatedAt = t) else it }
+        val last = progress.value.filter { it.metaId == metaId }.maxByOrNull { it.updatedAt } ?: return
+        val list = progress.value.map {
+            if (it.metaId != metaId || it.finished) it
+            else it.copy(position = 0, duration = it.duration.coerceAtLeast(1), updatedAt = if (it.videoId == last.videoId) t else t - 1)
+        }
         progress.value = list; save("progress_$pid", list)
         onChange()
     }
 
-    /** One entry per title, most recent first, only unfinished. */
-    fun continueWatching(list: List<Progress>): List<Progress> =
-        list.sortedByDescending { it.updatedAt }.distinctBy { it.metaId }
-            .filter { (it.position >= 30_000 || it.fraction >= 0.02f) && !it.finished }.take(20)
+    /** « Retirer » dans Ma liste : le titre quitte la liste, et aussi « Continuer à regarder » s'il est commencé (sinon il resterait affiché). */
+    fun removeFromList(item: LibraryItem) {
+        val p = Started.of(item, continueWatching(progress.value))
+        if (inLibrary(item.id)) toggleLibrary(item)
+        if (p != null) removeFromContinue(p.metaId)
+    }
+
+    /** Titres commencés et pas terminés, le plus récent d'abord. */
+    fun continueWatching(list: List<Progress>): List<Progress> = Started.list(list)
+
+    /** Premier lancement de cette règle sur cet appareil (voir Started.removedBefore). */
+    val startedSince: Long = prefs.getLong("started_since", 0L).takeIf { it > 0 } ?: System.currentTimeMillis().also { prefs.edit().putLong("started_since", it).apply() }
 
     // ---- addons ----
     fun setAddons(list: List<Addon>, userChange: Boolean = true) {

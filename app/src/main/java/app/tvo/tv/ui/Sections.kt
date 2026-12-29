@@ -105,20 +105,22 @@ internal fun addedAgo(t: Long, now: Long = System.currentTimeMillis()): String? 
     return when { d <= 0 -> "Ajouté aujourd'hui"; d == 1L -> "Ajouté hier"; d < 30 -> "Ajouté il y a $d jours"; d < 365 -> "Ajouté il y a ${d / 30} mois"; else -> "Ajouté il y a plus d'un an" }
 }
 private fun leftLabel(p: app.tvo.tv.data.Progress): String {
+    if (app.tvo.tv.data.Started.isNext(p)) return (if (p.season != null) "S${p.season} · É${p.episode}  ·  " else "") + "Épisode suivant"
     val m = ((p.duration - p.position) / 60000).coerceAtLeast(1)
     return (if (p.season != null) "S${p.season} · É${p.episode}  ·  reste " else "Reste ") + if (m >= 60) "${m / 60} h ${"%02d".format(m % 60)}" else "$m min"
 }
 
 /**
- * Ma liste : cartes paysage, trois par ligne. Chaque carte dit où on en est (temps restant, vu, date d'ajout).
+ * Ma liste : titres ajoutés à la main et titres commencés (jusqu'à ce qu'ils soient terminés). Cartes paysage, trois par ligne. Chaque carte dit où on en est (temps restant, vu, date d'ajout).
  * OK ouvre la fiche ; OK maintenu : reprendre, marquer vu, retirer.
  */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun LibrarySection(nav: Nav) {
     val saved by Tvo.store.library.collectAsState()
-    val library = kidsOnlyList(saved) { it.toPreview() }
     val prog by Tvo.store.progress.collectAsState()
+    val cont = remember(prog) { Tvo.store.continueWatching(prog) }
+    val library = kidsOnlyList(remember(saved, cont) { app.tvo.tv.data.Started.myList(saved, cont) }) { it.toPreview() }
     if (library.isEmpty()) {
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
             androidx.tv.material3.Icon(Icons.Default.Favorite, null, Modifier.size(54.dp), tint = TvoColors.Blue)
@@ -132,8 +134,8 @@ fun LibrarySection(nav: Nav) {
     var f by rememberSaveable { mutableStateOf("all") }
     var az by rememberSaveable { mutableStateOf(false) }
     val seen = remember(prog) { prog.filter { it.type == "movie" && it.finished }.map { it.metaId }.toSet() }
-    // Dernier épisode ou film commencé (pas fini)
-    val started = remember(prog) { prog.filter { !it.finished && it.fraction > .02f }.sortedByDescending { it.updatedAt }.groupBy { it.metaId }.mapValues { it.value.first() } }
+    // Film ou épisode à reprendre (pas fini)
+    val started = remember(library, cont) { library.mapNotNull { x -> app.tvo.tv.data.Started.of(x, cont)?.let { x.id to it } }.toMap() }
     fun match(k: String, x: app.tvo.tv.data.LibraryItem) = when (k) { "movie", "series" -> x.type == k; "todo" -> x.id !in seen && x.id !in started; "seen" -> x.id in seen; "started" -> x.id in started; else -> true }
     fun count(k: String) = library.count { match(k, it) }
     val chips = listOf("all" to "Tout", "started" to "En cours", "todo" to "À voir", "movie" to "Films", "series" to "Séries", "seen" to "Vus")
@@ -217,7 +219,7 @@ private fun ListCard(x: app.tvo.tv.data.LibraryItem, p: app.tvo.tv.data.Progress
                     fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.SemiBold, color = Color.White.copy(alpha = 0.85f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             if (p != null) Box(Modifier.align(Alignment.BottomCenter).padding(start = 14.dp, end = 14.dp, bottom = 9.dp).fillMaxWidth().height(4.dp).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = .3f))) {
-                Box(Modifier.fillMaxWidth(p.fraction.coerceIn(.04f, 1f)).height(4.dp).clip(RoundedCornerShape(50)).background(TvoColors.Blue))
+                if (!app.tvo.tv.data.Started.isNext(p)) Box(Modifier.fillMaxWidth(p.fraction.coerceIn(.04f, 1f)).height(4.dp).clip(RoundedCornerShape(50)).background(TvoColors.Blue))
             }
         }
     }
@@ -234,10 +236,10 @@ private fun ListMenu(x: app.tvo.tv.data.LibraryItem, p: app.tvo.tv.data.Progress
             Tvo.store.currentProfile.value?.id?.let { pid -> Tvo.store.saveProgress(pid, app.tvo.tv.data.Progress(x.id, x.id, x.type, x.name, x.poster, x.background, position = if (seen) 0 else 1, duration = 1, updatedAt = System.currentTimeMillis())) }
         })
         add(NvItem("Retirer de Ma liste", ic.Delete, danger = true) {
-            if (Tvo.store.inLibrary(x.id)) Tvo.store.toggleLibrary(x)
+            Tvo.store.removeFromList(x)
             android.widget.Toast.makeText(ctx, "« ${x.name} » retiré de Ma liste", android.widget.Toast.LENGTH_SHORT).show()
         })
-    }, onDismiss, progress = p?.fraction)
+    }, onDismiss, progress = p?.takeIf { !app.tvo.tv.data.Started.isNext(it) }?.fraction)
 }
 
 // ---------------------------------------------------------------- Genre

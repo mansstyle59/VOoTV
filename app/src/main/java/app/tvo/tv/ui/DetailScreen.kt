@@ -279,7 +279,7 @@ private fun DetailContent(meta: MetaDetail, nav: Nav) {
                             }, Modifier.focusRequester(playFr))
                             RoundButton(if (inList) Icons.Default.Check else Icons.Default.Add) {
                                 store.toggleLibrary(LibraryItem(p.id, p.type, p.name, p.poster, p.background))
-                                android.widget.Toast.makeText(ctx, if (inList) "Retiré de ma liste" else "Ajouté à ma liste", android.widget.Toast.LENGTH_SHORT).show()
+                                android.widget.Toast.makeText(ctx, if (inList) removedLabel(p.id) else "Ajouté à ma liste", android.widget.Toast.LENGTH_SHORT).show()
                             }
                             if (p.type == "movie") {
                                 val seen = targetProgress?.finished == true
