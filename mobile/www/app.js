@@ -5163,10 +5163,11 @@ var qrcode = function() {
     const allRows = buildRows(null, true).filter((r) => String(r.c.id).startsWith("kids"));
     app.innerHTML = topBar("Kids") + `<div class="kidspage"><div id="hero"></div>
       <div class="kidshello">${S.profile && S.profile.kids ? `<b>Salut ${esc(S.profile.name)} !</b>` : ""}<span>Que veux-tu regarder ?</span></div>
+      <div id="kidscont"></div>
       <div class="hometiles kidtiles" id="ktl"><a class="htile htile-w mob-only" href="#/soiree/kids" data-ksoi><span class="hshade"></span><span class="hlab">Quoi regarder ?<small>Une idée selon ton envie</small></span><span class="hx-go">Choisir</span></a>${KTILES.map(([l, t, id]) => { const r = allRows.find((x) => x.c.type === t && String(x.c.id) === id);
         return r ? `<a class="htile" href="#/catalog/${enc(r.key)}" data-kt="${esc(r.key)}"><span class="hshade"></span><span class="hlab">${esc(l)}</span></a>` : ""; }).join("")}
         <a class="htile" href="#/list"><span class="hshade"></span><span class="hlab">Ma liste</span></a></div>
-      <div id="kidscont"></div><div id="rows"></div></div>`;
+      <div id="rows"></div></div>`;
     // Profil enfant : « Continuer à regarder » aussi sur la page Kids, pour reprendre film ou série
     const drawCont = () => { const cont = continueWatching(); const kc = $("#kidscont");
       if (kc && cont.length) {
