@@ -848,7 +848,7 @@ fun SettingsSection(nav: Nav) {
                 }
                 "apparence" -> {
                     item {
-                        SettingRow("Interface", "Classique : menu à gauche. Grille : barre en haut, grande affiche et tuiles, en violet.",
+                        SettingRow("Interface", "Classique : menu à gauche. Grille : barre en haut, grande affiche et tuiles.",
                             listOf("classic" to "Classique", "grid" to "Grille violette"), if (UiStyle.grid) "grid" else "classic") { k ->
                             UiStyle.grid = k == "grid"; ctx.getSharedPreferences("tvo_ui", android.content.Context.MODE_PRIVATE).edit().putString("ui_style", k).apply()
                         }
@@ -1125,12 +1125,12 @@ private fun AddonRow(a: Addon, index: Int) {
             Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.08f)))
             // Interrupteur général : désactivé = l'add-on n'est utilisé pour aucun profil (en plus du réglage par profil ci-dessous)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("État général", fontSize = 14.sp, color = TvoColors.Muted)
+                Text("État général", Modifier.width(120.dp), fontSize = 14.sp, color = TvoColors.Muted) // même largeur que la ligne suivante : ◀ ne saute plus d'un interrupteur à l'autre
                 AddonSwitch(!a.off) { store.setAddonOff(a.url, !a.off); Tvo.client.clearCaches() }
                 if (a.off) Text("Désactivé pour tout le monde : il n'est pas utilisé.", fontSize = 13.sp, color = TvoColors.Muted)
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                prof?.let { pr -> Text("Pour ${pr.name}", fontSize = 14.sp, color = TvoColors.Muted, maxLines = 1); AddonSwitch(enabled) { store.setAddonForProfile(pr.id, m.id, !enabled); Tvo.client.clearCaches() } }
+                prof?.let { pr -> Text("Pour ${pr.name}", Modifier.width(120.dp), fontSize = 14.sp, color = TvoColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis); AddonSwitch(enabled) { store.setAddonForProfile(pr.id, m.id, !enabled); Tvo.client.clearCaches() } }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (index > 0) AddonAction("Monter", Icons.Default.KeyboardArrowUp, { store.moveAddon(a.url, -1) }, iconOnly = true)
