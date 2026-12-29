@@ -90,7 +90,7 @@ elif part=='reglages':
     check('rubrique Add-ons','add-on' in f.lower(),f)
     time.sleep(1); shot('addons-0'); key(RIGHT); key(DOWN); print(foc()); check('sur l add-on','French Stream' in foc(),foc()); shot('addons-1')
     key(OK); time.sleep(1); t=every(); shot('addons-2'); check('add-on ouvert','État général' in t,t)
-    key(DOWN); print(foc()); key(OK); time.sleep(1); shot('addons-3'); check('interrupteur','\"off\":true' in adb('run-as app.tvo.tv cat shared_prefs/tvo.xml').replace('&quot;','\"')); key(LEFT); print('gauche:',foc())
+    key(DOWN); print(foc()); key(OK); time.sleep(1); shot('addons-3'); check('interrupteur','\"off\":true' in adb('run-as app.tvo.tv cat shared_prefs/tvo.xml').replace('&quot;','\"')); key(LEFT); f=foc(); shot('addons-4'); check('gauche revient a la rubrique','Add-ons' in f,f)
 else:
     seed(True); start('grid',30); shot('kids'); t=' | '.join(every()); print(t); clean('Kids accueil',t)
     check('Kids onglet',tab('Kids')); t=page('kids-page',22); clean('Kids',t); check('reprise enfant','Film commence' in t and 'Serie en cours' not in t); check('rangees Kids','Dessins animés' in t and 'Films musicaux' not in t and 'pour enfants sur Netflix' not in t)
