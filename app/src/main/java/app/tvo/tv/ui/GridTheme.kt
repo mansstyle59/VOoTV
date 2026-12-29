@@ -358,7 +358,7 @@ fun GridHome(nav: Nav, inset: androidx.compose.ui.unit.Dp = 0.dp, go: (Section) 
     val tileFr = remember { List(12) { FocusRequester() } }
     LaunchedEffect(page) { if (page == null && lastTile >= 0) { delay(200); runCatching { tileFr[lastTile].requestFocus() } } }
 
-    val art = remember(lists, library, cont) { homeTileArt(lists, library.map { it.toPreview() }, cont.map { MetaPreview(it.metaId, it.type, it.name, it.poster, it.background) }) }
+    val art = remember(lists, library, cont) { homeTileArt(lists, app.tvo.tv.data.Started.myList(library, cont).map { it.toPreview() }, cont.map { MetaPreview(it.metaId, it.type, it.name, it.poster, it.background) }) }
     val tiles = listOf(
         GridTile("Les plus populaires", art["popular"], Icons.Default.ThumbUp) { pageLabel = "Les plus populaires"; page = "Les plus populaires" to popular.ifEmpty { top } },
         GridTile("Films du moment", art["moviesNow"], Icons.Default.PlayArrow) { pageLabel = "Films du moment"; page = "Films du moment" to movies },
@@ -432,8 +432,8 @@ fun GridHome(nav: Nav, inset: androidx.compose.ui.unit.Dp = 0.dp, go: (Section) 
                     itemsIndexed(cont, key = { _, c -> c.metaId + c.videoId }) { i, c ->
                         WideCard(
                             image = c.background ?: c.poster, title = c.name,
-                            subtitle = (if (c.season != null) "S${c.season} : É${c.episode} · " else "") + "reste ${((c.duration - c.position) / 60000).coerceAtLeast(1)} min",
-                            progress = c.fraction, onClick = { resumeFast(ctx, scope, nav, c.type, c.metaId, c.videoId) },
+                            subtitle = app.tvo.tv.data.Started.label(c),
+                            progress = if (app.tvo.tv.data.Started.isNext(c)) null else c.fraction, onClick = { resumeFast(ctx, scope, nav, c.type, c.metaId, c.videoId) },
                             modifier = if (i == 0) Modifier.focusRequester(firstCard) else Modifier, width = 250.dp, showPlay = true,
                         )
                     }

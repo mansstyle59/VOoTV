@@ -797,6 +797,10 @@ fun NvMenu(image: String?, wide: Boolean, title: String, sub: String?, items: Li
     }
 }
 
+/** Un titre commencé reste affiché dans Ma liste jusqu'à la fin, même retiré avec le bouton « Ma liste » : on le dit. */
+fun removedLabel(id: String): String =
+    if (Tvo.store.continueWatching(Tvo.store.progress.value).any { it.metaId == id }) "Retiré. Il reste visible tant qu'il n'est pas terminé" else "Retiré de ma liste"
+
 /** Appui long sur une carte : bibliothèque, vu, fiche (comme Nuvio). */
 @Composable
 fun QuickMenuHost(item: MetaPreview, onOpen: () -> Unit, show: Boolean, onDismiss: () -> Unit) {
@@ -812,7 +816,7 @@ fun QuickMenuHost(item: MetaPreview, onOpen: () -> Unit, show: Boolean, onDismis
         if (item.type == "movie" || item.type == "series") {
             add(NvItem(if (inList) "Retirer de Ma liste" else "Ajouter à Ma liste", if (inList) ic.Check else ic.Add) {
                 Tvo.store.toggleLibrary(app.tvo.tv.data.LibraryItem(item.id, item.type, item.name, item.poster, item.background))
-                android.widget.Toast.makeText(ctx, if (inList) "Retiré de ma liste" else "Ajouté à ma liste", android.widget.Toast.LENGTH_SHORT).show()
+                android.widget.Toast.makeText(ctx, if (inList) removedLabel(item.id) else "Ajouté à ma liste", android.widget.Toast.LENGTH_SHORT).show()
             })
         }
         if (item.type == "movie") add(NvItem(if (seen) "Marquer comme non vu" else "Marquer comme vu", ic.CheckCircle) {
@@ -847,7 +851,8 @@ fun ContinueMenuHost(p: app.tvo.tv.data.Progress, show: Boolean, nav: Nav, ctx: 
             if (pid != null) Tvo.store.saveProgress(pid, p.copy(position = 0, updatedAt = System.currentTimeMillis()))
             nav.openStreams(p.type, p.metaId, p.videoId)
         },
-        NvItem(if (inList) "Retirer de Ma liste" else "Ajouter à Ma liste", if (inList) ic.Check else ic.Add) {
+        // Un titre commencé est déjà dans Ma liste jusqu'à la fin : ce bouton décide s'il y reste ensuite
+        NvItem(if (inList) "Ne plus garder une fois terminé" else "Garder dans Ma liste une fois terminé", if (inList) ic.Check else ic.Add) {
             Tvo.store.toggleLibrary(app.tvo.tv.data.LibraryItem(p.metaId, p.type, p.name, p.poster, p.background))
         },
         NvItem("Supprimer", ic.Delete, danger = true) { Tvo.store.removeFromContinue(p.metaId) },

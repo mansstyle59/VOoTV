@@ -65,6 +65,7 @@ class TvoApp : Application(), ImageLoaderFactory {
         }
         Tvo.init(this)
         app.tvo.tv.data.Sync.start()
+        app.tvo.tv.data.Started.start()
     }
 
     /** La télé manque de mémoire : on vide ce qui peut être rechargé, au lieu de laisser l'appli se fermer. */
