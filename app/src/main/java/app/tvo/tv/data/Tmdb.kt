@@ -36,15 +36,15 @@ object Tmdb {
         types = listOf("movie", "series"), resources = listOf(AddonResource("catalog")),
         catalogs = listOf(
             *seasonCats().toTypedArray(),
-            cat("movie", "latest", "Derniers films sortis"),
+            cat("movie", "latest", "Dernières sorties"),
             cat("movie", "now_playing", "Au cinéma en ce moment"),
-            cat("movie", "recent_pop", "Nouveautés populaires"),
+            cat("movie", "recent_pop", "Nouveautés du moment"),
             cat("movie", "trending", "Films tendance cette semaine"),
             cat("movie", "popular", "Films populaires", MOVIE_GENRES.keys, search = true),
             cat("movie", "prov_8", "Nouveaux films sur Netflix"),
             cat("movie", "prov_119", "Nouveaux films sur Prime Video"),
             cat("movie", "prov_337", "Nouveautés Disney+"),
-            cat("series", "latest_tv", "Nouvelles séries"),
+            cat("series", "latest_tv", "Nouvelles séries du moment"),
             cat("series", "trending", "Séries tendance cette semaine"),
             cat("series", "on_the_air", "Séries en cours de diffusion"),
             cat("series", "popular", "Séries populaires", TV_GENRES.keys, search = true),
@@ -54,16 +54,16 @@ object Tmdb {
             cat("series", "prov_350", "Nouveautés Apple TV+"),
             cat("series", "anime", "Animés et mangas"),
             // Page Kids : beaucoup de films récents, peu de séries
-            cat("movie", "kids_new", "Nouveaux films pour enfants"),
-            cat("movie", "kids", "Films pour enfants"),
+            cat("movie", "kids_new", "Nouveautés pour les enfants"),
+            cat("movie", "kids", "Tous les films pour enfants"),
             cat("movie", "kids_anim", "Films d'animation"),
-            cat("movie", "kids_fun", "Comédies en famille"),
-            cat("movie", "kids_adv", "Aventures en famille"),
-            cat("movie", "kids_disney", "Disney+ pour enfants"),
-            cat("movie", "kids_netflix", "Films famille sur Netflix"),
-            cat("movie", "kids_prime", "Films famille sur Prime Video"),
+            cat("movie", "kids_fun", "Films pour rire"),
+            cat("movie", "kids_adv", "Films d'aventure"),
+            cat("movie", "kids_disney", "Films pour enfants sur Disney+"),
+            cat("movie", "kids_netflix", "Films pour enfants sur Netflix"),
+            cat("movie", "kids_prime", "Films pour enfants sur Prime Video"),
             cat("series", "kids_tv", "Dessins animés"),
-            cat("series", "kids", "Séries pour enfants"),
+            cat("series", "kids", "Toutes les séries pour enfants"),
             cat("series", "kids_tiny", "Pour les tout-petits"),
         ),
     ))
@@ -126,7 +126,7 @@ object Tmdb {
     @Volatile private var remote: Map<String, RC> = emptyMap()
     @Volatile private var hidden: Set<String> = emptySet()
     // Ordre logique des catalogues (nouveautés, tendances, plateformes, genres, classiques) ; surchargeable par catalogs.json
-    private val DEFAULT_ORDER: List<String> = listOf("ev:new", "ev:tv", "now_playing", "recent_pop", "trending", "series:trending", "latest", "latest_tv", "prov_8", "prov_119", "prov_337", "r_m_toprated", "on_the_air", "r_s_toprated", "r_m_action", "r_s_action", "r_m_comedy", "r_s_comedy", "r_m_scifi", "r_s_scifi", "r_m_thriller", "r_s_crime", "r_m_crime", "r_m_drama", "r_s_drama", "r_m_romance", "r_m_fantasy", "r_m_anim", "r_s_anime", "r_m_horror", "r_m_french", "r_s_french", "r_m_apple", "prov_381", "prov_350", "r_s_disney", "r_m_doc", "r_s_doc", "r_s_mystery", "r_m_war", "popular", "ev:old", "movie:kids_new", "movie:kids", "movie:kids_anim", "kids_fun", "kids_adv", "kids_disney", "kids_netflix", "kids_prime", "kids_r_toprated", "kids_tv", "kids_r_tv_disney", "kids_r_tv_netflix", "series:kids", "kids_tiny", "kids_r_tv_family", "kids_r_fantasy", "kids_r_music", "kids_r_french")
+    private val DEFAULT_ORDER: List<String> = listOf("ev:new", "ev:tv", "recent_pop", "latest_tv", "c_m_box", "c_s_top", "latest", "c_s_crime", "c_m_top", "c_s_scifi", "c_m_gems", "f_s_mini", "c_m_french", "c_s_french", "c_m_true", "c_s_gems", "c_m_psy", "c_s_done", "c_m_hero", "c_s_kdrama", "c_m_heist", "c_s_doc", "c_m_time", "c_s_short", "c_m_boxall", "c_s_cult", "c_m_short", "c_m_8090", "c_m_2000", "ev:old", "kids_new", "kids_tv", "kids_anim", "kids_tiny", "kids_disney", "kids_fun", "kids_adv", "kids_r_tv_disney", "kids_r_toprated", "kids_r_tv_netflix", "kids_netflix", "kids_r_music", "kids_r_french", "kids_prime", "series:kids", "movie:kids")
     @Volatile private var order: List<String> = DEFAULT_ORDER
     /** Rang d'un catalogue : « type:id » puis « id » ; saison : nouveautés en tête, classiques en fin ; genres en dernier. */
     fun rank(type: String, id: String, genre: Boolean): Int {
@@ -380,6 +380,8 @@ object Tmdb {
                 l.items += ok.filter { n -> l.items.none { it.id == n.id } }; l.page++
             }
             if (missed) kidsLists.remove(key) // connexion hésitante : la liste sera refaite à la prochaine ouverture
+            // Rien à montrer parce que les classifications n'ont pas pu être lues : c'est une panne, pas un catalogue vide
+            if (missed && l.items.size <= skip) throw java.io.IOException("classifications indisponibles")
             return l.items.drop(skip).take(20)
         } finally { l.lock.unlock() }
     }
@@ -401,12 +403,12 @@ object Tmdb {
             cat.id == "upcoming" -> get("/movie/upcoming", mapOf("page" to page, "region" to "FR"))
             cat.id == "kids" -> get("/discover/$k", if (k == "tv") mapOf("page" to page, "with_genres" to "10762", "sort_by" to "popularity.desc", "vote_count.gte" to "5")
                 else mapOf("page" to page, "with_genres" to "10751", "without_genres" to "27,53,80", "sort_by" to "popularity.desc", "primary_release_date.lte" to today(), "vote_count.gte" to "30") + KIDS_G)
-            cat.id == "kids_new" -> get("/discover/movie", mapOf("page" to page, "with_genres" to "10751|16", "without_genres" to "27,53,80,10749", "sort_by" to "primary_release_date.desc", "primary_release_date.lte" to today(), "vote_count.gte" to "8") + KIDS_G)
+            cat.id == "kids_new" -> get("/discover/movie", mapOf("page" to page, "with_genres" to "10751|16", "without_genres" to "27,53,80,10749", "sort_by" to "popularity.desc", "primary_release_date.gte" to monthsAgo(36), "primary_release_date.lte" to today(), "vote_count.gte" to "15") + KIDS_G)
             cat.id == "kids_anim" -> get("/discover/movie", mapOf("page" to page, "with_genres" to "16", "without_genres" to "27,53,80,10749", "sort_by" to "popularity.desc", "primary_release_date.lte" to today(), "vote_count.gte" to "30") + KIDS_G)
             cat.id == "kids_fun" -> get("/discover/movie", mapOf("page" to page, "with_genres" to "35,10751", "without_genres" to "27,53,80", "sort_by" to "popularity.desc", "primary_release_date.lte" to today(), "vote_count.gte" to "20") + KIDS_G)
-            cat.id == "kids_adv" -> get("/discover/movie", mapOf("page" to page, "with_genres" to "10751", "without_genres" to "27,53,80,35,10749", "sort_by" to "popularity.desc", "primary_release_date.lte" to today(), "vote_count.gte" to "20") + KIDS_G)
-            cat.id == "kids_tiny" -> get("/discover/tv", mapOf("page" to page, "with_genres" to "10762", "without_genres" to "10768,18", "sort_by" to "popularity.desc", "first_air_date.lte" to today(), "vote_count.gte" to "5"))
-            cat.id == "kids_tv" -> get("/discover/tv", mapOf("page" to page, "with_genres" to "16|10762", "without_genres" to "18,10768", "sort_by" to "popularity.desc", "first_air_date.gte" to monthsAgo(180), "first_air_date.lte" to today(), "vote_count.gte" to "10"))
+            cat.id == "kids_adv" -> get("/discover/movie", mapOf("page" to page, "with_genres" to "12,10751", "without_genres" to "27,53,80,10749", "sort_by" to "popularity.desc", "primary_release_date.lte" to today(), "vote_count.gte" to "20") + KIDS_G)
+            cat.id == "kids_tiny" -> get("/discover/tv", mapOf("page" to page, "with_networks" to "281|35", "without_genres" to "18,10768", "sort_by" to "popularity.desc", "first_air_date.lte" to today(), "vote_count.gte" to "3"))
+            cat.id == "kids_tv" -> get("/discover/tv", mapOf("page" to page, "with_genres" to "16,10762", "without_genres" to "18,10768", "sort_by" to "popularity.desc", "first_air_date.lte" to today(), "vote_count.gte" to "10"))
             cat.id in listOf("kids_disney", "kids_netflix", "kids_prime") -> get("/discover/movie", mapOf("page" to page, "watch_region" to "FR",
                 "with_watch_providers" to mapOf("kids_disney" to "337", "kids_netflix" to "8", "kids_prime" to "119").getValue(cat.id), "with_watch_monetization_types" to "flatrate",
                 "with_genres" to "10751|16", "without_genres" to "27,53,80,10749", "sort_by" to "popularity.desc", "primary_release_date.lte" to today(), "vote_count.gte" to "20") + KIDS_G)
@@ -432,7 +434,7 @@ object Tmdb {
                 }
             }
             cat.id == "latest" -> get("/discover/movie", mapOf("page" to page, "region" to "FR", "sort_by" to "primary_release_date.desc",
-                "primary_release_date.lte" to java.time.LocalDate.now().toString(), "vote_count.gte" to "20", "with_release_type" to "3|4|6"))
+                "primary_release_date.lte" to java.time.LocalDate.now().toString(), "vote_count.gte" to "100", "with_release_type" to "3|4|6"))
             // /tv/popular est envahi de plateaux et de feuilletons quotidiens
             cat.id == "popular" && k == "tv" -> get("/discover/tv", mapOf("page" to page, "sort_by" to "popularity.desc", "without_genres" to "10763,10764,10766,10767", "vote_count.gte" to "100"))
             cat.id == "latest_tv" -> get("/discover/tv", mapOf("page" to page, "sort_by" to "popularity.desc", "without_genres" to "10763,10764,10766,10767",

@@ -2809,28 +2809,28 @@ var qrcode = function() {
   TMDB.addon = { url: TMDB.URL, manifest: { id: "tmdb", name: "TMDB", version: "3", description: "Catalogues, titres et résumés en français",
     types: ["movie", "series"], resources: [{ name: "catalog" }], idPrefixes: null, catalogs: [
       ...seasonCats(),
-      tcat("movie", "latest", "Derniers films sortis"), tcat("movie", "now_playing", "Au cinéma en ce moment"),
-      tcat("movie", "recent_pop", "Nouveautés populaires"), tcat("movie", "trending", "Films tendance cette semaine"),
+      tcat("movie", "latest", "Dernières sorties"), tcat("movie", "now_playing", "Au cinéma en ce moment"),
+      tcat("movie", "recent_pop", "Nouveautés du moment"), tcat("movie", "trending", "Films tendance cette semaine"),
       tcat("movie", "popular", "Films populaires", TMDB.MOVIE, true),
       tcat("movie", "prov_8", "Nouveaux films sur Netflix"), tcat("movie", "prov_119", "Nouveaux films sur Prime Video"), tcat("movie", "prov_337", "Nouveautés Disney+"),
-      tcat("series", "latest_tv", "Nouvelles séries"), tcat("series", "trending", "Séries tendance cette semaine"),
+      tcat("series", "latest_tv", "Nouvelles séries du moment"), tcat("series", "trending", "Séries tendance cette semaine"),
       tcat("series", "on_the_air", "Séries en cours de diffusion"), tcat("series", "popular", "Séries populaires", TMDB.TV, true),
       tcat("series", "prov_8", "Nouvelles séries sur Netflix"), tcat("series", "prov_119", "Nouvelles séries sur Prime Video"),
       tcat("series", "prov_381", "Nouveautés Canal+"), tcat("series", "prov_350", "Nouveautés Apple TV+"),
       // Catalogues par mood (films et séries)
       // Page Kids (jamais mélangés au reste) : beaucoup de films récents, peu de séries
-      tcat("movie", "kids_new", "Nouveaux films pour enfants"), tcat("movie", "kids", "Films pour enfants"),
-      tcat("movie", "kids_anim", "Films d'animation"), tcat("movie", "kids_fun", "Comédies en famille"),
-      tcat("movie", "kids_adv", "Aventures en famille"), tcat("movie", "kids_disney", "Disney+ pour enfants"),
-      tcat("movie", "kids_netflix", "Films famille sur Netflix"), tcat("movie", "kids_prime", "Films famille sur Prime Video"),
-      tcat("series", "kids_tv", "Dessins animés"), tcat("series", "kids", "Séries pour enfants"), tcat("series", "kids_tiny", "Pour les tout-petits")] } };
+      tcat("movie", "kids_new", "Nouveautés pour les enfants"), tcat("movie", "kids", "Tous les films pour enfants"),
+      tcat("movie", "kids_anim", "Films d'animation"), tcat("movie", "kids_fun", "Films pour rire"),
+      tcat("movie", "kids_adv", "Films d'aventure"), tcat("movie", "kids_disney", "Films pour enfants sur Disney+"),
+      tcat("movie", "kids_netflix", "Films pour enfants sur Netflix"), tcat("movie", "kids_prime", "Films pour enfants sur Prime Video"),
+      tcat("series", "kids_tv", "Dessins animés"), tcat("series", "kids", "Toutes les séries pour enfants"), tcat("series", "kids_tiny", "Pour les tout-petits")] } };
   // Catalogues à jour sans réinstaller : liste publiée sur GitHub (docs/catalogs.json), lue en arrière-plan
   const REMOTE_URL = "https://raw.githubusercontent.com/mansstyle59/VOoTV/main/docs/catalogs.json";
   const REMOTE = {};
   /** Humeurs publiées en ligne (docs/catalogs.json, « moods ») : montrées en tuiles, pas en rangées. */
   let MOOD_CATS = [];
   // Ordre logique des catalogues (nouveautés d'abord, puis tendances, plateformes, genres, classiques) ; surchargeable par catalogs.json
-  const DEFAULT_ORDER = ["ev:new", "ev:tv", "now_playing", "recent_pop", "trending", "series:trending", "latest", "latest_tv", "prov_8", "prov_119", "prov_337", "r_m_toprated", "on_the_air", "r_s_toprated", "r_m_action", "r_s_action", "r_m_comedy", "r_s_comedy", "r_m_scifi", "r_s_scifi", "r_m_thriller", "r_s_crime", "r_m_crime", "r_m_drama", "r_s_drama", "r_m_romance", "r_m_fantasy", "r_m_anim", "r_s_anime", "r_m_horror", "r_m_french", "r_s_french", "r_m_apple", "prov_381", "prov_350", "r_s_disney", "r_m_doc", "r_s_doc", "r_s_mystery", "r_m_war", "popular", "ev:old", "movie:kids_new", "movie:kids", "movie:kids_anim", "kids_fun", "kids_adv", "kids_disney", "kids_netflix", "kids_prime", "kids_r_toprated", "kids_tv", "kids_r_tv_disney", "kids_r_tv_netflix", "series:kids", "kids_tiny", "kids_r_tv_family", "kids_r_fantasy", "kids_r_music", "kids_r_french"];
+  const DEFAULT_ORDER = ["ev:new", "ev:tv", "recent_pop", "latest_tv", "c_m_box", "c_s_top", "latest", "c_s_crime", "c_m_top", "c_s_scifi", "c_m_gems", "f_s_mini", "c_m_french", "c_s_french", "c_m_true", "c_s_gems", "c_m_psy", "c_s_done", "c_m_hero", "c_s_kdrama", "c_m_heist", "c_s_doc", "c_m_time", "c_s_short", "c_m_boxall", "c_s_cult", "c_m_short", "c_m_8090", "c_m_2000", "ev:old", "kids_new", "kids_tv", "kids_anim", "kids_tiny", "kids_disney", "kids_fun", "kids_adv", "kids_r_tv_disney", "kids_r_toprated", "kids_r_tv_netflix", "kids_netflix", "kids_r_music", "kids_r_french", "kids_prime", "series:kids", "movie:kids"];
   let ORDER = DEFAULT_ORDER;
   /** Rang d'un catalogue : « type:id » puis « id » ; événements de saison : nouveautés en tête, classiques en fin ; genres en dernier. */
   function catRank(r) {
@@ -3035,6 +3035,8 @@ var qrcode = function() {
         r.ok.forEach((m) => { if (!l.items.some((x) => x.id === m.id)) l.items.push(m); }); l.page++;
       }
       if (missed) kidsLists.delete(key); // connexion hésitante : la liste sera refaite à la prochaine ouverture
+      // Rien à montrer parce que les classifications n'ont pas pu être lues : c'est une panne, pas un catalogue vide
+      if (missed && l.items.length <= from) throw new Error("classifications indisponibles");
       return l.items.slice(from, want);
     });
     l.run = job.catch(() => {});
@@ -3090,12 +3092,12 @@ var qrcode = function() {
       : c.id === "upcoming" ? await tget("/movie/upcoming", { page, region: "FR" })
       : c.id === "kids" ? await tget(`/discover/${k}`, k === "tv" ? { page, with_genres: "10762", sort_by: "popularity.desc", "vote_count.gte": "5" }
           : { page, with_genres: "10751", without_genres: "27,53,80", sort_by: "popularity.desc", "primary_release_date.lte": today(), "vote_count.gte": "30", ...KIDS_G })
-      : c.id === "kids_new" ? await tget("/discover/movie", { page, with_genres: "10751|16", without_genres: "27,53,80,10749", sort_by: "primary_release_date.desc", "primary_release_date.lte": today(), "vote_count.gte": "8", ...KIDS_G })
+      : c.id === "kids_new" ? await tget("/discover/movie", { page, with_genres: "10751|16", without_genres: "27,53,80,10749", sort_by: "popularity.desc", "primary_release_date.gte": monthsAgo(36), "primary_release_date.lte": today(), "vote_count.gte": "15", ...KIDS_G })
       : c.id === "kids_anim" ? await tget("/discover/movie", { page, with_genres: "16", without_genres: "27,53,80,10749", sort_by: "popularity.desc", "primary_release_date.lte": today(), "vote_count.gte": "30", ...KIDS_G })
       : c.id === "kids_fun" ? await tget("/discover/movie", { page, with_genres: "35,10751", without_genres: "27,53,80", sort_by: "popularity.desc", "primary_release_date.lte": today(), "vote_count.gte": "20", ...KIDS_G })
-      : c.id === "kids_adv" ? await tget("/discover/movie", { page, with_genres: "10751", without_genres: "27,53,80,35,10749", sort_by: "popularity.desc", "primary_release_date.lte": today(), "vote_count.gte": "20", ...KIDS_G })
-      : c.id === "kids_tiny" ? await tget("/discover/tv", { page, with_genres: "10762", without_genres: "10768,18", sort_by: "popularity.desc", "first_air_date.lte": today(), "vote_count.gte": "5" })
-      : c.id === "kids_tv" ? await tget("/discover/tv", { page, with_genres: "16|10762", without_genres: "18,10768", sort_by: "popularity.desc", "first_air_date.gte": monthsAgo(180), "first_air_date.lte": today(), "vote_count.gte": "10" })
+      : c.id === "kids_adv" ? await tget("/discover/movie", { page, with_genres: "12,10751", without_genres: "27,53,80,10749", sort_by: "popularity.desc", "primary_release_date.lte": today(), "vote_count.gte": "20", ...KIDS_G })
+      : c.id === "kids_tiny" ? await tget("/discover/tv", { page, with_networks: "281|35", without_genres: "18,10768", sort_by: "popularity.desc", "first_air_date.lte": today(), "vote_count.gte": "3" })
+      : c.id === "kids_tv" ? await tget("/discover/tv", { page, with_genres: "16,10762", without_genres: "18,10768", sort_by: "popularity.desc", "first_air_date.lte": today(), "vote_count.gte": "10" })
       : c.id.startsWith("kids_") && ["disney", "netflix", "prime"].includes(c.id.slice(5)) ? await tget("/discover/movie", { page, watch_region: "FR", with_watch_providers: { disney: "337", netflix: "8", prime: "119" }[c.id.slice(5)], with_watch_monetization_types: "flatrate",
           with_genres: "10751|16", without_genres: "27,53,80,10749", sort_by: "popularity.desc", "primary_release_date.lte": today(), "vote_count.gte": "20", ...KIDS_G })
       : c.id === "recent_pop" ? await tget("/discover/movie", { page, region: "FR", sort_by: "popularity.desc", "primary_release_date.gte": monthsAgo(8), "primary_release_date.lte": today(), "vote_count.gte": "40" })
@@ -3114,7 +3116,7 @@ var qrcode = function() {
           if (kind === "tvm") return tget3("/discover/movie", { with_keywords: kw, with_genres: "10770", sort_by: "popularity.desc", "primary_release_date.lte": now, "vote_count.gte": "1" });
           if (kind === "new") return tget3("/discover/movie", { with_keywords: kw, sort_by: "primary_release_date.desc", "primary_release_date.lte": now, "primary_release_date.gte": monthsAgo(60), "vote_count.gte": "2" });
           return tget3("/discover/movie", { with_keywords: kw, sort_by: "vote_average.desc", "primary_release_date.lte": now, "vote_count.gte": "80" }); })()
-      : c.id === "latest" ? await tget("/discover/movie", { page, region: "FR", sort_by: "primary_release_date.desc", "primary_release_date.lte": today(), "vote_count.gte": "20", with_release_type: "3|4|6" })
+      : c.id === "latest" ? await tget("/discover/movie", { page, region: "FR", sort_by: "primary_release_date.desc", "primary_release_date.lte": today(), "vote_count.gte": "100", with_release_type: "3|4|6" })
       : c.id.startsWith("pv_") ? await (async () => { const [, pid, sort, genre] = c.id.split("_");
           return tget(`/discover/${k}`, { page, watch_region: "FR", with_watch_providers: pid, with_watch_monetization_types: "flatrate", ...(genre ? { with_genres: genre } : {}),
             sort_by: sort === "new" ? (k === "tv" ? "first_air_date.desc" : "primary_release_date.desc") : sort === "top" ? "vote_average.desc" : "popularity.desc",
@@ -3734,7 +3736,8 @@ var qrcode = function() {
     if (a.url === TMDB.URL) {
       // 50 titres par catalogue : 3 pages TMDB fusionnées, dédoublonnées
       const base = Number(extra.skip) || 0;
-      const pages = await Promise.all([0, 20, 40].map((o) => tmdbCatalog(c, { ...extra, skip: base + o }).catch(() => [])));
+      const pages = await Promise.all([0, 20, 40].map((o) => tmdbCatalog(c, { ...extra, skip: base + o }).catch(() => null)));
+      if (pages.every((x) => x === null)) throw new Error("catalogue injoignable"); // panne : à ne pas confondre avec un catalogue vide
       const seen = new Set();
       return pages.flat().filter((m) => m && !seen.has(m.id) && seen.add(m.id)).slice(0, 50);
     }
@@ -4705,8 +4708,7 @@ var qrcode = function() {
   const netCard = (m) => (m.type === "tv" || m.type === "channel") ? landCard(m) : `<button class="ncard" data-open="${esc(m.type)}|${esc(m.id)}" aria-label="${esc(m.name)}">
       <span class="nimg">${m.background || m.poster ? `<img src="${esc(m.background || m.poster)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ""}</span>
       <span class="nshade"></span><span class="ninfo"><b>${esc(m.name)}</b><span>${[m.releaseInfo, m.imdbRating ? "★ " + m.imdbRating : "", (m.genres || []).slice(0, 2).map(genreLabel).join(" · ")].filter(Boolean).map(esc).join("  ·  ")}</span></span></button>`;
-  const isLandRow = (title) => /^(Nouv|Dernier|Actuellement|Bientôt)/.test(title);
-  const KIDS_EMO = [[/tout-petits/i, "🧸"], [/disney/i, "🏰"], [/netflix|prime/i, "🍿"], [/animation|dessins/i, "🎨"], [/aventure/i, "🧭"], [/com[eé]die/i, "😄"], [/nouveaux/i, "🎬"], [/s[eé]ries/i, "📺"], [/enfants|famille/i, "🌈"]];
+  const KIDS_EMO = [[/tout-petits/i, "🧸"], [/disney/i, "🏰"], [/netflix|prime/i, "🍿"], [/animation|dessins/i, "🎨"], [/aventure/i, "🧭"], [/com[eé]die|rire/i, "😄"], [/nouve/i, "🎬"], [/music/i, "🎵"], [/mieux not/i, "⭐"], [/s[eé]ries/i, "📺"], [/enfants|famille/i, "🌈"]];
   /** Titre de rangée : pastille de couleur nette à la place des émojis de statut (🟢 🟠 🔴…), sinon l'icône habituelle. */
   const ST_DOTS = { "🟢": "#34c759", "🟠": "#ff9f0a", "🔴": "#ff453a", "🟡": "#ffd60a", "🔵": "#0a84ff", "🟣": "#bf5af2", "⚪": "#e5e5ea" };
   const stTitle = (t) => { const s = String(t || "").trim(); const k = Object.keys(ST_DOTS).find((e) => s.startsWith(e));
@@ -4825,26 +4827,54 @@ var qrcode = function() {
     const sec = document.createElement("section");
     sec.className = "section"; sec.dataset.key = row.key;
     sec.innerHTML = `<h2 class="section-title"><span class="st">${stTitle(row.title)}</span><a href="#/catalog/${enc(row.key)}" aria-label="Voir tout">Voir tout ›</a></h2>
-      <div class="row">${Array.from({ length: 4 }, () => isLandRow(row.title) && !isDesk() ? '<div class="lcard"><span class="limg skeleton"></span></div>' : '<div class="pcard"><span class="pimg skeleton"></span></div>').join("")}</div>`;
+      <div class="row">${Array.from({ length: 6 }, () => isDesk() ? '<div class="ncard skeleton"></div>' : '<div class="pcard"><span class="pimg skeleton"></span></div>').join("")}</div>`;
     return sec;
   }
-  function lazyRows(container, rows, onFirst) {
-    const seen = new Set(); // une affiche n'apparaît qu'une seule fois sur la page (pas de doublons entre rangées)
-    const io = new IntersectionObserver((entries) => entries.forEach(async (en) => {
-      if (!en.isIntersecting) return;
-      io.unobserve(en.target);
-      const row = en.target._row;
+  /** Rangées de titres, remplies à l'approche. Règles communes avec la télé (SeenRows dans HomeScreen.kt), à garder identiques :
+   *  une affiche n'apparaît qu'une seule fois par page (la rangée la plus haute la garde), les titres sans affiche sont écartés,
+   *  une rangée est complétée avec les pages suivantes, et une rangée trop courte n'est pas montrée.
+   *  « top » : titres déjà montrés plus haut (Top 10). « min » : nombre de titres au-dessous duquel une rangée TMDB est retirée. */
+  function lazyRows(container, rows, onFirst, { top = null, min = 6 } = {}) {
+    const FULL = 20, seen = new Set(), busy = new Map(), wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const topIds = top ? top.then((l) => (l || []).forEach((m) => seen.add(m.id)), () => {}) : null;
+    /** Titres de la rangée (vide : à retirer). Lève une erreur si la connexion a échoué : ce n'est pas une rangée vide. */
+    const load = async (row, n) => {
+      let end; busy.set(n, new Promise((r) => (end = r)));
       try {
-        const all = await catalog(row.a, row.c, row.extra);
-        const fresh = all.filter((m) => !seen.has(m.id));
-        const list = fresh.length >= 4 || (all.length < 4 && fresh.length === all.length) ? fresh : [];
-        if (!list.length) { en.target.remove(); return; }
+        const tmdb = row.a.url === TMDB.URL;
+        let all = await catalog(row.a, row.c, row.extra);
+        // Les rangées du dessus choisissent d'abord ; au plus 4 s, pour qu'un catalogue lent ne bloque pas la page
+        await Promise.race([Promise.all([topIds, ...[...busy].filter(([k]) => k < n).map(([, p]) => p)]), wait(4000)]);
+        const raw = all.length;
+        const fresh = () => { const l = all.filter((m) => !seen.has(m.id)), p = l.filter((m) => m.poster); return tmdb || p.length >= 6 ? p : l; };
+        // Un lot fait 60 titres, ou 30 pour un catalogue Kids (déjà filtré)
+        const step = kidsNow() || String(row.c.id).startsWith("kids") || row.extra.kids === "1" ? 30 : 60;
+        for (let skip = step; tmdb && raw && skip <= 2 * step && fresh().length < FULL; skip += step) {
+          const more = await catalog(row.a, row.c, { ...row.extra, skip }).catch(() => []);
+          if (!more.length) break;
+          const ids = new Set(all.map((m) => m.id)); all = all.concat(more.filter((m) => !ids.has(m.id)));
+        }
+        const f = fresh(), list = f.length >= (tmdb ? min : 4) || ((!tmdb || min < 6) && raw < 4 && f.length === raw) ? f : [];
         list.forEach((m) => seen.add(m.id));
-        en.target.querySelector(".row").innerHTML = list.map(isDesk() ? netCard : isLandRow(row.title) ? landCard : portraitHTML).join("");
-        onFirst && onFirst(list);
-      } catch { en.target.remove(); }
-    }), { rootMargin: "400px 0px" });
-    rows.forEach((r) => { const s = rowShell(r); s._row = r; container.appendChild(s); io.observe(s); });
+        return list;
+      } finally { busy.delete(n); end(); }
+    };
+    const fill = async (sec) => {
+      const row = sec._row;
+      // Panne de connexion : deux essais rapprochés, puis la rangée se cache et revient toute seule quand le catalogue répond
+      let list = null;
+      for (const pause of [1500, 4000, 15000, 30000, 60000, 0]) {
+        if (!sec.isConnected) return;
+        try { list = await load(row, sec._n); break; } catch { if (pause !== 1500) sec.hidden = true; }
+        if (pause) await wait(pause);
+      }
+      if (!list || !list.length) return sec.remove();
+      sec.querySelector(".row").innerHTML = list.map(isDesk() ? netCard : portraitHTML).join("");
+      sec.hidden = false;
+      if (onFirst) onFirst(list);
+    };
+    const io = new IntersectionObserver((entries) => entries.forEach((en) => { if (en.isIntersecting) { io.unobserve(en.target); fill(en.target); } }), { rootMargin: "400px 0px" });
+    rows.forEach((r, n) => { const s = rowShell(r); s._row = r; s._n = n; container.appendChild(s); io.observe(s); });
   }
 
   // ------------------------------------------------------------------ écrans
@@ -5091,8 +5121,8 @@ var qrcode = function() {
       rowsEl.appendChild(sec);
     }
     // Profil enfant : pas de Top 10 (titres pour adultes), comme sur la télé
-    if (type && type !== "none" && !hidden.includes("top10") && !(S.profile && S.profile.kids)) rowsEl.appendChild(top10Section(type));
-    if (type && !(S.profile && S.profile.kids)) { const ms = moodSection(type); if (ms) rowsEl.appendChild(ms); if (type !== "none" && tmdbOn()) rowsEl.appendChild(studioSection(type)); }
+    const withTop = !!type && type !== "none" && !hidden.includes("top10") && !(S.profile && S.profile.kids);
+    if (withTop) rowsEl.appendChild(top10Section(type));
     if (false && !hidden.includes("genres")) rowsEl.appendChild(categoriesSection());
     // Plateformes (Netflix, Prime Video, Disney+…) : ouvre le catalogue de la plateforme ; pas pour les profils enfants
     if (false && tmdbOn() && !hidden.includes("platforms") && !(S.profile && S.profile.kids)) {
@@ -5146,7 +5176,12 @@ var qrcode = function() {
       if (tmdbOn() && !(S.profile && S.profile.kids)) top10Items(null).then((t) => (t && t.length >= 3 ? show(t.slice(0, 10), true) : show(list))).catch(() => show(list));
       else show(list);
     };
-    if (type || !(tmdbOn() && !(S.profile && S.profile.kids))) lazyRows(type ? rowsEl : document.createElement("div"), rows, onRows); else onRows([]);
+    if (type || !(tmdbOn() && !(S.profile && S.profile.kids))) lazyRows(type ? rowsEl : document.createElement("div"), rows, onRows, { top: withTop && tmdbOn() ? top10Items(type) : null, min: rows.length <= 3 ? 1 : 6 }); else onRows([]);
+    // Films et Séries : les meilleurs catalogues d'abord, puis « Selon ton humeur » et « Studios » glissés entre les rangées (même ordre que la télé)
+    if (type && !(S.profile && S.profile.kids)) {
+      const cats = [...rowsEl.children].filter((x) => x._row), put = (sec, n) => sec && rowsEl.insertBefore(sec, cats[n] || null);
+      put(moodSection(type), 3); if (type !== "none" && tmdbOn()) put(studioSection(type), 6);
+    }
   }
 
 
@@ -5193,8 +5228,9 @@ var qrcode = function() {
       if (!tmdbOn()) return;
       const cs = document.createElement("section"); cs.className = "section";
       cs.innerHTML = `<h2 class="section-title"><span class="st"><span class="kemo">🎞️</span>Sagas pour enfants</span><a href="#/collections/kids" aria-label="Voir tout">Voir tout ›</a></h2><div class="row colrow" id="colrow"></div>`;
-      rowsEl.insertBefore(cs, st.f === "all" ? rowsEl.children[2] || null : rowsEl.firstChild);
-      loadCollections((list) => { const r = $("#colrow"); if (r) r.innerHTML = list.slice(0, 24).map(colCard).join(""); }, true);
+      cs.hidden = true; // montrée seulement quand il y a des sagas dedans
+      rowsEl.insertBefore(cs, st.f === "all" ? rowsEl.children[4] || null : rowsEl.firstChild);
+      loadCollections((list) => { if (!list.length) return; cs.querySelector(".row").innerHTML = list.slice(0, 24).map(colCard).join(""); cs.hidden = false; }, true);
     };
     const draw = () => {
       rowsEl.innerHTML = "";
@@ -5205,7 +5241,7 @@ var qrcode = function() {
         if (HERO_CACHE.kids && $("#hero")) (isDesk() ? renderHero : renderCarousel)($("#hero"), HERO_CACHE.kids.list);
         lazyRows(rowsEl, rows, (list) => { if (!heroDone && list.length) { heroDone = true; const sig = list.slice(0, 10).map((m) => m.id).join(",");
           if (HERO_CACHE.kids && HERO_CACHE.kids.sig === sig && $("#hero") && $("#hero").childElementCount) return;
-          HERO_CACHE.kids = { sig, list }; (isDesk() ? renderHero : renderCarousel)($("#hero"), list); } });
+          HERO_CACHE.kids = { sig, list }; (isDesk() ? renderHero : renderCarousel)($("#hero"), list); } }, { min: rows.length <= 3 ? 1 : 6 });
       }
       if (st.f === "all" || st.f === "sagas") sagas();
     };
@@ -5864,7 +5900,7 @@ var qrcode = function() {
       const f = t === "movie", own = kd === "gen" ? String((f ? TMDB.MOVIE : TMDB.TV)[sid]) : "";
       $("#rows").innerHTML = "";
       lazyRows($("#rows"), [mk("pop", f ? "Films populaires" : "Séries populaires"), mk("new", f ? "Nouveaux films" : "Nouvelles séries"), mk("top", f ? "Films les mieux notés" : "Séries les mieux notées"),
-        ...PROV_GENRES.map(([g, n]) => { const a = g.split("|"); return [f ? a[0] : a[1] || a[0], n]; }).filter(([g]) => !(f && /^107/.test(g)) && g !== own && !kids).map(([g, n]) => mk("pop", n, g))]);
+        ...PROV_GENRES.map(([g, n]) => { const a = g.split("|"); return [f ? a[0] : a[1] || a[0], n]; }).filter(([g]) => !(f && /^107/.test(g)) && g !== own && !kids).map(([g, n]) => mk("pop", n, g))], null, { min: 4 });
     };
     const seg = $("#stk"); if (seg) seg.addEventListener("click", (e) => { const b = e.target.closest("[data-k]"); if (b && b.dataset.k !== t) { t = b.dataset.k; draw(); } });
     draw();
