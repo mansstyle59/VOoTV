@@ -3,6 +3,7 @@ on: { push: { branches: ["ci/tvo-nettoyage"] } }
 permissions: { contents: write }
 jobs:
   mobile:
+    if: false
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
