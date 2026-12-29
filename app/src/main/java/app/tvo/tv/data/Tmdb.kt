@@ -589,15 +589,19 @@ object Tmdb {
         }.filter { it.poster != null }.filter { m -> (m !in seen).also { if (it) seen.add(m) } }.take(limit)
     }.getOrDefault(emptyList())
 
-    /** Recherche pour profil enfant : films et séries pour les 0 à 8 ans seulement (voir [KidsRating]). */
+    /** Recherche pour profil enfant : films et séries pour les 0 à 8 ans seulement (voir [KidsRating]).
+     *  Rien trouvé parce que TMDB n'a pas répondu : c'est une panne, signalée par une exception, pas « aucun résultat ». */
     suspend fun searchKids(q: String): List<MetaPreview> = coroutineScope {
         val ok = setOf(16, 10751, 10762); val no = setOf(27, 53, 80, 10749, 10752, 10768)
-        listOf("movie", "series").map { t -> async { runCatching {
+        val parts = listOf("movie", "series").map { t -> async { try {
             get("/search/${kind(t)}", mapOf("query" to q, "include_adult" to "false")).arr("results").orEmpty().mapNotNull { it as? JsonObject }
                 .filter { o -> val g = o.arr("genre_ids").orEmpty().mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.content?.toIntOrNull() }
                     g.any { it in ok } && g.none { it in no } }
-                .mapNotNull { preview(it, t) }.let { filterKids(it) }
-        }.getOrDefault(emptyList()) } }.awaitAll().flatten()
+                .mapNotNull { preview(it, t) }.let { kidsSort(it) }
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { emptyList<MetaPreview>() to true } } }.awaitAll()
+        val list = parts.flatMap { it.first }
+        if (list.isEmpty() && parts.any { it.second }) throw java.io.IOException("recherche indisponible")
+        list
     }
 
     /** Grandes sagas du cinéma (Harry Potter, Star Wars, James Bond…). */

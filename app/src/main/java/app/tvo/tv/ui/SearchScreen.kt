@@ -50,6 +50,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -77,6 +78,7 @@ import app.tvo.tv.data.CatalogDef
 import app.tvo.tv.data.MetaPreview
 import app.tvo.tv.data.Person
 import app.tvo.tv.data.Tmdb
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -156,24 +158,38 @@ fun SearchSection(nav: Nav) {
     val back = remember { active && LastSearch.key == searchKey }
     var doneFor by remember { mutableStateOf(if (back) q else null) }
     val searching = active && doneFor != q
+    // Le réseau n'a pas répondu, même après un nouvel essai : on le dit, au lieu d'annoncer « aucun résultat »
+    var failed by remember { mutableStateOf(false) }
     val titles by produceState(if (back) LastSearch.titles else emptyList(), q, addons) {
         if (active && LastSearch.key == searchKey) { value = LastSearch.titles; doneFor = q; return@produceState }
         if (!active) { value = emptyList(); doneFor = null; return@produceState }
         if (value.isNotEmpty() || doneFor != null) delay(300)
-        if (kids) value = ranked(Tmdb.searchKids(query.trim()), q)
-        else {
-            val found = mutableListOf<MetaPreview>()
-            coroutineScope {
-                addons.forEach { a ->
-                    a.manifest.catalogs.filter { it.supports("search") && it.onlyRequires("search") }.forEach { c ->
-                        launch {
-                            found += runCatching { Tvo.client.catalog(a, c, mapOf("search" to query.trim())) }.getOrDefault(emptyList())
-                            if (found.isNotEmpty()) value = ranked(found, q)
+        var tries = 0
+        while (true) {
+            var down = false
+            if (kids) {
+                try { value = ranked(Tmdb.searchKids(query.trim()), q) }
+                catch (e: CancellationException) { throw e } catch (e: Exception) { down = true }
+            } else {
+                val found = mutableListOf<MetaPreview>()
+                var answered = false
+                coroutineScope {
+                    addons.forEach { a ->
+                        a.manifest.catalogs.filter { it.supports("search") && it.onlyRequires("search") }.forEach { c ->
+                            launch {
+                                try { found += Tvo.client.catalog(a, c, mapOf("search" to query.trim())); answered = true }
+                                catch (e: CancellationException) { throw e } catch (e: Exception) { down = true }
+                                if (found.isNotEmpty()) value = ranked(found, q)
+                            }
                         }
                     }
                 }
+                if (answered || !down) { value = ranked(found, q); down = false }
             }
-            value = ranked(found, q)
+            if (down && ++tries < 3) { delay(700L * tries); continue }
+            if (down) value = emptyList()
+            failed = down
+            break
         }
         doneFor = q
     }
@@ -188,7 +204,7 @@ fun SearchSection(nav: Nav) {
         else { delay(300); value = Tmdb.searchSagas(query.trim()).sortedBy { relevance(it.name, q) }.distinctBy { it.id } }
     }
     LaunchedEffect(titles, people, sagas, doneFor, q) {
-        if (active && doneFor == q) { LastSearch.key = searchKey; LastSearch.titles = titles; LastSearch.people = people; LastSearch.sagas = sagas }
+        if (active && doneFor == q && !failed) { LastSearch.key = searchKey; LastSearch.titles = titles; LastSearch.people = people; LastSearch.sagas = sagas }
     }
     // Avant de taper : des idées (profil enfant : seulement des titres pour enfants)
     val ideaMovies by produceState<List<MetaPreview>>(emptyList()) { value = ideas("movie", kids) }
@@ -200,6 +216,7 @@ fun SearchSection(nav: Nav) {
     val total = titles.size + people.size + sagas.size
     val tabs = listOf(Triple("all", "Tout", total), Triple("movie", "Films", movies.size), Triple("series", "Séries", series.size),
         Triple("people", "Acteurs", people.size), Triple("saga", "Sagas", sagas.size)).filter { it.third > 0 }
+    val nothingRight = if (active) total == 0 else recents.isEmpty() && ideaMovies.isEmpty() && ideaSeries.isEmpty() && ideaPeople.isEmpty()
     val f = if (tabs.any { it.first == filter }) filter else "all"
     val shown = when (f) { "movie" -> movies; "series" -> series; "people", "saga" -> emptyList(); else -> titles }
 
@@ -249,12 +266,14 @@ fun SearchSection(nav: Nav) {
         SearchField(query, if (kids) "Un dessin animé ou un film" else "Un titre, un acteur ou une saga", when {
             !active -> null
             searching && total == 0 -> "Recherche…"
-            total == 0 -> "Aucun résultat"
+            total == 0 -> if (failed) "Pas de réponse" else "Aucun résultat"
             else -> "$total résultat${if (total > 1) "s" else ""}"
         })
         Spacer(Modifier.height(14.dp))
         Row(Modifier.weight(1f).fillMaxWidth()) {
-            SearchKeyboard(keysFocus, Modifier.onFocusChanged { keysHaveFocus = it.hasFocus }, onKey = { type(it) },
+            SearchKeyboard(keysFocus, Modifier.onFocusChanged { keysHaveFocus = it.hasFocus }
+                // Rien à droite : la sélection reste sur le clavier au lieu de partir vers le menu
+                .focusProperties { exit = { d -> if (d == FocusDirection.Right && nothingRight) FocusRequester.Cancel else FocusRequester.Default } }, onKey = { type(it) },
                 onBackspace = { jump = false; query = query.dropLast(1) }, onClear = { jump = false; query = "" },
                 onListen = if (canListen) ({ if (runCatching { listen.launch(voice) }.isFailure) { canListen = false; toKeyboard() } }) else null)
             Spacer(Modifier.width(28.dp))
@@ -277,6 +296,7 @@ fun SearchSection(nav: Nav) {
                     when {
                         total > 0 -> SearchResults(nav, f, shown, people, sagas, card, cardsFocus, { keysHaveFocus }, key = "$q|$f") { keepSearch() }
                         searching -> SearchMessage("Recherche de « ${query.trim()} »…", null)
+                        failed -> SearchMessage("La recherche n'a pas répondu", "Vérifie la connexion de la télé, puis ajoute ou corrige une lettre pour réessayer.")
                         else -> SearchMessage("Aucun résultat pour « ${query.trim()} »", "Vérifie l'orthographe, ou essaie seulement le début du titre.")
                     }
                 }
