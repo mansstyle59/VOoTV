@@ -4036,7 +4036,6 @@ html:root #app:has(.pv-hero) .header:not(.scrolled) > .icon-btn svg { color: #ff
 .htile .hlab svg { width: 16px; height: 16px; fill: currentColor; flex: none; }
 .htile:active { transform: scale(.98); transition: transform 120ms ease-out; }
 .hometiles:empty { display: none; }
-/* Accueil : la 5e tuile (Soirée) est seule sur sa rangée — elle passe en pleine largeur, façon bannière */
 /* Accueil : tuiles harmonisées avec les cartes « Continuer » (mêmes coins, même ombre) et libellé lisible sur toute image */
 /* Accueil : place réservée du héros pendant son chargement (même hauteur que le carrousel final, aucun saut) */
 .hero-skel { background: linear-gradient(180deg, var(--surface-2), var(--surface)); }
@@ -4302,9 +4301,6 @@ html[data-mode="light"]:root #app .header.scrolled, html[data-mode="light"]:root
   html:root #app.is-home:has(.off-wrap) #hero:empty + #rows:empty + .hometiles { padding-top: 16px; }
 }
 
-/* « Quoi regarder ? » (mobile) */
-.qchip.on { background: var(--blue, #3d7cff); color: #fff; border-color: transparent; }
-
 /* =====  Design v2 (téléphone) : barre du bas à emplacements fixes, en-tête sans cercles  =====
    Repères : barre d'onglets iOS (icône + libellé toujours visibles, état actif par teinte, rien ne se déplace),
    Netflix (icônes seules sur dégradé), cibles tactiles >= 44 px. Couleurs et logo inchangés ; fonds opaques, sans flou. */
@@ -4375,19 +4371,8 @@ html:root body #app .card.addon .actions .btn { min-height: 44px; }
 #list .lgroup > .src-addon b { flex: 1 1 auto; }
 #list { padding-bottom: 24px; }
 
-/* ===== Lot F (19/12/2026) : écran Soirée mobile — design =====
-   Boutons de choix (genres, durées) : coins arrondis 12 px comme le reste de
-   l'appli (avant : 6 px, façon « étiquette »), cible 44 px (avant : 38 px).
-   Titres de rubrique et cartes de résultats alignés sur les tailles des
-   autres écrans. Le bouton blanc « Trouver 3 films » (.btn.primary) est le
-   style standard de l'appli : inchangé. */
+/* Puces de choix (recherche, genres) : coins de 12 px, cible de 44 px */
 .qchip { border-radius: 12px; min-height: 44px; }
-
-/* ===== Lot G (19/12/2026) : « Quoi regarder ? » — petites cartes premium =====
-   Grille de résultats resserrée : 3 cartes par ligne sur téléphone (avant :
-   1 par ligne sous 560 px), 6 sur grand écran ; titre de carte 13 px sur
-   2 lignes max, méta 12 px. Les résumés ont disparu des cartes (retirés du
-   HTML côté app.js) : affiche, titre, note · durée · année, rien d'autre. */
 
 /* ===== Lot C (19/12/2026) : accueil mobile sur UN écran (téléphones) =====
    Héros ramené de 70vh à 50dvh (plancher 340 px, plafond 480 px), cartes
@@ -4502,11 +4487,6 @@ html:root body #tabs.tabs[hidden], html.glass:root body #tabs.tabs[hidden] { dis
 .hxc b { font-size: 17px; font-weight: 800; line-height: 1.2; }
 .hxc small { margin-top: 2px; font-size: 12.5px; font-weight: 500; color: rgba(255,255,255,.86); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hxc > svg { position: absolute; z-index: 1; top: 12px; left: 14px; width: 20px; height: 20px; fill: currentColor; }
-.hxc.hx-w { grid-column: 1 / -1; height: 124px; padding: 16px; }
-.hxc.hx-w::after { background: linear-gradient(90deg, rgba(8,11,20,.92) 0%, rgba(8,11,20,.62) 60%, rgba(8,11,20,.3) 100%); }
-.hxc.hx-w b { font-size: 21px; }
-.hxc.hx-w small { max-width: 70%; font-size: 13.5px; }
-.hxc .hx-go { position: absolute; z-index: 1; right: 16px; bottom: 16px; height: 40px; padding: 0 18px; border-radius: 999px; display: flex; align-items: center; background: #fff; color: #0b0d14; font-size: 14px; font-weight: 700; }
 .hxc:active { opacity: .86; }
 .hxc:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 @media (min-width: 600px) { .hx-g { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
@@ -4853,12 +4833,6 @@ html[data-mode="light"] { --v3-bar: #fff; --v3-soft: #4b5563; --v3-on: #0f172a; 
   html:root body #app#app .nv-logo-t.t-long { font-size: 28px; line-height: 1.12; }
   html:root body #app#app .nv-logo-t.t-xlong { font-size: 23px; line-height: 1.18; -webkit-line-clamp: 4; }
 
-  /* --- Kids : « Quoi regarder ? » en première tuile, sur toute la largeur --- */
-  html:root body #app#app .htile-w { grid-column: 1 / -1; aspect-ratio: auto; height: 104px; }
-  html:root body #app#app .htile-w .hlab { display: grid; gap: 2px; right: 116px; font-size: 19px; font-weight: 800; line-height: 1.2; }
-  html:root body #app#app .htile-w .hlab small { font-size: 13px; font-weight: 500; color: #dbe4f7; }
-  html:root body #app#app .htile-w .hx-go { position: absolute; z-index: 1; right: 14px; bottom: 14px; height: 40px; padding: 0 18px; border-radius: var(--v3-pill); display: flex; align-items: center; background: #fff; color: #0b0d14; font-size: 14px; font-weight: 700; }
-
   /* --- Fiche --- */
   html:root body #app#app .nv-cta .nv-rb, html:root body #app#app .nv-cta .nv-rb.nv-white { background: var(--v3-fill-2); color: #fff; border: 1px solid var(--v3-line); border-radius: var(--v3-btn); }
   html:root body #app#app .nv-cta .nv-play { border-radius: var(--v3-btn); }
@@ -4873,7 +4847,7 @@ html[data-mode="light"] { --v3-bar: #fff; --v3-soft: #4b5563; --v3-on: #0f172a; 
   html:root body #app#app .src3 :is(.s3-l, .s3-file, small) { font-size: 12px; }
   html:root body #app#app .src-other { min-height: 48px; padding: 10px 16px; height: auto; }
 
-  /* --- « Quoi regarder ? », listes, personne, plateforme --- */
+  /* --- Listes, personne, plateforme --- */
   html:root body #app#app .pv-une { min-height: 44px; display: inline-flex; align-items: center; }
   html:root body #app#app :is(.pstat, .plcaption) { font-size: 12px; }
   html:root body #app#app .legal-links a { min-height: 44px; display: inline-flex; align-items: center; }
@@ -4959,115 +4933,6 @@ details.sect[open] .adl[open] > .top .chev { margin-top: 5px; transform: rotate(
 .adl .ad-more { display: grid; gap: 12px; padding: 14px; border-top: 1px solid color-mix(in srgb, currentColor 10%, transparent); }
 .card.addon.adl .ptog { padding: 0; border: 0; }
 .card.addon.adl .ad-acts { padding: 0; border: 0; justify-content: flex-start; gap: 12px; }
-
-/* =====================  « Quoi regarder ? » : envies, cartes à glisser, coups de cœur (demande de Denis du 29/12/2026)  ===================== */
-:root { --soi-yes: #ff5c8a; --soi-no: #ff6b5e; --soi-r: 22px; }
-.soi-page { padding-bottom: 24px; }
-.soi-sub { margin: 0 0 12px; font-size: 15px; line-height: 1.4; color: var(--muted); }
-.soi-page .soi-h { margin: 22px 0 10px; font-size: 17px; font-weight: 700; }
-.soi-moods { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.soi-mood { display: grid; align-content: center; gap: 2px; min-width: 0; min-height: 66px; padding: 10px 14px; border-radius: var(--v3-card); text-align: left; color: #fff;
-  background: linear-gradient(135deg, var(--c1), var(--c2)); }
-.soi-mood b { font-size: 16.5px; font-weight: 800; line-height: 1.2; }
-.soi-mood span { font-size: 13px; line-height: 1.3; color: rgba(255,255,255,.94); }
-.soi-surprise { --c1: #1d4ed8; --c2: #0369a1; grid-column: 1 / -1; }
-.soi-mood:active, .soi-hearts:active { opacity: .86; }
-.soi-hearts { display: flex; align-items: center; gap: 14px; margin-top: 14px; padding: 10px 12px; min-height: 76px; border-radius: var(--v3-card); border: 1px solid var(--v3-line); background: var(--v3-fill); color: #fff; text-decoration: none; }
-.soi-hearts-p { display: flex; flex: none; }
-.soi-hearts-p img { width: 38px; height: 56px; object-fit: cover; border-radius: 6px; border: 2px solid var(--v3-fill); }
-.soi-hearts-p img + img { margin-left: -14px; }
-.soi-hearts-t { flex: 1; min-width: 0; display: grid; gap: 2px; }
-.soi-hearts-t b { font-size: 16px; } .soi-hearts-t small { font-size: 13px; line-height: 1.3; color: #b4c0da; }
-.soi-next { width: 22px; height: 22px; flex: none; }
-.soi-more { margin-top: 18px; }
-.soi-more > summary { display: flex; align-items: center; min-height: 44px; cursor: pointer; font-size: 15px; font-weight: 700; color: var(--blue-2); }
-.soi-panel { padding: 16px; border-radius: var(--v3-card); border: 1px solid var(--v3-line); background: var(--v3-bar); }
-.soi-panel .soi-go { width: 100%; margin-top: 16px; }
-
-/* Tablette et ordinateur : ces pages gardent leur titre et leur bouton Retour */
-@media (min-width: 700px) and (min-height: 600px) {
-  html:root body #app#app:has(> :is(.soi-page, .soi-play)) > .header { display: flex; position: static; min-height: var(--header-h); padding: 0 var(--pad) 8px; background: transparent; }
-  html:root body #app#app:has(> :is(.soi-page, .soi-play)) > .header > .icon-btn { order: -1; }
-  html:root body #app#app:has(> :is(.soi-page, .soi-play)) .hico { display: none; }
-  #app:has(> :is(.soi-page, .soi-play)) { min-height: 100vh; min-height: 100dvh; }
-  .soi-play { --soi-gap: 120px; }
-}
-
-/* --- Le paquet de cartes : tout tient sur un écran, sans défilement --- */
-.soi-play { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 14px; width: 100%; max-width: 460px; margin: 0 auto; padding: 4px var(--pad) 0; min-height: 400px;
-  height: calc(100vh - var(--header-h) - var(--safe-top) - var(--tabs-h) - var(--safe-bottom) - var(--soi-gap, 36px));
-  height: calc(100dvh - var(--header-h) - var(--safe-top) - var(--tabs-h) - var(--safe-bottom) - var(--soi-gap, 36px)); }
-#app:has(> .soi-play) { padding-bottom: 0; }
-.soi-deck { position: relative; min-height: 0; }
-.soi-c { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; border-radius: var(--soi-r); border: 1px solid var(--v3-line);
-  background: #0f1a33; color: #fff; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: pan-y; }
-.soi-c.top { cursor: grab; box-shadow: 0 12px 30px rgba(0,0,0,.4); transform-origin: 50% 90%; }
-.soi-c.dragging { cursor: grabbing; will-change: transform; }
-.soi-pic { flex: 1 1 0; min-height: 0; }
-.soi-pic img { width: 100%; height: 100%; object-fit: cover; object-position: center 22%; pointer-events: none; }
-.soi-txt { position: relative; flex: none; display: grid; gap: 4px; padding: 12px 16px 14px; background: #0f1a33; }
-.soi-txt h2 { margin: 0; font-size: 22px; line-height: 1.15; font-weight: 800; letter-spacing: -.01em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.soi-txt p { margin: 0; }
-.soi-facts { font-size: 14.5px; font-weight: 600; color: #dbe4f7; }
-.soi-gen { font-size: 14px; color: #a9c1ff; }
-.soi-ov { font-size: 14px; line-height: 1.4; color: #c9d3e8; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.soi-why { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: #ffb3c8; }
-.soi-why svg { width: 15px; height: 15px; flex: none; color: var(--soi-yes); }
-.soi-tr { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; margin-top: 6px; padding: 0 16px; border-radius: var(--v3-btn); background: var(--v3-fill-2); border: 1px solid var(--v3-line); color: #fff; font-size: 15px; font-weight: 700; }
-.soi-tr svg { width: 18px; height: 18px; flex: none; }
-.soi-tr:active { background: #27396a; } .soi-tr:disabled { color: #b4c0da; cursor: default; }
-/* Bande-annonce dans la carte */
-.soi-vid { flex: 1 1 0; min-height: 0; display: grid; align-content: center; gap: 12px; background: #000; }
-.soi-vid iframe { display: block; width: 100%; aspect-ratio: 16 / 9; border: 0; }
-.soi-vid .soi-tr { justify-self: center; margin: 0; }
-.soi-c.watch .soi-pic, .soi-c.watch .soi-txt .soi-tr { display: none; }
-/* « J'aime » et « Je passe » pendant le geste */
-.soi-stamp { position: absolute; z-index: 2; top: 22px; padding: 6px 14px; border-radius: 12px; font-size: 22px; font-weight: 800; background: #0f1a33; border: 3px solid currentColor; opacity: 0; pointer-events: none; }
-.soi-stamp.yes { left: 18px; color: var(--soi-yes); opacity: var(--yes, 0); }
-.soi-stamp.no { right: 18px; color: var(--soi-no); opacity: var(--no, 0); }
-.soi-c.say-yes .soi-stamp.yes, .soi-c.say-no .soi-stamp.no { opacity: 1; }
-/* Boutons ronds */
-.soi-act { display: flex; align-items: center; justify-content: center; gap: 18px; }
-.soi-b { display: grid; place-items: center; flex: none; width: 50px; height: 50px; border-radius: 50%; background: var(--v3-fill); border: 1px solid var(--v3-line); color: #dbe4f7; transition: background-color .15s, opacity .15s; }
-.soi-b svg { width: 24px; height: 24px; }
-.soi-b.no, .soi-b.yes { width: 66px; height: 66px; } .soi-b.no svg, .soi-b.yes svg { width: 32px; height: 32px; }
-.soi-b.no { color: var(--soi-no); } .soi-b.yes { color: var(--soi-yes); }
-.soi-b:active { background: #27396a; } .soi-b:disabled { opacity: .35; cursor: default; }
-.soi-count { display: inline-flex; align-items: center; gap: 6px; order: 9; margin-left: auto; min-width: 44px; min-height: 44px; padding: 0 12px; border-radius: var(--v3-pill); background: var(--v3-fill); border: 1px solid var(--v3-line); color: #fff; text-decoration: none; font-size: 15px; }
-.soi-count svg { width: 19px; height: 19px; color: var(--soi-yes); }
-/* États : recherche, erreur, fin du paquet */
-.soi-state { display: grid; justify-items: center; align-content: center; gap: 14px; padding: 28px 20px; text-align: center; font-size: 16px; line-height: 1.4; color: var(--muted); }
-.soi-deck > .soi-state { position: absolute; inset: 0; border-radius: var(--soi-r); border: 1px solid var(--v3-line); background: var(--v3-bar); color: #dbe4f7; }
-html[data-mode="light"] .soi-deck > .soi-state { color: var(--text); }
-.soi-spin { width: 34px; height: 34px; border-radius: 50%; border: 3px solid rgba(150,180,255,.25); border-top-color: var(--blue-2); animation: soi-spin .9s linear infinite; }
-@keyframes soi-spin { to { rotate: 360deg; } }
-/* Coups de cœur */
-.soi-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(104px, 28vw), 1fr)); gap: 16px 12px; }
-.soi-card { position: relative; display: grid; gap: 6px; align-content: start; min-width: 0; }
-.soi-card .poster { width: 100%; flex: none; }
-.soi-card b { font-size: 13.5px; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.soi-card span { font-size: 13px; color: var(--muted); }
-.soi-rm { position: absolute; top: 0; right: 0; display: grid; place-items: center; width: 44px; height: 44px; }
-.soi-rm svg { width: 28px; height: 28px; padding: 7px; border-radius: 50%; background: #0f1a33; color: #fff; }
-/* Petits téléphones : la carte garde l'essentiel */
-@media (max-height: 700px) { .soi-ov { display: none; } .soi-txt h2 { font-size: 20px; } .soi-b { width: 46px; height: 46px; } .soi-b.no, .soi-b.yes { width: 58px; height: 58px; } .soi-play { gap: 10px; } }
-@media (min-width: 700px) {
-  .soi-moods { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; } .soi-surprise { grid-column: auto; } .soi-mood { min-height: 84px; }
-  .soi-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 20px 16px; } .soi-panel .soi-go { width: auto; min-width: 240px; }
-  .soi-ov { -webkit-line-clamp: 3; }
-}
-/* Téléphone couché : l'affiche à gauche, le texte à droite */
-@media (max-width: 1023px) and (max-height: 500px) and (orientation: landscape) {
-  .soi-play { max-width: 760px; min-height: 270px; }
-  .soi-c { flex-direction: row; justify-content: flex-start; }
-  .soi-pic { flex: 0 0 auto; height: 100%; aspect-ratio: 2 / 3; }
-  .soi-txt { flex: 1; min-width: 0; align-content: center; justify-items: start; } .soi-vid { flex: 0 0 60%; }
-}
-@media (min-width: 1024px) { .soi-moods { grid-template-columns: repeat(4, minmax(0, 1fr)); } .soi-grid { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); } }
-@media (hover: hover) and (pointer: fine) {
-  .soi-mood:hover { filter: brightness(1.1); } .soi-hearts:hover, .soi-count:hover, .soi-b:not(:disabled):hover, .soi-tr:not(:disabled):hover { background: #27396a; }
-}
-@media (prefers-reduced-motion: reduce) { .soi-spin { animation-duration: 2.4s; } }
 
 /* Photos de personnes : silhouette propre tant qu'il n'y a pas de photo */
 .ph-no { width: 100%; height: 100%; color: #8296c2; background: linear-gradient(160deg, #22325c, #131d38); }

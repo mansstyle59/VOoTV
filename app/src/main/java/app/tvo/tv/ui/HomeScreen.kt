@@ -108,7 +108,6 @@ enum class Section(val label: String, val icon: ImageVector?, val res: Int = 0, 
     KIDS("Kids", Icons.Default.Face),
     LIVE("Live TV", null, R.drawable.ic_live),
     LIST("Ma liste", Icons.Default.Favorite),
-    SOIREE("Quoi regarder ?", Icons.Default.Star),
     SEARCH("Recherche", Icons.Default.Search, inRail = false),
     SETTINGS("Réglages", Icons.Default.Settings, inRail = false),
 }
@@ -218,13 +217,13 @@ val RailOpenWidth = 216.dp
 @Composable
 fun HomeScreen(nav: Nav) {
     // Profil enfant : seulement la page Kids (son accueil) et Ma liste ; ni Films, ni Séries, ni Recherche, ni Réglages
-    // Profil enfant : son propre accueil (affiche + tuiles pour enfants), puis Kids (tout le catalogue enfants), Quoi regarder et Ma liste
+    // Profil enfant : son propre accueil (affiche + tuiles pour enfants), puis Kids (tout le catalogue enfants) et Ma liste
     val kidsOnly = Tvo.store.currentProfile.value?.kids == true
     val start = Section.HOME
     var section by rememberSaveable { mutableStateOf(start) }
     // Réglages : réservés au profil administrateur
     LaunchedEffect(section, Tvo.store.currentProfile.value?.id) { if (section == Section.SETTINGS && !Tvo.store.isAdmin(Tvo.store.currentProfile.value)) section = Section.HOME }
-    LaunchedEffect(kidsOnly) { if (kidsOnly && section != Section.HOME && section != Section.KIDS && section != Section.LIST && section != Section.SEARCH && section != Section.SOIREE) section = Section.HOME }
+    LaunchedEffect(kidsOnly) { if (kidsOnly && section != Section.HOME && section != Section.KIDS && section != Section.LIST && section != Section.SEARCH) section = Section.HOME }
     val profile by Tvo.store.currentProfile.collectAsState()
     BackHandler(enabled = section != start) { section = start }
     // Accueil : Retour une fois = message, Retour une 2e fois (dans les 3 s) = quitter TVO. Jamais de sortie par erreur.
@@ -253,8 +252,8 @@ fun HomeScreen(nav: Nav) {
     val railOpen = remember { mutableStateOf(false) }
     // Menu ouvert : la page glisse d'un bloc vers la droite. Elle garde sa taille : rien ne rétrécit et rien n'est recouvert.
     val railW by androidx.compose.animation.core.animateDpAsState(if (railOpen.value) RailOpenWidth else RailWidth, androidx.compose.animation.core.tween(260, easing = androidx.compose.animation.core.FastOutSlowInEasing), label = "railPush")
-    // Accueil et Quoi regarder : l'image passe sous le menu, ces pages gèrent elles-mêmes le décalage de leur contenu
-    val underRail = section == Section.HOME || section == Section.SOIREE
+    // Accueil : l'image passe sous le menu, la page gère elle-même le décalage de son contenu
+    val underRail = section == Section.HOME
     // Filet de sécurité : si plus rien n'a la sélection (rangée supprimée, carte recyclée…), la télécommande ne répond plus.
     // On rend alors la sélection au contenu au bout d'un instant, au lieu de laisser l'écran figé.
     var anyFocus by remember { mutableStateOf(true) }
@@ -274,7 +273,7 @@ fun HomeScreen(nav: Nav) {
       androidx.compose.runtime.CompositionLocalProvider(LocalNavHidden provides navHidden, LocalRailOpen provides railOpen, LocalRailPush provides { railW - RailWidth }) {
         // En revenant du menu (flèche droite), on retrouve l'élément où l'on était, pas le plus proche à l'écran
         val grid = UiStyle.grid
-        Box(Modifier.fillMaxSize().padding(start = if (grid || underRail) 0.dp else RailWidth, top = if (grid) GridBarHeight else if (immersive || section == Section.SOIREE) 0.dp else NavBarHeight)
+        Box(Modifier.fillMaxSize().padding(start = if (grid || underRail) 0.dp else RailWidth, top = if (grid) GridBarHeight else if (immersive) 0.dp else NavBarHeight)
             .offset { androidx.compose.ui.unit.IntOffset(if (grid || underRail) 0 else (railW - RailWidth).roundToPx(), 0) }.onFocusChanged { pageFocus = it.hasFocus }.focusRequester(contentFr)) {
             // Passage d'une page à l'autre : fondu court et léger zoom (rapide, sans saccade, l'ancienne page part tout de suite)
             androidx.compose.animation.AnimatedContent(
@@ -293,14 +292,13 @@ fun HomeScreen(nav: Nav) {
                     Section.KIDS -> BrowseSection("kids", nav)
                     Section.LIVE -> LiveSection(nav)
                     Section.LIST -> LibrarySection(nav)
-                    Section.SOIREE -> SoireeScreen(nav, if (grid) 0.dp else RailWidth)
                     Section.SEARCH -> SearchSection(nav)
                     Section.SETTINGS -> SettingsSection(nav)
                 }
             }
         }
         // Heure et date en haut à droite sur toutes les pages à grande affiche (l'accueil affiche déjà la sienne)
-        if (!grid && section != Section.HOME && (immersive || section == Section.SOIREE)) TopClock(Modifier.align(Alignment.TopEnd).padding(top = 28.dp, end = 48.dp))
+        if (!grid && section != Section.HOME && immersive) TopClock(Modifier.align(Alignment.TopEnd).padding(top = 28.dp, end = 48.dp))
         if (grid) GridTopBar(section, profile, onSelect = { section = it }, onProfile = nav.switchProfile, kidsOnly = kidsOnly, modifier = Modifier.align(Alignment.TopStart), contentFr = contentFr)
         else SideRail(section, profile, onSelect = { section = it }, onProfile = nav.switchProfile, showLive = hasTv, contentFr = contentFr, railOpen = railOpen, kidsOnly = kidsOnly, exitAtRoot = if (section == start) ({ rootBack() }) else null, railFr = railFr, pageHasFocus = { pageFocus })
         if (exitAsk > 0) Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 36.dp).clip(SquircleShape(28.dp))
@@ -327,7 +325,7 @@ private fun SideRail(current: Section, profile: Profile?, onSelect: (Section) ->
     val currentFr = remember { FocusRequester() }
     val scope = rememberCoroutineScope()
     val w by androidx.compose.animation.core.animateDpAsState(if (open) RailOpenWidth else RailWidth, androidx.compose.animation.core.tween(260, easing = androidx.compose.animation.core.FastOutSlowInEasing), label = "rail")
-    val items = if (kidsOnly) listOf(Section.SEARCH, Section.HOME, Section.KIDS, Section.SOIREE, Section.LIST)
+    val items = if (kidsOnly) listOf(Section.SEARCH, Section.HOME, Section.KIDS, Section.LIST)
         else listOf(Section.SEARCH) + Section.entries.filter { it.inRail && (it != Section.LIVE || showLive) }
     // On ne quitte le menu que volontairement : flèche droite, OK ou Retour. Si un écran « vole » la sélection
     // (en se chargeant), on la remet tout de suite sur l'élément du menu.
@@ -350,7 +348,7 @@ private fun SideRail(current: Section, profile: Profile?, onSelect: (Section) ->
         Box(Modifier.fillMaxSize().background(if (open) Brush.horizontalGradient(0f to Color(0x3303050C), 1f to Color.Transparent)
             else Brush.horizontalGradient(0f to Color(0x1A03050C), 1f to Color.Transparent)))
         // Sur l'accueil l'affiche passe sous le menu : le menu ouvert se pose dessus (fond plus dense pour rester lisible)
-        if (open && (current == Section.HOME || current == Section.SOIREE)) Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color(0xB303050C), 1f to Color.Transparent)))
+        if (open && current == Section.HOME) Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color(0xB303050C), 1f to Color.Transparent)))
         Column(
             (if (railFr != null) Modifier.focusRequester(railFr) else Modifier).fillMaxHeight().fillMaxWidth().padding(vertical = 26.dp)
                 .onFocusChanged { f ->

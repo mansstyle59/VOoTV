@@ -2338,7 +2338,6 @@ var qrcode = function() {
 
   const ICON = {
     sun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.900 4.900l1.400 1.400M17.700 17.700l1.400 1.400M2 12h2M20 12h2M4.900 19.100l1.400-1.400M17.700 6.300l1.400-1.400"/></svg>',
-    moon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.800A9 9 0 1 1 11.200 3a7 7 0 0 0 9.800 9.800z"/></svg>',
     sun2: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg>',
     star: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="m12 2 3 6.5 7 .8-5.2 4.8 1.4 7L12 17.600 5.800 21.100l1.400-7L2 9.300l7-.8z"/></svg>',
     gift: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v8h14v-8M12 8v12M12 8c-2.500 0-4-1-4-2.500S9.500 3 12 8zm0 0c2.500 0 4-1 4-2.500S14.500 3 12 8z"/></svg>',
@@ -5220,8 +5219,8 @@ var qrcode = function() {
     // Raccourcis en tuiles (comme sur la télé) : image d'un titre du moment + libellé
     const fillTiles = (l) => { const t = $("#htiles"); if (!t) return;
       // Une image différente par tuile : chaque image piochée est réservée (même adresse ou même titre
-      // déjà pris = écarté pour les tuiles suivantes). Films préfère un film, Séries une série, Soirée un
-      // film ; Ma liste pioche d'abord dans la bibliothèque. Pas assez d'images distinctes = la tuile
+      // déjà pris = écarté pour les tuiles suivantes). Films préfère un film, Séries une série ;
+      // Ma liste pioche d'abord dans la bibliothèque. Pas assez d'images distinctes = la tuile
       // reste sans image (fond du thème + libellé) plutôt que de répéter celle d'à côté.
       const usedSrc = new Set(), usedId = new Set();
       const take = (m) => { const src = m && (m.background || m.poster) || ""; if (!src || usedSrc.has(src) || (m.id && usedId.has(m.id))) return ""; usedSrc.add(src); if (m.id) usedId.add(m.id); return src; };
@@ -5229,10 +5228,9 @@ var qrcode = function() {
       const pickAny = () => pick(null);
       let liste = ""; const ml = myList(); for (const x of ml) { const s = take(x); if (s) { liste = s; break; } }
       const n = ml.length, nPl = PROVIDERS.slice(0, 3).map((x) => x[1]).join(", ");
-      const card = (h, ic, title, sub, src, wide) => `<a class="hxc${wide ? " hx-w" : ""}" href="${h}">${src ? `<img src="${esc(src)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ""}${ic}<b>${title}</b><small>${esc(sub)}</small>${wide ? '<span class="hx-go">Choisir</span>' : ""}</a>`;
+      const card = (h, ic, title, sub, src) => `<a class="hxc" href="${h}">${src ? `<img src="${esc(src)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ""}${ic}<b>${title}</b><small>${esc(sub)}</small></a>`;
       // Films, Séries, Kids et Recherche sont déjà dans la barre du bas : ici, le reste
       t.innerHTML = `<h2 class="hx-t">Explorer</h2><div class="hx-g">`
-        + card("#/soiree", ICON.moon, "Quoi regarder ?", "Une idée selon ton envie", pick((m) => m.type === "movie") || pickAny(), true)
         + card("#/list", ICON.heart, "Ma liste", n ? `${n} titre${n > 1 ? "s" : ""}` : "Encore vide", liste)
         + (tmdbOn() ? card("#/platforms", ICON.series, "Plateformes", nPl, pickAny()) + card("#/studios/movie", ICON.clap, "Studios", "Disney, Pixar, Marvel…", pickAny()) + card("#/collections", ICON.layers, "Sagas", "Les films à la suite", pickAny()) : "") + `</div>`; };
     if (!type && HERO_CACHE.home) fillTiles(HERO_CACHE.home.list);
@@ -5275,7 +5273,7 @@ var qrcode = function() {
     app.innerHTML = topBar("Kids") + `<div class="kidspage"><div id="hero"></div>
       <div class="kidshello">${S.profile && S.profile.kids ? `<b>Salut ${esc(S.profile.name)} !</b>` : ""}<span>Que veux-tu regarder ?</span></div>
       <div id="kidscont"></div>
-      <div class="hometiles kidtiles" id="ktl"><a class="htile htile-w mob-only" href="#/soiree/kids" data-ksoi><span class="hshade"></span><span class="hlab">Quoi regarder ?<small>Une idée selon ton envie</small></span><span class="hx-go">Choisir</span></a>${KTILES.map(([l, t, id]) => { const r = allRows.find((x) => x.c.type === t && String(x.c.id) === id);
+      <div class="hometiles kidtiles" id="ktl">${KTILES.map(([l, t, id]) => { const r = allRows.find((x) => x.c.type === t && String(x.c.id) === id);
         return r ? `<a class="htile" href="#/catalog/${enc(r.key)}" data-kt="${esc(r.key)}"><span class="hshade"></span><span class="hlab">${esc(l)}</span></a>` : ""; }).join("")}
         ${kidsNow() ? `<a class="htile" href="#/list"><span class="hshade"></span><span class="hlab">Ma liste</span></a>` : ""}</div>
       <div id="rows"></div></div>`;
@@ -5295,7 +5293,7 @@ var qrcode = function() {
       if (!src || !el || !el.isConnected || el.querySelector("img")) return; ktUsed.add(src);
       el.insertAdjacentHTML("afterbegin", `<img src="${esc(src)}" alt="" loading="lazy" decoding="async">`); };
     $("#ktl").querySelectorAll("[data-kt]").forEach((el) => { const r = allRows.find((x) => x.key === el.dataset.kt);
-      if (r) catalog(r.a, r.c, {}).then((l) => { ktImg(el, l); if (r.c.id === "kids") ktImg($("#ktl [data-ksoi]"), l); }).catch(() => {}); });
+      if (r) catalog(r.a, r.c, {}).then((l) => { ktImg(el, l); }).catch(() => {}); });
     const listTile = $("#ktl").querySelector('[href="#/list"]');
     if (listTile) ktImg(listTile, myList());
     kidsWarm(() => { if (!listTile || !listTile.isConnected) return; drawCont(); ktImg(listTile, myList()); });
@@ -8035,303 +8033,6 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
    *  Présent à partir de l'appli Android 1.0.301 ; avant, on garde le lecteur intégré. */
   const EXO = () => !MPV() && !!(window.Capacitor && Capacitor.getPlatform && Capacitor.getPlatform() === "android" && Capacitor.isPluginAvailable && Capacitor.isPluginAvailable("TvoExo") && LS.get("exo", true));
 
-  // ---- « Quoi regarder ? » (tout sauf la télé) : une envie, puis sur téléphone et tablette une carte par film à glisser (à droite j'aime, à gauche je passe) ; sur ordinateur, une grille.
-  /** Les envies. Même tableau que la télé (Moods.kt), garder les deux identiques : « g » genres exigés, « no » genres refusés, « min » note minimale. */
-  const SOI_MOODS = [
-    { id: "rire", t: "Rire", sub: "Des comédies", g: [35], no: [18, 27, 53, 80, 99, 10752], min: 6, c: "#f59e0b,#c2410c" },
-    { id: "peur", t: "Peur", sub: "Des films d'horreur", g: [27], no: [35, 16, 10751, 99], min: 6, c: "#475569,#0f172a" },
-    { id: "suspense", t: "Suspense", sub: "Thrillers et enquêtes", g: [53], no: [27, 35, 16, 10751, 10749, 99], min: 6.3, c: "#0f766e,#134e4a" },
-    { id: "action", t: "Action", sub: "Ça bouge", g: [28], no: [35, 16, 10751, 27, 10749, 99], min: 6, c: "#dc2626,#6d28d9" },
-    { id: "romance", t: "Romance", sub: "Des histoires d'amour", g: [10749], no: [27, 53, 80, 28, 10752, 16, 878, 99], min: 6.2, c: "#db2777,#7c3aed" },
-    { id: "emotion", t: "Émotion", sub: "Des drames forts", g: [18], no: [27, 53, 28, 16, 80, 35, 878, 99], min: 7, c: "#4f46e5,#1e3a8a" },
-    { id: "famille", t: "En famille", sub: "Pour tous les âges", g: [10751], no: [27, 53, 80, 10752, 99], min: 6, c: "#16a34a,#0369a1" },
-    { id: "anime", t: "Dessins animés", sub: "Pour petits et grands", g: [16, 10751], no: [27, 53, 80, 10752, 99], min: 6, c: "#0d9488,#4d7c0f" },
-    { id: "aventure", t: "Aventure", sub: "Partir loin", g: [12], no: [27, 16, 35, 53, 80, 99], min: 6, c: "#ea580c,#a16207" },
-    { id: "evasion", t: "Évasion", sub: "Science-fiction", g: [878], no: [27, 35, 16, 10749, 10751, 99], min: 6, c: "#2563eb,#0e7490" },
-  ];
-  /** Profil Kids : toujours croisé avec le genre Famille, et chaque film vérifié par la règle 0 à 8 ans (filterKids). */
-  const SOI_KNO = [27, 53, 80, 18, 10749, 10752, 99];
-  const SOI_KIDS = [
-    { id: "famille", t: "En famille", sub: "Pour tous", g: [10751], no: SOI_KNO, min: 0, c: "#16a34a,#0369a1" },
-    { id: "rire", t: "Rire", sub: "Des comédies", g: [35, 10751], no: SOI_KNO, min: 0, c: "#f59e0b,#c2410c" },
-    { id: "anime", t: "Dessins animés", sub: "Animation", g: [16, 10751], no: SOI_KNO, min: 0, c: "#0d9488,#4d7c0f" },
-    { id: "aventure", t: "Aventure", sub: "En route", g: [12, 10751], no: SOI_KNO, min: 0, c: "#ea580c,#a16207" },
-    { id: "magie", t: "Magie", sub: "Fantastique", g: [14, 10751], no: SOI_KNO, min: 0, c: "#7c3aed,#1d4ed8" },
-  ];
-  const SOI_XMAS_KW = "207317"; // mot-clé TMDB « christmas » : pas de Noël hors saison
-  /** Contrôle final, film par film : tous les genres de l'envie, aucun genre refusé. */
-  const moodOk = (mood, o) => { const g = gids(o); return mood.g.every((x) => g.includes(x)) && !mood.no.some((x) => g.includes(x)); };
-  const SOI_DURS = [[60, "1 h max"], [90, "1 h 30 max"], [120, "2 h max"], [150, "2 h 30 max"], [180, "3 h max"], [0, "Peu importe"]];
-  const soiMax = () => { const n = Number(LS.get("soiree_max", 120)); return Number.isFinite(n) ? n : 120; };
-  /** Coups de cœur et films passés, par profil (la page Kids d'un profil adulte a les siens). */
-  const soiKey = (what, kids) => `soi_${what}:${(S.profile && S.profile.id) || "0"}${kids && !kidsNow() ? ":kids" : ""}`;
-  const soiLikes = (kids) => { const l = LS.get(soiKey("likes", kids), []); return Array.isArray(l) ? l : []; };
-  const soiSetLikes = (kids, l) => LS.set(soiKey("likes", kids), l.slice(0, 60));
-  const soiPass = (kids) => { const l = LS.get(soiKey("pass", kids), []); return Array.isArray(l) ? l : []; };
-  const soiSetPass = (kids, l) => LS.set(soiKey("pass", kids), l.slice(0, 300));
-  /** Films proches d'un film aimé, dans la même envie, prêts à devenir des cartes. */
-  async function soiSimilar(film, mood, kids) {
-    let l = (await similarTitles("movie", film.id, kids)).filter((o) => featured(o) && (!mood || moodOk(mood, o)));
-    if (kids) { const ok = new Set((await filterKids(l.map((o) => tpreview(o, "movie")))).map((x) => x.id)); l = l.filter((o) => ok.has("tmdb:movie:" + o.id)); }
-    return l;
-  }
-  const soiHead = (title, extra = "") => header(title, `<button class="icon-btn" onclick="history.back()" aria-label="Retour">${ICON.back}</button>${extra}`, ICON.moon);
-
-  function screenSoiree(forKids, view) {
-    const kids = !!forKids || kidsNow();
-    setTabs(kids ? "kids" : "home");
-    const moods = kids ? SOI_KIDS : SOI_MOODS, base = `#/soiree/${kids ? "kids" : "tous"}`;
-    if (view === "coeurs") return soiHearts(kids);
-    if (view === "mix") return soiDeck(kids, soiMix(kids));
-    const mood = moods.find((m) => m.id === view);
-    if (mood) return soiDeck(kids, mood);
-    // --- Page des envies
-    const genresAll = kids ? ["Family", "Animation", "Comedy", "Adventure", "Fantasy"] : Object.keys(TMDB.MOVIE);
-    let genres = soiGenres(kids, genresAll), maxMin = soiMax();
-    const likes = soiLikes(kids);
-    app.innerHTML = soiHead("Quoi regarder ?") + `<div class="pad soi-page">
-      <p class="soi-sub">${kids ? "Choisis une envie : TVO te propose des films pour enfants." : "Choisis une envie : TVO te propose des films qui y correspondent."}</p>
-      <div class="soi-moods">${moods.map((m) => `<button class="soi-mood" data-m="${m.id}" style="--c1:${m.c.split(",")[0]};--c2:${m.c.split(",")[1]}"><b>${esc(m.t)}</b><span>${esc(m.sub)}</span></button>`).join("")}
-        <button class="soi-mood soi-surprise" data-m="*"><b>Surprends-moi</b><span>Une envie tirée au hasard</span></button></div>
-      ${likes.length ? `<a class="soi-hearts" href="${base}/coeurs"><span class="soi-hearts-p">${likes.slice(0, 3).map((l) => (l.poster ? `<img src="${esc(l.poster)}" alt="" loading="lazy" decoding="async">` : "")).join("")}</span>
-        <span class="soi-hearts-t"><b>Tes coups de cœur</b><small>${likes.length} film${likes.length > 1 ? "s" : ""}, avec des idées qui leur ressemblent</small></span>${SOI_I.next}</a>` : ""}
-      <h2 class="soi-h">Durée maximale</h2><div class="qchips" id="soiDur"></div>
-      <details class="soi-more"><summary>Mélanger plusieurs genres</summary>
-        <div class="soi-panel"><div class="qchips" id="soiGen"></div>
-        <button class="btn primary big soi-go" id="soiGo">Voir les films</button></div></details></div>`;
-    const dur = $("#soiDur"), gen = $("#soiGen");
-    const drawDur = () => { dur.innerHTML = SOI_DURS.map(([v, l]) => `<button class="qchip ${v === maxMin ? "on" : ""}" aria-pressed="${v === maxMin}" data-d="${v}"><span>${l}</span></button>`).join(""); };
-    dur.addEventListener("click", (e) => { const b = e.target.closest("[data-d]"); if (!b) return; maxMin = Number(b.dataset.d); LS.set("soiree_max", maxMin); drawDur(); });
-    const drawGen = () => { gen.innerHTML = genresAll.map((g) => `<button class="qchip ${genres.includes(g) ? "on" : ""}" aria-pressed="${genres.includes(g)}" data-g="${esc(g)}"><span>${esc(genreLabel(g))}</span></button>`).join(""); };
-    gen.addEventListener("click", (e) => { const b = e.target.closest("[data-g]"); if (!b) return; const g = b.dataset.g;
-      if (genres.includes(g)) { if (genres.length > 1) genres = genres.filter((x) => x !== g); } else genres = [...genres, g];
-      LS.set("quoi_genres", genres); drawGen(); });
-    drawDur(); drawGen();
-    // Une envie choisie à la main repart de zéro ; en revenant d'une fiche, on retrouve la même carte.
-    const open = (id, surprise) => { SOI_DECKS.delete(soiDeckKey(kids, id)); soiSurprise = !!surprise; go(`${base}/${id}`); };
-    app.querySelectorAll(".soi-mood").forEach((b) => b.addEventListener("click", () => (b.dataset.m === "*" ? open(moods[Math.floor(Math.random() * moods.length)].id, true) : open(b.dataset.m))));
-    $("#soiGo").addEventListener("click", () => open("mix"));
-  }
-  function soiGenres(kids, all) {
-    let l = LS.get("quoi_genres", null); if (!Array.isArray(l)) l = [];
-    l = l.filter((g) => all.includes(g) && TMDB.MOVIE[g]);
-    return l.length ? l : [kids ? "Family" : "Comedy"];
-  }
-  /** Mélange libre : les genres cochés, tous présents. Seul le Kids garde ses interdits. */
-  function soiMix(kids) {
-    const l = soiGenres(kids, kids ? ["Family", "Animation", "Comedy", "Adventure", "Fantasy"] : Object.keys(TMDB.MOVIE));
-    return { id: "mix", t: l.map(genreLabel).join(" + "), g: [...new Set([...l.map((g) => TMDB.MOVIE[g]), ...(kids ? [10751] : [])])], no: kids ? SOI_KNO : [], min: kids ? 0 : 5.5 };
-  }
-
-  const SOI_I = {
-    no: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>',
-    yes: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 20.6s-7.6-4.8-9.4-9.4C1.2 7.4 3.6 4.2 7 4.2c2 0 3.7 1 5 2.8 1.3-1.8 3-2.8 5-2.8 3.4 0 5.8 3.2 4.4 7-1.8 4.6-9.4 9.4-9.4 9.4z"/></svg>',
-    undo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5 4 9l4 4"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>',
-    info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.1"/></svg>',
-    next: '<svg class="soi-next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>',
-  };
-  const SOI_DECKS = new Map(); // paquets en cours : on retrouve la même carte en revenant d'une fiche
-  const soiDeckKey = (kids, id) => `${(S.profile && S.profile.id) || "0"}|${kids ? "k" : "a"}|${id}`;
-  let soiSurprise = false;
-
-  /** Pages de films TMDB pour une envie, triées et vérifiées, sans ceux déjà aimés ou passés. */
-  async function soiLoad(d) {
-    const { mood, kids } = d, base = { with_genres: mood.g.join(","), without_genres: mood.no.join(","), sort_by: "popularity.desc", "vote_count.gte": kids ? "50" : "300", "with_runtime.gte": "40" };
-    if (!base.without_genres) delete base.without_genres;
-    if (mood.min) base["vote_average.gte"] = String(mood.min);
-    if (d.max) base["with_runtime.lte"] = String(d.max);
-    if (kids) Object.assign(base, KIDS_G);
-    if (!xmasTime()) base.without_keywords = SOI_XMAS_KW;
-    for (let n = 0; n < 6 && !d.done; n++) { // pages presque vides une fois triées : on continue un peu
-      const page = d.pages.length ? d.pages.shift() : ++d.last;
-      const r = await tget("/discover/movie", { ...base, page: String(page) });
-      if (!d.total) { d.total = Math.min(r.total_pages || 1, 25); // premières pages dans le désordre : pas toujours les mêmes films
-        d.pages = Array.from({ length: Math.min(d.total, 8) }, (_, i) => i + 1).filter((p) => p !== page).sort(() => Math.random() - 0.5); d.last = Math.min(d.total, 8); }
-      let l = (r.results || []).filter((o) => o.poster_path && featured(o) && moodOk(mood, o) && !d.seen.has(o.id));
-      if (kids && l.length) { const ok = new Set((await filterKids(l.map((o) => tpreview(o, "movie")))).map((x) => x.id)); l = l.filter((o) => ok.has("tmdb:movie:" + o.id)); }
-      l.forEach((o) => d.seen.add(o.id));
-      d.queue.push(...l.sort(() => Math.random() - 0.5).map((o) => ({ o })));
-      if (!d.pages.length && d.last >= d.total) d.done = true;
-      if (l.length > 2) break;
-    }
-  }
-
-  function soiDeck(kids, mood) {
-    const key = soiDeckKey(kids, mood.id), sig = JSON.stringify([mood.g, soiMax()]);
-    let d = SOI_DECKS.get(key);
-    if (!d || d.sig !== sig) {
-      d = { sig, mood, kids, max: soiMax(), queue: [], back: [], pages: [1], last: 0, total: 0, done: false, surprise: soiSurprise, seen: new Set([...soiLikes(kids).map((x) => x.id), ...soiPass(kids)]) };
-      SOI_DECKS.set(key, d);
-    }
-    soiSurprise = false;
-    if (!matchMedia("(max-width: 1023px)").matches) return soiGrid(kids, d); // cartes à glisser : téléphone et tablette seulement (demande de Denis)
-    app.innerHTML = soiHead(d.surprise ? `Surprise : ${mood.t}` : mood.t, `<a class="soi-count" href="#/soiree/${kids ? "kids" : "tous"}/coeurs" aria-label="Tes coups de cœur">${SOI_I.yes}<b id="soiN">${soiLikes(kids).length}</b></a>`)
-      + `<div class="soi-play"><div class="soi-deck" id="soiDeck" aria-live="polite"><div class="soi-state"><i class="soi-spin"></i>Recherche des films…</div></div>
-        <div class="soi-act" id="soiAct"><button class="soi-b" data-a="undo" aria-label="Revenir au film précédent">${SOI_I.undo}</button>
-          <button class="soi-b no" data-a="no" aria-label="Passer ce film">${SOI_I.no}</button><button class="soi-b yes" data-a="yes" aria-label="J'aime ce film">${SOI_I.yes}</button>
-          <button class="soi-b" data-a="info" aria-label="Voir la fiche">${SOI_I.info}</button></div>
-        </div>`;
-    const deck = $("#soiDeck"), act = $("#soiAct"), alive = () => deck.isConnected;
-    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    let loading = null, failed = false, flying = false;
-
-    const body = (it) => {
-      const o = it.o, m = tpreview(o, "movie"), x = it.x;
-      const facts = [m.imdbRating ? "★ " + m.imdbRating : "", x && x.runtime ? fmtMin(x.runtime) : "", m.releaseInfo || ""].filter(Boolean).join(" · ");
-      return `<div class="soi-pic"><img src="${esc(timg(o.poster_path, "w780"))}" alt="" draggable="false" decoding="async" onerror="this.remove()"></div>
-        <span class="soi-stamp yes" aria-hidden="true">J'aime</span><span class="soi-stamp no" aria-hidden="true">Je passe</span>
-        <div class="soi-txt">${it.why ? `<span class="soi-why">${SOI_I.yes}Parce que tu as aimé ${esc(it.why.name)}</span>` : ""}
-          <h2>${esc(m.name)}</h2><p class="soi-facts">${esc(facts)}</p><p class="soi-gen">${m.genres.slice(0, 3).map(genreLabel).map(esc).join(" · ")}</p>
-          <p class="soi-ov">${esc(m.description || "")}</p>
-          <button class="soi-tr" data-tr>${ICON.play}<span>Bande-annonce</span></button></div>`;
-    };
-    /** Les deux cartes visibles : celle du dessus (à glisser) et la suivante, déjà prête dessous. */
-    const draw = () => {
-      if (!alive()) return;
-      flying = false;
-      const top = d.queue[0];
-      act.querySelectorAll(".no, .yes, [data-a=info]").forEach((b) => (b.disabled = !top));
-      act.querySelector("[data-a=undo]").disabled = !d.back.length;
-      $("#soiN").textContent = soiLikes(kids).length;
-      if (top) {
-        deck.innerHTML = [d.queue[1], top].map((it, i, a) => (it ? `<article class="soi-c ${i === a.length - 1 ? "top" : "under"}" ${i === a.length - 1 ? `aria-label="${esc(it.o.title || "")}"` : 'aria-hidden="true" inert'}>${body(it)}</article>` : "")).join("");
-        drag(deck.querySelector(".soi-c.top"), top);
-        d.queue.slice(0, 3).forEach((it) => { if (!it.x) tget("/movie/" + it.o.id).then((x) => { it.x = x; const p = alive() && d.queue[0] === it && deck.querySelector(".top .soi-facts"); if (p && x.runtime) p.textContent = [rating(it.o.vote_average) ? "★ " + rating(it.o.vote_average) : "", fmtMin(x.runtime), String(it.o.release_date || "").slice(0, 4)].filter(Boolean).join(" · "); }).catch(() => {}); });
-      } else if (failed) state("Recherche impossible. Vérifie ta connexion.", [["Réessayer", more]]);
-      else if (d.done) state(d.back.length || soiPass(kids).length ? "Tu as vu tous les films de cette envie." : "Aucun film pour ce choix. Essaie une durée plus longue ou une autre envie.",
-        [...(soiPass(kids).length ? [["Revoir les films passés", again]] : []), ["Choisir une autre envie", () => history.back()]]);
-      else state('<i class="soi-spin"></i>Recherche des films…', []);
-      if (d.queue.length < 5 && !d.done && !failed) more();
-    };
-    const state = (html, btns) => { deck.innerHTML = `<div class="soi-state">${html}${btns.map(([l], i) => `<button class="btn ${i ? "" : "primary"}" data-i="${i}">${esc(l)}</button>`).join("")}</div>`;
-      deck.querySelectorAll("[data-i]").forEach((b) => b.addEventListener("click", btns[b.dataset.i][1])); };
-    const again = () => { soiSetPass(kids, []); SOI_DECKS.delete(key); soiDeck(kids, mood); };
-    const more = () => {
-      if (loading) return; failed = false;
-      loading = soiLoad(d).catch(() => { failed = true; }).then(() => { loading = null; if (alive() && !deck.querySelector(".soi-c.top")) draw(); else if (alive() && d.queue[1] && !deck.querySelector(".soi-c.under") && !flying && !deck.querySelector(".soi-vid")) draw(); });
-      if (!d.queue.length) state('<i class="soi-spin"></i>Recherche des films…', []);
-    };
-    const card = () => deck.querySelector(".soi-c.top");
-    /** Film aimé ou passé : la carte part, la suivante est déjà là. */
-    const decide = (yes, from = 0, speed = 0) => {
-      const it = d.queue[0], el = card(); if (!it || !el || flying) return;
-      flying = true;
-      d.queue.shift(); d.back.push({ it, yes }); if (d.back.length > 20) d.back.shift();
-      if (yes) {
-        soiSetLikes(kids, [{ id: it.o.id, name: it.o.title || "", poster: timg(it.o.poster_path, "w342") }, ...soiLikes(kids).filter((x) => x.id !== it.o.id)]);
-        soiSimilar({ id: it.o.id }, mood, kids).then((l) => { // les films proches passent devant, un sur deux
-          if (!d.back.some((b) => b.it === it && b.yes)) return;
-          const fresh = l.filter((o) => { const q = d.queue.findIndex((y, i) => i > 0 && y.o.id === o.id && !y.why); if (q > 0) { d.queue.splice(q, 1); return true; } return !d.seen.has(o.id); }).slice(0, 4);
-          fresh.forEach((o, i) => { d.seen.add(o.id); d.queue.splice(Math.min(1 + i * 2, d.queue.length), 0, { o, why: { id: it.o.id, name: it.o.title || "" } }); });
-          if (fresh.length && alive() && !flying && !deck.querySelector(".soi-vid") && !deck.querySelector(".dragging")) draw();
-        }).catch(() => {});
-      } else soiSetPass(kids, [it.o.id, ...soiPass(kids).filter((x) => x !== it.o.id)]);
-      const w = (window.innerWidth + el.offsetWidth) / 2 + 60;
-      if (calm) { el.style.transition = "opacity .15s"; el.style.opacity = "0"; return void setTimeout(draw, 150); }
-      const ms = Math.max(160, Math.min(300, speed > 0.4 ? (w - Math.abs(from)) / speed : 300));
-      el.classList.remove("dragging"); el.classList.add(yes ? "say-yes" : "say-no");
-      el.style.transition = `transform ${ms}ms cubic-bezier(.3,.6,.4,1)`;
-      el.style.transform = `translate3d(${yes ? w : -w}px, 0, 0) rotate(${yes ? 14 : -14}deg)`;
-      setTimeout(draw, ms);
-    };
-    const undo = () => {
-      const b = d.back.pop(); if (!b || flying) return;
-      if (b.yes) { soiSetLikes(kids, soiLikes(kids).filter((x) => x.id !== b.it.o.id)); d.queue = d.queue.filter((x) => !x.why || x.why.id !== b.it.o.id); }
-      else soiSetPass(kids, soiPass(kids).filter((x) => x !== b.it.o.id));
-      d.queue.unshift(b.it); draw();
-    };
-    /** Le geste : la carte suit le doigt, puis part (distance ou élan) ou revient. */
-    function drag(el, it) {
-      let id = null, x0 = 0, y0 = 0, dx = 0, on = false, lx = 0, lt = 0, vel = 0, moved = false;
-      el.addEventListener("dragstart", (e) => e.preventDefault());
-      el.addEventListener("pointerdown", (e) => { if (flying || id != null || (e.pointerType === "mouse" && e.button) || e.target.closest("button, iframe")) return;
-        id = e.pointerId; x0 = lx = e.clientX; y0 = e.clientY; lt = performance.now(); dx = vel = 0; on = moved = false; });
-      el.addEventListener("pointermove", (e) => {
-        if (e.pointerId !== id) return;
-        const mx = e.clientX - x0, my = e.clientY - y0;
-        if (!on) { if (Math.abs(mx) < 8 && Math.abs(my) < 8) return; if (Math.abs(my) > Math.abs(mx)) { id = null; return; } on = moved = true; x0 = e.clientX; el.classList.add("dragging"); el.style.transition = "none"; try { el.setPointerCapture(id); } catch (_) { /* */ } return; }
-        dx = mx; const now = performance.now(); if (now > lt) vel = 0.7 * vel + 0.3 * ((e.clientX - lx) / (now - lt)); lx = e.clientX; lt = now;
-        el.style.transform = `translate3d(${dx}px, 0, 0) rotate(${dx / 24}deg)`;
-        el.style.setProperty("--yes", String(Math.min(1, Math.max(0, dx / 90)))); el.style.setProperty("--no", String(Math.min(1, Math.max(0, -dx / 90))));
-      });
-      const end = (e) => {
-        if (e.pointerId !== id) return; id = null; if (!on) return; on = false;
-        const far = Math.min(130, el.offsetWidth * 0.3), v = performance.now() - lt > 80 ? 0 : vel;
-        if (e.type === "pointerup" && (Math.abs(dx) > far || (Math.abs(v) > 0.45 && Math.sign(v) === Math.sign(dx) && Math.abs(dx) > 24))) return decide(dx > 0, dx, Math.abs(v));
-        el.classList.remove("dragging"); el.style.transition = "transform .3s cubic-bezier(.32,.72,0,1)"; el.style.transform = ""; el.style.setProperty("--yes", "0"); el.style.setProperty("--no", "0");
-      };
-      el.addEventListener("pointerup", end); el.addEventListener("pointercancel", end);
-      el.addEventListener("click", (e) => {
-        if (moved) { moved = false; return; }
-        if (e.target.closest("[data-tr]")) return trailer(el, it);
-        if (e.target.closest("[data-notr]")) { el.querySelector(".soi-vid").remove(); el.classList.remove("watch"); }
-      });
-    }
-    /** La bande-annonce se lit dans la carte ; on peut toujours choisir avec les boutons ou en glissant le texte. */
-    async function trailer(el, it) {
-      const b = el.querySelector("[data-tr]"), t = b.querySelector("span"); if (b.disabled) return;
-      b.disabled = true; t.textContent = "Chargement…";
-      const m = { ...tpreview(it.o, "movie"), tmdbId: it.o.id, tmdbKind: "movie" };
-      const v = await trailerVF(m).catch(() => null);
-      if (!el.isConnected || d.queue[0] !== it) return;
-      if (!v) { t.textContent = "Pas de bande-annonce en français"; return; }
-      b.disabled = false; t.textContent = "Bande-annonce";
-      const src = v.key.startsWith("dm:") ? "https://www.dailymotion.com/embed/video/" + encodeURIComponent(v.key.slice(3)) + "?autoplay=1" : ytSrc(v.key);
-      el.querySelector(".soi-pic").insertAdjacentHTML("afterend", `<div class="soi-vid"><iframe src="${esc(src)}" title="Bande-annonce" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
-        <button class="soi-tr" data-notr>${ICON.close}<span>Fermer la bande-annonce</span></button></div>`);
-      el.classList.add("watch");
-    }
-    act.addEventListener("click", (e) => { const b = e.target.closest("[data-a]"); if (!b || b.disabled) return; const a = b.dataset.a;
-      if (a === "undo") undo(); else if (a === "info") go(`#/title/movie/${enc("tmdb:movie:" + d.queue[0].o.id)}`); else decide(a === "yes"); });
-    const keys = (e) => {
-      if (!alive()) return document.removeEventListener("keydown", keys);
-      if (e.altKey || e.ctrlKey || e.metaKey || e.target.closest("input, textarea, select")) return;
-      if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); decide(e.key === "ArrowRight"); }
-    };
-    document.addEventListener("keydown", keys);
-    draw();
-  }
-
-  /** Ordinateur : la présentation classique, une grille d'affiches qu'on peut renouveler. */
-  function soiGrid(kids, d) {
-    app.innerHTML = soiHead(d.surprise ? `Surprise : ${d.mood.t}` : d.mood.t) + `<div class="pad soi-page"><div class="soi-grid" id="soiAll"></div><div class="soi-state" id="soiMsg"></div></div>`;
-    const all = $("#soiAll"), msg = $("#soiMsg"); d.shown = d.shown || [];
-    const cards = (l) => l.map(({ o }) => { const m = tpreview(o, "movie"); return `<div class="soi-card">${posterHTML(m)}<b>${esc(m.name)}</b><span>${esc([m.imdbRating ? "★ " + m.imdbRating : "", m.releaseInfo].filter(Boolean).join(" · "))}</span></div>`; }).join("");
-    all.innerHTML = cards(d.shown);
-    const more = async () => {
-      msg.innerHTML = '<i class="soi-spin"></i>Recherche des films…';
-      let failed = false;
-      try { while (d.queue.length < 18 && !d.done) await soiLoad(d); } catch { failed = true; }
-      if (!all.isConnected) return;
-      const l = d.queue.splice(0, 18); d.shown.push(...l); all.insertAdjacentHTML("beforeend", cards(l));
-      msg.innerHTML = failed ? '<span>Recherche impossible. Vérifie ta connexion.</span><button class="btn primary">Réessayer</button>'
-        : d.done && !d.queue.length ? (d.shown.length ? "Tu as vu tous les films de cette envie." : "Aucun film pour ce choix. Essaie une durée plus longue ou une autre envie.") : '<button class="btn primary">Voir d\'autres films</button>';
-      const b = msg.querySelector("button"); if (b) b.addEventListener("click", more);
-    };
-    if (d.shown.length) { msg.innerHTML = '<button class="btn primary">Voir d\'autres films</button>'; msg.querySelector("button").addEventListener("click", more); } else more();
-  }
-
-  /** « Tes coups de cœur » : les films aimés, et des films qui leur ressemblent. */
-  function soiHearts(kids) {
-    app.innerHTML = soiHead("Tes coups de cœur") + `<div class="pad soi-page"><div id="soiMine"></div><div id="soiIdeas"></div></div>`;
-    const mine = $("#soiMine"), ideas = $("#soiIdeas"); let run = 0;
-    const cardOf = (m, x = "") => `<div class="soi-card">${posterHTML(m)}${x}<b>${esc(m.name)}</b></div>`;
-    const draw = async () => {
-      const likes = soiLikes(kids), me = ++run;
-      if (!likes.length) { ideas.innerHTML = ""; mine.innerHTML = `<div class="empty">Aucun coup de cœur pour l'instant.<br>Dans « Quoi regarder ? », glisse un film à droite pour l'ajouter ici.</div>`; return; }
-      mine.innerHTML = `<div class="soi-grid">${likes.map((l) => cardOf({ id: "tmdb:movie:" + l.id, type: "movie", name: l.name, poster: l.poster },
-        `<button class="soi-rm" data-rm="${esc(l.id)}" aria-label="Retirer ${esc(l.name)}">${SOI_I.no}</button>`)).join("")}</div>`;
-      ideas.innerHTML = `<h2 class="soi-h">Dans le même esprit</h2><div class="soi-state"><i class="soi-spin"></i>Recherche des films…</div>`;
-      const lists = await Promise.all(likes.slice(0, 6).map((l) => soiSimilar(l, null, kids).catch(() => [])));
-      if (me !== run || !ideas.isConnected) return;
-      const no = new Set([...likes.map((x) => x.id), ...soiPass(kids)]), out = [];
-      for (let i = 0; i < 20 && out.length < 18; i++) lists.forEach((l) => { const o = l[i]; if (o && !no.has(o.id) && out.length < 18) { no.add(o.id); out.push(o); } });
-      ideas.innerHTML = out.length ? `<h2 class="soi-h">Dans le même esprit</h2><div class="soi-grid">${out.map((o) => cardOf(tpreview(o, "movie"))).join("")}</div>` : "";
-    };
-    mine.addEventListener("click", (e) => { const b = e.target.closest("[data-rm]"); if (!b) return; e.stopPropagation(); soiSetLikes(kids, soiLikes(kids).filter((x) => String(x.id) !== b.dataset.rm)); draw(); });
-    draw();
-  }
-
   let exoBusy = false; // un seul lecteur natif à la fois (évite 2 écrans empilés sur double appui)
   async function openExo(ctx) {
     if (exoBusy) return;
@@ -9137,14 +8838,13 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
     // Réglages : réservés au profil administrateur
     document.body.classList.toggle("noadmin", !isAdmin(S.profile));
     if (page === "settings" && !isAdmin(S.profile)) { setHash(S.profile.kids ? "#/kids" : "#/"); return; }
-    if (S.profile.kids && !["kids", "list", "search", "catalog", "title", "sources", "collection", "person", "legal", "soiree"].includes(page)) { setHash("#/kids"); return; }
+    if (S.profile.kids && !["kids", "list", "search", "catalog", "title", "sources", "collection", "person", "legal"].includes(page)) { setHash("#/kids"); return; }
     switch (page) {
       case "home": case "": case undefined: return screenBrowse(null);
       case "movies": return screenBrowse("movie");
       case "kids": return screenKids();
       case "live": return screenLive();
       case "discover": return screenDiscover();
-      case "soiree": return screenSoiree(a === "kids", b);
       case "person": return screenPerson(a);
       case "provider": return screenProvider(a);
       case "studio": return screenStudio(a, b, c);

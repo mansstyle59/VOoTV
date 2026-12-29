@@ -91,7 +91,7 @@ fun GridTopBar(current: Section, profile: Profile?, onSelect: (Section) -> Unit,
     var barHasFocus by remember { mutableStateOf(false) }
     BackHandler(enabled = barHasFocus) { runCatching { contentFr?.requestFocus() } }
     val currentFr = remember { FocusRequester() }
-    val tabs = if (kidsOnly) listOf(Section.HOME, Section.KIDS, Section.SOIREE, Section.LIST) else Section.entries.filter { it.inRail && it != Section.LIVE }
+    val tabs = if (kidsOnly) listOf(Section.HOME, Section.KIDS, Section.LIST) else Section.entries.filter { it.inRail && it != Section.LIVE }
     val time by produceState("") {
         while (true) {
             val d = java.util.Date()
@@ -272,6 +272,9 @@ private fun androidx.compose.foundation.layout.BoxScope.HomeHeroText(label: Stri
 /** Taille d'une tuile de l'accueil : fixe, calculée pour la largeur de la télé menu replié. */
 private fun homeTileWidth(maxWidth: androidx.compose.ui.unit.Dp, inset: androidx.compose.ui.unit.Dp) = ((maxWidth - inset - 48.dp - 300.dp - 28.dp - 48.dp - 24.dp) / 3).coerceIn(120.dp, 190.dp)
 
+/** Taille d'une tuile : une dernière rangée de deux tuiles occupe toute la largeur, à la même hauteur que les autres. */
+private fun Modifier.homeTile(w: androidx.compose.ui.unit.Dp, inRow: Int) = if (inRow == 2) size((w * 3 + 12.dp) / 2, w / 1.5f) else width(w)
+
 /** Listes TMDB de l'accueil : tendances mélangées, films et séries de la semaine. */
 private class HomeLists(val popular: List<MetaPreview> = emptyList(), val movies: List<MetaPreview> = emptyList(), val shows: List<MetaPreview> = emptyList())
 
@@ -303,7 +306,7 @@ private fun homeTileArt(l: HomeLists, library: List<MetaPreview>, cont: List<Met
     out["popular"] = a.pick(l.popular)
     out["moviesNow"] = a.pick(l.movies); out["showsNow"] = a.pick(l.shows)
     out["movies"] = a.pick(l.movies); out["shows"] = a.pick(l.shows)
-    for (k in listOf("soiree", "search", "resume", "list")) if (out[k] == null) out[k] = a.pick(all)
+    for (k in listOf("search", "resume", "list")) if (out[k] == null) out[k] = a.pick(all)
     return out
 }
 
@@ -369,7 +372,6 @@ fun GridHome(nav: Nav, inset: androidx.compose.ui.unit.Dp = 0.dp, go: (Section) 
         GridTile("Reprendre", art["resume"], Icons.Default.Refresh) {
             pageLabel = "Reprendre"; page = "Reprendre" to cont.map { MetaPreview(it.metaId, it.type, it.name, it.poster, it.background) }
         },
-        GridTile("Quoi regarder ?", art["soiree"], Icons.Default.Star) { go(Section.SOIREE) },
         GridTile("Recherche", art["search"], Icons.Default.Search) { go(Section.SEARCH) },
     )
 
@@ -403,7 +405,7 @@ fun GridHome(nav: Nav, inset: androidx.compose.ui.unit.Dp = 0.dp, go: (Section) 
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     row.forEachIndexed { c, t ->
                         val i = r * 3 + c
-                        GridTileView(GridTile(t.label, t.image, t.icon, t.res) { lastTile = i; t.onClick() }, Modifier.width(tileW).focusRequester(tileFr[i]))
+                        GridTileView(GridTile(t.label, t.image, t.icon, t.res) { lastTile = i; t.onClick() }, Modifier.homeTile(tileW, row.size).focusRequester(tileFr[i]))
                     }
                 }
             }
@@ -559,18 +561,17 @@ fun KidsHome(nav: Nav, inset: androidx.compose.ui.unit.Dp = 0.dp, go: (Section) 
     val tileFr = remember { List(9) { FocusRequester() } }
     LaunchedEffect(page) { if (page == null && lastTile >= 0) { delay(200); runCatching { tileFr[lastTile].requestFocus() } } }
 
-    // « Reprendre » relance directement le dernier dessin animé ; s'il n'y en a pas, la tuile propose « Quoi regarder ? »
+    // « Reprendre » relance directement le dernier dessin animé ; s'il n'y en a pas, pas de tuile
     val last = cont.firstOrNull()
     // Les thèmes partagent beaucoup de films (Nouveautés, Animation, Disney+) : chaque tuile a quand même sa propre image
     val art = remember(lists, last, artReady) {
         val a = TileArt(top); val out = HashMap<String, String?>()
         if (last != null) out["resume"] = a.pick(listOf(MetaPreview(last.metaId, last.type, last.name, last.poster, last.background)), own = true)
-        if (artReady) { KIDS_CATS.forEach { c -> out[c.type + c.id] = a.pick(lists[c.type + c.id].orEmpty()) }; val all = lists.values.flatten(); out["all"] = a.pick(all); if (last == null) out["soiree"] = a.pick(all) }
+        if (artReady) { KIDS_CATS.forEach { c -> out[c.type + c.id] = a.pick(lists[c.type + c.id].orEmpty()) }; val all = lists.values.flatten(); out["all"] = a.pick(all) }
         out
     }
     val tiles = KIDS_CATS.map { c -> GridTile(c.label, art[c.type + c.id], badge = c.icon, tint = c.color) { pageKey = c.type + c.id } } +
-        (if (last != null) GridTile("Reprendre", art["resume"], badge = KidsIcons.Play, tint = Color(0xFF15803D)) { resumeFast(kctx, kscope, nav, last.type, last.metaId, last.videoId) }
-        else GridTile("Quoi regarder ?", art["soiree"], badge = KidsIcons.Dice, tint = Color(0xFF15803D)) { go(Section.SOIREE) }) +
+        listOfNotNull(if (last != null) GridTile("Reprendre", art["resume"], badge = KidsIcons.Play, tint = Color(0xFF15803D)) { resumeFast(kctx, kscope, nav, last.type, last.metaId, last.videoId) } else null) +
         GridTile("Tout voir", art["all"], badge = KidsIcons.Apps, tint = Color(0xFF334155)) { go(Section.KIDS) }
 
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -594,7 +595,7 @@ fun KidsHome(nav: Nav, inset: androidx.compose.ui.unit.Dp = 0.dp, go: (Section) 
             tiles.chunked(3).forEachIndexed { r, row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { row.forEachIndexed { c, t ->
                     val i = r * 3 + c
-                    GridTileView(GridTile(t.label, t.image, emoji = t.emoji, tint = t.tint, badge = t.badge) { lastTile = i; t.onClick() }, Modifier.width(tileW).focusRequester(tileFr[i]))
+                    GridTileView(GridTile(t.label, t.image, emoji = t.emoji, tint = t.tint, badge = t.badge) { lastTile = i; t.onClick() }, Modifier.homeTile(tileW, row.size).focusRequester(tileFr[i]))
                 } }
             }
         }
