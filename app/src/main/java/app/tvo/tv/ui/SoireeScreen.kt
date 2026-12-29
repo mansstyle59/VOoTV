@@ -53,28 +53,38 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import app.tvo.tv.Tvo
 import app.tvo.tv.data.MetaPreview
+import app.tvo.tv.data.Moods
 import app.tvo.tv.data.Tmdb
 import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** Une envie : une tuile colorée. [genre] vide = tuile spéciale (au hasard ou sur mesure). */
-private class Mood(val label: String, val sub: String, val genre: String, val icon: androidx.compose.ui.graphics.vector.ImageVector, val c1: Color, val c2: Color)
+/** Une envie : une tuile colorée. [rule] nul = tuile spéciale (au hasard ou sur mesure). */
+private class Mood(val label: String, val sub: String, val rule: Moods.Rule?, val icon: androidx.compose.ui.graphics.vector.ImageVector, val c1: Color, val c2: Color)
 
 private val MOODS = listOf(
-    Mood("Rire", "Comédie", "Comedy", KidsIcons.Smile, Color(0xFFF59E0B), Color(0xFFEF4444)),
-    Mood("En famille", "Pour tous", "Family", KidsIcons.Home, Color(0xFF22C55E), Color(0xFF0EA5E9)),
-    Mood("Action", "Ça bouge", "Action", KidsIcons.Bolt, Color(0xFFEF4444), Color(0xFF7C3AED)),
-    Mood("Romance", "À deux", "Romance", KidsIcons.Heart, Color(0xFFEC4899), Color(0xFF8B5CF6)),
-    Mood("Évasion", "Science-fiction", "Sci-Fi", KidsIcons.Rocket, Color(0xFF3B82F6), Color(0xFF06B6D4)),
-    Mood("Dessins animés", "Animation", "Animation", KidsIcons.Palette, Color(0xFF14B8A6), Color(0xFF65A30D)),
-    Mood("Aventure", "En route", "Adventure", KidsIcons.Compass, Color(0xFFF97316), Color(0xFFCA8A04)),
-    Mood("Frissons", "Thriller", "Thriller", KidsIcons.Torch, Color(0xFF475569), Color(0xFF0F172A)),
+    Mood("Rire", "Comédies", Moods.LAUGH, KidsIcons.Smile, Color(0xFFF59E0B), Color(0xFFC2410C)),
+    Mood("Peur", "Horreur", Moods.FEAR, KidsIcons.Ghost, Color(0xFF475569), Color(0xFF0F172A)),
+    Mood("Suspense", "Thrillers", Moods.SUSPENSE, KidsIcons.Torch, Color(0xFF0F766E), Color(0xFF134E4A)),
+    Mood("Action", "Ça bouge", Moods.ACTION, KidsIcons.Bolt, Color(0xFFDC2626), Color(0xFF6D28D9)),
+    Mood("Romance", "À deux", Moods.ROMANCE, KidsIcons.Heart, Color(0xFFDB2777), Color(0xFF7C3AED)),
+    Mood("Émotion", "Drames forts", Moods.EMOTION, KidsIcons.Drop, Color(0xFF4F46E5), Color(0xFF1E3A8A)),
+    Mood("En famille", "Pour tous", Moods.FAMILY, KidsIcons.Home, Color(0xFF16A34A), Color(0xFF0369A1)),
+    Mood("Dessins animés", "Animation", Moods.CARTOON, KidsIcons.Palette, Color(0xFF0D9488), Color(0xFF4D7C0F)),
+    Mood("Aventure", "Partir loin", Moods.ADVENTURE, KidsIcons.Compass, Color(0xFFEA580C), Color(0xFFA16207)),
+    Mood("Évasion", "Science-fiction", Moods.ESCAPE, KidsIcons.Rocket, Color(0xFF2563EB), Color(0xFF0E7490)),
 )
-private val KIDS_MOODS = listOf(MOODS[0], MOODS[1], MOODS[5], MOODS[6],
-    Mood("Magie", "Fantastique", "Fantasy", KidsIcons.Sparkle, Color(0xFF8B5CF6), Color(0xFFDB2777)))
-private val SURPRISE = Mood("Surprends-moi", "Au hasard", "", KidsIcons.Dice, Color(0xFF1D4ED8), Color(0xFF0EA5E9))
-private val CUSTOM = Mood("Sur mesure", "À composer", "", KidsIcons.Tune, Color(0xFF334155), Color(0xFF64748B))
+private val KIDS_MOODS = listOf(
+    Mood("Rire", "Comédies", Moods.KIDS_LAUGH, KidsIcons.Smile, Color(0xFFF59E0B), Color(0xFFC2410C)),
+    Mood("En famille", "Pour tous", Moods.KIDS_FAMILY, KidsIcons.Home, Color(0xFF16A34A), Color(0xFF0369A1)),
+    Mood("Dessins animés", "Animation", Moods.KIDS_CARTOON, KidsIcons.Palette, Color(0xFF0D9488), Color(0xFF4D7C0F)),
+    Mood("Aventure", "En route", Moods.KIDS_ADVENTURE, KidsIcons.Compass, Color(0xFFEA580C), Color(0xFFA16207)),
+    Mood("Magie", "Fantastique", Moods.KIDS_MAGIC, KidsIcons.Sparkle, Color(0xFF7C3AED), Color(0xFF1D4ED8)),
+)
+private val SURPRISE = Mood("Surprends-moi", "Au hasard", null, KidsIcons.Dice, Color(0xFF1D4ED8), Color(0xFF0EA5E9))
+private val CUSTOM = Mood("Sur mesure", "À composer", null, KidsIcons.Tune, Color(0xFF334155), Color(0xFF64748B))
+
+private const val SURPRISE_TITLE = "Surprise · "
 
 private val DURATIONS = listOf(null to "Peu importe", 90 to "1 h 30 max", 120 to "2 h max", 150 to "2 h 30 max", 180 to "3 h max")
 
@@ -91,7 +101,7 @@ private fun MoodTile(m: Mood, width: Dp, modifier: Modifier = Modifier, onClick:
         Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(m.c1, m.c2)), shape).padding(horizontal = 14.dp, vertical = 14.dp)) {
             androidx.tv.material3.Icon(m.icon, null, Modifier.align(Alignment.TopStart).size(32.dp), tint = Color.White)
             Column(Modifier.align(Alignment.BottomStart)) {
-                Text(m.label, fontSize = if (width < 170.dp) 15.sp else 18.sp, lineHeight = 21.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1)
+                Text(m.label, fontSize = if (width < 150.dp) 14.5.sp else if (width < 170.dp) 15.sp else 18.sp, lineHeight = 21.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1)
                 Text(m.sub, fontSize = 13.sp, lineHeight = 16.sp, color = Color(0xE6FFFFFF), maxLines = 1)
             }
         }
@@ -101,7 +111,7 @@ private fun MoodTile(m: Mood, width: Dp, modifier: Modifier = Modifier, onClick:
 /** Proposition gardée le temps d'aller voir une fiche ou un film : au retour, on la retrouve au lieu de tout recommencer. */
 private object SoireeMemory {
     var profile: String? = null; var results: List<Pair<MetaPreview, Int?>> = emptyList(); var shown: Pair<MetaPreview, Int?>? = null
-    var title = ""; var asked: List<String> = emptyList(); var custom = false; var mood = 0
+    var title = ""; var asked: Moods.Rule? = null; var custom = false; var mood = 0
     fun clear() { profile = null; results = emptyList(); shown = null }
 }
 
@@ -118,12 +128,12 @@ fun SoireeScreen(navOut: Nav, inset: Dp = 0.dp) {
     val me = Tvo.store.currentProfile.value?.id
     val kept = remember { SoireeMemory.shown != null && SoireeMemory.profile == me }
     val moods = remember { if (kidsMode) KIDS_MOODS + SURPRISE else MOODS + SURPRISE + CUSTOM }
-    val pool = remember { (if (kidsMode) KIDS_MOODS else MOODS).map { it.genre } }
+    val pool = remember { (if (kidsMode) KIDS_MOODS else MOODS).filter { it.rule != null } }
     var maxMin by rememberSaveable { mutableStateOf<Int?>(null) }
     var genresSel by remember { mutableStateOf(listOf("Comedy")) }
     var custom by remember { mutableStateOf(kept && SoireeMemory.custom) }
     var title by remember { mutableStateOf(if (kept) SoireeMemory.title else "") }
-    var asked by remember { mutableStateOf(if (kept) SoireeMemory.asked else emptyList()) }
+    var asked by remember { mutableStateOf(if (kept) SoireeMemory.asked else null) }
     var results by remember { mutableStateOf(if (kept) SoireeMemory.results else emptyList()) }
     var shown by remember { mutableStateOf(if (kept) SoireeMemory.shown else null) }
     var loading by remember { mutableStateOf(false) }
@@ -138,21 +148,23 @@ fun SoireeScreen(navOut: Nav, inset: Dp = 0.dp) {
     val customFr = remember { FocusRequester() }
     val railOpen = LocalRailOpen.current
 
-    fun search(gs: List<String>, label: String) {
+    fun search(rule: Moods.Rule, label: String) {
         if (loading) return
-        loading = true; failed = false; title = label; asked = gs
+        loading = true; failed = false; title = label; asked = rule
         scope.launch {
-            val r = runCatching { Tmdb.soiree(gs, maxMin, kidsMode) }.getOrDefault(emptyList())
+            val r = runCatching { Tmdb.soiree(rule, maxMin, kidsMode) }.getOrDefault(emptyList())
             loading = false
             if (r.isEmpty()) failed = true else { results = r; shown = r.first(); round++ }
         }
     }
+    // Au hasard, mais on dit quelle envie est sortie
+    fun surprise() { val m = pool.random(); m.rule?.let { search(it, "$SURPRISE_TITLE${m.label}") } }
     fun pick(i: Int) {
         lastMood = i
         when (val m = moods[i]) {
-            SURPRISE -> search(listOf(pool.random()), "Surprise")
+            SURPRISE -> surprise()
             CUSTOM -> { custom = true; failed = false }
-            else -> search(listOf(m.genre), m.label)
+            else -> m.rule?.let { search(it, m.label) }
         }
     }
     fun backToMoods() { shown = null; results = emptyList(); custom = false; failed = false }
@@ -168,7 +180,7 @@ fun SoireeScreen(navOut: Nav, inset: Dp = 0.dp) {
 
     Box(Modifier.fillMaxSize()) {
         val s = shown
-        if (s != null) Result(s, results, title, inset, { keep(); navOut.openMeta(it) }, { keep(); navOut.openStreams("movie", it.id, it.id) }, watchFr, loading, onShow = { shown = it }, onOther = { search(if (title == "Surprise") listOf(pool.random()) else asked, title) }, onBack = { if (custom) { shown = null; results = emptyList() } else backToMoods() })
+        if (s != null) Result(s, results, title, inset, { keep(); navOut.openMeta(it) }, { keep(); navOut.openStreams("movie", it.id, it.id) }, watchFr, loading, onShow = { shown = it }, onOther = { if (title.startsWith(SURPRISE_TITLE)) surprise() else asked?.let { search(it, title) } }, onBack = { if (custom) { shown = null; results = emptyList() } else backToMoods() })
         else Column(Modifier.fillMaxSize().railPushed().padding(start = inset + 48.dp, end = 48.dp, top = 28.dp)) {
             Text("Quoi regarder ?", fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
             Text(when { loading -> "Je cherche un bon film…"; failed -> "Rien trouvé avec cette durée. Essaie une autre envie ou « Peu importe »."
@@ -183,12 +195,12 @@ fun SoireeScreen(navOut: Nav, inset: Dp = 0.dp) {
                 }
                 Durations(maxMin) { maxMin = it }
                 Row(Modifier.padding(top = 26.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    BlueButton(if (loading) "Recherche…" else "Trouver un film", { search(genresSel, genresSel.joinToString(" + ") { genreLabel(it) }) }, filled = true, icon = Icons.Default.Search)
+                    BlueButton(if (loading) "Recherche…" else "Trouver un film", { search(Moods.mix(genresSel.mapNotNull { Tmdb.MOVIE_GENRES[it] }), genresSel.joinToString(" + ") { genreLabel(it) }) }, filled = true, icon = Icons.Default.Search)
                     BlueButton("Revenir aux envies", { backToMoods() }, filled = false)
                 }
             } else {
                 BoxWithConstraints(Modifier.padding(top = 22.dp).fillMaxWidth()) {
-                    val cols = if (kidsMode) 3 else 5
+                    val cols = if (kidsMode) 3 else 6
                     val w = (maxWidth - 14.dp * (cols - 1)) / cols
                     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                         moods.chunked(cols).forEachIndexed { r, line ->

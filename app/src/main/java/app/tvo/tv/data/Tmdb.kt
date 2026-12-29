@@ -300,32 +300,36 @@ object Tmdb {
     }
 
     /**
-     * « Quoi regarder ? » : des films tirés au hasard dans un ou plusieurs genres (ET logique TMDB),
+     * « Quoi regarder ? » : des films tirés au hasard qui correspondent strictement à l'envie ([Moods]),
      * sous une durée maximale (minutes, null = peu importe), avec affiche obligatoire.
      * Données TMDB en français, comme partout dans TVO. La durée n'existe pas dans les résultats « discover » :
      * elle est lue sur la fiche de chaque candidat, en parallèle (requêtes mises en cache par [get]).
      */
-    suspend fun soiree(genres: List<String>, maxMinutes: Int?, kids: Boolean = false): List<Pair<MetaPreview, Int?>> {
-        val gid = (if (kids) genres.filter { it == "Family" || it == "Animation" || it == "Comedy" || it == "Adventure" || it == "Fantasy" } else genres).mapNotNull { MOVIE_GENRES[it] }.ifEmpty { return emptyList() }
+    suspend fun soiree(rule: Moods.Rule, maxMinutes: Int?, kids: Boolean = false): List<Pair<MetaPreview, Int?>> {
+        // Kids : toujours croisé avec « Famille » (10751), sinon « Rire » propose des comédies pour adultes. Même règle dans app.js.
+        val r = if (kids && 10751 !in rule.genres) Moods.Rule(rule.genres + 10751, rule.no, rule.min) else rule
         val params = buildMap {
-            // Kids : toujours croisé avec « Famille » (10751), sinon « Rire » propose des comédies pour adultes. Même règle dans app.js.
-            put("with_genres", (if (kids) gid + 10751 else gid).distinct().joinToString(","))
+            put("with_genres", r.genres.joinToString(","))
+            if (r.no.isNotEmpty()) put("without_genres", r.no.joinToString(","))
             put("sort_by", "popularity.desc")
-            put("vote_count.gte", if (kids) "50" else "150")
-            put("page", (1..3).random().toString())
+            put("vote_count.gte", if (kids) "50" else "300")
+            if (r.min > 0) put("vote_average.gte", r.min.toString())
+            put("with_runtime.gte", "40")
             if (maxMinutes != null) put("with_runtime.lte", maxMinutes.toString())
-            if (kids) { put("without_genres", "27,53,80,10749,10752"); putAll(KIDS_G) }
+            if (!Featured.xmasTime) put("without_keywords", "207317") // pas de Noël hors saison
+            if (kids) putAll(KIDS_G)
         }
-        suspend fun page(p: Map<String, String>) = runCatching { get("/discover/movie", p).arr("results")?.mapNotNull { it as? JsonObject } }.getOrNull().orEmpty()
-        // Kids : moins de films, la page tirée au hasard peut être vide
-        val results = page(params).ifEmpty { if (kids) page(params + ("page" to "1")) else emptyList() }
-        val found = results.filter { Featured.ok(it) }.mapNotNull { o -> preview(o, "movie")?.let { p -> p to (o.i("id") ?: -1) } }.filter { (p, _) -> p.poster != null }.take(20)
+        suspend fun page(n: Int) = runCatching { get("/discover/movie", params + ("page" to "$n")).arr("results")?.mapNotNull { it as? JsonObject } }.getOrNull().orEmpty()
+        // Deux pages au hasard ; pour un choix rare, elles peuvent être vides : on reprend alors les premières
+        val n = (1..(if (kids) 3 else 6)).random()
+        val results = coroutineScope { listOf(n, n + 1).map { async { page(it) } }.awaitAll().flatten() }.ifEmpty { page(1) }
+        val found = results.shuffled().filter { r.ok(it) && Featured.ok(it) }.mapNotNull { o -> preview(o, "movie")?.let { p -> p to (o.i("id") ?: -1) } }.filter { (p, _) -> p.poster != null }.distinctBy { it.first.id }.take(20)
         val candidates = if (kids) filterKids(found.map { it.first }).map { it.id }.toSet().let { ok -> found.filter { it.first.id in ok } } else found
         if (candidates.isEmpty()) return emptyList()
         val withRuntime = coroutineScope {
             candidates.map { (p, tid) -> async { p to if (tid > 0) runCatching { get("/movie/$tid").i("runtime") }.getOrNull() else null } }.awaitAll()
         }
-        return withRuntime.filter { (_, rt) -> maxMinutes == null || (rt != null && rt <= maxMinutes) }.shuffled().take(10)
+        return withRuntime.filter { (_, rt) -> maxMinutes == null || (rt != null && rt <= maxMinutes) }.take(10)
     }
 
     // ---- Profil Kids : 0 à 8 ans seulement (règle dans [KidsRating]) ----
@@ -595,7 +599,11 @@ object Tmdb {
             else -> null
         } ?: return@runCatching emptyList()
         suspend fun list(path: String) = (1..2).flatMap { n -> runCatching { get("/$k/$tid/$path", mapOf("page" to "$n")).arr("results")?.mapNotNull { it as? JsonObject } }.getOrNull().orEmpty() }
-        Similar.rank(get("/$k/$tid"), list("recommendations"), list("similar"), kids).mapNotNull { preview(it, type) }.let { if (kids) filterKids(it).take(20) else it }
+        suspend fun themes(n: String) = runCatching { Similar.themes(get("/$k/$n/keywords")) }.getOrNull()
+        val origin = get("/$k/$tid"); val own = themes(tid).orEmpty()
+        val scored = Similar.rank(k, origin, list("recommendations"), list("similar"), kids)
+        val all = if (own.size > 1) coroutineScope { scored.map { c -> async { c.o.i("id")?.let { themes("$it") } } }.awaitAll() } else emptyList()
+        Similar.byThemes(k, origin, scored, own, all, kids).mapNotNull { preview(it, type) }.let { if (kids) filterKids(it).take(20) else it }
     }.getOrDefault(emptyList())
 
     data class Saga(val id: String, val name: String, val poster: String?, val backdrop: String?)
@@ -909,7 +917,7 @@ object Tmdb {
         val cast = castObjs.mapNotNull { it.s("name") }.take(6)
         val crewObjs = d.obj("credits")?.arr("crew")?.mapNotNull { it as? JsonObject } ?: emptyList()
         val dirObj = crewObjs.firstOrNull { it.s("job") == "Director" }
-        val dirPerson = dirObj?.i("id")?.let { Person(it.toString(), dirObj.s("name") ?: "", img(dirObj.s("profile_path"), "w185"), "Réalisateur") }
+        val dirPerson = dirObj?.i("id")?.let { Person(it.toString(), dirObj.s("name") ?: "", img(dirObj.s("profile_path"), "w185"), if (dirObj.i("gender") == 1) "Réalisatrice" else "Réalisateur") }
         val people = listOfNotNull(dirPerson) + castObjs.mapNotNull { c -> c.i("id")?.let { Person(it.toString(), c.s("name") ?: "", img(c.s("profile_path"), "w185"), c.s("character")) } }
         val runtime = d.i("runtime") ?: (d.arr("episode_run_time")?.firstOrNull() as? kotlinx.serialization.json.JsonPrimitive)?.content?.toIntOrNull()
         val date = d.s("release_date") ?: d.s("first_air_date")
