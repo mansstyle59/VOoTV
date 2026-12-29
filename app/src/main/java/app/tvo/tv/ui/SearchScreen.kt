@@ -36,6 +36,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -49,6 +50,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -99,6 +103,14 @@ private fun ranked(list: List<MetaPreview>, q: String): List<MetaPreview> {
         .sortedWith(compareBy({ it.value.poster == null }, { relevance(it.value.name, q) }, { it.index })).map { it.value }
 }
 
+/** Derniers résultats affichés : au retour d'une fiche, la page réapparaît telle quelle, sans nouvelle recherche. */
+private object LastSearch {
+    var key = ""
+    var titles = emptyList<MetaPreview>()
+    var people = emptyList<Person>()
+    var sagas = emptyList<Tmdb.Saga>()
+}
+
 /** Nombre de recherches récentes gardées : ce qui tient à l'écran sans défiler. */
 private const val RECENT_MAX = 6
 /** Résultats montrés avant les acteurs et les sagas (deux lignes d'affiches). */
@@ -140,9 +152,12 @@ fun SearchSection(nav: Nav) {
     val q = norm(query)
     val active = q.length >= 2
     // Les résultats précédents restent affichés jusqu'à l'arrivée des nouveaux : la page ne clignote pas à chaque lettre
-    var doneFor by remember { mutableStateOf<String?>(null) }
+    val searchKey = "${profile?.id}|$q"
+    val back = remember { active && LastSearch.key == searchKey }
+    var doneFor by remember { mutableStateOf(if (back) q else null) }
     val searching = active && doneFor != q
-    val titles by produceState<List<MetaPreview>>(emptyList(), q, addons) {
+    val titles by produceState(if (back) LastSearch.titles else emptyList(), q, addons) {
+        if (active && LastSearch.key == searchKey) { value = LastSearch.titles; doneFor = q; return@produceState }
         if (!active) { value = emptyList(); doneFor = null; return@produceState }
         if (value.isNotEmpty() || doneFor != null) delay(300)
         if (kids) value = ranked(Tmdb.searchKids(query.trim()), q)
@@ -162,13 +177,18 @@ fun SearchSection(nav: Nav) {
         }
         doneFor = q
     }
-    val people by produceState<List<Person>>(emptyList(), q) {
+    val people by produceState(if (back) LastSearch.people else emptyList(), q) {
+        if (active && LastSearch.key == searchKey) { value = LastSearch.people; return@produceState }
         if (!active || kids || !Tmdb.enabled) value = emptyList()
         else { delay(300); value = Tmdb.searchPeople(query.trim()).sortedBy { relevance(it.name, q) }.distinctBy { it.id } }
     }
-    val sagas by produceState<List<Tmdb.Saga>>(emptyList(), q) {
+    val sagas by produceState(if (back) LastSearch.sagas else emptyList(), q) {
+        if (active && LastSearch.key == searchKey) { value = LastSearch.sagas; return@produceState }
         if (!active || kids || !Tmdb.enabled) value = emptyList()
         else { delay(300); value = Tmdb.searchSagas(query.trim()).sortedBy { relevance(it.name, q) }.distinctBy { it.id } }
+    }
+    LaunchedEffect(titles, people, sagas, doneFor, q) {
+        if (active && doneFor == q) { LastSearch.key = searchKey; LastSearch.titles = titles; LastSearch.people = people; LastSearch.sagas = sagas }
     }
     // Avant de taper : des idées (profil enfant : seulement des titres pour enfants)
     val ideaMovies by produceState<List<MetaPreview>>(emptyList()) { value = ideas("movie", kids) }
@@ -242,7 +262,7 @@ fun SearchSection(nav: Nav) {
                 val gap = 14.dp
                 // 4 dp de chaque côté : l'affiche choisie grandit un peu, son bord ne doit pas être coupé
                 val card = (maxWidth - 8.dp - gap * (POSTER_COLS - 1)) / POSTER_COLS
-                if (!active) SearchIdeas(nav, kids, recents, recentsFocus, ideaMovies, ideaSeries, ideaPeople, card,
+                if (!active) SearchIdeas(nav, kids, recents, recentsFocus, { keysHaveFocus }, ideaMovies, ideaSeries, ideaPeople, card,
                     onRelaunch = { relaunch(it) },
                     onDelete = { r ->
                         val left = recents.filter { it != r }
@@ -255,7 +275,7 @@ fun SearchSection(nav: Nav) {
                         items(tabs, key = { it.first }) { (k, label, n) -> Chip(if (k == "all") label else "$label ($n)", f == k, { filter = k }, big = true) }
                     }
                     when {
-                        total > 0 -> SearchResults(nav, f, shown, people, sagas, card, cardsFocus, key = "$q|$f") { keepSearch() }
+                        total > 0 -> SearchResults(nav, f, shown, people, sagas, card, cardsFocus, { keysHaveFocus }, key = "$q|$f") { keepSearch() }
                         searching -> SearchMessage("Recherche de « ${query.trim()} »…", null)
                         else -> SearchMessage("Aucun résultat pour « ${query.trim()} »", "Vérifie l'orthographe, ou essaie seulement le début du titre.")
                     }
@@ -344,13 +364,17 @@ private fun SearchMessage(title: String, body: String?) {
 private val fullLine: LazyGridItemSpanScope.() -> GridItemSpan = { GridItemSpan(maxLineSpan) }
 
 /** Rien de tapé : les recherches récentes, puis des idées. */
-@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@OptIn(ExperimentalComposeUiApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun SearchIdeas(nav: Nav, kids: Boolean, recents: List<String>, rf: RowFocus, movies: List<MetaPreview>, series: List<MetaPreview>, people: List<Person>, card: Dp,
+private fun SearchIdeas(nav: Nav, kids: Boolean, recents: List<String>, rf: RowFocus, fromKeys: () -> Boolean, movies: List<MetaPreview>, series: List<MetaPreview>, people: List<Person>, card: Dp,
                         onRelaunch: (String) -> Unit, onDelete: (String) -> Unit, onClearAll: () -> Unit) {
+    // Depuis le clavier, Droite arrive sur la première recherche récente, jamais sur « Tout effacer »
+    val first = remember { FocusRequester() }
+    var firstShown by remember { mutableStateOf(false) }
     CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides GridCenterSpec) {
-        LazyVerticalGrid(GridCells.Fixed(1), Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 4.dp, end = 4.dp, top = 2.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        LazyVerticalGrid(GridCells.Fixed(1), Modifier.fillMaxSize().focusProperties { enter = { if (firstShown && fromKeys()) first else FocusRequester.Default } }, contentPadding = PaddingValues(start = 4.dp, end = 4.dp, top = 2.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             if (recents.isNotEmpty()) item(key = "recents") {
+                DisposableEffect(Unit) { firstShown = true; onDispose { firstShown = false } }
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         SectionTitle("Recherches récentes", Modifier.weight(1f))
@@ -358,7 +382,7 @@ private fun SearchIdeas(nav: Nav, kids: Boolean, recents: List<String>, rf: RowF
                     }
                     recents.chunked(2).forEachIndexed { r, pair ->
                         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                            pair.forEachIndexed { c, t -> Box(Modifier.weight(1f)) { RecentRow(t, rf, r * 2 + c, { onRelaunch(t) }, { onDelete(t) }) } }
+                            pair.forEachIndexed { c, t -> Box(Modifier.weight(1f)) { RecentRow(t, rf, r * 2 + c, if (r + c == 0) Modifier.focusRequester(first) else Modifier, { onRelaunch(t) }, { onDelete(t) }) } }
                             if (pair.size == 1) Spacer(Modifier.weight(1f))
                         }
                     }
@@ -373,10 +397,10 @@ private fun SearchIdeas(nav: Nav, kids: Boolean, recents: List<String>, rf: RowF
 
 /** Une recherche récente : OK la relance, la croix juste à droite l'efface. Après un effacement, la sélection passe à la croix voisine. */
 @Composable
-private fun RecentRow(text: String, rf: RowFocus, i: Int, onRelaunch: () -> Unit, onDelete: () -> Unit) {
+private fun RecentRow(text: String, rf: RowFocus, i: Int, modifier: Modifier, onRelaunch: () -> Unit, onDelete: () -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Surface(
-            onClick = onRelaunch, modifier = Modifier.weight(1f).height(44.dp),
+            onClick = onRelaunch, modifier = modifier.weight(1f).height(44.dp),
             shape = ClickableSurfaceDefaults.shape(SquircleShape(12.dp)), scale = ClickableSurfaceDefaults.scale(focusedScale = 1.02f),
             colors = ClickableSurfaceDefaults.colors(containerColor = TvoColors.Surface2, contentColor = Color.White, focusedContainerColor = Color.White, focusedContentColor = Color.Black),
         ) {
@@ -433,17 +457,22 @@ private fun PeopleRow(title: String, list: List<Person>, onOpen: (Person) -> Uni
 }
 
 /** Les résultats : d'abord les titres les plus proches, puis les acteurs et les sagas, puis les autres titres. */
-@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@OptIn(ExperimentalComposeUiApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun SearchResults(nav: Nav, filter: String, titles: List<MetaPreview>, people: List<Person>, sagas: List<Tmdb.Saga>, card: Dp, rf: RowFocus, key: String, onOpened: () -> Unit) {
+private fun SearchResults(nav: Nav, filter: String, titles: List<MetaPreview>, people: List<Person>, sagas: List<Tmdb.Saga>, card: Dp, rf: RowFocus, fromKeys: () -> Boolean, key: String, onOpened: () -> Unit) {
     val state = rememberLazyGridState()
-    LaunchedEffect(key) { runCatching { state.scrollToItem(0) } }
+    // Nouvelle recherche : on repart du haut. Retour d'une fiche : la page reste où elle était.
+    var shownKey by rememberSaveable { mutableStateOf(key) }
+    LaunchedEffect(key) { if (shownKey != key) { shownKey = key; runCatching { state.scrollToItem(0) } } }
     val showPeople = (filter == "all" || filter == "people") && people.isNotEmpty()
     val showSagas = (filter == "all" || filter == "saga") && sagas.isNotEmpty()
     val top = if (showPeople || showSagas) minOf(TOP_RESULTS, titles.size) else titles.size
     val title = when (filter) { "movie" -> "Films"; "series" -> "Séries"; else -> "Films et séries" }
     CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides GridCenterSpec) {
-        LazyVerticalGrid(GridCells.Fixed(POSTER_COLS), Modifier.fillMaxSize().rowEnter(rf), state,
+        LazyVerticalGrid(GridCells.Fixed(POSTER_COLS), Modifier.fillMaxSize().focusProperties {
+            // Depuis le clavier : la dernière affiche choisie, sinon la première
+            enter = { if (fromKeys()) rf.reqs[rf.last] ?: rf.reqs.entries.minByOrNull { it.key }?.value ?: FocusRequester.Default else FocusRequester.Default }
+        }, state,
             contentPadding = PaddingValues(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 32.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             fun cards(from: Int, to: Int) = items(to - from, key = { titles[from + it].let { m -> m.type + m.id } }) { n ->
@@ -459,7 +488,7 @@ private fun SearchResults(nav: Nav, filter: String, titles: List<MetaPreview>, p
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     SectionTitle("Sagas et collections")
                     LazyRow(contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        items(sagas, key = { it.id }) { sg -> SagaTile(sg) { onOpened(); nav.openGenre("movie", "col:${sg.id}") } }
+                        items(sagas, key = { it.id }) { sg -> Box(Modifier.restoreFocus("saga", sg.id.toString())) { SagaTile(sg) { FocusMemory.remember("saga", sg.id.toString()); onOpened(); nav.openGenre("movie", "col:${sg.id}") } } }
                     }
                 }
             }
