@@ -35,6 +35,7 @@
   "f_s_reality",
   "f_s_war",
   "f_s_western",
+  "latest",
   "now_playing",
   "on_the_air",
   "prov_119",
@@ -71,6 +72,12 @@
   "trending",
   "upcoming"
  ],
+ "norow": [
+  "c_m_box",
+  "kids_netflix",
+  "kids_prime",
+  "kids"
+ ],
  "catalogs": [
   {
    "id": "recent_pop",
@@ -82,7 +89,8 @@
     "sort_by": "popularity.desc",
     "primary_release_date.gte": "{m:8}",
     "primary_release_date.lte": "{today}",
-    "vote_count.gte": "40"
+    "vote_count.gte": "40",
+    "without_keywords": "207317"
    }
   },
   {
@@ -95,7 +103,8 @@
     "without_genres": "10763,10764,10766,10767",
     "first_air_date.gte": "{m:8}",
     "first_air_date.lte": "{today}",
-    "vote_count.gte": "15"
+    "vote_count.gte": "15",
+    "without_keywords": "207317"
    }
   },
   {
@@ -107,7 +116,8 @@
     "sort_by": "revenue.desc",
     "vote_count.gte": "30",
     "primary_release_date.lte": "{today}",
-    "primary_release_date.gte": "{m:12}"
+    "primary_release_date.gte": "{m:12}",
+    "without_keywords": "207317"
    }
   },
   {
@@ -119,20 +129,8 @@
     "sort_by": "vote_average.desc",
     "vote_count.gte": "1500",
     "first_air_date.lte": "{today}",
-    "without_genres": "16,10767,10763,10764"
-   }
-  },
-  {
-   "id": "latest",
-   "type": "movie",
-   "name": "Dernières sorties",
-   "path": "discover/movie",
-   "params": {
-    "region": "FR",
-    "sort_by": "primary_release_date.desc",
-    "primary_release_date.lte": "{today}",
-    "vote_count.gte": "100",
-    "with_release_type": "3|4|6"
+    "without_genres": "16,10767,10763,10764",
+    "without_keywords": "207317"
    }
   },
   {
@@ -145,7 +143,8 @@
     "vote_count.gte": "60",
     "first_air_date.lte": "{today}",
     "without_genres": "10767,10763,10764",
-    "with_genres": "80"
+    "with_genres": "80",
+    "without_keywords": "207317"
    }
   },
   {
@@ -156,7 +155,8 @@
    "params": {
     "sort_by": "vote_average.desc",
     "vote_count.gte": "6000",
-    "primary_release_date.lte": "{today}"
+    "primary_release_date.lte": "{today}",
+    "without_keywords": "207317"
    }
   },
   {
@@ -169,7 +169,8 @@
     "vote_count.gte": "150",
     "first_air_date.lte": "{today}",
     "without_genres": "16,10767,10763,10764",
-    "with_genres": "10765"
+    "with_genres": "10765",
+    "without_keywords": "207317"
    }
   },
   {
@@ -184,7 +185,8 @@
     "vote_count.lte": "3000",
     "vote_average.gte": "7.3",
     "primary_release_date.gte": "{m:120}",
-    "without_genres": "16"
+    "without_genres": "16",
+    "without_keywords": "207317"
    }
   },
   {
@@ -197,7 +199,8 @@
     "sort_by": "popularity.desc",
     "first_air_date.gte": "{m:24}",
     "first_air_date.lte": "{today}",
-    "vote_count.gte": "20"
+    "vote_count.gte": "20",
+    "without_keywords": "207317"
    }
   },
   {
@@ -212,7 +215,8 @@
     "with_original_language": "fr",
     "with_origin_country": "FR",
     "primary_release_date.gte": "{m:60}",
-    "without_genres": "16"
+    "without_genres": "16",
+    "without_keywords": "207317"
    }
   },
   {
@@ -226,7 +230,8 @@
     "first_air_date.lte": "{today}",
     "without_genres": "16,10762,10763,10764,10766,10767",
     "with_original_language": "fr",
-    "with_origin_country": "FR"
+    "with_origin_country": "FR",
+    "without_keywords": "207317"
    }
   },
   {
@@ -239,7 +244,8 @@
     "vote_count.gte": "300",
     "primary_release_date.lte": "{today}",
     "with_keywords": "9672",
-    "primary_release_date.gte": "{m:180}"
+    "primary_release_date.gte": "{m:180}",
+    "without_keywords": "207317"
    }
   },
   {
@@ -254,7 +260,8 @@
     "without_genres": "16,10767,10763,10764",
     "vote_count.lte": "1500",
     "vote_average.gte": "7.8",
-    "first_air_date.gte": "{m:120}"
+    "first_air_date.gte": "{m:120}",
+    "without_keywords": "207317"
    }
   },
   {
@@ -266,59 +273,8 @@
     "sort_by": "popularity.desc",
     "vote_count.gte": "300",
     "primary_release_date.lte": "{today}",
-    "with_keywords": "12565"
-   }
-  },
-  {
-   "id": "c_s_done",
-   "type": "series",
-   "name": "Séries terminées, à voir d'une traite",
-   "path": "discover/tv",
-   "params": {
-    "sort_by": "vote_count.desc",
-    "vote_count.gte": "500",
-    "first_air_date.lte": "{today}",
-    "without_genres": "10767,10763,10764",
-    "with_status": "3"
-   }
-  },
-  {
-   "id": "c_m_hero",
-   "type": "movie",
-   "name": "Films de super-héros",
-   "path": "discover/movie",
-   "params": {
-    "sort_by": "popularity.desc",
-    "vote_count.gte": "300",
-    "primary_release_date.lte": "{today}",
-    "with_keywords": "9715",
-    "without_genres": "16"
-   }
-  },
-  {
-   "id": "c_s_kdrama",
-   "type": "series",
-   "name": "Séries coréennes",
-   "path": "discover/tv",
-   "params": {
-    "sort_by": "popularity.desc",
-    "vote_count.gte": "60",
-    "first_air_date.lte": "{today}",
-    "without_genres": "10767,10763,10764",
-    "with_original_language": "ko",
-    "with_genres": "18"
-   }
-  },
-  {
-   "id": "c_m_heist",
-   "type": "movie",
-   "name": "Braquages et gros coups",
-   "path": "discover/movie",
-   "params": {
-    "sort_by": "popularity.desc",
-    "vote_count.gte": "200",
-    "primary_release_date.lte": "{today}",
-    "with_keywords": "10051"
+    "with_keywords": "12565",
+    "without_keywords": "207317"
    }
   },
   {
@@ -332,70 +288,8 @@
     "first_air_date.lte": "{today}",
     "without_genres": "10767,10763,10764",
     "with_genres": "99",
-    "first_air_date.gte": "{m:144}"
-   }
-  },
-  {
-   "id": "c_m_time",
-   "type": "movie",
-   "name": "Voyages dans le temps",
-   "path": "discover/movie",
-   "params": {
-    "sort_by": "popularity.desc",
-    "vote_count.gte": "200",
-    "primary_release_date.lte": "{today}",
-    "with_keywords": "4379"
-   }
-  },
-  {
-   "id": "c_s_short",
-   "type": "series",
-   "name": "Épisodes de moins de 30 minutes",
-   "path": "discover/tv",
-   "params": {
-    "sort_by": "popularity.desc",
-    "vote_count.gte": "300",
-    "first_air_date.lte": "{today}",
-    "without_genres": "16,10762,10767,10763,10764",
-    "with_runtime.gte": "15",
-    "with_runtime.lte": "30"
-   }
-  },
-  {
-   "id": "c_m_boxall",
-   "type": "movie",
-   "name": "Plus gros succès de tous les temps",
-   "path": "discover/movie",
-   "params": {
-    "sort_by": "revenue.desc",
-    "vote_count.gte": "1000",
-    "primary_release_date.lte": "{today}"
-   }
-  },
-  {
-   "id": "c_s_cult",
-   "type": "series",
-   "name": "Séries cultes d'avant 2013",
-   "path": "discover/tv",
-   "params": {
-    "sort_by": "vote_count.desc",
-    "vote_count.gte": "1000",
-    "first_air_date.lte": "2012-12-31",
-    "without_genres": "16,10767,10763,10764"
-   }
-  },
-  {
-   "id": "c_m_short",
-   "type": "movie",
-   "name": "Films de moins de 1 h 30",
-   "path": "discover/movie",
-   "params": {
-    "sort_by": "popularity.desc",
-    "vote_count.gte": "400",
-    "primary_release_date.lte": "{today}",
-    "with_runtime.gte": "60",
-    "with_runtime.lte": "90",
-    "without_genres": "16,10751"
+    "first_air_date.gte": "{m:144}",
+    "without_keywords": "207317"
    }
   },
   {
@@ -407,19 +301,8 @@
     "sort_by": "vote_count.desc",
     "vote_count.gte": "1000",
     "primary_release_date.lte": "1999-12-31",
-    "primary_release_date.gte": "1980-01-01"
-   }
-  },
-  {
-   "id": "c_m_2000",
-   "type": "movie",
-   "name": "Films cultes des années 2000",
-   "path": "discover/movie",
-   "params": {
-    "sort_by": "vote_count.desc",
-    "vote_count.gte": "1000",
-    "primary_release_date.lte": "2009-12-31",
-    "primary_release_date.gte": "2000-01-01"
+    "primary_release_date.gte": "1980-01-01",
+    "without_keywords": "207317"
    }
   },
   {
@@ -435,7 +318,8 @@
     "sort_by": "popularity.desc",
     "primary_release_date.lte": "{today}",
     "certification_country": "US",
-    "certification": "G"
+    "certification": "G",
+    "without_keywords": "207317"
    }
   },
   {
@@ -448,7 +332,8 @@
     "without_genres": "18,10768",
     "sort_by": "popularity.desc",
     "first_air_date.lte": "{today}",
-    "vote_count.gte": "10"
+    "vote_count.gte": "10",
+    "without_keywords": "207317"
    }
   },
   {
@@ -463,7 +348,8 @@
     "sort_by": "popularity.desc",
     "primary_release_date.lte": "{today}",
     "certification_country": "US",
-    "certification": "G"
+    "certification": "G",
+    "without_keywords": "207317"
    }
   },
   {
@@ -476,7 +362,8 @@
     "without_genres": "18,10768",
     "sort_by": "popularity.desc",
     "first_air_date.lte": "{today}",
-    "vote_count.gte": "3"
+    "vote_count.gte": "3",
+    "without_keywords": "207317"
    }
   },
   {
@@ -494,7 +381,8 @@
     "sort_by": "popularity.desc",
     "primary_release_date.lte": "{today}",
     "certification_country": "US",
-    "certification": "G"
+    "certification": "G",
+    "without_keywords": "207317"
    }
   },
   {
@@ -509,7 +397,8 @@
     "sort_by": "popularity.desc",
     "primary_release_date.lte": "{today}",
     "certification_country": "US",
-    "certification": "G"
+    "certification": "G",
+    "without_keywords": "207317"
    }
   },
   {
@@ -524,23 +413,8 @@
     "sort_by": "popularity.desc",
     "primary_release_date.lte": "{today}",
     "certification_country": "US",
-    "certification": "G"
-   }
-  },
-  {
-   "id": "kids_r_tv_disney",
-   "type": "series",
-   "name": "Séries pour enfants sur Disney+",
-   "path": "discover/tv",
-   "params": {
-    "sort_by": "popularity.desc",
-    "first_air_date.lte": "{today}",
-    "vote_count.gte": "5",
-    "with_genres": "10762",
-    "watch_region": "FR",
-    "with_watch_monetization_types": "flatrate",
-    "with_watch_providers": "337",
-    "without_genres": "18,10768"
+    "certification": "G",
+    "without_keywords": "207317"
    }
   },
   {
@@ -555,23 +429,8 @@
     "vote_count.gte": "2000",
     "without_genres": "27,53,80,10749",
     "certification_country": "US",
-    "certification": "G"
-   }
-  },
-  {
-   "id": "kids_r_tv_netflix",
-   "type": "series",
-   "name": "Séries pour enfants sur Netflix",
-   "path": "discover/tv",
-   "params": {
-    "sort_by": "popularity.desc",
-    "first_air_date.lte": "{today}",
-    "vote_count.gte": "5",
-    "with_genres": "10762",
-    "watch_region": "FR",
-    "with_watch_monetization_types": "flatrate",
-    "with_watch_providers": "8",
-    "without_genres": "18,10768"
+    "certification": "G",
+    "without_keywords": "207317"
    }
   },
   {
@@ -589,36 +448,8 @@
     "sort_by": "popularity.desc",
     "primary_release_date.lte": "{today}",
     "certification_country": "US",
-    "certification": "G"
-   }
-  },
-  {
-   "id": "kids_r_music",
-   "type": "movie",
-   "name": "Films musicaux pour enfants",
-   "path": "discover/movie",
-   "params": {
-    "with_genres": "10402,10751",
-    "sort_by": "popularity.desc",
-    "primary_release_date.lte": "{today}",
-    "vote_count.gte": "10",
-    "without_genres": "27,53,80",
-    "certification_country": "US",
-    "certification": "G"
-   }
-  },
-  {
-   "id": "kids_r_french",
-   "type": "movie",
-   "name": "Films français pour enfants",
-   "path": "discover/movie",
-   "params": {
-    "with_genres": "10751",
-    "sort_by": "popularity.desc",
-    "primary_release_date.lte": "{today}",
-    "vote_count.gte": "20",
-    "with_original_language": "fr",
-    "without_genres": "27,53,80,10749"
+    "certification": "G",
+    "without_keywords": "207317"
    }
   },
   {
@@ -636,7 +467,8 @@
     "sort_by": "popularity.desc",
     "primary_release_date.lte": "{today}",
     "certification_country": "US",
-    "certification": "G"
+    "certification": "G",
+    "without_keywords": "207317"
    }
   }
  ],
@@ -645,31 +477,19 @@
   "ev:tv",
   "recent_pop",
   "latest_tv",
-  "c_m_box",
-  "c_s_top",
-  "latest",
+  "c_m_french",
   "c_s_crime",
   "c_m_top",
-  "c_s_scifi",
-  "c_m_gems",
-  "f_s_mini",
-  "c_m_french",
-  "c_s_french",
-  "c_m_true",
-  "c_s_gems",
+  "c_s_top",
   "c_m_psy",
-  "c_s_done",
-  "c_m_hero",
-  "c_s_kdrama",
-  "c_m_heist",
-  "c_s_doc",
-  "c_m_time",
-  "c_s_short",
-  "c_m_boxall",
-  "c_s_cult",
-  "c_m_short",
+  "c_s_french",
+  "c_m_gems",
+  "c_s_scifi",
+  "c_m_true",
+  "f_s_mini",
   "c_m_8090",
-  "c_m_2000",
+  "c_s_gems",
+  "c_s_doc",
   "ev:old",
   "kids_new",
   "kids_tv",
@@ -678,15 +498,11 @@
   "kids_disney",
   "kids_fun",
   "kids_adv",
-  "kids_r_tv_disney",
   "kids_r_toprated",
-  "kids_r_tv_netflix",
+  "c_m_box",
   "kids_netflix",
-  "kids_r_music",
-  "kids_r_french",
   "kids_prime",
-  "series:kids",
-  "movie:kids"
+  "kids"
  ],
  "moods": [
   {
@@ -701,7 +517,8 @@
     "vote_count.gte": "200",
     "primary_release_date.lte": "{today}",
     "with_genres": "35",
-    "without_genres": "16,10751,27"
+    "without_genres": "16,10751,27",
+    "without_keywords": "207317"
    }
   },
   {
@@ -716,7 +533,8 @@
     "vote_count.gte": "60",
     "first_air_date.lte": "{today}",
     "without_genres": "16,10762,10767,10763,10764",
-    "with_genres": "35"
+    "with_genres": "35",
+    "without_keywords": "207317"
    }
   },
   {
@@ -731,7 +549,8 @@
     "vote_count.gte": "200",
     "primary_release_date.lte": "{today}",
     "with_genres": "27|53",
-    "without_genres": "16,10751"
+    "without_genres": "16,10751",
+    "without_keywords": "207317"
    }
   },
   {
@@ -746,7 +565,8 @@
     "vote_count.gte": "60",
     "first_air_date.lte": "{today}",
     "without_genres": "16,10762,35,10767",
-    "with_genres": "9648"
+    "with_genres": "9648",
+    "without_keywords": "207317"
    }
   },
   {
@@ -761,7 +581,8 @@
     "vote_count.gte": "200",
     "primary_release_date.lte": "{today}",
     "with_genres": "28",
-    "without_genres": "16,10751"
+    "without_genres": "16,10751",
+    "without_keywords": "207317"
    }
   },
   {
@@ -776,7 +597,8 @@
     "vote_count.gte": "60",
     "first_air_date.lte": "{today}",
     "without_genres": "16,10762,10767",
-    "with_genres": "10759"
+    "with_genres": "10759",
+    "without_keywords": "207317"
    }
   },
   {
@@ -792,7 +614,8 @@
     "primary_release_date.lte": "{today}",
     "with_genres": "18",
     "without_genres": "27,53,28,16",
-    "vote_average.gte": "7"
+    "vote_average.gte": "7",
+    "without_keywords": "207317"
    }
   },
   {
@@ -808,7 +631,8 @@
     "first_air_date.lte": "{today}",
     "without_genres": "80,10759,10765,9648,16,10767",
     "with_genres": "18",
-    "vote_average.gte": "7.5"
+    "vote_average.gte": "7.5",
+    "without_keywords": "207317"
    }
   },
   {
@@ -823,7 +647,8 @@
     "vote_count.gte": "200",
     "primary_release_date.lte": "{today}",
     "with_genres": "10749",
-    "without_genres": "16,27"
+    "without_genres": "16,27",
+    "without_keywords": "207317"
    }
   },
   {
@@ -838,7 +663,8 @@
     "vote_count.gte": "40",
     "first_air_date.lte": "{today}",
     "without_genres": "16,10762,10767",
-    "with_keywords": "9840"
+    "with_keywords": "9840",
+    "without_keywords": "207317"
    }
   },
   {
@@ -853,7 +679,8 @@
     "vote_count.gte": "200",
     "primary_release_date.lte": "{today}",
     "with_genres": "10751",
-    "without_genres": "27,53,80"
+    "without_genres": "27,53,80",
+    "without_keywords": "207317"
    }
   },
   {
@@ -868,7 +695,8 @@
     "vote_count.gte": "60",
     "first_air_date.lte": "{today}",
     "without_genres": "80,10767,10763",
-    "with_genres": "10751"
+    "with_genres": "10751",
+    "without_keywords": "207317"
    }
   },
   {
@@ -884,7 +712,8 @@
     "primary_release_date.lte": "{today}",
     "with_genres": "35|10749",
     "without_genres": "27,53,80,10752,16",
-    "with_runtime.lte": "115"
+    "with_runtime.lte": "115",
+    "without_keywords": "207317"
    }
   },
   {
@@ -900,7 +729,8 @@
     "first_air_date.lte": "{today}",
     "without_genres": "16,10762,80,10767",
     "with_genres": "35",
-    "with_runtime.lte": "35"
+    "with_runtime.lte": "35",
+    "without_keywords": "207317"
    }
   },
   {
@@ -915,7 +745,8 @@
     "vote_count.gte": "200",
     "primary_release_date.lte": "{today}",
     "with_genres": "878|14",
-    "without_genres": "27,16"
+    "without_genres": "27,16",
+    "without_keywords": "207317"
    }
   },
   {
@@ -930,7 +761,8 @@
     "vote_count.gte": "60",
     "first_air_date.lte": "{today}",
     "without_genres": "16,10762,10767",
-    "with_genres": "10765"
+    "with_genres": "10765",
+    "without_keywords": "207317"
    }
   },
   {
@@ -946,7 +778,8 @@
     "primary_release_date.lte": "{today}",
     "with_genres": "9648|878",
     "without_genres": "16,10751",
-    "vote_average.gte": "7.2"
+    "vote_average.gte": "7.2",
+    "without_keywords": "207317"
    }
   },
   {
@@ -962,7 +795,8 @@
     "first_air_date.lte": "{today}",
     "without_genres": "16,10762,10767",
     "with_genres": "9648|10768",
-    "vote_average.gte": "7.8"
+    "vote_average.gte": "7.8",
+    "without_keywords": "207317"
    }
   }
  ]
