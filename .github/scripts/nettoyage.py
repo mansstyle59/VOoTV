@@ -44,7 +44,7 @@ def start(ui,wait=22):
     adb('am force-stop app.tvo.tv'); adb(f'am start -n app.tvo.tv/.MainActivity --es tvo_test_type home --es tvo_test_id x --es tvo_test_ui {ui}'); time.sleep(wait)
 def tab(name):
     start('grid')
-    key(UP,UP,UP,UP); key(*[LEFT]*6)
+    key(UP,UP,UP,UP)
     for _ in range(9):
         f=foc(); print('   onglet:',f,flush=True)
         if f.lower()==name.lower(): key(OK); time.sleep(7); return True
@@ -68,7 +68,7 @@ sh('adb install -r -g app/build/outputs/apk/debug/app-debug.apk'); part=os.envir
 if part=='pages':
     seed(False); start('grid',30); shot('accueil'); t=' | '.join(every()); print(t); clean('accueil',t)
     check('onglet Films',tab('Films')); t=page('films',26); clean('Films',t); check('rangees Films','Films français' in t and 'French Stream' in t and 'Dernières sorties' not in t and 'Gros succès' not in t); check('Spider-Man bien nommé','Spider-Man' in t and 'Werwulf : la bête maudite' in t)
-    check('onglet Séries',tab('Séries')); t=page('series',26); clean('Séries',t); check('rangees Séries','Séries policières' in t and 'coréennes' not in t); check('Harry Potter, la série','Harry Potter, la série' in t)
+    check('onglet Séries',tab('Séries')); t=page('series',26); clean('Séries',t); check('rangees Séries','Séries policières' in t and 'coréennes' not in t); check('Harry Potter reste en serie, nom d origine','Harry Potter' in t and 'la série' not in t)
     check('onglet Kids',tab('Kids')); t=page('kids-adulte',8); clean('Kids adulte',t); check('rien des adultes','Continuer' not in t and 'Film commence' not in t and 'Serie en cours' not in t)
     start('classic',30); shot('classique'); page('classique',8)
 elif part=='reglages':
