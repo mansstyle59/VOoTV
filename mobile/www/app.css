@@ -4959,8 +4959,6 @@ details.sect[open] .adl[open] > .top .chev { margin-top: 5px; transform: rotate(
 .adl .ad-more { display: grid; gap: 12px; padding: 14px; border-top: 1px solid color-mix(in srgb, currentColor 10%, transparent); }
 .card.addon.adl .ptog { padding: 0; border: 0; }
 .card.addon.adl .ad-acts { padding: 0; border: 0; justify-content: flex-start; gap: 12px; }
-<<<<<<< HEAD
-=======
 
 /* =====================  « Quoi regarder ? » : envies, cartes à glisser, coups de cœur (demande de Denis du 29/12/2026)  ===================== */
 :root { --soi-yes: #ff5c8a; --soi-no: #ff6b5e; --soi-r: 22px; }
@@ -5075,4 +5073,3 @@ html[data-mode="light"] .soi-deck > .soi-state { color: var(--text); }
 .ph-no { width: 100%; height: 100%; color: #8296c2; background: linear-gradient(160deg, #22325c, #131d38); }
 .ph { position: relative; }
 .ph > :is(svg, img), .per-ph > .ph-no { position: absolute; inset: 0; width: 100%; height: 100%; }
->>>>>>> claude/tvo-retours

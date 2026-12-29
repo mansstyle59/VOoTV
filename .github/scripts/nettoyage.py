@@ -106,7 +106,7 @@ elif part=='soiree':
     check('ambiances',all(x in ' '.join(t) for x in ('Rire','Peur','Suspense','Romance'))); print('focus',foc())
     ok=go('Peur'); check('tuile Peur',ok,foc()); key(OK); time.sleep(9); shot('soiree-peur'); print(every()); key(DOWN); shot('soiree-peur-2')
     key(BACK); time.sleep(3); shot('soiree-1'); print('focus retour',foc())
-    adb('am force-stop app.tvo.tv'); adb('am start -n app.tvo.tv/.MainActivity --es tvo_test_type person --es tvo_test_id demo --es tvo_test_ui grid'); time.sleep(16); shot('acteur-0'); print(every())
+    adb('am force-stop app.tvo.tv'); adb('am start -n app.tvo.tv/.MainActivity --es tvo_test_type person --es tvo_test_id 1 --es tvo_test_ui grid'); time.sleep(16); shot('acteur-0'); print(every())
     for i in range(1,5): key(DOWN); time.sleep(.8); shot(f'acteur-{i}'); print('focus',foc())
     adb('am force-stop app.tvo.tv'); adb('am start -n app.tvo.tv/.MainActivity --es tvo_test_type movie --es tvo_test_id tmdb:movie:9001 --es tvo_test_ui grid'); time.sleep(16); shot('fiche-0')
     for i in range(1,7): key(DOWN); time.sleep(.8); shot(f'fiche-{i}')

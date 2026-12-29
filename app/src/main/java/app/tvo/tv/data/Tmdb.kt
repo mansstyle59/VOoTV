@@ -319,18 +319,11 @@ object Tmdb {
             if (!Featured.xmasTime) put("without_keywords", "207317") // pas de Noël hors saison
             if (kids) putAll(KIDS_G)
         }
-<<<<<<< HEAD
-        suspend fun page(p: Map<String, String>) = runCatching { get("/discover/movie", p).arr("results")?.mapNotNull { it as? JsonObject } }.getOrNull().orEmpty()
-        // Kids : moins de films, la page tirée au hasard peut être vide
-        val results = page(params).ifEmpty { if (kids) page(params + ("page" to "1")) else emptyList() }
-        val found = results.filter { Featured.ok(it) }.mapNotNull { o -> preview(o, "movie")?.let { p -> p to (o.i("id") ?: -1) } }.filter { (p, _) -> p.poster != null }.take(20)
-=======
         suspend fun page(n: Int) = runCatching { get("/discover/movie", params + ("page" to "$n")).arr("results")?.mapNotNull { it as? JsonObject } }.getOrNull().orEmpty()
         // Deux pages au hasard ; pour un choix rare, elles peuvent être vides : on reprend alors les premières
         val n = (1..(if (kids) 3 else 6)).random()
         val results = coroutineScope { listOf(n, n + 1).map { async { page(it) } }.awaitAll().flatten() }.ifEmpty { page(1) }
         val found = results.shuffled().filter { r.ok(it) && Featured.ok(it) }.mapNotNull { o -> preview(o, "movie")?.let { p -> p to (o.i("id") ?: -1) } }.filter { (p, _) -> p.poster != null }.distinctBy { it.first.id }.take(20)
->>>>>>> claude/tvo-retours
         val candidates = if (kids) filterKids(found.map { it.first }).map { it.id }.toSet().let { ok -> found.filter { it.first.id in ok } } else found
         if (candidates.isEmpty()) return emptyList()
         val withRuntime = coroutineScope {

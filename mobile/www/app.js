@@ -8097,53 +8097,6 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
         <span class="soi-hearts-t"><b>Tes coups de cœur</b><small>${likes.length} film${likes.length > 1 ? "s" : ""}, avec des idées qui leur ressemblent</small></span>${SOI_I.next}</a>` : ""}
       <h2 class="soi-h">Durée maximale</h2><div class="qchips" id="soiDur"></div>
       <details class="soi-more"><summary>Mélanger plusieurs genres</summary>
-<<<<<<< HEAD
-        <div id="soiCtl" class="soi-panel"></div>
-        <button class="btn primary big soi-go" id="soiGo">Trouver 6 films</button></details></div>`;
-    const ctl = $("#soiCtl"), res = $("#soiRes"), dur = $("#soiDur");
-    const drawDur = () => { dur.innerHTML = durs.map(([v, l]) => `<button class="qchip ${v === maxMin ? "on" : ""}" data-d="${v}"><span>${l}</span></button>`).join("");
-      dur.querySelectorAll("[data-d]").forEach((b) => b.addEventListener("click", () => { maxMin = Number(b.dataset.d); LS.set("soiree_max", maxMin); drawDur(); })); };
-    drawDur();
-    const drawCtl = () => {
-      ctl.innerHTML = `<h3 class="soi-h">Genres</h3><div class="qchips">${(kidsMode ? KIDS_GENRES : Object.keys(TMDB.MOVIE)).map((g) => `<button class="qchip ${genres.includes(g) ? "on" : ""}" data-g="${esc(g)}"><span>${esc(genreLabel(g))}</span></button>`).join("")}</div>`;
-      ctl.querySelectorAll("[data-g]").forEach((b) => b.addEventListener("click", () => { const g = b.dataset.g;
-        if (genres.includes(g)) { if (genres.length > 1) genres = genres.filter((x) => x !== g); } else genres = [...genres, g];
-        LS.set("quoi_genres", genres); drawCtl(); }));
-    };
-    drawCtl();
-    const fmtDur = (min) => (min >= 60 ? Math.floor(min / 60) + " h " + String(min % 60).padStart(2, "0") : min + " min");
-    const meta = ({ m, rt }) => [m.imdbRating ? "★ " + esc(m.imdbRating) : "", rt ? fmtDur(rt) : "", m.releaseInfo ? esc(m.releaseInfo) : ""].filter(Boolean).join(" · ");
-    let busy = false;
-    async function search(gs) {
-      if (busy) return; busy = true; res.innerHTML = `<div class="soi-wait">Recherche en cours…</div>`;
-      try {
-        // Kids : toujours croisé avec « Famille », sinon « Rire » proposerait des comédies pour adultes
-        const ids = [...new Set([...gs.map((g) => TMDB.MOVIE[g]), ...(kidsMode ? [10751] : [])])];
-        const params = { with_genres: ids.join(","), sort_by: "popularity.desc", "vote_count.gte": kidsMode ? "50" : "150", page: String(1 + Math.floor(Math.random() * 3)) };
-        if (kidsMode) Object.assign(params, KIDS_G, { without_genres: "27,53,80,10749,10752" });
-        if (maxMin) params["with_runtime.lte"] = String(maxMin);
-        let d = await tget("/discover/movie", params);
-        // Kids : moins de films, la page tirée au hasard peut être vide
-        if (kidsMode && !(d.results || []).length) d = await tget("/discover/movie", { ...params, page: "1" });
-        let cand = (d.results || []).filter((o) => o.poster_path && featured(o)).slice(0, 20);
-        if (kidsMode) { const ok = new Set((await filterKids(cand.map((o) => tpreview(o, "movie")))).map((x) => x.id)); cand = cand.filter((o) => ok.has("tmdb:movie:" + o.id)); }
-        const films = await Promise.all(cand.map(async (o) => {
-          const rt = await tget("/movie/" + o.id).then((x) => x.runtime || null).catch(() => null);
-          return { m: tpreview(o, "movie"), rt };
-        }));
-        const pick = films.filter((f) => f.m && (!maxMin || (f.rt != null && f.rt <= maxMin))).sort(() => Math.random() - 0.5).slice(0, 7);
-        if (!pick.length) { res.innerHTML = `<div class="empty">Aucun film trouvé pour ce choix.<br>Essaie une autre envie ou une durée plus longue.</div>`; return; }
-        const [top, ...rest] = pick;
-        res.innerHTML = `<h3 class="soi-h">Notre choix ce soir</h3>
-          <div class="soi-hero">${posterHTML(top.m)}<div class="soi-hero-i"><b>${esc(top.m.name)}</b><span>${meta(top)}</span>
-            <button class="btn primary" data-open="${esc(top.m.type)}|${esc(top.m.id)}">Voir la fiche</button>
-            <button class="btn" id="soiAgain">Un autre film</button></div></div>
-          ${rest.length ? `<h3 class="soi-h">Autres idées</h3><div class="soi-grid">${rest.map((f) => `<div class="soi-card">${posterHTML(f.m)}${f.m.imdbRating ? `<i class="soi-r">★ ${esc(f.m.imdbRating)}</i>` : ""}<b>${esc(f.m.name)}</b><span>${meta({ m: { ...f.m, imdbRating: "" }, rt: f.rt })}</span></div>`).join("")}</div>` : ""}`;
-        const ag = $("#soiAgain"); if (ag) ag.addEventListener("click", () => search(gs));
-        const hero = res.querySelector(".soi-hero"); if (hero && hero.scrollIntoView) hero.scrollIntoView({ block: "center", behavior: "smooth" });
-      } catch { res.innerHTML = `<div class="empty">Recherche impossible (connexion ?). Réessaie.</div>`; }
-      finally { busy = false; }
-=======
         <div class="soi-panel"><div class="qchips" id="soiGen"></div>
         <button class="btn primary big soi-go" id="soiGo">Voir les films</button></div></details></div>`;
     const dur = $("#soiDur"), gen = $("#soiGen");
@@ -8200,7 +8153,6 @@ ${isAdmin(p) ? `          <details class="card"><summary class="small">Mon adres
       d.queue.push(...l.sort(() => Math.random() - 0.5).map((o) => ({ o })));
       if (!d.pages.length && d.last >= d.total) d.done = true;
       if (l.length > 2) break;
->>>>>>> claude/tvo-retours
     }
   }
 

@@ -30,11 +30,7 @@ object Featured {
         ?: (this["genres"] as? JsonArray)?.mapNotNull { (it as? JsonObject)?.str("id")?.toIntOrNull() }.orEmpty()
 
     /** Période de Noël : du 15 novembre au 25 décembre (voir Tmdb.currentEvent). */
-<<<<<<< HEAD
-    private val xmasTime: Boolean get() = Tmdb.currentEvent() == "christmas"
-=======
     val xmasTime: Boolean get() = Tmdb.currentEvent() == "christmas"
->>>>>>> claude/tvo-retours
 
     fun adult(o: JsonObject): Boolean = o.str("adult") == "true" || ADULT_NAME.containsMatchIn(o.names()) || (16 in o.genres() && ADULT_TEXT.containsMatchIn(plain(o.str("overview"))))
     private fun xmas(o: JsonObject): Boolean = XMAS_NAME.containsMatchIn(o.names()) || (o.genres().any { it in XMAS_GENRES } && XMAS_TEXT.containsMatchIn(plain(o.str("overview"))))
