@@ -323,7 +323,7 @@ private fun DetailContent(meta: MetaDetail, nav: Nav) {
                         } else {
                             // Bas de fiche : réalisateur, pays et langue en texte discret
                             if (meta.director.isNotEmpty()) Text(buildAnnotatedString {
-                                withStyle(SpanStyle(color = Color.White.copy(alpha = 0.6f))) { append(if (p.type == "series") "Création  " else "Réalisateur  ") }
+                                withStyle(SpanStyle(color = Color.White.copy(alpha = 0.6f))) { append(if (p.type == "series") "Création  " else "Réalisation  ") }
                                 withStyle(SpanStyle(color = Color.White, fontWeight = FontWeight.SemiBold)) { append(meta.director.joinToString(", ")) }
                             }, Modifier.padding(top = 14.dp), fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, style = shadow)
                             val info = listOfNotNull(meta.extra["countryName"] ?: meta.extra["country"], meta.extra["lang"]?.uppercase()).joinToString("   •   ")
@@ -417,7 +417,7 @@ private fun DetailContent(meta: MetaDetail, nav: Nav) {
             }
             // Onglets façon Nuvio : un seul titre cliquable par contenu ; choisir un onglet change la rangée du dessous
             val tabsAvail = listOfNotNull(
-                if (meta.people.isNotEmpty()) 0 to (if (p.type == "series") "Création et distribution" else "Créateur et distribution") else null,
+                if (meta.people.isNotEmpty()) 0 to (if (p.type == "series") "Création et distribution" else "Réalisation et distribution") else null,
                 if (similar.isNotEmpty()) 1 to "Similaires" else null,
                 if (videos.isNotEmpty()) 2 to "Bande-annonce" else null,
             )
@@ -614,6 +614,20 @@ private fun EpisodeCard(v: Video, fallback: String?, pr: Progress?, onClick: () 
 }
 
 
+/**
+ * Photo d'une personne. [face] : cadrage automatique sur le visage fourni par TMDB (petits ronds) ; s'il échoue, la photo simple.
+ * Sans photo, ou si elle ne se charge pas : une silhouette sur fond bleu nuit, jamais un rond vide ou cassé. Même règle dans app.js (faceHTML).
+ */
+@Composable
+fun PersonPhoto(url: String?, name: String, face: Boolean) {
+    var step by remember(url) { mutableStateOf(0) }
+    val src = when { url == null -> null; face && step == 0 -> url.replace(Regex("/t/p/w\\d+/"), "/t/p/w180_and_h180_face/"); step <= 1 -> url; else -> null }
+    Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF22325C), Color(0xFF131D38))))) {
+        androidx.tv.material3.Icon(KidsIcons.Person, null, Modifier.align(Alignment.BottomCenter).fillMaxWidth(0.92f).aspectRatio(1f), tint = Color(0xFF8296C2))
+        if (src != null) AsyncImage(src, name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = Alignment.TopCenter, onError = { step = if (face && step == 0) 1 else 2 })
+    }
+}
+
 @Composable
 fun PersonBubble(person: app.tvo.tv.data.Person, onFocus: () -> Unit = {}, onClick: () -> Unit) {
     Column(Modifier.width(120.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -626,8 +640,7 @@ fun PersonBubble(person: app.tvo.tv.data.Person, onFocus: () -> Unit = {}, onCli
                 border = androidx.tv.material3.Border(androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.25f)), shape = androidx.compose.foundation.shape.CircleShape)),
             colors = androidx.tv.material3.ClickableSurfaceDefaults.colors(containerColor = TvoColors.Surface2, focusedContainerColor = TvoColors.Surface2),
         ) {
-            if (person.photo != null) AsyncImage(person.photo, person.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(person.name.take(1), fontSize = 28.sp, color = TvoColors.Text) }
+            PersonPhoto(person.photo, person.name, face = true)
         }
         Text(person.name, Modifier.padding(top = 8.dp), fontSize = 14.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, color = TvoColors.Text, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         person.role?.let { Text(it, fontSize = 12.sp, color = TvoColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
@@ -635,8 +648,8 @@ fun PersonBubble(person: app.tvo.tv.data.Person, onFocus: () -> Unit = {}, onCli
 }
 
 /**
- * Page d'un acteur ou d'une actrice : portrait et repères en haut, puis « Connu pour », « Prochainement »,
- * les partenaires à l'écran et toute la filmographie (avec le rôle joué).
+ * Page d'un acteur ou d'une actrice : à gauche, un panneau fixe (portrait, nom, repères) toujours visible pendant le défilement ;
+ * à droite, la biographie, « Connu pour », « Prochainement », les partenaires à l'écran et toute la filmographie (avec le rôle joué).
  */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
@@ -652,6 +665,7 @@ fun PersonScreen(id: String, nav: Nav) {
     val seen = remember(progress) { progress.filter { it.type == "movie" && it.finished }.map { it.metaId }.toSet() }
     val heroFr = remember { FocusRequester() }
     val knownFr = remember { FocusRequester() }
+    val bioFr = remember { FocusRequester() }
     var kind by rememberSaveable { mutableStateOf("all") }
     var sort by rememberSaveable { mutableStateOf("new") }
     var bioOpen by remember { mutableStateOf(false) }
@@ -662,46 +676,32 @@ fun PersonScreen(id: String, nav: Nav) {
         when (sort) { "new" -> f.sortedByDescending(y); "old" -> f.filter { y(it) > 0 }.sortedBy(y) + f.filter { y(it) == 0 }; else -> f }
     }
     val hasKnown = p.knownFor.size >= 3
+    val firstFr = if (hasKnown) knownFr else if (p.works.isEmpty() && p.bio != null) bioFr else heroFr
     val grid = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
     val deep by remember { androidx.compose.runtime.derivedStateOf { grid.firstVisibleItemIndex > 6 } }
     // Filmographie longue : Retour remonte en haut, le Retour suivant quitte la page
-    BackToTop(deep) { grid.scrollToItem(0); androidx.compose.runtime.withFrameNanos { }; androidx.compose.runtime.withFrameNanos { }; runCatching { (if (hasKnown) knownFr else heroFr).requestFocus() } }
-    // Sélection sur les boutons ou « Connu pour » : page tout en haut, portrait visible. On attend la fin du défilement automatique, sinon les deux se battent.
+    BackToTop(deep) { grid.scrollToItem(0); androidx.compose.runtime.withFrameNanos { }; androidx.compose.runtime.withFrameNanos { }; runCatching { firstFr.requestFocus() } }
+    // Sélection sur la biographie ou « Connu pour » : page tout en haut. On attend la fin du défilement automatique, sinon les deux se battent.
     var top by remember { mutableStateOf(0) }
     LaunchedEffect(top) { if (top > 0) { kotlinx.coroutines.delay(16); runCatching { grid.animateScrollToItem(0) } } }
     val full: androidx.compose.foundation.lazy.grid.LazyGridItemSpanScope.() -> androidx.compose.foundation.lazy.grid.GridItemSpan = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }
     var pageFocus by remember { mutableStateOf(false) }
     var visited by rememberSaveable { mutableStateOf(false) }
+    Row(Modifier.fillMaxSize().onFocusChanged { pageFocus = it.hasFocus }.imageBackdrop(TvoColors.Glow, p.backdrop)) {
+    PersonPanel(p, seen, heroFr) { nav.openMeta(it) }
     androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides GridCenterSpec) {
     androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
         state = grid,
         columns = androidx.compose.foundation.lazy.grid.GridCells.FixedSize(GridCardWidth),
-        modifier = Modifier.fillMaxSize().onFocusChanged { pageFocus = it.hasFocus }.imageBackdrop(TvoColors.Glow, p.backdrop),
-        contentPadding = PaddingValues(start = 46.dp, end = 46.dp, top = 32.dp, bottom = 48.dp), // 46 : 7 affiches tiennent pile, la page occupe toute la largeur
+        modifier = Modifier.weight(1f).fillMaxHeight(),
+        contentPadding = PaddingValues(start = 14.dp, end = 40.dp, top = 32.dp, bottom = 48.dp), // 5 affiches par ligne à côté du panneau
         horizontalArrangement = Arrangement.spacedBy(GridGap),
         verticalArrangement = Arrangement.spacedBy(GridRowGap),
     ) {
-        item(key = "hero", span = full) {
-            Row(Modifier.fillMaxWidth().onFocusChanged { if (it.hasFocus) top++ }, horizontalArrangement = Arrangement.spacedBy(30.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(width = 164.dp, height = 246.dp).clip(SquircleShape(18.dp)).background(TvoColors.Surface2), contentAlignment = Alignment.Center) {
-                    Text(p.name.split(" ").mapNotNull { it.firstOrNull()?.toString() }.take(2).joinToString(""), fontSize = 48.sp, fontWeight = FontWeight.ExtraBold, color = TvoColors.Muted)
-                    if (p.photo != null) AsyncImage(p.photo, p.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = Alignment.TopCenter)
-                }
-                Column(Modifier.weight(1f)) {
-                    p.job?.let { Text(it, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = TvoColors.Cyan) }
-                    Text(p.name, fontSize = 40.sp, lineHeight = 46.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (p.facts.isNotEmpty()) Text(p.facts.joinToString("  ·  "), Modifier.padding(top = 4.dp), fontSize = 15.sp, lineHeight = 20.sp, color = Color.White.copy(alpha = 0.88f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    val nSeen = p.works.count { it.id in seen }
-                    Text(listOfNotNull(nbLabel(p.works.count { it.type == "movie" }, "film"), nbLabel(p.works.count { it.type == "series" }, "série"), if (nSeen > 0) "$nSeen déjà vu" + (if (nSeen > 1) "s" else "") else null).joinToString("  ·  "),
-                        Modifier.padding(top = 2.dp), fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
-                    if (p.bio != null) Text(p.bio, Modifier.padding(top = 10.dp).widthIn(max = 640.dp), fontSize = 15.sp, lineHeight = 21.sp, color = Color.White.copy(alpha = 0.85f), maxLines = 3, overflow = TextOverflow.Ellipsis)
-                    Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        // Au hasard parmi les titres les plus connus, pas encore vus si possible
-                        val pool = p.knownFor.ifEmpty { p.works }.let { l -> l.filter { it.id !in seen }.ifEmpty { l } }
-                        if (pool.isNotEmpty()) TvoButton("Au hasard", { nav.openMeta(pool.random()) }, Modifier.focusRequester(heroFr), primary = true)
-                        if (p.bio != null) TvoButton("Biographie", { bioOpen = true }, if (pool.isEmpty()) Modifier.focusRequester(heroFr) else Modifier)
-                    }
-                }
+        if (p.bio != null) item(key = "bio", span = full) {
+            Row(Modifier.fillMaxWidth().onFocusChanged { if (it.hasFocus) top++ }, horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(p.bio, Modifier.weight(1f), fontSize = 15.sp, lineHeight = 21.sp, color = Color.White.copy(alpha = 0.88f), maxLines = 3, overflow = TextOverflow.Ellipsis)
+                TvoButton("Biographie", { bioOpen = true }, Modifier.focusRequester(bioFr))
             }
         }
         if (hasKnown) item(key = "known", span = full) {
@@ -738,12 +738,30 @@ fun PersonScreen(id: String, nav: Nav) {
         if (p.works.isEmpty() && p.soon.isEmpty()) item(key = "none", span = full) { Text(if (kids) "Aucun titre pour enfants avec cette personne." else "Aucun film ni série trouvé.", Modifier.padding(top = 10.dp), fontSize = 17.sp, color = TvoColors.Muted) }
     }
     }
+    }
     // À l'ouverture : premier film de « Connu pour » (sinon les boutons). Au retour d'une fiche, la carte quittée reprend la sélection.
     LaunchedEffect(p) {
         kotlinx.coroutines.delay(120)
         if (visited) repeat(8) { if (FocusMemory.pending) kotlinx.coroutines.delay(150) }
         visited = true
-        if (!pageFocus) runCatching { (if (hasKnown) knownFr else heroFr).requestFocus() }
+        if (!pageFocus) runCatching { firstFr.requestFocus() }
+    }
+}
+
+/** Panneau fixe de la page d'une personne : il ne défile jamais, la photo et le nom restent toujours à l'écran. */
+@Composable
+private fun PersonPanel(p: app.tvo.tv.data.Tmdb.PersonPage, seen: Set<String>, fr: FocusRequester, open: (app.tvo.tv.data.MetaPreview) -> Unit) {
+    Column(Modifier.width(238.dp).fillMaxHeight().padding(start = 46.dp, top = 32.dp, bottom = 20.dp)) {
+        Box(Modifier.size(width = 164.dp, height = 236.dp).clip(SquircleShape(18.dp))) { PersonPhoto(p.photo, p.name, face = false) }
+        p.job?.let { Text(it, Modifier.padding(top = 10.dp), fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold, color = TvoColors.Cyan, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        Text(p.name, Modifier.padding(top = 2.dp), fontSize = 23.sp, lineHeight = 27.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        p.facts.take(3).forEach { Text(it, Modifier.padding(top = 2.dp), fontSize = 13.sp, lineHeight = 17.sp, color = Color.White.copy(alpha = 0.88f), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        val nSeen = p.works.count { it.id in seen }
+        Text(listOfNotNull(nbLabel(p.works.count { it.type == "movie" }, "film"), nbLabel(p.works.count { it.type == "series" }, "série"), if (nSeen > 0) "$nSeen vu" + (if (nSeen > 1) "s" else "") else null).joinToString("  ·  "),
+            Modifier.padding(top = 4.dp), fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        // Au hasard parmi les titres les plus connus, pas encore vus si possible
+        val pool = p.knownFor.ifEmpty { p.works }.let { l -> l.filter { it.id !in seen }.ifEmpty { l } }
+        if (pool.isNotEmpty()) TvoButton("Au hasard", { open(pool.random()) }, Modifier.padding(top = 12.dp).width(164.dp).focusRequester(fr), primary = true)
     }
 }
 

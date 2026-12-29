@@ -142,7 +142,11 @@
     "sort_by": "popularity.desc",
     "vote_count.gte": "60",
     "first_air_date.lte": "{today}",
+<<<<<<< HEAD
     "without_genres": "10767,10763,10764",
+=======
+    "without_genres": "35,16,10765,10751,10762,10767,10763,10764",
+>>>>>>> claude/tvo-retours
     "with_genres": "80",
     "without_keywords": "207317"
    }
@@ -168,7 +172,11 @@
     "sort_by": "popularity.desc",
     "vote_count.gte": "150",
     "first_air_date.lte": "{today}",
+<<<<<<< HEAD
     "without_genres": "16,10767,10763,10764",
+=======
+    "without_genres": "35,16,10767,10763,10764",
+>>>>>>> claude/tvo-retours
     "with_genres": "10765",
     "without_keywords": "207317"
    }
@@ -200,7 +208,12 @@
     "first_air_date.gte": "{m:24}",
     "first_air_date.lte": "{today}",
     "vote_count.gte": "20",
+<<<<<<< HEAD
     "without_keywords": "207317"
+=======
+    "without_keywords": "207317",
+    "without_genres": "16,99,10762,10763,10764,10766,10767"
+>>>>>>> claude/tvo-retours
    }
   },
   {
@@ -245,7 +258,12 @@
     "primary_release_date.lte": "{today}",
     "with_keywords": "9672",
     "primary_release_date.gte": "{m:180}",
+<<<<<<< HEAD
     "without_keywords": "207317"
+=======
+    "without_keywords": "207317",
+    "without_genres": "16,27,14,878"
+>>>>>>> claude/tvo-retours
    }
   },
   {
@@ -274,7 +292,13 @@
     "vote_count.gte": "300",
     "primary_release_date.lte": "{today}",
     "with_keywords": "12565",
+<<<<<<< HEAD
     "without_keywords": "207317"
+=======
+    "without_keywords": "207317",
+    "without_genres": "35,16,10751",
+    "with_genres": "53"
+>>>>>>> claude/tvo-retours
    }
   },
   {
@@ -286,7 +310,11 @@
     "sort_by": "vote_count.desc",
     "vote_count.gte": "60",
     "first_air_date.lte": "{today}",
+<<<<<<< HEAD
     "without_genres": "10767,10763,10764",
+=======
+    "without_genres": "16,35,10767,10763,10764",
+>>>>>>> claude/tvo-retours
     "with_genres": "99",
     "first_air_date.gte": "{m:144}",
     "without_keywords": "207317"
@@ -302,7 +330,12 @@
     "vote_count.gte": "1000",
     "primary_release_date.lte": "1999-12-31",
     "primary_release_date.gte": "1980-01-01",
+<<<<<<< HEAD
     "without_keywords": "207317"
+=======
+    "without_keywords": "207317",
+    "vote_average.gte": "7"
+>>>>>>> claude/tvo-retours
    }
   },
   {
@@ -392,7 +425,11 @@
    "path": "discover/movie",
    "params": {
     "with_genres": "35,10751",
+<<<<<<< HEAD
     "without_genres": "27,53,80",
+=======
+    "without_genres": "18,27,53,80,10749",
+>>>>>>> claude/tvo-retours
     "vote_count.gte": "20",
     "sort_by": "popularity.desc",
     "primary_release_date.lte": "{today}",
@@ -517,8 +554,14 @@
     "vote_count.gte": "200",
     "primary_release_date.lte": "{today}",
     "with_genres": "35",
+<<<<<<< HEAD
     "without_genres": "16,10751,27",
     "without_keywords": "207317"
+=======
+    "without_genres": "18,27,53,80,99,10752,16,10751",
+    "without_keywords": "207317",
+    "vote_average.gte": "6"
+>>>>>>> claude/tvo-retours
    }
   },
   {
@@ -532,7 +575,11 @@
     "sort_by": "popularity.desc",
     "vote_count.gte": "60",
     "first_air_date.lte": "{today}",
+<<<<<<< HEAD
     "without_genres": "16,10762,10767,10763,10764",
+=======
+    "without_genres": "18,80,9648,10759,10765,16,10762,10767,10763,10764",
+>>>>>>> claude/tvo-retours
     "with_genres": "35",
     "without_keywords": "207317"
    }
@@ -549,7 +596,11 @@
     "vote_count.gte": "200",
     "primary_release_date.lte": "{today}",
     "with_genres": "27|53",
+<<<<<<< HEAD
     "without_genres": "16,10751",
+=======
+    "without_genres": "16,10751,35,10749",
+>>>>>>> claude/tvo-retours
     "without_keywords": "207317"
    }
   },
@@ -564,7 +615,11 @@
     "sort_by": "popularity.desc",
     "vote_count.gte": "60",
     "first_air_date.lte": "{today}",
+<<<<<<< HEAD
     "without_genres": "16,10762,35,10767",
+=======
+    "without_genres": "16,10751,10762,35,10767,10764",
+>>>>>>> claude/tvo-retours
     "with_genres": "9648",
     "without_keywords": "207317"
    }
@@ -581,7 +636,11 @@
     "vote_count.gte": "200",
     "primary_release_date.lte": "{today}",
     "with_genres": "28",
+<<<<<<< HEAD
     "without_genres": "16,10751",
+=======
+    "without_genres": "16,10751,35,27,10749",
+>>>>>>> claude/tvo-retours
     "without_keywords": "207317"
    }
   },
@@ -596,7 +655,11 @@
     "sort_by": "popularity.desc",
     "vote_count.gte": "60",
     "first_air_date.lte": "{today}",
+<<<<<<< HEAD
     "without_genres": "16,10762,10767",
+=======
+    "without_genres": "16,35,10751,10762,10767",
+>>>>>>> claude/tvo-retours
     "with_genres": "10759",
     "without_keywords": "207317"
    }
@@ -613,7 +676,11 @@
     "vote_count.gte": "500",
     "primary_release_date.lte": "{today}",
     "with_genres": "18",
+<<<<<<< HEAD
     "without_genres": "27,53,28,16",
+=======
+    "without_genres": "27,53,28,16,80,35,878",
+>>>>>>> claude/tvo-retours
     "vote_average.gte": "7",
     "without_keywords": "207317"
    }
@@ -629,7 +696,7 @@
     "sort_by": "popularity.desc",
     "vote_count.gte": "60",
     "first_air_date.lte": "{today}",
-    "without_genres": "80,10759,10765,9648,16,10767",
+    "without_genres": "35,80,10759,10765,9648,16,10767",
     "with_genres": "18",
     "vote_average.gte": "7.5",
     "without_keywords": "207317"
@@ -647,7 +714,11 @@
     "vote_count.gte": "200",
     "primary_release_date.lte": "{today}",
     "with_genres": "10749",
+<<<<<<< HEAD
     "without_genres": "16,27",
+=======
+    "without_genres": "16,27,53,80,28,10752,878",
+>>>>>>> claude/tvo-retours
     "without_keywords": "207317"
    }
   },
@@ -662,7 +733,11 @@
     "sort_by": "popularity.desc",
     "vote_count.gte": "40",
     "first_air_date.lte": "{today}",
+<<<<<<< HEAD
     "without_genres": "16,10762,10767",
+=======
+    "without_genres": "16,80,10759,10765,9648,10762,10767,10764",
+>>>>>>> claude/tvo-retours
     "with_keywords": "9840",
     "without_keywords": "207317"
    }
@@ -711,7 +786,11 @@
     "vote_count.gte": "200",
     "primary_release_date.lte": "{today}",
     "with_genres": "35|10749",
+<<<<<<< HEAD
     "without_genres": "27,53,80,10752,16",
+=======
+    "without_genres": "18,27,53,80,10752,16,28",
+>>>>>>> claude/tvo-retours
     "with_runtime.lte": "115",
     "without_keywords": "207317"
    }
@@ -745,7 +824,11 @@
     "vote_count.gte": "200",
     "primary_release_date.lte": "{today}",
     "with_genres": "878|14",
+<<<<<<< HEAD
     "without_genres": "27,16",
+=======
+    "without_genres": "27,16,35,10749",
+>>>>>>> claude/tvo-retours
     "without_keywords": "207317"
    }
   },
@@ -760,7 +843,11 @@
     "sort_by": "popularity.desc",
     "vote_count.gte": "60",
     "first_air_date.lte": "{today}",
+<<<<<<< HEAD
     "without_genres": "16,10762,10767",
+=======
+    "without_genres": "35,16,10762,10767",
+>>>>>>> claude/tvo-retours
     "with_genres": "10765",
     "without_keywords": "207317"
    }
@@ -777,7 +864,11 @@
     "vote_count.gte": "800",
     "primary_release_date.lte": "{today}",
     "with_genres": "9648|878",
+<<<<<<< HEAD
     "without_genres": "16,10751",
+=======
+    "without_genres": "16,10751,35,28",
+>>>>>>> claude/tvo-retours
     "vote_average.gte": "7.2",
     "without_keywords": "207317"
    }
@@ -793,7 +884,7 @@
     "sort_by": "popularity.desc",
     "vote_count.gte": "60",
     "first_air_date.lte": "{today}",
-    "without_genres": "16,10762,10767",
+    "without_genres": "35,16,10762,10767",
     "with_genres": "9648|10768",
     "vote_average.gte": "7.8",
     "without_keywords": "207317"

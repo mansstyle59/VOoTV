@@ -91,6 +91,26 @@ elif part=='reglages':
     time.sleep(1); shot('addons-0'); key(RIGHT); key(DOWN); print(foc()); check('sur l add-on','French Stream' in foc(),foc()); shot('addons-1')
     key(OK); time.sleep(1); t=every(); shot('addons-2'); check('add-on ouvert','État général' in t,t)
     key(DOWN); print(foc()); key(OK); time.sleep(1); shot('addons-3'); check('interrupteur','\"off\":true' in adb('run-as app.tvo.tv cat shared_prefs/tvo.xml').replace('&quot;','\"')); key(LEFT); f=foc(); shot('addons-4'); check('gauche revient a la rubrique','Add-ons' in f,f)
+elif part=='soiree':
+    seed(False); start('grid',30); key(UP,UP,UP); f=''
+    def go(want):
+        for row in range(8):
+            for _ in range(7):
+                if want in foc(): return True
+                key(RIGHT)
+            for _ in range(7): key(LEFT)
+            if want in foc(): return True
+            key(DOWN)
+        return False
+    ok=go('Quoi regarder'); check('tuile Quoi regarder',ok,foc()); key(OK); time.sleep(6); shot('soiree-0'); t=every(); print(t)
+    check('ambiances',all(x in ' '.join(t) for x in ('Rire','Peur','Suspense','Romance'))); print('focus',foc())
+    ok=go('Peur'); check('tuile Peur',ok,foc()); key(OK); time.sleep(9); shot('soiree-peur'); print(every()); key(DOWN); shot('soiree-peur-2')
+    key(BACK); time.sleep(3); shot('soiree-1'); print('focus retour',foc())
+    adb('am force-stop app.tvo.tv'); adb('am start -n app.tvo.tv/.MainActivity --es tvo_test_type person --es tvo_test_id demo --es tvo_test_ui grid'); time.sleep(16); shot('acteur-0'); print(every())
+    for i in range(1,5): key(DOWN); time.sleep(.8); shot(f'acteur-{i}'); print('focus',foc())
+    adb('am force-stop app.tvo.tv'); adb('am start -n app.tvo.tv/.MainActivity --es tvo_test_type movie --es tvo_test_id tmdb:movie:9001 --es tvo_test_ui grid'); time.sleep(16); shot('fiche-0')
+    for i in range(1,7): key(DOWN); time.sleep(.8); shot(f'fiche-{i}')
+    print(every())
 else:
     seed(True); start('grid',30); shot('kids'); t=' | '.join(every()); print(t); clean('Kids accueil',t)
     check('Kids onglet',tab('Kids')); t=page('kids-page',22); clean('Kids',t); check('reprise enfant','Film commence' in t and 'Serie en cours' not in t); check('rangees Kids','Dessins animés' in t and 'Films musicaux' not in t and 'pour enfants sur Netflix' not in t)
