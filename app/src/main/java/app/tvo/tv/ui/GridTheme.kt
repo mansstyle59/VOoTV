@@ -272,8 +272,9 @@ private fun androidx.compose.foundation.layout.BoxScope.HomeHeroText(label: Stri
 /** Taille d'une tuile de l'accueil : fixe, calculée pour la largeur de la télé menu replié. */
 private fun homeTileWidth(maxWidth: androidx.compose.ui.unit.Dp, inset: androidx.compose.ui.unit.Dp) = ((maxWidth - inset - 48.dp - 300.dp - 28.dp - 48.dp - 24.dp) / 3).coerceIn(120.dp, 190.dp)
 
-/** Taille d'une tuile : une dernière rangée de deux tuiles occupe toute la largeur, à la même hauteur que les autres. */
-private fun Modifier.homeTile(w: androidx.compose.ui.unit.Dp, inRow: Int) = if (inRow == 2) size((w * 3 + 12.dp) / 2, w / 1.5f) else width(w)
+/** Une dernière rangée de deux tuiles occupe toute la largeur, à la même hauteur que les rangées de trois. */
+private fun homeTileSize(w: androidx.compose.ui.unit.Dp, inRow: Int): Pair<androidx.compose.ui.unit.Dp, Float> =
+    if (inRow == 2) ((w * 3 + 12.dp) / 2).let { it to it / (w / 1.5f) } else w to 1.5f
 
 /** Listes TMDB de l'accueil : tendances mélangées, films et séries de la semaine. */
 private class HomeLists(val popular: List<MetaPreview> = emptyList(), val movies: List<MetaPreview> = emptyList(), val shows: List<MetaPreview> = emptyList())
@@ -405,7 +406,8 @@ fun GridHome(nav: Nav, inset: androidx.compose.ui.unit.Dp = 0.dp, go: (Section) 
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     row.forEachIndexed { c, t ->
                         val i = r * 3 + c
-                        GridTileView(GridTile(t.label, t.image, t.icon, t.res) { lastTile = i; t.onClick() }, Modifier.homeTile(tileW, row.size).focusRequester(tileFr[i]))
+                        val size = homeTileSize(tileW, row.size)
+                        GridTileView(GridTile(t.label, t.image, t.icon, t.res) { lastTile = i; t.onClick() }, Modifier.width(size.first).focusRequester(tileFr[i]), size.second)
                     }
                 }
             }
@@ -456,11 +458,11 @@ fun GridHome(nav: Nav, inset: androidx.compose.ui.unit.Dp = 0.dp, go: (Section) 
 }
 
 @Composable
-internal fun GridTileView(t: GridTile, modifier: Modifier) {
+internal fun GridTileView(t: GridTile, modifier: Modifier, ratio: Float = 1.5f) {
     val shape = SquircleShape(14.dp)
     Surface(
         onClick = t.onClick,
-        modifier = modifier.aspectRatio(1.5f),
+        modifier = modifier.aspectRatio(ratio),
         shape = ClickableSurfaceDefaults.shape(shape),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.06f),
         colors = ClickableSurfaceDefaults.colors(containerColor = TvoColors.Surface, focusedContainerColor = TvoColors.Surface),
@@ -595,7 +597,8 @@ fun KidsHome(nav: Nav, inset: androidx.compose.ui.unit.Dp = 0.dp, go: (Section) 
             tiles.chunked(3).forEachIndexed { r, row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { row.forEachIndexed { c, t ->
                     val i = r * 3 + c
-                    GridTileView(GridTile(t.label, t.image, emoji = t.emoji, tint = t.tint, badge = t.badge) { lastTile = i; t.onClick() }, Modifier.homeTile(tileW, row.size).focusRequester(tileFr[i]))
+                    val size = homeTileSize(tileW, row.size)
+                    GridTileView(GridTile(t.label, t.image, emoji = t.emoji, tint = t.tint, badge = t.badge) { lastTile = i; t.onClick() }, Modifier.width(size.first).focusRequester(tileFr[i]), size.second)
                 } }
             }
         }
