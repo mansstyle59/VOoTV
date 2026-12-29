@@ -70,18 +70,18 @@ private val MOODS = listOf(
     Mood("Romance", "À deux", Moods.ROMANCE, KidsIcons.Heart, Color(0xFFDB2777), Color(0xFF7C3AED)),
     Mood("Émotion", "Drames forts", Moods.EMOTION, KidsIcons.Drop, Color(0xFF4F46E5), Color(0xFF1E3A8A)),
     Mood("En famille", "Pour tous", Moods.FAMILY, KidsIcons.Home, Color(0xFF16A34A), Color(0xFF0369A1)),
-    Mood("Dessins animés", "Animation", Moods.CARTOON, KidsIcons.Palette, Color(0xFF0D9488), Color(0xFF4D7C0F)),
+    Mood("Animation", "Dessins animés", Moods.CARTOON, KidsIcons.Palette, Color(0xFF0D9488), Color(0xFF4D7C0F)),
     Mood("Aventure", "Partir loin", Moods.ADVENTURE, KidsIcons.Compass, Color(0xFFEA580C), Color(0xFFA16207)),
     Mood("Évasion", "Science-fiction", Moods.ESCAPE, KidsIcons.Rocket, Color(0xFF2563EB), Color(0xFF0E7490)),
 )
 private val KIDS_MOODS = listOf(
     Mood("Rire", "Comédies", Moods.KIDS_LAUGH, KidsIcons.Smile, Color(0xFFF59E0B), Color(0xFFC2410C)),
     Mood("En famille", "Pour tous", Moods.KIDS_FAMILY, KidsIcons.Home, Color(0xFF16A34A), Color(0xFF0369A1)),
-    Mood("Dessins animés", "Animation", Moods.KIDS_CARTOON, KidsIcons.Palette, Color(0xFF0D9488), Color(0xFF4D7C0F)),
+    Mood("Animation", "Dessins animés", Moods.KIDS_CARTOON, KidsIcons.Palette, Color(0xFF0D9488), Color(0xFF4D7C0F)),
     Mood("Aventure", "En route", Moods.KIDS_ADVENTURE, KidsIcons.Compass, Color(0xFFEA580C), Color(0xFFA16207)),
     Mood("Magie", "Fantastique", Moods.KIDS_MAGIC, KidsIcons.Sparkle, Color(0xFF7C3AED), Color(0xFF1D4ED8)),
 )
-private val SURPRISE = Mood("Surprends-moi", "Au hasard", null, KidsIcons.Dice, Color(0xFF1D4ED8), Color(0xFF0EA5E9))
+private val SURPRISE = Mood("Surprise", "Au hasard", null, KidsIcons.Dice, Color(0xFF1D4ED8), Color(0xFF0EA5E9))
 private val CUSTOM = Mood("Sur mesure", "À composer", null, KidsIcons.Tune, Color(0xFF334155), Color(0xFF64748B))
 
 private const val SURPRISE_TITLE = "Surprise · "
