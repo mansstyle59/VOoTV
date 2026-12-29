@@ -513,8 +513,201 @@ fun GenreScreen(type: String, genre: String, nav: Nav) {
         pager.items, pager.loading || (pager.items.isEmpty() && !pager.end), nav, listKey = pager.key, fallbackBg = GENRE_IMG[genre]?.let { TMDB_IMG + "w1280" + it }) { pager.more() }
 }
 
+// ---------------------------------------------------------------- Recherche
+
+private fun androidx.compose.foundation.lazy.grid.LazyGridScope.gridItems(list: List<MetaPreview>, key: (MetaPreview) -> Any, content: @Composable (MetaPreview) -> Unit) =
+    items(list.size, key = { key(list[it]) }) { content(list[it]) }
+
 /** Minuscules sans accents : « Amélie » et « amelie » se valent. */
-internal fun norm(t: String) = java.text.Normalizer.normalize(t, java.text.Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "").lowercase().trim()
+private fun norm(t: String) = java.text.Normalizer.normalize(t, java.text.Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "").lowercase().trim()
+
+/** Pertinence d'un titre pour la recherche : exact, début du titre, début d'un mot, contenu, puis le reste (0 = meilleur). */
+private fun relevance(title: String, q: String): Int {
+    val t = norm(title)
+    return when {
+        t == q -> 0
+        t.startsWith(q) -> 1
+        t.split(' ', ':', '-', '\'').any { it.startsWith(q) } -> 2
+        t.contains(q) -> 3
+        else -> 4
+    }
+}
+
+/**
+ * Recherche (refonte) : à gauche le champ et le clavier, FIXES (ils ne bougent jamais quand on tape) ;
+ * à droite les résultats, classés par pertinence, filtrables (Tout / Films / Séries / Acteurs / Sagas).
+ * Les résultats arrivent au fil de l'eau, sans attendre le catalogue le plus lent.
+ */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+fun SearchSection(nav: Nav) {
+    var query by rememberSaveable { mutableStateOf("") }
+    var filter by rememberSaveable { mutableStateOf("all") }
+    val rawAddons by Tvo.store.addons.collectAsState()
+    val tmdbKey by Tvo.store.tmdbKey.collectAsState()
+    val addons = remember(rawAddons, tmdbKey) { app.tvo.tv.data.Tmdb.withTmdb(Tvo.store.allowed(rawAddons), tmdbKey, Tvo.store.currentProfile.value?.kids == true) }
+    val firstKey = remember { FocusRequester() }
+    val firstResult = remember { FocusRequester() }
+    val searchCtx = LocalContext.current
+    val searchScope = rememberCoroutineScope()
+    val searchFm = androidx.compose.ui.platform.LocalFocusManager.current
+    // Recherches récentes (les 8 dernières), gardées sur la télé
+    val recentPrefs = remember { searchCtx.getSharedPreferences("tvo_ui", android.content.Context.MODE_PRIVATE) }
+    var recents by remember { mutableStateOf(recentPrefs.getString("recent_search", "")!!.split('\n').filter { it.isNotBlank() }) }
+    fun saveRecents(l: List<String>) { recents = l; recentPrefs.edit().putString("recent_search", l.joinToString("\n")).apply() }
+    fun remember1(t: String) { val x = t.trim(); if (x.length >= 2) saveRecents((listOf(x) + recents.filter { !it.equals(x, true) }).take(8)) }
+    val q = norm(query)
+    val active = q.length >= 2
+    var searching by remember { mutableStateOf(false) }
+    // Films et séries : tous les catalogues interrogés en parallèle, classés par pertinence, sans doublons
+    val kidsProf = Tvo.store.currentProfile.value?.kids == true
+    val titles by produceState<List<MetaPreview>>(emptyList(), q, addons) {
+        if (!active) { value = emptyList(); searching = false; return@produceState }
+        delay(300)
+        searching = true
+        // Profil enfant : seulement des films et séries pour enfants
+        if (kidsProf) { value = app.tvo.tv.data.Tmdb.searchKids(query.trim()).sortedBy { relevance(it.name, q) }; searching = false; return@produceState }
+        val acc = mutableListOf<MetaPreview>()
+        kotlinx.coroutines.coroutineScope {
+            addons.forEach { a ->
+                a.manifest.catalogs.filter { it.supports("search") && it.onlyRequires("search") }.forEach { c ->
+                    launch {
+                        val list = runCatching { Tvo.client.catalog(a, c, mapOf("search" to query.trim())) }.getOrDefault(emptyList())
+                        acc += list
+                        value = acc.distinctBy { it.type + it.id }.withIndex().sortedWith(compareBy({ relevance(it.value.name, q) }, { it.index })).map { it.value }
+                    }
+                }
+            }
+        }
+        searching = false
+    }
+    val people by produceState<List<app.tvo.tv.data.Person>>(emptyList(), q) {
+        value = if (!active || kidsProf || !app.tvo.tv.data.Tmdb.enabled) emptyList() else { delay(300); app.tvo.tv.data.Tmdb.searchPeople(query.trim()).sortedBy { relevance(it.name, q) } }
+    }
+    val sagas by produceState<List<app.tvo.tv.data.Tmdb.Saga>>(emptyList(), q) {
+        value = if (!active || kidsProf || !app.tvo.tv.data.Tmdb.enabled) emptyList() else { delay(300); app.tvo.tv.data.Tmdb.searchSagas(query.trim()).sortedBy { relevance(it.name, q) } }
+    }
+    // Suggestions avant de taper : pour un profil enfant, des films et dessins animés pour enfants (jamais de tendances adultes)
+    val trendMovies by produceState<List<MetaPreview>>(emptyList()) { value = if (!app.tvo.tv.data.Tmdb.enabled) emptyList()
+        else if (kidsProf) runCatching { app.tvo.tv.data.Tmdb.catalog(CatalogDef("movie", "kids_anim", ""), emptyMap()) }.getOrDefault(emptyList()) else app.tvo.tv.data.Tmdb.trending("movie") }
+    val popPeople by produceState<List<app.tvo.tv.data.Person>>(emptyList()) { value = if (app.tvo.tv.data.Tmdb.enabled && !kidsProf) app.tvo.tv.data.Tmdb.popularPeople().take(20) else emptyList() }
+    val trendSeries by produceState<List<MetaPreview>>(emptyList()) { value = if (!app.tvo.tv.data.Tmdb.enabled) emptyList()
+        else if (kidsProf) runCatching { app.tvo.tv.data.Tmdb.catalog(CatalogDef("series", "kids_tv", ""), emptyMap()) }.getOrDefault(emptyList()) else app.tvo.tv.data.Tmdb.trending("series") }
+
+    val movies = titles.filter { it.type == "movie" }
+    val series = titles.filter { it.type == "series" }
+    val others = titles.filter { it.type != "movie" && it.type != "series" }
+    // Si le filtre choisi n'a plus de résultat, on revient sur « Tout »
+    val tabs = listOf("all" to "Tout", "movie" to "Films (${movies.size})", "series" to "Séries (${series.size})", "people" to "Acteurs (${people.size})", "saga" to "Sagas (${sagas.size})")
+        .filter { (k, _) -> k == "all" || when (k) { "movie" -> movies.isNotEmpty(); "series" -> series.isNotEmpty(); "people" -> people.isNotEmpty(); else -> sagas.isNotEmpty() } }
+    val f = if (tabs.any { it.first == filter }) filter else "all"
+    val shown = when (f) { "movie" -> movies; "series" -> series; "people", "saga" -> emptyList(); else -> titles }
+    val total = titles.size + people.size + sagas.size
+
+    // Retour en deux temps (comme Nuvio) : depuis les résultats on remonte d'abord sur le champ, puis seulement on quitte la page
+    var inSearch by remember { mutableStateOf(false) }
+    var barFocus by remember { mutableStateOf(false) }
+    val searchKb = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    BackHandler(enabled = inSearch && !barFocus) { searchKb?.hide(); runCatching { firstKey.requestFocus() } }
+    Column(Modifier.fillMaxSize().padding(start = 48.dp, end = 48.dp, top = 24.dp, bottom = 16.dp).onFocusChanged { inSearch = it.hasFocus }, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        // ── Barre de recherche (comme Nuvio) : OK ouvre le clavier de la télé, avec son micro
+        Box(Modifier.onFocusChanged { barFocus = it.hasFocus }) { TvSearchBar(query, { query = it }, firstKey, status = when {
+            !active -> null
+            searching && total == 0 -> "Recherche…"
+            total == 0 -> "Aucun résultat"
+            else -> "$total résultat${if (total > 1) "s" else ""}${if (searching) " · recherche…" else ""}"
+        }, onSubmit = {
+            remember1(query)
+            // Après validation : la sélection va directement sur le premier résultat (sinon sur la suite des éléments)
+            searchScope.launch {
+                delay(150)
+                if (!runCatching { firstResult.requestFocus() }.isSuccess) searchFm.moveFocus(androidx.compose.ui.focus.FocusDirection.Down)
+            }
+        }) }
+        Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (active && tabs.size > 1) androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                tabs.forEach { (k, label) -> Chip(label, f == k, { filter = k }, big = true) }
+            }
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides GridCenterSpec) {
+            // De retour sur le champ : la page remonte en haut (le titre restait à moitié caché)
+            val searchGrid = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+            LaunchedEffect(barFocus) { if (barFocus) { delay(16); runCatching { searchGrid.animateScrollToItem(0) } } }
+            androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
+                state = searchGrid,
+                columns = androidx.compose.foundation.lazy.grid.GridCells.Adaptive(128.dp),
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(top = 6.dp, bottom = 32.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                val full: androidx.compose.foundation.lazy.grid.LazyGridItemSpanScope.() -> androidx.compose.foundation.lazy.grid.GridItemSpan = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }
+                if (!active) {
+                    item(span = full, key = "ask") {
+                        Column(Modifier.padding(start = 4.dp)) {
+                            Text("Que veux-tu regarder ?", fontSize = 30.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
+                            Text(if (kidsProf) "Tape le nom d'un dessin animé ou d'un film." else "Tape un titre, un acteur ou une saga, ou choisis dans les tendances.", Modifier.padding(top = 4.dp), fontSize = 16.sp, color = TvoColors.Muted)
+                        }
+                    }
+                    if (recents.isNotEmpty()) item(span = full, key = "recents") {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            SectionTitle("Recherches récentes")
+                            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                recents.forEach { r ->
+                                    Chip(r, false, { query = r }, big = true)
+                                    Chip("✕", false, { saveRecents(recents.filter { it != r }) }, big = true)
+                                }
+                                Chip("Effacer l'historique", false, { saveRecents(emptyList()); runCatching { firstKey.requestFocus() } }, big = true)
+                            }
+                        }
+                    }
+                    if (popPeople.isNotEmpty()) item(span = full, key = "popPeople") {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            SectionTitle("Acteurs et actrices du moment")
+                            androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(18.dp), contentPadding = PaddingValues(vertical = 8.dp)) {
+                                items(popPeople.distinctBy { it.id }, key = { it.id }) { pp -> PersonBubble(pp) { nav.openPerson(pp.id) } }
+                            }
+                        }
+                    }
+                    if (trendMovies.isNotEmpty()) item(span = full, key = "tm") { PosterRow(if (kidsProf) "Films d'animation" else "Films tendance", trendMovies, nav.openMeta, {}) }
+                    if (trendSeries.isNotEmpty()) item(span = full, key = "ts") { PosterRow(if (kidsProf) "Dessins animés" else "Séries tendance", trendSeries, nav.openMeta, {}) }
+                } else {
+                    if (total == 0 && !searching) item(span = full, key = "none") {
+                        Column { Text("Aucun résultat pour « $query »", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = TvoColors.Text)
+                            Text("Vérifie l'orthographe, ou essaie le titre en anglais ou en français.", fontSize = 16.sp, color = TvoColors.Muted) }
+                    }
+                    if ((f == "all" || f == "people") && people.isNotEmpty()) item(span = full, key = "people") {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            SectionTitle("Acteurs et actrices")
+                            androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(18.dp), contentPadding = PaddingValues(vertical = 8.dp)) {
+                                items(people.distinctBy { it.id }, key = { it.id }) { pp -> PersonBubble(pp) { nav.openPerson(pp.id) } }
+                            }
+                        }
+                    }
+                    if ((f == "all" || f == "saga") && sagas.isNotEmpty()) item(span = full, key = "sagas") {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            SectionTitle("Sagas et collections")
+                            androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(16.dp), contentPadding = PaddingValues(vertical = 8.dp)) {
+                                items(sagas.distinctBy { it.id }, key = { it.id }) { sg -> SagaTile(sg) { nav.openGenre("movie", "col:${sg.id}") } }
+                            }
+                        }
+                    }
+                    if (shown.isNotEmpty()) item(span = full, key = "titres") { SectionTitle(when (f) { "movie" -> "Films"; "series" -> "Séries"; else -> "Films et séries" }) }
+                    gridItems(shown, key = { it.type + it.id }) { m -> PortraitCard(m, { remember1(query); nav.openMeta(m) }, if (m === shown.first()) Modifier.focusRequester(firstResult) else Modifier, width = 128.dp) }
+                }
+            }
+            }
+        }
+    }
+    // Retour d'une fiche : la sélection revient sur l'affiche quittée, pas sur le champ de recherche
+    LaunchedEffect(Unit) {
+        if (query.isNotEmpty()) return@LaunchedEffect
+        delay(160)
+        if (inSearch) return@LaunchedEffect
+        repeat(12) { if (FocusMemory.pending) delay(150) } // l'affiche quittée revient avec sa rangée : on lui laisse le temps
+        delay(60)
+        if (inSearch) return@LaunchedEffect
+        runCatching { firstKey.requestFocus() }
+    }
+}
 
 // ---------------------------------------------------------------- Réglages
 
@@ -1229,6 +1422,67 @@ private fun HomeEditor() {
             AddonAction("Ordre par défaut", Icons.Default.Refresh, { store.setHome(home.copy(order = emptyList())) })
         }
     }
+}
+
+/**
+ * Barre de recherche TV : un bouton qui ressemble à un champ. OK l'ouvre et affiche le clavier du système
+ * (Gboard / clavier de la télé, avec dictée vocale). « Rechercher » ou Retour referme le clavier.
+ */
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+@Composable
+private fun TvSearchBar(query: String, onChange: (String) -> Unit, focus: FocusRequester, status: String?, onSubmit: () -> Unit = {}) {
+    // Champ toujours présent : la télécommande s'y pose, OK ouvre le clavier de la télé (Gboard, avec micro)
+    var tf by remember { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(query, androidx.compose.ui.text.TextRange(query.length))) }
+    LaunchedEffect(query) { if (query != tf.text) tf = androidx.compose.ui.text.input.TextFieldValue(query, androidx.compose.ui.text.TextRange(query.length)) }
+    var focused by remember { mutableStateOf(false) }
+    // Le relâchement de l'OK qui a ouvert la page ne doit pas ouvrir le clavier : il faut un appui complet dans le champ
+    var okPressed by remember { mutableStateOf(false) }
+    val kb = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    val view = androidx.compose.ui.platform.LocalView.current
+    val fm = androidx.compose.ui.platform.LocalFocusManager.current
+    fun openKeyboard() {
+        kb?.show()
+        // Certaines télés ignorent la demande Compose : on passe aussi par le service clavier d'Android
+        view.postDelayed({ (view.context.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager)
+            ?.showSoftInput(view, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT) }, 80)
+    }
+    val shape = SquircleShape(18.dp)
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        androidx.compose.foundation.text.BasicTextField(
+            value = tf, onValueChange = { tf = it; onChange(it.text) }, singleLine = true,
+            textStyle = androidx.compose.ui.text.TextStyle(fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = Color.White),
+            cursorBrush = androidx.compose.ui.graphics.SolidColor(if (focused) Color.White else Color.Transparent),
+            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
+            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { kb?.hide(); onSubmit() }),
+            modifier = Modifier.weight(1f).focusRequester(focus)
+                .onFocusChanged { focused = it.isFocused }
+                .onPreviewKeyEvent { e ->
+                    val k = e.key
+                    val ok = k == androidx.compose.ui.input.key.Key.DirectionCenter || k == androidx.compose.ui.input.key.Key.Enter || k == androidx.compose.ui.input.key.Key.NumPadEnter
+                    when {
+                        ok && e.type == androidx.compose.ui.input.key.KeyEventType.KeyUp -> { if (okPressed) { okPressed = false; openKeyboard() }; true }
+                        ok -> { if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown) okPressed = true; true }
+                        k == androidx.compose.ui.input.key.Key.DirectionDown && e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown -> { kb?.hide(); fm.moveFocus(androidx.compose.ui.focus.FocusDirection.Down) }
+                        else -> false
+                    }
+                },
+            decorationBox = { inner ->
+                Row(Modifier.fillMaxWidth().clip(shape).background(Color.White.copy(alpha = if (focused) 0.18f else 0.10f))
+                    .border(if (focused) 2.dp else 1.dp, if (focused) Color.White else Color.White.copy(alpha = 0.16f), shape)
+                    .padding(horizontal = 20.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Search, null, Modifier.size(26.dp), tint = if (focused) Color.White else TvoColors.Muted)
+                    Spacer(Modifier.width(14.dp))
+                    Box(Modifier.weight(1f)) {
+                        if (tf.text.isEmpty()) Text("Rechercher des films et des séries", fontSize = 22.sp, color = TvoColors.Muted, maxLines = 1)
+                        inner()
+                    }
+                    if (focused) Text("OK pour écrire", fontSize = 13.sp, color = TvoColors.Muted)
+                }
+            },
+        )
+        if (query.isNotEmpty()) AddonAction("Effacer", Icons.Default.Close, { onChange("") }, iconOnly = true)
+    }
+    if (status != null) Text(status, Modifier.padding(start = 6.dp), fontSize = 15.sp, color = TvoColors.Muted)
 }
 
 @Composable

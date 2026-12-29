@@ -4938,27 +4938,3 @@ details.sect[open] .adl[open] > .top .chev { margin-top: 5px; transform: rotate(
 .ph-no { width: 100%; height: 100%; color: #8296c2; background: linear-gradient(160deg, #22325c, #131d38); }
 .ph { position: relative; }
 .ph > :is(svg, img), .per-ph > .ph-no { position: absolute; inset: 0; width: 100%; height: 100%; }
-
-/* =====================  Recherche : champ, recherches récentes, résultats  ===================== */
-.search-box .field { padding-right: 52px; }
-.search-box .field::-webkit-search-cancel-button { display: none; } /* remplacée par notre croix, plus grande */
-.sb-x, .qh-x { display: grid; place-items: center; flex: none; width: 44px; height: 44px; color: var(--muted); background: none; border-radius: 12px; }
-.sb-x { position: absolute; right: 4px; top: 50%; margin-top: -22px; }
-.sb-x[hidden] { display: none; }
-.search-box .sb-x svg { position: static; transform: none; color: inherit; }
-.qh { list-style: none; margin: 0; display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); }
-.qh li { display: flex; align-items: center; min-width: 0; min-height: 48px; padding-right: 2px; border-radius: 14px; background: color-mix(in srgb, currentColor 7%, transparent); }
-.qh-go { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 0 0 14px; text-align: left; color: var(--text); background: none; border-radius: inherit; font-size: 16px; font-weight: 600; }
-.qh-go span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.qh svg { flex: none; width: 18px; height: 18px; }
-.qh-go svg { color: var(--blue-2); }
-#qClear { min-height: 44px; padding: 0 4px; font-size: 14px; }
-.sr-tabs { margin-top: 14px; }
-.sr-tabs .chip { flex: none; }
-.sr-ppl { display: grid; gap: 16px 10px; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); }
-.sr-ppl .bubble { width: auto; min-width: 0; }
-.sr-wait { margin-top: 18px; }
-.sr-wait .skeleton { aspect-ratio: 2/3; border-radius: 14px; }
-.sr :is(.pcard, .bubble):focus-visible, .qh button:focus-visible, .sb-x:focus-visible, #qClear:focus-visible, .sr-tabs .chip:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
-.qh button:active, .sb-x:active { background: color-mix(in srgb, currentColor 12%, transparent); }
-@media (hover: hover) and (pointer: fine) { .qh button:hover, .sb-x:hover { background: color-mix(in srgb, currentColor 9%, transparent); color: var(--text); } }
