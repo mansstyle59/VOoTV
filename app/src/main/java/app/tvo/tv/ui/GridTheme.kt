@@ -551,7 +551,7 @@ fun KidsHome(nav: Nav, inset: androidx.compose.ui.unit.Dp = 0.dp, go: (Section) 
     val page = KIDS_CATS.firstOrNull { it.type + it.id == pageKey }
     BackHandler(enabled = page != null) { pageKey = null }
     val progress by Tvo.store.progress.collectAsState()
-    val cont = remember(progress) { Tvo.store.continueWatching(progress) }
+    val cont = kidsOnlyList(remember(progress) { Tvo.store.continueWatching(progress) }) { MetaPreview(it.metaId, it.type, it.name, it.poster, it.background) }
     val kctx = androidx.compose.ui.platform.LocalContext.current
     val kscope = rememberCoroutineScope()
     // Au retour d'un thème, la télécommande revient sur sa tuile

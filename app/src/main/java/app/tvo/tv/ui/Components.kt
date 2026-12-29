@@ -682,12 +682,30 @@ fun SagaBackdrop(url: String?, accent: Color = Color(0xFFF59E0B)) {
     }
 }
 
+/** Profil Kids : garde seulement les titres pour les 0-8 ans (Reprendre, Ma liste). Rien n'est effacé, les autres sont cachés. */
+@Composable
+fun <T> kidsOnlyList(list: List<T>, toPreview: (T) -> MetaPreview): List<T> {
+    if (Tvo.store.currentProfile.collectAsState().value?.kids != true) return list
+    val ok by androidx.compose.runtime.produceState(list.filter { app.tvo.tv.data.Tmdb.kidsKnown(toPreview(it)) == true }, list) {
+        val ids = app.tvo.tv.data.Tmdb.filterKids(list.map(toPreview)).map { it.type + it.id }.toSet()
+        value = list.filter { x -> toPreview(x).let { it.type + it.id } in ids }
+    }
+    return ok
+}
+
 /** Image de fond commune des pages (un film tendance), gardée pour toute la session. */
-object PageImg { var cached: String? = null }
+object PageImg { var cached: String? = null; var kids: String? = null }
 
 @Composable
 fun rememberPageImage(): String? {
-    val v by androidx.compose.runtime.produceState(PageImg.cached) {
+    val kidsProf = Tvo.store.currentProfile.collectAsState().value?.kids == true
+    val v by androidx.compose.runtime.produceState(if (kidsProf) PageImg.kids else PageImg.cached, kidsProf) {
+        if (kidsProf) {
+            if (PageImg.kids == null && app.tvo.tv.data.Tmdb.enabled)
+                PageImg.kids = runCatching { app.tvo.tv.data.Tmdb.catalog(app.tvo.tv.data.CatalogDef("movie", "kids_anim", ""), emptyMap()) }.getOrDefault(emptyList()).mapNotNull { it.background }.randomOrNull()
+            value = PageImg.kids
+            return@produceState
+        }
         if (PageImg.cached == null && app.tvo.tv.data.Tmdb.enabled)
             PageImg.cached = app.tvo.tv.data.Tmdb.trending("movie").mapNotNull { it.background }.randomOrNull()
         value = PageImg.cached
