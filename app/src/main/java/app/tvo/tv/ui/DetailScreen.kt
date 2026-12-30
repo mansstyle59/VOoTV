@@ -322,10 +322,15 @@ private fun DetailContent(meta: MetaDetail, nav: Nav) {
                             }
                         } else {
                             // Bas de fiche : réalisateur, pays et langue en texte discret
-                            if (meta.director.isNotEmpty()) Text(buildAnnotatedString {
-                                withStyle(SpanStyle(color = Color.White.copy(alpha = 0.6f))) { append(if (p.type == "series") "Création  " else "Réalisation  ") }
-                                withStyle(SpanStyle(color = Color.White, fontWeight = FontWeight.SemiBold)) { append(meta.director.joinToString(", ")) }
-                            }, Modifier.padding(top = 14.dp), fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, style = shadow)
+                            if (meta.director.isNotEmpty()) Row(Modifier.padding(top = 14.dp).clip(RoundedCornerShape(14.dp)).background(Color(0x66141B2E))
+                                .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                androidx.tv.material3.Icon(Icons.Default.Videocam, null, Modifier.size(22.dp), tint = TvoColors.Muted)
+                                Column {
+                                    Text(if (p.type == "series") "Création" else "Réalisation", fontSize = 12.sp, color = TvoColors.Muted)
+                                    Text(meta.director.joinToString(", "), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
                             val info = listOfNotNull(meta.extra["countryName"] ?: meta.extra["country"], meta.extra["lang"]?.uppercase()).joinToString("   •   ")
                             if (info.isNotBlank()) Text(info, Modifier.padding(top = 4.dp), fontSize = 14.sp, color = Color.White.copy(alpha = 0.6f), style = shadow)
                         }
@@ -456,11 +461,14 @@ private fun DetailContent(meta: MetaDetail, nav: Nav) {
                 if (tab == 2 && videos.isNotEmpty()) run {
                 val types = VTYPES.keys.filter { t -> videos.any { it.type == t } }
                 var cur by remember(videos) { mutableStateOf(types.firstOrNull() ?: "Trailer") }
+                var lang by remember(videos) { mutableStateOf("all") }
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (types.size > 1) Row(Modifier.padding(start = 48.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        types.forEach { t -> Chip(VTYPES[t] ?: t, t == cur, { cur = t }) }
+                    Row(Modifier.padding(start = 48.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (types.size > 1) types.forEach { t -> Chip(VTYPES[t] ?: t, t == cur, { cur = t }) }
+                        if (types.size > 1) Box(Modifier.padding(horizontal = 6.dp).width(1.dp).height(22.dp).background(Color.White.copy(alpha = 0.3f)))
+                        LANGS.forEach { (k, l) -> Chip(l, lang == k, { lang = k }) }
                     }
-                    val list = videos.filter { it.type == cur }
+                    val list = videos.filter { it.type == cur && (lang == "all" || videoLang(it.name) == lang) }
                     androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides RowSideSpec) {
                         val rf = rememberRowFocus()
                         LazyRow(Modifier.rowEnter(rf), contentPadding = PaddingValues(horizontal = 48.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -578,9 +586,9 @@ private fun EpisodeTile(v: Video, fallback: String?, pr: Progress?, onClick: () 
             Box(Modifier.fillMaxSize()) {
                 FbImage(v.thumbnail ?: fallback, v.id, false, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color(0xD9000000))))
-                if (focused) Box(Modifier.align(Alignment.Center).size(42.dp).clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = 0.55f))
-                    .border(1.5.dp, Color.White.copy(alpha = 0.8f), RoundedCornerShape(50)), contentAlignment = Alignment.Center) {
-                    androidx.tv.material3.Icon(Icons.Default.PlayArrow, null, Modifier.size(24.dp), tint = Color.White)
+                Box(Modifier.align(Alignment.TopEnd).padding(8.dp).size(30.dp).clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = 0.6f))
+                    .border(1.dp, Color.White.copy(alpha = 0.7f), RoundedCornerShape(50)), contentAlignment = Alignment.Center) {
+                    androidx.tv.material3.Icon(Icons.Default.PlayArrow, null, Modifier.size(16.dp), tint = Color.White)
                 }
                 if (pr?.finished == true) Text("VU", Modifier.align(Alignment.TopStart).padding(8.dp).clip(SquircleShape(6.dp)).background(TvoColors.Blue).padding(horizontal = 6.dp, vertical = 1.dp),
                     fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White)
@@ -632,12 +640,12 @@ fun PersonPhoto(url: String?, name: String, face: Boolean) {
 fun PersonBubble(person: app.tvo.tv.data.Person, onFocus: () -> Unit = {}, onClick: () -> Unit) {
     Column(Modifier.width(120.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         androidx.tv.material3.Surface(
-            onClick = { FocusMemory.remember("person", person.id); onClick() }, modifier = Modifier.size(96.dp).restoreFocus("person", person.id).onFocusChanged { if (it.isFocused) onFocus() },
+            onClick = { FocusMemory.remember("person", person.id); onClick() }, modifier = Modifier.size(112.dp).restoreFocus("person", person.id).onFocusChanged { if (it.isFocused) onFocus() },
             shape = androidx.tv.material3.ClickableSurfaceDefaults.shape(androidx.compose.foundation.shape.CircleShape),
             scale = androidx.tv.material3.ClickableSurfaceDefaults.scale(focusedScale = 1.06f),
             border = androidx.tv.material3.ClickableSurfaceDefaults.border(focusedBorder = androidx.tv.material3.Border(
                 androidx.compose.foundation.BorderStroke(3.dp, Color.White), shape = androidx.compose.foundation.shape.CircleShape),
-                border = androidx.tv.material3.Border(androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.25f)), shape = androidx.compose.foundation.shape.CircleShape)),
+                border = androidx.tv.material3.Border(androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.45f)), shape = androidx.compose.foundation.shape.CircleShape)),
             colors = androidx.tv.material3.ClickableSurfaceDefaults.colors(containerColor = TvoColors.Surface2, focusedContainerColor = TvoColors.Surface2),
         ) {
             PersonPhoto(person.photo, person.name, face = true)
@@ -840,9 +848,11 @@ private fun RoundButton(icon: androidx.compose.ui.graphics.vector.ImageVector, a
     androidx.tv.material3.Button(
         onClick = onClick, modifier = Modifier.size(48.dp), shape = androidx.tv.material3.ButtonDefaults.shape(shape),
         contentPadding = PaddingValues(0.dp),
-        colors = androidx.tv.material3.ButtonDefaults.colors(containerColor = if (active) TvoColors.Blue else Color(0x66FFFFFF).copy(alpha = 0.22f), contentColor = Color.White, focusedContainerColor = Color.White, focusedContentColor = Color.Black),
+        colors = androidx.tv.material3.ButtonDefaults.colors(containerColor = if (active) TvoColors.Blue else Color.Transparent, contentColor = Color.White, focusedContainerColor = Color.White, focusedContentColor = Color.Black),
         scale = androidx.tv.material3.ButtonDefaults.scale(focusedScale = 1.08f),
-        border = androidx.tv.material3.ButtonDefaults.border(focusedBorder = androidx.tv.material3.Border(androidx.compose.foundation.BorderStroke(3.dp, Color.White), shape = shape)),
+        border = androidx.tv.material3.ButtonDefaults.border(
+            border = if (active) androidx.tv.material3.Border.None else androidx.tv.material3.Border(androidx.compose.foundation.BorderStroke(1.5.dp, Color.White.copy(alpha = 0.55f)), shape = shape),
+            focusedBorder = androidx.tv.material3.Border(androidx.compose.foundation.BorderStroke(3.dp, Color.White), shape = shape)),
     ) { androidx.compose.foundation.layout.Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { androidx.tv.material3.Icon(icon, null, Modifier.size(22.dp)) } }
 }
 
@@ -903,8 +913,8 @@ internal fun MakerTile(key: String, name: String, logo: String, type: String, mo
             border = androidx.tv.material3.Border(androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.10f)), shape = shape),
             focusedBorder = androidx.tv.material3.Border(androidx.compose.foundation.BorderStroke(3.dp, Color.White), shape = shape))) {
         Box(Modifier.fillMaxSize()) {
-            look?.image?.let { AsyncImage(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alpha = 0.8f) }
-            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color(0xF20B0D14), 0.55f to Color(0xB80B0D14), 1f to Color(0x400B0D14))))
+            look?.image?.let { AsyncImage(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alpha = 0.22f) }
+            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color(0xF2141B2E), 0.6f to Color(0xE6141B2E), 1f to Color(0xCC141B2E))))
             Row(Modifier.fillMaxSize().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (logo.isNotEmpty()) { LogoPlaque(logo, name, Modifier.width(104.dp).height(68.dp)); Spacer(Modifier.width(14.dp)) }
                 Column(Modifier.weight(1f)) {
@@ -930,13 +940,20 @@ private fun DetailHeading(text: String) {
 /** Note avec pastille de la source (TMDB, IMDb…), lisible sur l'image de fond. */
 @Composable
 private fun RatingTag(src: String, bg: Color, fg: Color, value: String) {
-    Row(Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.10f))
-        .border(1.dp, Color.White.copy(alpha = 0.14f), androidx.compose.foundation.shape.RoundedCornerShape(50)).padding(start = 6.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
+    Row(Modifier.width(168.dp).height(44.dp).clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = 0.10f))
+        .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(12.dp)).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(src, Modifier.clip(SquircleShape(4.dp)).background(bg).padding(horizontal = 6.dp, vertical = 1.dp), fontSize = 12.sp, fontWeight = FontWeight.Black, color = fg)
-        Text(value, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color.White)
+        androidx.tv.material3.Icon(Icons.Default.Star, null, Modifier.size(18.dp), tint = Color(0xFFF5C518))
+        Text(src, Modifier.width(56.dp).clip(SquircleShape(4.dp)).background(bg).padding(vertical = 2.dp), fontSize = 12.sp, fontWeight = FontWeight.Black, color = fg,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        Text(value, Modifier.weight(1f), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color.White, textAlign = androidx.compose.ui.text.style.TextAlign.End)
     }
 }
+
+/** Langue d'une bande-annonce d'après son titre : VOSTFR si le titre l'indique, sinon VF. */
+private val LANGS = listOf("all" to "Toutes", "vf" to "VF", "vostfr" to "VOSTFR")
+private fun videoLang(name: String?): String =
+    if (name != null && Regex("(?i)vostfr|sous-titr|subtitle").containsMatchIn(name)) "vostfr" else "vf"
 
 
 /** Bouton « Prochainement » (ambre) à la place de « Regarder » quand le titre n'a pas encore de source. */
