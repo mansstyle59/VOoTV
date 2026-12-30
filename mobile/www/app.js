@@ -4783,7 +4783,14 @@ var qrcode = function() {
       });
     });
   }
-  const seenTag = (m) => (m.type === "movie" && seenMovie(m.id) ? SEEN_TAG : "");
+  // Affiche : « ✓ Vu » pour un film regardé, « En cours » pour un titre commencé (dernière lecture, pas fini)
+  const seenTag = (m) => {
+    if (m.type === "movie" && seenMovie(m.id)) return SEEN_TAG;
+    const ps = S.prog.filter((p) => String(p.metaId) === String(m.id) && p.position > 0);
+    if (!ps.length) return "";
+    const last = ps.reduce((a, b) => ((b.updatedAt || 0) > (a.updatedAt || 0) ? b : a));
+    return !finished(last) && fraction(last) >= 0.02 ? '<span class="inprog">En cours</span>' : "";
+  };
   const posterHTML = (m) => `<button class="poster" data-open="${esc(m.type)}|${esc(m.id)}" aria-label="${esc(m.name)}">
       <span class="fallback">${esc(m.name)}</span>${m.poster ? `<img src="${esc(m.poster)}" alt="" loading="lazy" decoding="async" onerror="tvoImgFb(this)">` : ""}${seenTag(m)}</button>`;
   const landHTML = (m) => `<button class="land ${m.type === "tv" || m.type === "channel" ? "channel" : ""}" data-open="${esc(m.type)}|${esc(m.id)}" aria-label="${esc(m.name)}">

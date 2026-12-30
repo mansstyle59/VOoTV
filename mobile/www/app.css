@@ -5010,3 +5010,4 @@ details.sect[open] .adl[open] > .top .chev { margin-top: 5px; transform: rotate(
 .ep .th .pl { position: absolute; right: 8px; bottom: 8px; left: auto; top: auto; transform: none; width: 30px; height: 30px; border-radius: 50%; background: rgba(8,14,30,.8); }
 .ep .th .pl svg { width: 14px; height: 14px; }
 .ep .th .inprog { position: absolute; left: 8px; top: 8px; padding: 3px 9px; border-radius: 999px; background: rgba(8,14,30,.85); color: #fff; font-size: 12px; font-weight: 700; line-height: 1.2; }
+.poster > .inprog, .pimg > .inprog, .limg > .inprog, .nimg > .inprog { position: absolute; left: 8px; top: 8px; padding: 3px 9px; border-radius: 999px; background: rgba(8,14,30,.85); color: #fff; font-size: 12px; font-weight: 700; line-height: 1.2; z-index: 2; }
