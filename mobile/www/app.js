@@ -6777,7 +6777,7 @@ var qrcode = function() {
         <div class="eplist">${eps.map((e) => {
           const p = at(e), done = finished(p);
           return `<button class="ep" data-v="${esc(e.id)}"><span class="th${e.thumbnail ? "" : " nost"}"${epBg ? ` style="background-image:url('${esc(epBg)}')"` : ""}>${e.thumbnail ? `<img src="${esc(e.thumbnail)}" alt="" loading="lazy" decoding="async" onerror="this.parentNode.classList.add('nost');this.remove()">` : ""}
-              <span class="pl">${ICON.play}</span>${done ? SEEN_TAG : p && p.position > 0 ? `<span class="bar"><i style="width:${Math.round(fraction(p) * 100)}%"></i></span>` : ""}</span>
+              <span class="pl">${ICON.play}</span>${done ? SEEN_TAG : p && p.position > 0 ? `<span class="inprog">En cours</span><span class="bar"><i style="width:${Math.round(fraction(p) * 100)}%"></i></span>` : ""}</span>
             <span class="tx"><b>${e.episode ?? "?"}. ${esc(e.title || "Épisode " + (e.episode ?? ""))}</b>
               <small>${[e.released ? new Date(e.released).toLocaleDateString("fr-FR") : "", e.runtime ? e.runtime + " min" : ""].filter(Boolean).join(" · ")}</small>
               ${e.overview ? `<span class="ov">${esc(e.overview)}</span>` : ""}</span>${DLP() ? `<span class="ep-dl" role="button" aria-label="Télécharger l'épisode" data-dlep="${esc(e.id)}">${dlBadge(e.id)}</span>` : ""}</button>`;
