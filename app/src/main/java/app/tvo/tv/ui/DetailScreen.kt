@@ -47,6 +47,8 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -325,7 +327,7 @@ private fun DetailContent(meta: MetaDetail, nav: Nav) {
                             if (meta.director.isNotEmpty()) Row(Modifier.padding(top = 14.dp).clip(RoundedCornerShape(14.dp)).background(Color(0x66141B2E))
                                 .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                androidx.tv.material3.Icon(Icons.Default.Videocam, null, Modifier.size(22.dp), tint = TvoColors.Muted)
+                                androidx.tv.material3.Icon(Icons.Default.Person, null, Modifier.size(22.dp), tint = TvoColors.Muted)
                                 Column {
                                     Text(if (p.type == "series") "Création" else "Réalisation", fontSize = 12.sp, color = TvoColors.Muted)
                                     Text(meta.director.joinToString(", "), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
