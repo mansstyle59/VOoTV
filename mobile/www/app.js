@@ -3491,7 +3491,7 @@ var qrcode = function() {
         m.videos = m.videos.map((v) => {
           const e = by[`${v.season}:${v.episode}`]; if (!e) return v;
           const name = e.name && !/^[ÉE]pisode \d+$/.test(e.name) ? e.name : null;
-          return { ...v, title: name || "Épisode " + (v.episode ?? ""), overview: e.overview || null, thumbnail: timg(e.still_path, "w300") || v.thumbnail, released: v.released || e.air_date || null };
+          return { ...v, title: name || "Épisode " + (v.episode ?? ""), overview: e.overview || null, thumbnail: timg(e.still_path, "w300") || v.thumbnail, released: v.released || e.air_date || null, runtime: e.runtime || null };
         });
       }
       m.tmdbId = String(tid); m.tmdbKind = k;
@@ -4783,7 +4783,14 @@ var qrcode = function() {
       });
     });
   }
-  const seenTag = (m) => (m.type === "movie" && seenMovie(m.id) ? SEEN_TAG : "");
+  // Affiche : « ✓ Vu » pour un film regardé, « En cours » pour un titre commencé (dernière lecture, pas fini)
+  const seenTag = (m) => {
+    if (m.type === "movie" && seenMovie(m.id)) return SEEN_TAG;
+    const ps = S.prog.filter((p) => String(p.metaId) === String(m.id) && p.position > 0);
+    if (!ps.length) return "";
+    const last = ps.reduce((a, b) => ((b.updatedAt || 0) > (a.updatedAt || 0) ? b : a));
+    return !finished(last) && fraction(last) >= 0.02 ? '<span class="inprog">En cours</span>' : "";
+  };
   const posterHTML = (m) => `<button class="poster" data-open="${esc(m.type)}|${esc(m.id)}" aria-label="${esc(m.name)}">
       <span class="fallback">${esc(m.name)}</span>${m.poster ? `<img src="${esc(m.poster)}" alt="" loading="lazy" decoding="async" onerror="tvoImgFb(this)">` : ""}${seenTag(m)}</button>`;
   const landHTML = (m) => `<button class="land ${m.type === "tv" || m.type === "channel" ? "channel" : ""}" data-open="${esc(m.type)}|${esc(m.id)}" aria-label="${esc(m.name)}">
@@ -5505,6 +5512,12 @@ var qrcode = function() {
   const I_RESTART = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4.5h4.5"/></svg>`;
   const I_CHECKC = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="m8 12.3 2.8 2.7L16.2 9.5"/></svg>`;
   const I_PLUS = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>`;
+  // Fiche : « Vu » = pastille pleine avec coche ; « Ma liste » = signet plein (jamais une coche)
+  const I_SEEN_FILL = `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="m7.6 12.4 2.9 2.9 5.9-6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  const I_BM_ON = `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6.5 3h11A1.5 1.5 0 0 1 19 4.5V21l-7-4.6L5 21V4.5A1.5 1.5 0 0 1 6.5 3z"/></svg>`;
+  const I_STAR = `<svg viewBox="0 0 24 24" fill="currentColor"><path d="m12 2.8 2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.3l-5.7 3 1.2-6.4-4.7-4.4 6.4-.8z"/></svg>`;
+  const I_CREW_DIR = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="m3 10 18-4"/></svg>`;
+  const I_CREW_PEN = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg>`;
   const I_MINUS = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14"/></svg>`;
   const I_SHARE = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg>`;
   const I_TRASH = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>`;
@@ -5971,9 +5984,8 @@ var qrcode = function() {
       if (!e.isIntersecting) return;
       const el = e.target; io.unobserve(el);
       try {
-        const t = el.dataset.t, r = await pageLook(el.dataset.mk, t), x = r.l[(+el.dataset.mk.split("_")[1] || 0) % Math.max(1, r.l.length)];
+        const t = el.dataset.t, r = await pageLook(el.dataset.mk, t);
         const nb = nbT(r.n, t === "series" ? "série" : "film", t === "series" ? "séries" : "films"); if (nb) el.querySelector("small").textContent = nb;
-        if (x) { const im = new Image(); im.alt = ""; im.className = "mkbg"; im.onload = () => { el.prepend(im); requestAnimationFrame(() => im.classList.add("on")); }; im.src = "https://image.tmdb.org/t/p/w500" + x.b; }
       } catch { /* la carte reste avec son logo et son nom */ }
     }), { rootMargin: "200px" });
     root.querySelectorAll("[data-mk]").forEach((el) => io.observe(el));
@@ -6711,11 +6723,14 @@ var qrcode = function() {
     const titleTxt = (cls) => `<h1 class="${cls}-t${longCls(m.name)}">${esc(m.name)}</h1>`;
     const logoImg = (cls) => m.logo ? `<img class="${cls}" src="${esc(m.logo)}" alt="" onerror="this.outerHTML=this.dataset.fb" data-fb="${esc(titleTxt(cls))}">` : titleTxt(cls);
     const row = (k, v) => v ? `<div class="nv-kv"><span>${k}</span><b>${esc(String(v))}</b></div>` : "";
+    // Équipe : une carte avec une petite icône par rôle (réalisation, scénario)
+    const crewRows = [directors.length ? [dirLabel, directors.slice(0, 2).join(", "), I_CREW_DIR] : null, m.writers && m.writers.length ? [`Scénariste${m.writers.length > 1 ? "s" : ""}`, m.writers.join(", "), I_CREW_PEN] : null].filter(Boolean);
+    const crewCard = crewRows.length ? `<div class="nv-crew">${crewRows.map(([k, v, ic]) => `<div class="nv-cr"><i>${ic}</i><span><small>${esc(k)}</small><b>${esc(v)}</b></span></div>`).join("")}</div>` : "";
 
     app.innerHTML = `
       <div class="nv-top" id="nvTop"><button class="nv-tb" onclick="history.back()" aria-label="Retour">${ICON.back}</button>
         <span class="nv-tlogo">${m.logo ? `<img src="${esc(m.logo)}" alt="" onerror="this.outerHTML=this.dataset.fb" data-fb="${esc(`<b>${esc(m.name)}</b>`)}">` : `<b>${esc(m.name)}</b>`}</span>
-        <button class="nv-tb" id="libTop" aria-label="Ma liste">${inLib(m.id) ? ICON.check : ICON.plus}</button></div>
+        <button class="nv-tb" id="libTop" aria-label="Ma liste">${inLib(m.id) ? I_BM_ON : ICON.plus}</button></div>
       <div class="dt-hero nv-hero">
         <img src="${esc(heroImg || "")}" alt="" onerror="this.style.display='none'">
         <div class="shade"></div>
@@ -6726,21 +6741,20 @@ var qrcode = function() {
       <div class="nv-body">
         <div class="nv-cta">
           <button class="nv-play" id="play">${ICON.play}<span>${esc(label)}</span></button>
-          <button class="nv-rb ${isSeen ? "on" : ""}" id="seen" aria-label="${isSeen ? "Marquer comme non vu" : "Marquer comme vu"}">${I_CHECKC}</button>
-          <button class="nv-rb" id="lib" aria-label="Ma liste">${inLib(m.id) ? ICON.check : I_PLUS}</button>
+          <button class="nv-rb ${isSeen ? "on" : ""}" id="seen" aria-label="${isSeen ? "Marquer comme non vu" : "Marquer comme vu"}">${I_SEEN_FILL}</button>
+          <button class="nv-rb" id="lib" aria-label="Ma liste">${inLib(m.id) ? I_BM_ON : I_PLUS}</button>
           <button class="nv-rb nv-white" id="more" aria-label="Plus d'options"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="12" cy="19" r="2.2"/></svg></button>
         </div>
         ${started ? `<div class="nv-prog"><i style="width:${Math.round(fraction(prog) * 100)}%"></i></div>` : ""}
         ${m.type === "movie" && DLP() ? `<button class="nv-dl" id="dlBtn">${dlBtnInner(resumeTarget(m).vid)}</button>` : ""}
         <div class="nv-facts">${allSeen() ? SEEN_TAG : ""}${year ? `<b>${esc(year)}</b>` : ""}${series && x.seasons ? `<b>${x.seasons} saison${x.seasons > 1 ? "s" : ""}</b>` : m.runtime ? `<b>${esc(fmtRuntime(m.runtime))}</b>` : ""}${x.cert ? `<span class="nv-cert">${esc(x.cert)}</span>` : ""}</div>
-        ${x.tmdb || m.imdbRating ? `<div class="nv-rates">${m.imdbRating ? `<span class="nv-r imdb"><i>IMDb</i>${esc(m.imdbRating)}</span>` : ""}${x.tmdb ? `<span class="nv-r tmdb"><i>TMDB</i>${x.tmdb}</span>` : ""}</div>` : ""}
-        ${directors.length ? `<p class="nv-line"><span>${dirLabel} :</span> ${esc(directors.slice(0, 2).join(", "))}</p>` : ""}
-        ${m.writers && m.writers.length ? `<p class="nv-line"><span>Scénariste${m.writers.length > 1 ? "s" : ""} :</span> ${esc(m.writers.join(", "))}</p>` : ""}
+        ${x.tmdb || m.imdbRating ? `<div class="nv-rates">${m.imdbRating ? `<span class="nv-r">${I_STAR}<i>IMDb</i><b>${esc(String(m.imdbRating).replace(".", ","))}</b></span>` : ""}${x.tmdb ? `<span class="nv-r">${I_STAR}<i>TMDB</i><b>${(Number(x.tmdb) / 10).toFixed(1).replace(".", ",")}</b></span>` : ""}</div>` : ""}
+        ${crewCard}
         ${m.description ? `<p class="nv-desc clamp" id="desc">${esc(m.description)}</p><button class="nv-moretxt" id="descMore">Afficher plus ▾</button>` : ""}
       </div>
       ${seasons.length ? `<section class="nv-sec" id="nvEps"></section>` : ""}
-      ${m.people && m.people.length ? `<section class="nv-sec"><h2 class="nv-h">Casting</h2><div class="nv-row">${m.people.map((pp) => `<a class="nv-cast" href="#/person/${enc(pp.id)}">${faceHTML(pp.photo)}
-          <b>${esc(pp.name)}</b>${pp.role ? `<small>${esc(pp.role)}</small>` : ""}</a>`).join("")}</div></section>` : ""}
+      ${m.people && m.people.length ? `<section class="nv-sec"><h2 class="nv-h">Casting</h2><div class="nv-row nv-cast-row" id="castRow">${m.people.map((pp, i) => `<a class="nv-cast${i >= 8 ? " extra" : ""}" href="#/person/${enc(pp.id)}">${faceHTML(pp.photo)}
+          <b>${esc(pp.name)}</b>${pp.role ? `<small>${esc(pp.role)}</small>` : ""}</a>`).join("")}${m.people.length > 8 ? `<button class="nv-cast-all" id="castAll" type="button"><span class="ring">${I_PLUS}</span><b>Tout le casting</b><small>${m.people.length} personnes</small></button>` : ""}</div></section>` : ""}
       ${(m.companies = (m.companies || []).filter((c) => c.key)).length && !(S.profile && S.profile.kids) ? `<section class="nv-sec"><h2 class="nv-h">${m.companies.some((c) => c.key.startsWith("net_")) ? "Chaînes et productions" : "Productions"}</h2><div class="nv-row nv-makers">${m.companies.map((c) => makerCard(c, series ? "series" : "movie")).join("")}</div></section>` : ""}
       <section class="nv-sec" id="nvVids" hidden></section>
       <section class="nv-sec"><h2 class="nv-h">Détails ${series ? "de la série" : "du film"}</h2><div class="nv-kvs">
@@ -6770,9 +6784,9 @@ var qrcode = function() {
         <div class="eplist">${eps.map((e) => {
           const p = at(e), done = finished(p);
           return `<button class="ep" data-v="${esc(e.id)}"><span class="th${e.thumbnail ? "" : " nost"}"${epBg ? ` style="background-image:url('${esc(epBg)}')"` : ""}>${e.thumbnail ? `<img src="${esc(e.thumbnail)}" alt="" loading="lazy" decoding="async" onerror="this.parentNode.classList.add('nost');this.remove()">` : ""}
-              <span class="pl">${ICON.play}</span>${done ? SEEN_TAG : p && p.position > 0 ? `<span class="bar"><i style="width:${Math.round(fraction(p) * 100)}%"></i></span>` : ""}</span>
+              <span class="pl">${ICON.play}</span>${done ? SEEN_TAG : p && p.position > 0 ? `<span class="inprog">En cours</span><span class="bar"><i style="width:${Math.round(fraction(p) * 100)}%"></i></span>` : ""}</span>
             <span class="tx"><b>${e.episode ?? "?"}. ${esc(e.title || "Épisode " + (e.episode ?? ""))}</b>
-              <small>${e.released ? new Date(e.released).toLocaleDateString("fr-FR") : ""}</small>
+              <small>${[e.released ? new Date(e.released).toLocaleDateString("fr-FR") : "", e.runtime ? e.runtime + " min" : ""].filter(Boolean).join(" · ")}</small>
               ${e.overview ? `<span class="ov">${esc(e.overview)}</span>` : ""}</span>${DLP() ? `<span class="ep-dl" role="button" aria-label="Télécharger l'épisode" data-dlep="${esc(e.id)}">${dlBadge(e.id)}</span>` : ""}</button>`;
         }).join("")}</div>`;
       box.querySelectorAll("[data-s]").forEach((b) => b.addEventListener("click", () => { season = Number(b.dataset.s); drawEps(); }));
@@ -6781,6 +6795,7 @@ var qrcode = function() {
       const sn = box.querySelector(".snum"), on = box.querySelector(".snum .on"); if (sn && on) sn.scrollLeft = on.offsetLeft - (sn.clientWidth - on.offsetWidth) / 2; // seulement la rangée de saisons, jamais la page
     };
     drawEps(); bindMakers(app);
+    const castAll = $("#castAll"); if (castAll) castAll.addEventListener("click", () => { $("#castRow").classList.add("all"); castAll.remove(); });
     const dlb = $("#dlBtn"); if (dlb) dlb.addEventListener("click", () => dlChoose(m, resumeTarget(m).vid));
     const dlRefresh = () => {
       if (!document.body.contains(app.querySelector(".nv-body"))) return window.removeEventListener("tvo-dl", dlRefresh);
@@ -6796,13 +6811,18 @@ var qrcode = function() {
       if (!vids.some((v) => vidRank(v) <= 1)) { const vf = await ytTrailerVF(m); if (vf && !vids.some((v) => v.key === vf.key)) vids.unshift(vf); }
       if (!vids.length) return;
       const types = Object.keys(VTYPE).filter((t) => vids.some((v) => v.type === t));
-      let cur = types[0];
+      let cur = types[0], lang = "all";
+      const LANGS = [["all", "Toutes"], ["vf", "VF"], ["vostfr", "VOSTFR"]];
+      const langOf = (v) => (v.iso_639_1 === "fr" ? "vf" : "vostfr");
       const draw = () => {
-        const list = vids.filter((v) => v.type === cur);
-        box.innerHTML = `<div class="nv-hrow"><h2 class="nv-h">${VTYPE[cur]}</h2>${types.length > 1 ? `<label class="nv-sel"><select id="vtype">${types.map((t) => `<option value="${t}" ${t === cur ? "selected" : ""}>${VTYPE[t]}</option>`).join("")}</select></label>` : ""}</div>
-          <div class="nv-row">${list.map((v) => `<button class="nv-vid" data-k="${esc(v.key)}" data-n="${esc(v.name || "")}"><span class="th"><img src="${esc(ytThumb(v.key))}" alt="" loading="lazy" decoding="async"><span class="pl">${ICON.play}</span></span>
-            <b>${esc(v.name || "Vidéo")}</b><small>${esc((v.published_at || "").slice(0, 4))}</small></button>`).join("")}</div>`;
-        const sel = $("#vtype"); if (sel) sel.addEventListener("change", () => { cur = sel.value; draw(); });
+        const list = vids.filter((v) => v.type === cur && (lang === "all" || langOf(v) === lang));
+        box.innerHTML = `<h2 class="nv-h">Vidéos</h2>
+          ${types.length > 1 ? `<div class="nv-chips" role="group" aria-label="Type de vidéo">${types.map((t) => `<button class="nv-chip${t === cur ? " on" : ""}" data-t="${t}" aria-pressed="${t === cur}">${VTYPE[t]}</button>`).join("")}</div>` : ""}
+          <div class="nv-chips nv-langs" role="group" aria-label="Langue">${LANGS.map(([k, l]) => `<button class="nv-chip${k === lang ? " on" : ""}" data-l="${k}" aria-pressed="${k === lang}">${l}</button>`).join("")}</div>
+          <div class="nv-row">${list.length ? list.map((v) => `<button class="nv-vid" data-k="${esc(v.key)}" data-n="${esc(v.name || "")}"><span class="th"><img src="${esc(ytThumb(v.key))}" alt="" loading="lazy" decoding="async"><span class="pl">${ICON.play}</span></span>
+            <b>${esc(v.name || "Vidéo")}</b><small>${esc((v.published_at || "").slice(0, 4))}</small></button>`).join("") : `<p class="nv-none">Aucune vidéo ${lang === "vf" ? "en VF" : lang === "vostfr" ? "en VOSTFR" : ""} pour ce type.</p>`}</div>`;
+        box.querySelectorAll("[data-t]").forEach((b) => b.addEventListener("click", () => { cur = b.dataset.t; draw(); }));
+        box.querySelectorAll("[data-l]").forEach((b) => b.addEventListener("click", () => { lang = b.dataset.l; draw(); }));
         box.querySelectorAll("[data-k]").forEach((b) => b.addEventListener("click", () => playTrailerKey(b.dataset.k, b.dataset.n)));
       };
       box.hidden = false; draw();
@@ -6865,7 +6885,7 @@ var qrcode = function() {
     // Ma liste : réagit dès que le doigt touche le bouton (pas d'attente du « click »), et ignore un 2e appui trop rapproché
     // (sinon un double appui retire puis remet aussitôt le titre).
     let libT = 0;
-    const paintL = () => { const on = inLib(m.id); ["#libTop", "#lib"].forEach((q) => { const b = $(q); if (!b) return; b.innerHTML = on ? ICON.check : I_PLUS; b.classList.toggle("in-list", on); b.setAttribute("aria-pressed", on); }); };
+    const paintL = () => { const on = inLib(m.id); ["#libTop", "#lib"].forEach((q) => { const b = $(q); if (!b) return; b.innerHTML = on ? I_BM_ON : I_PLUS; b.classList.toggle("in-list", on); b.setAttribute("aria-pressed", on); }); };
     const toggleL = (e) => { if (e) e.preventDefault(); const now = Date.now(); if (now - libT < 700) return; libT = now;
       toggleLib(m); paintL(); toast(inLib(m.id) ? "Ajouté à ta liste ✓" : removedText(m.id)); if (navigator.vibrate) navigator.vibrate(10); };
     paintL();

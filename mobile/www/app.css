@@ -4964,3 +4964,50 @@ details.sect[open] .adl[open] > .top .chev { margin-top: 5px; transform: rotate(
 .sr :is(.pcard, .bubble):focus-visible, .qh button:focus-visible, .sb-x:focus-visible, #qClear:focus-visible, .sr-tabs .chip:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
 .qh button:active, .sb-x:active { background: color-mix(in srgb, currentColor 12%, transparent); }
 @media (hover: hover) and (pointer: fine) { .qh button:hover, .sb-x:hover { background: color-mix(in srgb, currentColor 9%, transparent); color: var(--text); } }
+
+/* --- Fiche détail v4 : équipe en carte, notes uniformes, casting, productions, épisodes, filtres vidéos --- */
+.nv-crew { display: grid; gap: 1px; margin: 4px 0 0; border-radius: 14px; overflow: hidden; background: var(--line, rgba(255,255,255,.08)); border: 1px solid var(--line, rgba(255,255,255,.08)); }
+.nv-cr { display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: var(--surface, #14203c); min-width: 0; }
+.nv-cr > i { flex: none; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: var(--surface-2, #1c2a4d); color: var(--blue, #4f8cff); }
+.nv-cr > i svg { width: 18px; height: 18px; }
+.nv-cr > span { display: grid; min-width: 0; }
+.nv-cr small { font-size: 12px; color: var(--muted, #b3b3b3); font-weight: 700; }
+.nv-cr b { font-size: 15px; font-weight: 700; color: var(--text, #fff); overflow-wrap: anywhere; }
+
+.nv-rates { gap: 10px; }
+.nv-r { min-width: 112px; height: 40px; padding: 0 12px; box-sizing: border-box; border-radius: 10px; background: var(--surface, #14203c); border: 1px solid var(--line, rgba(255,255,255,.1)); font-size: 16px; color: var(--text, #fff); }
+.nv-r > svg { width: 16px; height: 16px; flex: none; color: #f5c518; }
+.nv-r > i { font-size: 11px; font-weight: 800; letter-spacing: .04em; padding: 0; background: none; color: var(--muted, #b3b3b3); }
+.nv-r > b { font-size: 16px; font-weight: 800; color: var(--text, #fff); margin-left: auto; }
+
+.nv-cast-row { display: flex; }
+.nv-cast { width: 108px; gap: 6px; }
+.nv-cast .ph { width: 100px; height: 100px; box-shadow: 0 0 0 1px rgba(255,255,255,.22); }
+.nv-cast .ph img { border-radius: 50%; }
+.nv-cast small { color: var(--muted, #b3b3b3); }
+.nv-cast-row:not(.all) .nv-cast.extra { display: none; }
+.nv-cast-all { flex: none; width: 108px; min-height: 44px; display: grid; justify-items: center; gap: 6px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: center; cursor: pointer; }
+.nv-cast-all .ring { width: 100px; height: 100px; border-radius: 50%; display: grid; place-items: center; box-shadow: inset 0 0 0 1px rgba(255,255,255,.22); background: var(--surface, #14203c); color: var(--blue, #4f8cff); }
+.nv-cast-all .ring svg { width: 30px; height: 30px; }
+.nv-cast-all b { font-size: 13px; }
+.nv-cast-all small { font-size: 12px; color: var(--muted, #b3b3b3); }
+.nv-cast-all:focus-visible { outline: 3px solid var(--blue, #4f8cff); outline-offset: 3px; border-radius: 12px; }
+.nv-cast-all:active .ring { background: var(--surface-2, #1c2a4d); }
+
+.mk { background: linear-gradient(135deg, rgba(31,44,80,.72), rgba(14,22,44,.86)); border: 1px solid rgba(255,255,255,.12); border-radius: 16px; box-shadow: inset 0 1px 0 rgba(255,255,255,.06); }
+.mk::before { background: none; }
+.mk > .mkbg { display: none; }
+.mk .plq { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.1); }
+
+.nv-langs { margin-top: 0; }
+.nv-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+.nv-chip { min-height: 40px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--line, rgba(255,255,255,.14)); background: var(--surface, #14203c); color: var(--text, #fff); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.nv-chip.on { background: var(--blue, #4f8cff); border-color: var(--blue, #4f8cff); color: #fff; }
+.nv-chip:focus-visible { outline: 3px solid var(--blue, #4f8cff); outline-offset: 2px; }
+.nv-chip:active { transform: translateY(1px); }
+.nv-none { margin: 0 0 8px; font-size: 14px; color: var(--muted, #b3b3b3); }
+
+.ep .th .pl { position: absolute; right: 8px; bottom: 8px; left: auto; top: auto; transform: none; width: 30px; height: 30px; border-radius: 50%; background: rgba(8,14,30,.8); }
+.ep .th .pl svg { width: 14px; height: 14px; }
+.ep .th .inprog { position: absolute; left: 8px; top: 8px; padding: 3px 9px; border-radius: 999px; background: rgba(8,14,30,.85); color: #fff; font-size: 12px; font-weight: 700; line-height: 1.2; }
+.poster > .inprog, .pimg > .inprog, .limg > .inprog, .nimg > .inprog { position: absolute; left: 8px; top: 8px; padding: 3px 9px; border-radius: 999px; background: rgba(8,14,30,.85); color: #fff; font-size: 12px; font-weight: 700; line-height: 1.2; z-index: 2; }
