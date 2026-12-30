@@ -446,8 +446,14 @@ private fun DetailContent(meta: MetaDetail, nav: Nav) {
                 if (tab == 0 && meta.people.isNotEmpty()) run {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     val rf = rememberRowFocus()
+                    val people = meta.people.distinctBy { it.id }
+                    var allCast by remember(p.id) { mutableStateOf(false) }
+                    val shown = if (allCast) people else people.take(10)
                     LazyRow(Modifier.rowEnter(rf), contentPadding = PaddingValues(horizontal = 48.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                        itemsIndexed(meta.people.distinctBy { it.id }, key = { ki, it -> "${it.id}#$ki" }) { i, person -> RowItem(rf, i) { PersonBubble(person) { nav.openPerson(person.id) } } }
+                        itemsIndexed(shown, key = { ki, it -> "${it.id}#$ki" }) { i, person -> RowItem(rf, i) { PersonBubble(person) { nav.openPerson(person.id) } } }
+                        if (!allCast && people.size > shown.size) item(key = "allcast") {
+                            RowItem(rf, shown.size) { CastAllTile(people.size) { allCast = true } }
+                        }
                     }
                 }
             }
@@ -592,6 +598,8 @@ private fun EpisodeTile(v: Video, fallback: String?, pr: Progress?, onClick: () 
                     .border(1.dp, Color.White.copy(alpha = 0.7f), RoundedCornerShape(50)), contentAlignment = Alignment.Center) {
                     androidx.tv.material3.Icon(Icons.Default.PlayArrow, null, Modifier.size(16.dp), tint = Color.White)
                 }
+                v.runtime?.let { Text("$it min", Modifier.align(Alignment.BottomStart).padding(start = 10.dp, bottom = 8.dp), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color.White,
+                    style = androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(Color(0xAA000000), androidx.compose.ui.geometry.Offset(0f, 2f), 8f))) }
                 if (pr?.finished == true) Text("VU", Modifier.align(Alignment.TopStart).padding(8.dp).clip(SquircleShape(6.dp)).background(TvoColors.Blue).padding(horizontal = 6.dp, vertical = 1.dp),
                     fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White)
                 Text("ÉP ${v.episode ?: "?"}", Modifier.align(Alignment.BottomEnd).padding(end = 10.dp, bottom = 6.dp), fontSize = 20.sp, fontWeight = FontWeight.Black, color = Color.White,
@@ -949,6 +957,25 @@ private fun RatingTag(src: String, bg: Color, fg: Color, value: String) {
         Text(src, Modifier.width(56.dp).clip(SquircleShape(4.dp)).background(bg).padding(vertical = 2.dp), fontSize = 12.sp, fontWeight = FontWeight.Black, color = fg,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         Text(value, Modifier.weight(1f), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color.White, textAlign = androidx.compose.ui.text.style.TextAlign.End)
+    }
+}
+
+/** Dernière tuile de la rangée de casting : déplie la liste complète. */
+@Composable
+private fun CastAllTile(count: Int, onClick: () -> Unit) {
+    androidx.tv.material3.Surface(
+        onClick = onClick, modifier = Modifier.size(112.dp),
+        shape = androidx.tv.material3.ClickableSurfaceDefaults.shape(androidx.compose.foundation.shape.CircleShape),
+        scale = androidx.tv.material3.ClickableSurfaceDefaults.scale(focusedScale = 1.06f),
+        border = androidx.tv.material3.ClickableSurfaceDefaults.border(focusedBorder = androidx.tv.material3.Border(
+            androidx.compose.foundation.BorderStroke(3.dp, Color.White), shape = androidx.compose.foundation.shape.CircleShape)),
+        colors = androidx.tv.material3.ClickableSurfaceDefaults.colors(containerColor = TvoColors.Surface2, focusedContainerColor = TvoColors.Surface2),
+    ) {
+        Column(Modifier.fillMaxSize().padding(8.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+            androidx.tv.material3.Icon(Icons.Default.Add, null, Modifier.size(24.dp), tint = TvoColors.Text)
+            Text("Tout le casting", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = TvoColors.Text, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            Text("$count personnes", fontSize = 12.sp, color = TvoColors.Muted, maxLines = 1)
+        }
     }
 }
 
