@@ -921,7 +921,7 @@ object Tmdb {
                 val e = byKey["${v.season}:${v.episode}"] ?: return@map v
                 val name = e.s("name")?.takeUnless { Regex("^[ÉE]pisode \\d+$").matches(it) }
                 v.copy(title = name ?: "Épisode ${v.episode ?: ""}", overview = e.s("overview"),
-                    thumbnail = img(e.s("still_path"), "w300") ?: v.thumbnail, released = v.released ?: e.s("air_date"))
+                    thumbnail = img(e.s("still_path"), "w300") ?: v.thumbnail, released = v.released ?: e.s("air_date"), runtime = e.i("runtime"))
             }
         }
         val cert = if (k == "tv") d.obj("content_ratings")?.arr("results")?.mapNotNull { it as? JsonObject }?.firstOrNull { it.s("iso_3166_1") == "FR" }?.s("rating")
