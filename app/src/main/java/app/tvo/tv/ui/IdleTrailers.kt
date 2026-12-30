@@ -54,6 +54,7 @@ import kotlinx.coroutines.delay
  *   À Noël s'ajoutent les films de Noël récents ; à Halloween, les films d'Halloween en affiche seulement.
  * - Pas de répétition : les titres déjà passés sont gardés en mémoire par profil (Store.idlePlayed), même après un arrêt de l'appli.
  *   Un titre ne revient que lorsque tous les autres sont passés, en commençant par le plus ancien.
+ * - Affiches seulement : diaporama d'affiches tirées au hasard, change toutes les 10 s (pas de bande-annonce).
  * - Film seulement au cinéma : pastille « Au cinéma » et « Pas encore disponible » à la place du bouton Regarder, impossible à choisir.
  * - Recherche de bande-annonce : Tmdb.trailerFamilyFr — français uniquement et tout public (voir FamilySafe).
  * - L'affiche du film couvre l'écran pendant que la vidéo charge (jamais d'écran noir). Une vidéo refusée ou trop lente est passée.
@@ -132,7 +133,7 @@ internal class ShownList<T> {
 
 private const val IDLE_MS = 180_000L
 /** Durée d'une affiche seule (Halloween). */
-private const val POSTER_MS = 15_000L
+private const val POSTER_MS = 10_000L
 /** Temps d'affichage du titre et de l'aide avant de laisser l'image seule. */
 private const val INFO_MS = 8_000L
 /** Vidéo toujours pas lancée après ce délai (bloquée, connexion trop lente) : on passe à la suivante. */
