@@ -33,6 +33,7 @@ fun TvEpisodesPanel(req: app.tvo.tv.data.PlayRequest, onClose: () -> Unit, onPic
     LaunchedEffect(meta) { delay(120); runCatching { fr.requestFocus() } }
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     val eps = remember(all, season) { all.filter { it.season == season } }
+    val progress by Tvo.store.progress.collectAsState()
     LaunchedEffect(eps) { val i = eps.indexOfFirst { it.id == req.videoId }; if (i > 0) listState.scrollToItem(i) }
     PlayerSidePanel("Épisodes", meta?.preview?.name, 580.dp) {
             if (meta == null) Text("Chargement des épisodes…", color = TvoColors.Muted)
@@ -46,7 +47,7 @@ fun TvEpisodesPanel(req: app.tvo.tv.data.PlayRequest, onClose: () -> Unit, onPic
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 6.dp)) {
                     items(eps, key = { it.id }) { ep ->
                         val current = ep.id == req.videoId
-                        EpisodeCard(ep, meta?.preview?.background, current, if (current) Modifier.focusRequester(fr) else Modifier) {
+                        EpisodeCard(ep, meta?.preview?.background, current, progress.firstOrNull { it.videoId == ep.id }, if (current) Modifier.focusRequester(fr) else Modifier) {
                             if (current) onClose() else onPick(ep, meta?.preview?.name ?: req.title)
                         }
                     }
@@ -57,7 +58,7 @@ fun TvEpisodesPanel(req: app.tvo.tv.data.PlayRequest, onClose: () -> Unit, onPic
 
 /** Carte d'épisode : image avec S1E4, titre, date et résumé (deux lignes). */
 @Composable
-fun EpisodeCard(ep: app.tvo.tv.data.Video, fallback: String?, current: Boolean, modifier: Modifier, onClick: () -> Unit) {
+fun EpisodeCard(ep: app.tvo.tv.data.Video, fallback: String?, current: Boolean, pr: app.tvo.tv.data.Progress?, modifier: Modifier, onClick: () -> Unit) {
     val shape = app.tvo.tv.ui.SquircleShape(18.dp)
     androidx.tv.material3.Surface(onClick = onClick, modifier = modifier.fillMaxWidth(),
         shape = androidx.tv.material3.ClickableSurfaceDefaults.shape(shape),
@@ -71,6 +72,19 @@ fun EpisodeCard(ep: app.tvo.tv.data.Video, fallback: String?, current: Boolean, 
             Box(Modifier.width(190.dp).aspectRatio(16f / 9f).clip(app.tvo.tv.ui.SquircleShape(12.dp)).background(Color(0xFF22262D))) {
                 val img = ep.thumbnail ?: fallback
                 if (img != null) coil.compose.AsyncImage(img, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                // État de lecture : « Vu » (regardé à 90 % ou plus), « En cours » avec barre de progression
+                val seen = pr?.finished == true
+                val frac = pr?.fraction ?: 0f
+                val partial = !seen && frac > 0.02f
+                if (seen) Box(Modifier.align(Alignment.TopEnd).padding(8.dp).clip(app.tvo.tv.ui.SquircleShape(7.dp)).background(TvoColors.Blue).padding(horizontal = 8.dp, vertical = 3.dp)) {
+                    Text("Vu", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                }
+                if (partial) Box(Modifier.align(Alignment.TopEnd).padding(8.dp).clip(app.tvo.tv.ui.SquircleShape(7.dp)).background(Color(0xB8000000)).padding(horizontal = 8.dp, vertical = 3.dp)) {
+                    Text("En cours", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                }
+                if (partial) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(4.dp).background(Color.White.copy(alpha = 0.25f))) {
+                    Box(Modifier.fillMaxWidth(frac).fillMaxHeight().background(TvoColors.Blue))
+                }
                 Box(Modifier.align(Alignment.BottomStart).padding(8.dp).clip(app.tvo.tv.ui.SquircleShape(7.dp)).background(Color(0xB8000000)).padding(horizontal = 8.dp, vertical = 3.dp)) {
                     Text("S${ep.season ?: "?"}E${ep.episode ?: "?"}", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
                 }
