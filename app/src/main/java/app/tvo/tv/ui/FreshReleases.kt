@@ -62,7 +62,7 @@ object FreshReleases {
             tries++
             // Écran de veille : affiches seulement, pas de bande-annonce (demande de Denis)
             val key: String? = null
-            val clean = Tmdb.posterOk(m.id, kidsOnly)
+            val clean = Tmdb.posterOk(m.id, kidsOnly, m.type)
             val locked = clean && m.type == "movie" && Tmdb.cinemaOnly(m.id)
             val ok = clean && (locked || watchableInFrench(m))
             kotlinx.coroutines.currentCoroutineContext().ensureActive() // profil changé entre-temps : ce résultat ne vaut plus
