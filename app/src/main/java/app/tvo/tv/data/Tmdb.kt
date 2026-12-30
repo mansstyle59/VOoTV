@@ -807,9 +807,10 @@ object Tmdb {
             .filter { it.poster != null }.distinctBy { it.id }.let { l -> if (ev == "christmas") l.sortedByDescending { it.releaseInfo?.take(4)?.toIntOrNull() ?: 0 } else l }
     }
     /** Affiche montrable devant des enfants (voir FamilySafe). */
-    suspend fun posterOk(id: String, kidsOnly: Boolean = false): Boolean = runCatching {
-        val d = get("/movie/${id.split(":").getOrNull(2)}", mapOf("language" to "fr-FR", "append_to_response" to "release_dates,keywords"))
-        FamilySafe.ok(d, tv = false, kidsOnly = kidsOnly, poster = true) && (!kidsOnly || KidsRating.ok(d, tv = false))
+    suspend fun posterOk(id: String, kidsOnly: Boolean = false, type: String = "movie"): Boolean = runCatching {
+        val tv = type == "series"
+        val d = get((if (tv) "/tv/" else "/movie/") + id.split(":").getOrNull(2), mapOf("language" to "fr-FR", "append_to_response" to if (tv) "content_ratings,keywords" else "release_dates,keywords"))
+        FamilySafe.ok(d, tv = tv, kidsOnly = kidsOnly, poster = true) && (!kidsOnly || KidsRating.ok(d, tv = tv))
     }.getOrDefault(false)
 
     /**
