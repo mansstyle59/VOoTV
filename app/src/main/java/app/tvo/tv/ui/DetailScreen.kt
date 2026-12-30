@@ -600,6 +600,8 @@ private fun EpisodeTile(v: Video, fallback: String?, pr: Progress?, onClick: () 
                 }
                 v.runtime?.let { Text("$it min", Modifier.align(Alignment.BottomStart).padding(start = 10.dp, bottom = 8.dp), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color.White,
                     style = androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(Color(0xAA000000), androidx.compose.ui.geometry.Offset(0f, 2f), 8f))) }
+                if (pr != null && !pr.finished && pr.fraction >= 0.02f) Text("En cours", Modifier.align(Alignment.TopEnd).padding(8.dp).clip(SquircleShape(6.dp))
+                    .background(Color(0xB8000000)).padding(horizontal = 6.dp, vertical = 1.dp), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White)
                 if (pr?.finished == true) Text("VU", Modifier.align(Alignment.TopStart).padding(8.dp).clip(SquircleShape(6.dp)).background(TvoColors.Blue).padding(horizontal = 6.dp, vertical = 1.dp),
                     fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White)
                 Text("ÉP ${v.episode ?: "?"}", Modifier.align(Alignment.BottomEnd).padding(end = 10.dp, bottom = 6.dp), fontSize = 20.sp, fontWeight = FontWeight.Black, color = Color.White,
