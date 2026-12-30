@@ -228,6 +228,8 @@ fun WideCard(
                 if (!subtitle.isNullOrBlank()) Text(subtitle, fontSize = 12.sp, color = TvoColors.Muted,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
+            if (progress != null && progress >= 0.02f && progress < 0.9f) Text("En cours", Modifier.align(Alignment.TopStart).padding(8.dp).clip(RoundedCornerShape(50))
+                .background(Color(0xCC0A0E1C)).padding(horizontal = 7.dp, vertical = 2.dp), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
             if (progress != null && progress > 0f) {
                 Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(4.dp).background(Color(0x55FFFFFF))) {
                     Box(Modifier.fillMaxWidth(progress).height(4.dp).background(TvoColors.Accent))
