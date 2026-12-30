@@ -79,6 +79,7 @@ data class Video(
     val released: String?,
     val thumbnail: String?,
     val overview: String?,
+    val runtime: Int? = null,
 )
 
 data class MetaDetail(

@@ -41,7 +41,7 @@ object FreshReleases {
      * Vérifie les titres un par un, jusqu'à [stock] titres prêts et jamais passés dans chaque catégorie, ou [max] essais.
      * [go] faux = on s'arrête (quelqu'un utilise la télé). À rappeler régulièrement : le stock se refait à mesure que les titres passent.
      */
-    suspend fun prepare(stock: Int = 4, max: Int = 30, kidsOnly: Boolean = false, go: () -> Boolean = { true }) {
+    suspend fun prepare(stock: Int = 8, max: Int = 60, kidsOnly: Boolean = false, go: () -> Boolean = { true }) {
         val addons = Tvo.store.allowed(Tvo.store.addons.value)
         sameAddons(addons.joinToString("|") { it.url })
         if (candidates.isEmpty() || System.currentTimeMillis() - candidatesAt > KEEP) {
@@ -57,13 +57,13 @@ object FreshReleases {
             if (!go() || tries >= max) return
             if (known(m.id)) continue
             val ready = ready()
-            if (m.id in before) { if (ready.size >= 12) return }
+            if (m.id in before) { if (ready.size >= 24) return }
             else { val played = Tvo.store.idlePlayed(); if (ready.count { it.cat == c.cat && it.item.id !in played } >= stock) continue }
             tries++
-            val poster = c.event == "halloween"
-            val key = if (poster) null else Tmdb.trailerFamilyFr(m.type, m.id, kidsOnly)
-            val clean = if (poster) Tmdb.posterOk(m.id, kidsOnly) else key != null
-            val locked = clean && !poster && m.type == "movie" && Tmdb.cinemaOnly(m.id)
+            // Écran de veille : affiches seulement, pas de bande-annonce (demande de Denis)
+            val key: String? = null
+            val clean = Tmdb.posterOk(m.id, kidsOnly, m.type)
+            val locked = clean && m.type == "movie" && Tmdb.cinemaOnly(m.id)
             val ok = clean && (locked || watchableInFrench(m))
             kotlinx.coroutines.currentCoroutineContext().ensureActive() // profil changé entre-temps : ce résultat ne vaut plus
             put(m.id, if (ok) Ready(m, key, c.cat, c.event, c.rank, locked) else null)

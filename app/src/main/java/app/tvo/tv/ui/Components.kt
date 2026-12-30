@@ -172,6 +172,9 @@ fun PosterCard(
                 .background(Color(0xCC0A0E1C)).padding(horizontal = 7.dp, vertical = 2.dp), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFFFFD60A))
             if (badge != null) Text(badge, Modifier.align(Alignment.TopEnd).padding(6.dp).clip(RoundedCornerShape(50))
                 .background(Color(0xCC0A0E1C)).padding(horizontal = 7.dp, vertical = 2.dp), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
+            // Libellé « En cours » : commencé mais pas fini (90 % = fini)
+            if (progress != null && progress >= 0.02f && progress < 0.9f) Text("En cours", Modifier.align(Alignment.TopStart).padding(6.dp).clip(RoundedCornerShape(50))
+                .background(Color(0xCC0A0E1C)).padding(horizontal = 7.dp, vertical = 2.dp), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
             // Barre de progression : titre commencé et pas encore fini
             if (progress != null) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp)
                 .height(4.dp).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = .3f))) {
@@ -225,6 +228,8 @@ fun WideCard(
                 if (!subtitle.isNullOrBlank()) Text(subtitle, fontSize = 12.sp, color = TvoColors.Muted,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
+            if (progress != null && progress >= 0.02f && progress < 0.9f) Text("En cours", Modifier.align(Alignment.TopStart).padding(8.dp).clip(RoundedCornerShape(50))
+                .background(Color(0xCC0A0E1C)).padding(horizontal = 7.dp, vertical = 2.dp), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
             if (progress != null && progress > 0f) {
                 Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(4.dp).background(Color(0x55FFFFFF))) {
                     Box(Modifier.fillMaxWidth(progress).height(4.dp).background(TvoColors.Accent))
