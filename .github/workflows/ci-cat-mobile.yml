@@ -1,0 +1,23 @@
+name: Essai compilation mobile
+on:
+  push:
+    branches: [ci/tvo-cat-mobile]
+jobs:
+  mobile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: "22" }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: "21" }
+      - uses: gradle/actions/setup-gradle@v4
+      - working-directory: mobile
+        run: |
+          npm ci
+          cp node_modules/hls.js/dist/hls.min.js www/vendor/hls.min.js
+          node --check www/boot.js
+          node --check www/app.js
+          npx cap sync android
+      - working-directory: mobile/android
+        run: chmod +x gradlew && ./gradlew assembleRelease --no-daemon
