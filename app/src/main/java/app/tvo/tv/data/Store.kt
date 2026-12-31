@@ -49,7 +49,7 @@ class Store(ctx: Context) {
         prefs.edit().putString(key, json.encodeToString(value)).apply()
 
     // Profil Kids : titres déjà vérifiés (autorisé ou non, et quand). Changer le nom si la règle de KidsRating change.
-    private val kidsPrefs = ctx.getSharedPreferences("tvo_kids_1", Context.MODE_PRIVATE)
+    private val kidsPrefs = ctx.getSharedPreferences("tvo_kids_2", Context.MODE_PRIVATE)
     fun kidsVerdict(key: String): Pair<Boolean, Long>? = kidsPrefs.getLong(key, 0L).takeIf { it != 0L }?.let { (it % 2 == 1L) to it / 2 }
     fun setKidsVerdict(key: String, ok: Boolean) { kidsPrefs.edit().putLong(key, now() * 2 + (if (ok) 1 else 0)).apply() }
 

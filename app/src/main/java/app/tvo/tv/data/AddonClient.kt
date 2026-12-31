@@ -98,7 +98,7 @@ class AddonClient(private val http: OkHttpClient) {
     /** Un catalogue, TMDB ou add-on. Profil Kids : seulement les titres pour les 0-8 ans, quel que soit l'add-on. */
     suspend fun catalog(addon: Addon, cat: CatalogDef, extra: Map<String, String> = emptyMap()): List<MetaPreview> {
         val list = rawCatalog(addon, cat, extra)
-        return if (Tmdb.kidsNow && addon.url != Tmdb.URL) Tmdb.filterKids(list) else list // Tmdb.catalog filtre déjà
+        return if ((Tmdb.kidsNow || cat.id.startsWith("kids")) && addon.url != Tmdb.URL) Tmdb.filterKids(list) else list // Tmdb.catalog filtre déjà
     }
 
     private suspend fun rawCatalog(addon: Addon, cat: CatalogDef, extra: Map<String, String>): List<MetaPreview> {
