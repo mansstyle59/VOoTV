@@ -925,7 +925,7 @@ fun PortraitPanel(title: String, items: List<MetaPreview>, nav: Nav, onMore: (()
         LazyRow(Modifier.rowEnter(rf), contentPadding = PaddingValues(horizontal = 48.dp, vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             itemsIndexed(items, key = { ki, it -> "${it.id}#$ki" }) { i, m -> RowItem(rf, i) { PortraitCard(m, { nav.openMeta(m) }, onFocus = { select(m) }, width = 128.dp) } }
             if (onMore != null) item(key = "more") { RowItem(rf, items.size) { GlassMoreTile(128.dp, 192.dp, onMore) {
-                Text("Voir tout  ›", Modifier.align(Alignment.Center), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color.White) } } }
+                Text("Voir tout  ›", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color.White) } } }
         }
     }
 }
