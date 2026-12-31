@@ -3001,8 +3001,8 @@ var qrcode = function() {
     const clean = (c) => String(c || "").trim().toUpperCase();
     const u = us.map(clean).filter((c) => !["", "NR", "UR", "NOT RATED", "UNRATED"].includes(c));
     if (u.some((c) => !["G", "TV-Y", "TV-Y7", "TV-Y7-FV", "TV-G"].includes(c))) return false;
-    // Appli, séries : pas de drame, policier, téléréalité ou feuilleton « familial » (plutôt pour les grands), et « TV-G » demande le genre Famille ou Enfants
-    if (tv && !WEB_ONLY() && !genres.includes(10762) && (genres.some((g) => [18, 80, 10763, 10764, 10766, 10767].includes(g)) || (u.includes("TV-G") && !genres.includes(10751)))) return false;
+    // Séries : pas de drame, policier, téléréalité ou feuilleton « familial » (plutôt pour les grands), et « TV-G » demande le genre Famille ou Enfants
+    if (tv && !genres.includes(10762) && (genres.some((g) => [18, 80, 10763, 10764, 10766, 10767].includes(g)) || (u.includes("TV-G") && !genres.includes(10751)))) return false;
     const ages = others.map(kidsAge).filter((a) => a != null);
     if (ages.some((a) => a > 8)) return false;
     return u.length > 0 || (ages.length > 0 && ages.every((a) => a < 8) && genres.some((g) => g === 10751 || g === 10762));
@@ -3024,9 +3024,8 @@ var qrcode = function() {
   const KIDS_G = { certification_country: "US", certification: "G" };
   const kidsNow = () => !!(S.profile && S.profile.kids);
   // Titres déjà vérifiés : [autorisé (1) ou non (0), jour]. Changer le nom si la règle change.
-  const kidsStore = () => (WEB_ONLY() ? "kids_ok_1" : "kids_ok_2");
   let kidsSeenData = null;
-  const kidsVerdicts = () => kidsSeenData || (kidsSeenData = LS.get(kidsStore(), {}));
+  const kidsVerdicts = () => kidsSeenData || (kidsSeenData = LS.get("kids_ok_2", {}));
   let kidsSaveT = 0;
   const kidsToday = () => Math.floor(Date.now() / 864e5);
   function kidsRemember(key, ok) {
@@ -3035,7 +3034,7 @@ var qrcode = function() {
     kidsSaveT = setTimeout(() => {
       const ks = Object.keys(kidsSeen);
       if (ks.length > 5000) ks.sort((a, b) => kidsSeen[a][1] - kidsSeen[b][1]).slice(0, ks.length - 4000).forEach((k) => delete kidsSeen[k]);
-      LS.set(kidsStore(), kidsSeen);
+      LS.set("kids_ok_2", kidsSeen);
     }, 1500);
   }
   /** Verdict déjà connu, sans réseau (undefined : jamais vérifié). */
@@ -3063,7 +3062,7 @@ var qrcode = function() {
             else if (m.id.startsWith("tt")) { const f = await tget(`/find/${m.id.split(":")[0]}`, { external_source: "imdb_id" }, undefined, false); tid = (((tv ? f.tv_results : f.movie_results) || [])[0] || {}).id; }
             // Titre d'un add-on : retrouvé par son nom, sinon refusé (sans l'enregistrer, une panne donne la même réponse)
             // Appli : sans année, deux titres du même nom se confondent : refusé
-            else { if (!WEB_ONLY() && !/(19|20)\d\d/.test(`${m.releaseInfo || ""} ${m.name}`)) return false;
+            else { if (!/(19|20)\d\d/.test(`${m.releaseInfo || ""} ${m.name}`)) return false;
               const f = await tmdbFind(m.type, m.name, m.releaseInfo, false, true); if (!f) return false; tid = f.id; }
             const ok = !!tid && kidsTitleOk(await tget(`/${k}/${tid}`, { append_to_response: tv ? "content_ratings" : "release_dates" }, undefined, false), tv);
             kidsRemember(key, ok);
@@ -3853,7 +3852,7 @@ var qrcode = function() {
   async function catalog(a, c, extra = {}) {
     if (a.url === TMDB.URL) return kidsNow() || String(c.id).startsWith("kids") || extra.kids === "1" ? kidsCatalog(c, extra) : rawCatalog(a, c, extra);
     const list = await rawCatalog(a, c, extra);
-    return kidsNow() || (!WEB_ONLY() && String(c.id).startsWith("kids")) ? filterKids(list) : list;
+    return kidsNow() || String(c.id).startsWith("kids") ? filterKids(list) : list;
   }
   /** Appli (téléphone, tablette) : une catégorie se lit page par page jusqu'au bout, sans doublon. WebTVO garde son chargement d'origine.
    *  Le curseur ne dépend pas du nombre d'affiches montrées : pages TMDB, ou titres reçus pour les listes filtrées (Kids) et les add-ons. */
@@ -6217,11 +6216,11 @@ var qrcode = function() {
       const img = new Image(); img.alt = ""; img.className = "kb kb" + (i % 3); img.decoding = "async";
       img.src = m.background || m.poster;
       // Appli : l'ancienne image s'efface dès que le titre change, et une image arrivée en retard (on a déjà balayé plus loin) est jetée
-      const app_ = !WEB_ONLY(), mine = ++turn;
+      const mine = ++turn;
       let old = [...bg.querySelectorAll("img")];
-      if (app_ && !instant) old.forEach((o) => { o.classList.remove("in"); setTimeout(() => o.remove(), 700); });
+      if (!instant) old.forEach((o) => { o.classList.remove("in"); setTimeout(() => o.remove(), 700); });
       // Première image (arrivée sur la page) : affichée tout de suite, sans fondu, pour éviter le clignotement
-      const reveal = () => { if (app_) { if (mine !== turn) return; old = [...bg.querySelectorAll("img")]; } bg.appendChild(img);
+      const reveal = () => { if (mine !== turn) return; old = [...bg.querySelectorAll("img")]; bg.appendChild(img);
         if (instant) { img.style.transition = "none"; img.classList.add("in"); old.forEach((o) => o.remove()); setTimeout(() => { img.style.transition = ""; }, 60); return; }
         requestAnimationFrame(() => img.classList.add("in")); old.forEach((o) => { o.classList.remove("in"); setTimeout(() => o.remove(), 1400); }); };
       if (instant) reveal(); else if (img.complete) reveal(); else { img.onload = reveal; img.onerror = reveal; }
