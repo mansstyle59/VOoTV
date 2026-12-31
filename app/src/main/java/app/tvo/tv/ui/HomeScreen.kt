@@ -275,6 +275,7 @@ fun HomeScreen(nav: Nav) {
         val grid = UiStyle.grid
         Box(Modifier.fillMaxSize().padding(start = if (grid || underRail) 0.dp else RailWidth, top = if (grid) GridBarHeight else if (immersive) 0.dp else NavBarHeight)
             .offset { androidx.compose.ui.unit.IntOffset(if (grid || underRail) 0 else (railW - RailWidth).roundToPx(), 0) }.onFocusChanged { pageFocus = it.hasFocus }.focusRequester(contentFr)) {
+            PAGE_LOCK = when (section) { Section.MOVIES -> "movie"; Section.SERIES -> "series"; else -> null }
             // Passage d'une page à l'autre : fondu court et léger zoom (rapide, sans saccade, l'ancienne page part tout de suite)
             androidx.compose.animation.AnimatedContent(
                 targetState = section,
@@ -775,6 +776,26 @@ fun pageRows(rows: List<RowSource>): List<RowSource> {
     return rows.filter { if (it.addon.url == app.tvo.tv.data.Tmdb.URL) it.cat.id !in app.tvo.tv.data.Tmdb.noRow else names.add(same(it)) && ++n <= ADDON_ROWS }
 }
 
+// Catégories en plus (même liste que sur mobile : MORE_ROWS et KIDS_MORE dans app.js)
+private val MORE_MOVIES = listOf("Comedy" to "Comédies", "Action" to "Films d'action", "Adventure" to "Films d'aventure", "Sci-Fi" to "Science-fiction", "Fantasy" to "Films fantastiques",
+    "Horror" to "Films d'horreur", "Thriller" to "Thrillers", "Romance" to "Films romantiques", "Family" to "Films en famille", "Animation" to "Films d'animation", "Documentary" to "Documentaires", "War" to "Films de guerre")
+private val MORE_SERIES = listOf("Comedy" to "Séries comiques", "Action" to "Séries d'action", "Drama" to "Séries dramatiques", "Mystery" to "Séries à mystère", "Animation" to "Séries d'animation",
+    "Family" to "Séries en famille", "Documentary" to "Séries documentaires à voir", "War" to "Séries de guerre", "Western" to "Westerns")
+private val MORE_KIDS = listOf(Triple("kids_magic", "movie", "Magie et mondes imaginaires"), Triple("kids_tv_fun", "series", "Séries pour rire"), Triple("kids_music", "movie", "Films en musique"),
+    Triple("kids_tv_adv", "series", "Séries d'aventure"), Triple("kids_classic", "movie", "Grands classiques"))
+private fun moreRows(type: String?, kidsProfile: Boolean): List<RowSource> {
+    if (!app.tvo.tv.data.Tmdb.enabled) return emptyList()
+    val tmdb = app.tvo.tv.data.Tmdb.live()
+    fun row(id: String, t: String, name: String) = RowSource("more|$t|$id", name, tmdb, app.tvo.tv.data.CatalogDef(t, id, name))
+    return when {
+        type == "kids" -> MORE_KIDS.map { (id, t, name) -> row(id, t, name) }
+        kidsProfile -> emptyList()
+        type == "movie" -> MORE_MOVIES.map { (g, name) -> row("gen_${g}_pop", "movie", name) }
+        type == "series" -> MORE_SERIES.map { (g, name) -> row("gen_${g}_pop", "series", name) }
+        else -> emptyList()
+    }
+}
+
 @Composable
 fun BrowseSection(type: String?, nav: Nav) {
     val store = Tvo.store
@@ -795,8 +816,8 @@ fun BrowseSection(type: String?, nav: Nav) {
     val rows = remember(addons, type, home, kidsFilter) {
         if (kidsPage) buildRows(addons, null, true).filter { r ->
             r.cat.id.startsWith("kids") && (kidsFilter == "all" || KIDS_TILES.firstOrNull { it.key == kidsFilter }?.ids?.contains(r.cat.id) == true)
-        }.let { if (kidsFilter == "all") pageRows(it) else it }
-        else pageRows(applyHome(buildRows(addons, type), home))
+        }.let { if (kidsFilter == "all") pageRows(it) + moreRows(type, true) else it }
+        else pageRows(applyHome(buildRows(addons, type), home)) + moreRows(type, prof?.kids == true)
     }
     val epoch = Tvo.refreshEpoch.intValue
     val kidsAny = kidsPage || prof?.kids == true

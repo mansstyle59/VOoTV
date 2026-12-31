@@ -419,14 +419,15 @@ private fun UniversePage(id: String, eyebrow: String, title: String, place: Stri
     val net = id.startsWith("net_")
     var type by rememberSaveable { mutableStateOf(if (net || initial == "series") "series" else "movie") }
     var sort by rememberSaveable { mutableStateOf("pop") }
+    val lock = rememberSaveable { PAGE_LOCK.takeIf { !net && it == initial } ?: "" }
     val films by produceState<Int?>(if (net) 0 else null, id) { if (!net) value = tmdb.pageLook(id, "movie")?.count }
     val series by produceState<Int?>(null, id) { value = tmdb.pageLook(id, "series")?.count }
     // Rien d'un côté (studio sans séries, catégorie sans films…) : on ouvre directement le bon, sans bouton vide
-    LaunchedEffect(films, series) { if (type == "movie" && films == 0 && (series ?: 0) > 0) type = "series" else if (type == "series" && series == 0 && (films ?: 0) > 0) type = "movie" }
+    LaunchedEffect(films, series) { if (lock.isNotEmpty()) Unit else if (type == "movie" && films == 0 && (series ?: 0) > 0) type = "series" else if (type == "series" && series == 0 && (films ?: 0) > 0) type = "movie" }
     val t = type; val so = sort
     val pager = rememberPager("$id|$t|$so") { page, got -> tmdb.catalog(app.tvo.tv.data.CatalogDef(t, "${id}_$so", title), mapOf("skip" to tmdb.skipFor("${id}_$so", page, got).toString())) }
-    TitlesPage(eyebrow, title, listOfNotNull(place, nbTitles(films, "film", "films"), nbTitles(series, "série", "séries")).joinToString("  •  ").ifEmpty { if (net) "Séries" else "Films et séries" }, logo,
-        listOf(ChipGroup(if (films != 0 && series != 0) listOf("movie" to "Films", "series" to "Séries") else emptyList(), type) { type = it }, ChipGroup(PAGE_SORTS, sort) { sort = it }),
+    TitlesPage(eyebrow, title, listOfNotNull(place, nbTitles(films.takeIf { lock != "series" }, "film", "films"), nbTitles(series.takeIf { lock != "movie" }, "série", "séries")).joinToString("  •  ").ifEmpty { if (net) "Séries" else "Films et séries" }, logo,
+        listOf(ChipGroup(if (lock.isEmpty() && films != 0 && series != 0) listOf("movie" to "Films", "series" to "Séries") else emptyList(), type) { type = it }, ChipGroup(PAGE_SORTS, sort) { sort = it }),
         pager.items, pager.loading || (pager.items.isEmpty() && !pager.end), nav, listKey = pager.key, fallbackBg = fallbackBg) { pager.more() }
 }
 
@@ -494,6 +495,8 @@ private fun CatalogGrid(type: String, id: String, nav: Nav) {
     }
     TitlesPage("Sélection", label, if (type == "series") "Séries" else "Films", null, emptyList(), pager.items, pager.loading || (pager.items.isEmpty() && !pager.end), nav, listKey = pager.key) { pager.more() }
 }
+/** « movie » ou « series » tant qu'on est sur la page Films ou Séries : les pages ouvertes depuis ses tuiles restent sur ce type. */
+internal var PAGE_LOCK: String? = null
 /** Titres des rangées ouvertes avec « Voir tout » (rangées d'événement, sans nom dans le fichier en ligne). */
 internal val ROW_TITLES = HashMap<String, String>()
 private val CAT_LABELS = mapOf("now_playing" to "Au cinéma", "trending" to "Tendances", "recent_pop" to "Nouveautés", "top_rated" to "Les mieux notés", "series|top_rated" to "Les mieux notées",
