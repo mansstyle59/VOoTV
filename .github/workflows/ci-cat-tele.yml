@@ -5,9 +5,18 @@ on:
 jobs:
   tv:
     runs-on: ubuntu-latest
+    env:
+      BUILD_NUMBER: "784"
+      UPDATE_REPO: ${{ github.repository }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: "17" }
       - uses: gradle/actions/setup-gradle@v4
-      - run: chmod +x gradlew && ./gradlew assembleRelease --no-daemon
+      - run: chmod +x gradlew && ./gradlew assembleRelease --no-daemon && mkdir -p dist && cp app/build/outputs/apk/release/app-release.apk dist/TVO-TV-essai.apk
+      - env:
+          TVO_CLE_B64: ${{ secrets.TVO_CLE_B64 }}
+          TVO_CLE_MDP: ${{ secrets.TVO_CLE_MDP }}
+        run: bash .github/scripts/signer.sh dist/*.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: TVO-TV-essai, path: dist/* }
