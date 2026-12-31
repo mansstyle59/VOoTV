@@ -24,7 +24,6 @@ jobs:
           node --check www/app.js
           npx cap sync android
       - working-directory: mobile/android
-      - working-directory: mobile/android
         run: chmod +x gradlew && ./gradlew assembleRelease --no-daemon && mkdir -p ../../dist && cp app/build/outputs/apk/release/app-release.apk ../../dist/Android-Mobile-essai.apk
       - env:
           TVO_CLE_B64: ${{ secrets.TVO_CLE_B64 }}
