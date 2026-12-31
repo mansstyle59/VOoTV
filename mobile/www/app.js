@@ -2996,11 +2996,13 @@ var qrcode = function() {
   /** Même règle que la télé (KidsRating.kt), garder les deux identiques. La classification américaine décide : G, TV-Y, TV-Y7, TV-G passent.
    *  Un classement français, anglais ou allemand au-dessus de 8 ans fait refuser. Sans classement américain : « tous publics » ailleurs ET genre Famille ou Enfants.
    *  Aucun classement connu : refusé. */
-  function kidsRatingOk(us, others, genres) {
+  function kidsRatingOk(us, others, genres, tv) {
     if (!genres.some((g) => [16, 10751, 10762].includes(g)) || genres.some((g) => [27, 53, 10752, 10768].includes(g))) return false;
     const clean = (c) => String(c || "").trim().toUpperCase();
     const u = us.map(clean).filter((c) => !["", "NR", "UR", "NOT RATED", "UNRATED"].includes(c));
     if (u.some((c) => !["G", "TV-Y", "TV-Y7", "TV-Y7-FV", "TV-G"].includes(c))) return false;
+    // Appli, séries : pas de drame, policier, téléréalité ou feuilleton « familial » (plutôt pour les grands), et « TV-G » demande le genre Famille ou Enfants
+    if (tv && !WEB_ONLY() && !genres.includes(10762) && (genres.some((g) => [18, 80, 10763, 10764, 10766, 10767].includes(g)) || (u.includes("TV-G") && !genres.includes(10751)))) return false;
     const ages = others.map(kidsAge).filter((a) => a != null);
     if (ages.some((a) => a > 8)) return false;
     return u.length > 0 || (ages.length > 0 && ages.every((a) => a < 8) && genres.some((g) => g === 10751 || g === 10762));
@@ -3016,33 +3018,35 @@ var qrcode = function() {
   function kidsTitleOk(d, tv) {
     if (d.adult) return false;
     const by = {}; (((tv ? d.content_ratings : d.release_dates) || {}).results || []).forEach((c) => { by[c.iso_3166_1] = tv ? [c.rating] : (c.release_dates || []).map((x) => x.certification); });
-    return kidsRatingOk(by.US || [], ["FR", "GB", "DE"].flatMap((c) => by[c] || []), (d.genres || []).map((g) => g.id));
+    return kidsRatingOk(by.US || [], ["FR", "GB", "DE"].flatMap((c) => by[c] || []), (d.genres || []).map((g) => g.id), tv);
   }
   /** Films classés « G » aux États-Unis, demandés directement à TMDB ; chaque titre est quand même vérifié ensuite. */
   const KIDS_G = { certification_country: "US", certification: "G" };
   const kidsNow = () => !!(S.profile && S.profile.kids);
   // Titres déjà vérifiés : [autorisé (1) ou non (0), jour]. Changer le nom si la règle change.
-  const kidsSeen = LS.get("kids_ok_1", {});
+  const kidsStore = () => (WEB_ONLY() ? "kids_ok_1" : "kids_ok_2");
+  let kidsSeenData = null;
+  const kidsVerdicts = () => kidsSeenData || (kidsSeenData = LS.get(kidsStore(), {}));
   let kidsSaveT = 0;
   const kidsToday = () => Math.floor(Date.now() / 864e5);
   function kidsRemember(key, ok) {
-    kidsSeen[key] = [ok ? 1 : 0, kidsToday()];
+    const kidsSeen = kidsVerdicts(); kidsSeen[key] = [ok ? 1 : 0, kidsToday()];
     clearTimeout(kidsSaveT);
     kidsSaveT = setTimeout(() => {
       const ks = Object.keys(kidsSeen);
       if (ks.length > 5000) ks.sort((a, b) => kidsSeen[a][1] - kidsSeen[b][1]).slice(0, ks.length - 4000).forEach((k) => delete kidsSeen[k]);
-      LS.set("kids_ok_1", kidsSeen);
+      LS.set(kidsStore(), kidsSeen);
     }, 1500);
   }
   /** Verdict déjà connu, sans réseau (undefined : jamais vérifié). */
-  const kidsKnown = (m) => { const v = kidsSeen[m.type + "/" + m.id]; return v && !!v[0]; };
+  const kidsKnown = (m) => { const v = kidsVerdicts()[m.type + "/" + m.id]; return v && !!v[0]; };
   const kidsWait = new Map(), kidsQueue = []; let kidsBusy = 0;
   const kidsTurn = () => new Promise((res) => { if (kidsBusy < 10) { kidsBusy++; res(); } else kidsQueue.push(res); });
   const kidsDone = () => { const n = kidsQueue.shift(); if (n) n(); else kidsBusy--; };
   /** true : titre pour les 0-8 ans ; false : refusé ou classification inconnue ; null : pas de réponse (réseau), donc à cacher et à revérifier. */
   function kidsCheck(m) {
     if (!m || (m.type !== "movie" && m.type !== "series")) return Promise.resolve(false);
-    const key = m.type + "/" + m.id, v = kidsSeen[key];
+    const key = m.type + "/" + m.id, v = kidsVerdicts()[key];
     // Un refus est revérifié plus tôt : la classification a pu être ajoutée depuis
     if (v && kidsToday() - v[1] < (v[0] ? 60 : 14)) return Promise.resolve(!!v[0]);
     const old = v ? !!v[0] : null;
@@ -3058,7 +3062,9 @@ var qrcode = function() {
             if (m.id.startsWith("tmdb:")) tid = m.id.split(":")[2];
             else if (m.id.startsWith("tt")) { const f = await tget(`/find/${m.id.split(":")[0]}`, { external_source: "imdb_id" }, undefined, false); tid = (((tv ? f.tv_results : f.movie_results) || [])[0] || {}).id; }
             // Titre d'un add-on : retrouvé par son nom, sinon refusé (sans l'enregistrer, une panne donne la même réponse)
-            else { const f = await tmdbFind(m.type, m.name, m.releaseInfo, false, true); if (!f) return false; tid = f.id; }
+            // Appli : sans année, deux titres du même nom se confondent : refusé
+            else { if (!WEB_ONLY() && !/(19|20)\d\d/.test(`${m.releaseInfo || ""} ${m.name}`)) return false;
+              const f = await tmdbFind(m.type, m.name, m.releaseInfo, false, true); if (!f) return false; tid = f.id; }
             const ok = !!tid && kidsTitleOk(await tget(`/${k}/${tid}`, { append_to_response: tv ? "content_ratings" : "release_dates" }, undefined, false), tv);
             kidsRemember(key, ok);
             return ok;
@@ -3193,6 +3199,11 @@ var qrcode = function() {
       : c.id === "kids_anim" ? await tget("/discover/movie", { page, with_genres: "16", without_genres: "27,53,80,10749", sort_by: "popularity.desc", "primary_release_date.lte": today(), "vote_count.gte": "30", ...KIDS_G })
       : c.id === "kids_fun" ? await tget("/discover/movie", { page, with_genres: "35,10751", without_genres: "27,53,80", sort_by: "popularity.desc", "primary_release_date.lte": today(), "vote_count.gte": "20", ...KIDS_G })
       : c.id === "kids_adv" ? await tget("/discover/movie", { page, with_genres: "12,10751", without_genres: "27,53,80,10749", sort_by: "popularity.desc", "primary_release_date.lte": today(), "vote_count.gte": "20", ...KIDS_G })
+      : c.id === "kids_magic" ? await tget("/discover/movie", { page, with_genres: "14,10751", "primary_release_date.lte": today(), without_genres: "27,53,80,10749", sort_by: "popularity.desc", "vote_count.gte": "20", ...KIDS_G })
+      : c.id === "kids_music" ? await tget("/discover/movie", { page, with_genres: "10402,10751", "primary_release_date.lte": today(), without_genres: "27,53,80,10749", sort_by: "popularity.desc", "vote_count.gte": "20", ...KIDS_G })
+      : c.id === "kids_classic" ? await tget("/discover/movie", { page, with_genres: "16", "primary_release_date.lte": "2005-12-31", without_genres: "27,53,80,10749", sort_by: "popularity.desc", "vote_count.gte": "20", ...KIDS_G })
+      : c.id === "kids_tv_fun" ? await tget("/discover/tv", { page, with_genres: "35,10762", without_genres: "18,80,10764,10766,10767,10768", sort_by: "popularity.desc", "first_air_date.lte": today(), "vote_count.gte": "10" })
+      : c.id === "kids_tv_adv" ? await tget("/discover/tv", { page, with_genres: "10759,10762", without_genres: "18,80,10764,10766,10767,10768", sort_by: "popularity.desc", "first_air_date.lte": today(), "vote_count.gte": "10" })
       : c.id === "kids_tiny" ? await tget("/discover/tv", { page, with_networks: "281|35", without_genres: "18,10768", sort_by: "popularity.desc", "first_air_date.lte": today(), "vote_count.gte": "3" })
       : c.id === "kids_tv" ? await tget("/discover/tv", { page, with_genres: "16,10762", without_genres: "18,10768", sort_by: "popularity.desc", "first_air_date.lte": today(), "vote_count.gte": "10" })
       : c.id.startsWith("kids_") && ["disney", "netflix", "prime"].includes(c.id.slice(5)) ? await tget("/discover/movie", { page, watch_region: "FR", with_watch_providers: { disney: "337", netflix: "8", prime: "119" }[c.id.slice(5)], with_watch_monetization_types: "flatrate",
@@ -3842,7 +3853,7 @@ var qrcode = function() {
   async function catalog(a, c, extra = {}) {
     if (a.url === TMDB.URL) return kidsNow() || String(c.id).startsWith("kids") || extra.kids === "1" ? kidsCatalog(c, extra) : rawCatalog(a, c, extra);
     const list = await rawCatalog(a, c, extra);
-    return kidsNow() ? filterKids(list) : list;
+    return kidsNow() || (!WEB_ONLY() && String(c.id).startsWith("kids")) ? filterKids(list) : list;
   }
   /** Appli (téléphone, tablette) : une catégorie se lit page par page jusqu'au bout, sans doublon. WebTVO garde son chargement d'origine.
    *  Le curseur ne dépend pas du nombre d'affiches montrées : pages TMDB, ou titres reçus pour les listes filtrées (Kids) et les add-ons. */
@@ -3883,6 +3894,17 @@ var qrcode = function() {
     new IntersectionObserver((e) => e[0].isIntersecting && load(), { rootMargin: "600px 0px" }).observe(more);
     load();
   }
+  // Catégories en plus (appli, même liste que sur la télé : extraRows dans HomeScreen.kt)
+  const MORE_ROWS = {
+    movie: [["Comedy", "Comédies"], ["Action", "Films d'action"], ["Adventure", "Films d'aventure"], ["Sci-Fi", "Science-fiction"], ["Fantasy", "Films fantastiques"], ["Horror", "Films d'horreur"],
+      ["Thriller", "Thrillers"], ["Romance", "Films romantiques"], ["Family", "Films en famille"], ["Animation", "Films d'animation"], ["Documentary", "Documentaires"], ["War", "Films de guerre"]],
+    series: [["Comedy", "Séries comiques"], ["Action", "Séries d'action"], ["Drama", "Séries dramatiques"], ["Mystery", "Séries à mystère"], ["Animation", "Séries d'animation"],
+      ["Family", "Séries en famille"], ["Documentary", "Séries documentaires à voir"], ["War", "Séries de guerre"], ["Western", "Westerns"]],
+  };
+  const KIDS_MORE = [["kids_magic", "movie", "Magie et mondes imaginaires"], ["kids_tv_fun", "series", "Séries pour rire"], ["kids_music", "movie", "Films en musique"],
+    ["kids_tv_adv", "series", "Séries d'aventure"], ["kids_classic", "movie", "Grands classiques"]];
+  const moreRows = (type) => (WEB_ONLY() || !tmdbOn() ? [] : type === "kids" ? KIDS_MORE.map(([id, t, name]) => studioRow(id, t, name))
+    : kidsNow() || !MORE_ROWS[type] ? [] : MORE_ROWS[type].map(([g, name]) => studioRow(`gen_${g}_pop`, type, name)));
   async function rawCatalog(a, c, extra) {
     if (a.url === TMDB.URL) {
       // 50 titres par catalogue : 3 pages TMDB fusionnées, dédoublonnées
@@ -5318,7 +5340,8 @@ var qrcode = function() {
       rowsEl.appendChild(cs);
       loadCollections((list) => { const r = $("#colrow"); if (r) r.innerHTML = list.slice(0, 24).map(colCard).join(""); }, S.profile && S.profile.kids);
     }
-    const rows = pageRows(applyHome(buildRows(type || null)));
+    if (!WEB_ONLY()) TYPE_LOCK = type || null; // les pages ouvertes depuis Films ou Séries restent sur ce type
+    const rows = pageRows(applyHome(buildRows(type || null))).concat(moreRows(type));
     if (type && !rows.length) rowsEl.insertAdjacentHTML("beforeend", `<div class="empty"><h2>Aucun catalogue</h2>Ajoute un add-on de catalogue dans Réglages.</div>`);
     let heroDone = false;
     // En revenant sur l'accueil : l'en-tête déjà connu s'affiche tout de suite, avant les rangées
@@ -5367,6 +5390,7 @@ var qrcode = function() {
 
   /** Page Kids : films et dessins animés récents pour les enfants (peu de séries, beaucoup de films). */
   function screenKids() {
+    TYPE_LOCK = null;
     setTabs("kids");
     const GROUPS = [["all", "Tout", null, "🌈", "#3d7cff"], ["new", "Nouveautés", ["kids_new"], "🎬", "#ef4444"], ["tiny", "Tout-petits", ["kids_tiny"], "🧸", "#f59e0b"],
       ["anim", "Animation", ["kids_anim", "kids_tv"], "🎨", "#a855f7"], ["fam", "En famille", ["kids", "kids_fun", "kids_adv"], "🏠", "#22c55e"],
@@ -5416,7 +5440,7 @@ var qrcode = function() {
     const draw = () => {
       rowsEl.innerHTML = "";
       const ids = (GROUPS.find((g) => g[0] === st.f) || [])[2];
-      const rows = ids ? allRows.filter((r) => ids.includes(String(r.c.id))) : st.f === "all" ? pageRows(allRows) : [];
+      const rows = ids ? allRows.filter((r) => ids.includes(String(r.c.id))) : st.f === "all" ? pageRows(allRows).concat(moreRows("kids")) : [];
       if (!allRows.length) rowsEl.innerHTML = `<div class="empty"><h2>Pas de catalogue</h2>Ajoute ta clé TMDB dans Réglages pour voir les films pour enfants.</div>`;
       else if (st.f !== "sagas") {
         if (HERO_CACHE.kids && $("#hero")) (isDesk() ? renderHero : renderCarousel)($("#hero"), HERO_CACHE.kids.list);
@@ -6075,11 +6099,13 @@ var qrcode = function() {
   const pageHero = ({ eyebrow, name, meta, logo = "", bg = "", color = "var(--accent, #2f5bff)" }) => `<div class="pv-hero pv2 st-hero" id="sth" style="--c:${color}">${bg ? `<img class="pv-bg" src="${esc(bg)}" alt="">` : ""}<div class="shade"></div>
         <div class="pv-brand"><span id="stl"${logo ? "" : " hidden"}>${logo}</span><div class="st-tx"><small>${esc(eyebrow)}</small><h1 id="sth1">${esc(name)}</h1><p id="stm">${esc(meta)}</p></div></div><a class="pv-une" hidden></a></div>`;
   /** Page commune : Films / Séries, puis les mêmes rangées partout (populaires, nouveautés, mieux notés, genres). */
+  let TYPE_LOCK = null; // « movie » ou « series » tant qu'on vient de la page Films ou Séries
   function screenUniverse({ key, eyebrow, name, place, type, logo, bg, color, more }) {
     const [kd, sid] = key.split("_"), net = kd === "net", kids = !!(S.profile && S.profile.kids);
-    let t = net || type === "series" ? "series" : "movie";
+    const lock = !WEB_ONLY() && !net && TYPE_LOCK;
+    let t = lock || (net || type === "series" ? "series" : "movie");
     app.innerHTML = header("", backBtn()) + pageHero({ eyebrow, name, meta: place || (net ? "Séries" : "Films et séries"), logo, bg, color })
-      + (net ? "" : `<div class="seg pv-seg" id="stk" role="tablist"><button data-k="movie" role="tab">Films</button><button data-k="series" role="tab">Séries</button></div>`) + `<div id="rows"></div>`;
+      + (net || lock ? "" : `<div class="seg pv-seg" id="stk" role="tablist"><button data-k="movie" role="tab">Films</button><button data-k="series" role="tab">Séries</button></div>`) + `<div id="rows"></div>`;
     const hero = $("#sth"), here = () => document.body.contains(hero);
     if (!tmdbOn()) { $("#rows").innerHTML = `<div class="empty"><h2>Catalogue indisponible</h2>Le service de titres (TMDB) n'est pas joignable pour le moment.</div>`; return; }
     const mk = (sort, title, g) => (kd === "prov" ? provRow(sid, t, sort, title, g) : studioRow(`${key}_${sort}${g ? "_" + g : ""}`, t, title));
@@ -6181,7 +6207,7 @@ var qrcode = function() {
     // Cartes superposées : image paysage (fond du film) plutôt que l'affiche verticale
     if (LAYERED()) slides.forEach((sl, i) => { const m = items[i], im = sl.querySelector("img"); const bgU = m && m.background && String(m.background).replace(/(image\.tmdb\.org\/t\/p\/)(original|w\d+)\//, "$1w1280/");
       if (im && bgU) { im.removeAttribute("srcset"); im.src = bgU; im.onerror = () => { im.onerror = null; im.src = hiPoster(m.poster); }; } });
-    let cur = -1, user = 0, first = true; const born = Date.now();
+    let cur = -1, user = 0, first = true, turn = 0; const born = Date.now();
     const posKey = curHash() || "#/home";
     const show = (i) => {
       if (i === cur || !items[i]) return; cur = i; const m = items[i]; CAR_POS[posKey] = i;
@@ -6190,9 +6216,12 @@ var qrcode = function() {
       // Fond cinématique : fondu enchaîné + lent zoom (Ken Burns) sur l'image du film
       const img = new Image(); img.alt = ""; img.className = "kb kb" + (i % 3); img.decoding = "async";
       img.src = m.background || m.poster;
-      const old = [...bg.querySelectorAll("img")];
+      // Appli : l'ancienne image s'efface dès que le titre change, et une image arrivée en retard (on a déjà balayé plus loin) est jetée
+      const app_ = !WEB_ONLY(), mine = ++turn;
+      let old = [...bg.querySelectorAll("img")];
+      if (app_ && !instant) old.forEach((o) => { o.classList.remove("in"); setTimeout(() => o.remove(), 700); });
       // Première image (arrivée sur la page) : affichée tout de suite, sans fondu, pour éviter le clignotement
-      const reveal = () => { bg.appendChild(img);
+      const reveal = () => { if (app_) { if (mine !== turn) return; old = [...bg.querySelectorAll("img")]; } bg.appendChild(img);
         if (instant) { img.style.transition = "none"; img.classList.add("in"); old.forEach((o) => o.remove()); setTimeout(() => { img.style.transition = ""; }, 60); return; }
         requestAnimationFrame(() => img.classList.add("in")); old.forEach((o) => { o.classList.remove("in"); setTimeout(() => o.remove(), 1400); }); };
       if (instant) reveal(); else if (img.complete) reveal(); else { img.onload = reveal; img.onerror = reveal; }
@@ -6245,6 +6274,7 @@ var qrcode = function() {
 
   /** Découvrir : recherche + Films / Séries + catégories + plateformes. */
   function screenDiscover(focusSearch) {
+    TYPE_LOCK = null;
     clearInterval(discoverHeroTimer); discoverHeroTimer = null;
     setTabs("discover");
     const di = LS.get("discimg", { t: 0, m: {} });
