@@ -5,6 +5,9 @@ on:
 jobs:
   mobile:
     runs-on: ubuntu-latest
+    env:
+      BUILD_NUMBER: "784"
+      UPDATE_REPO: ${{ github.repository }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -16,8 +19,16 @@ jobs:
         run: |
           npm ci
           cp node_modules/hls.js/dist/hls.min.js www/vendor/hls.min.js
+          printf 'window.TVO_VERSION = { code: %s, name: "1.0.%s", repo: "%s" };\n' "$BUILD_NUMBER" "$BUILD_NUMBER" "$UPDATE_REPO" > www/version.js
           node --check www/boot.js
           node --check www/app.js
           npx cap sync android
       - working-directory: mobile/android
-        run: chmod +x gradlew && ./gradlew assembleRelease --no-daemon
+      - working-directory: mobile/android
+        run: chmod +x gradlew && ./gradlew assembleRelease --no-daemon && mkdir -p ../../dist && cp app/build/outputs/apk/release/app-release.apk ../../dist/Android-Mobile-essai.apk
+      - env:
+          TVO_CLE_B64: ${{ secrets.TVO_CLE_B64 }}
+          TVO_CLE_MDP: ${{ secrets.TVO_CLE_MDP }}
+        run: bash .github/scripts/signer.sh dist/*.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: Android-Mobile-essai, path: dist/* }
