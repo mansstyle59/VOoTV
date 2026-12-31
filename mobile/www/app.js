@@ -2854,7 +2854,17 @@ var qrcode = function() {
   let NOROW = DEFAULT_NOROW;
   const ADDON_ROWS = 3; // rangées d'add-ons par page, au plus (le reste s'ouvre depuis Découvrir)
   /** Rangées d'une page : sans les catalogues réservés aux tuiles, et pas plus de 3 rangées d'add-ons. Même règle sur la télé (pageRows). */
-  const pageRows = (rows) => { let n = 0; return rows.filter((r) => (r.a.url === TMDB.URL ? !NOROW.includes(String(r.c.id)) : ++n <= ADDON_ROWS)); };
+  const pageRows = (rows) => {
+    let n = 0;
+    // Appli : une rangée d'add-on qui porte le même nom qu'une autre (ou qu'une rangée TVO) fait double emploi
+    const app = !WEB_ONLY(), same = (r) => r.c.type + "|" + plain(r.c.name).trim();
+    const names = new Set(app ? rows.filter((r) => r.a.url === TMDB.URL && !NOROW.includes(String(r.c.id))).map(same) : []);
+    return rows.filter((r) => {
+      if (r.a.url === TMDB.URL) return !NOROW.includes(String(r.c.id));
+      if (app) { if (names.has(same(r))) return false; names.add(same(r)); }
+      return ++n <= ADDON_ROWS;
+    });
+  };
   /** Rang d'un catalogue : « type:id » puis « id » ; événements de saison : nouveautés en tête, classiques en fin ; genres en dernier. */
   function catRank(r) {
     if (r.extra && r.extra.genre) return 800;
@@ -3086,12 +3096,17 @@ var qrcode = function() {
     const job = l.run.then(async () => {
       let missed = false;
       // Six pages sans remplir la rangée : la suite n'apporterait presque rien
+      // Appli : six pages par appel au plus, sans clore la liste, pour que « Voir tout » aille jusqu'au bout
       for (let n = 0; l.items.length < want && !l.done; n++) {
-        if (n === 6) { l.done = true; break; }
+        if (WEB_ONLY()) { if (n === 6) { l.done = true; break; } }
+        else if (n >= 6 && (from === 0 || l.items.length > from)) break;
+        else if ((l.empty || 0) >= 30) { l.done = true; break; } // 30 pages de suite sans un titre autorisé
         const raw = await tmdbCatalog(c, { ...base, skip: l.page * 20 });
         if (!raw.length) { l.done = true; break; }
         const r = await kidsSort(raw); missed = missed || r.missed;
+        const before = l.items.length;
         r.ok.forEach((m) => { if (!l.items.some((x) => x.id === m.id)) l.items.push(m); }); l.page++;
+        l.empty = l.items.length > before ? 0 : (l.empty || 0) + 1;
       }
       if (missed) kidsLists.delete(key); // connexion hésitante : la liste sera refaite à la prochaine ouverture
       // Rien à montrer parce que les classifications n'ont pas pu être lues : c'est une panne, pas un catalogue vide
@@ -3828,6 +3843,45 @@ var qrcode = function() {
     if (a.url === TMDB.URL) return kidsNow() || String(c.id).startsWith("kids") || extra.kids === "1" ? kidsCatalog(c, extra) : rawCatalog(a, c, extra);
     const list = await rawCatalog(a, c, extra);
     return kidsNow() ? filterKids(list) : list;
+  }
+  /** Appli (téléphone, tablette) : une catégorie se lit page par page jusqu'au bout, sans doublon. WebTVO garde son chargement d'origine.
+   *  Le curseur ne dépend pas du nombre d'affiches montrées : pages TMDB, ou titres reçus pour les listes filtrées (Kids) et les add-ons. */
+  function pagedSource(a, c, extra = {}) {
+    const ids = new Set(); let page = 0, got = 0, blank = 0, stale = 0;
+    const src = { end: false, failed: false, async next() {
+      const out = []; let calls = 0; src.failed = false;
+      while (out.length < 12 && calls < 5 && !src.end) {
+        const direct = a.url === TMDB.URL && !(kidsNow() || String(c.id).startsWith("kids") || extra.kids === "1");
+        const skip = direct ? page * (String(c.id).startsWith("ev_") ? 60 : 20) : got, ex = { ...extra };
+        if (skip && catSupports(c, "skip")) ex.skip = String(skip);
+        let batch;
+        try { batch = direct ? await tmdbCatalog(c, ex) : await catalog(a, c, ex); } catch { src.failed = true; break; }
+        calls++; page++; got += batch.length;
+        const fresh = batch.filter((m) => !ids.has(m.id) && ids.add(m.id)); out.push(...fresh);
+        blank = batch.length ? 0 : blank + 1; stale = fresh.length ? 0 : stale + 1;
+        if (!catSupports(c, "skip") || blank >= 3 || stale >= 15 || page >= 500) src.end = true; // 500 : dernière page que TMDB accepte
+      }
+      return out;
+    } };
+    return src;
+  }
+  /** Grille « jusqu'au bout » (appli) : charge la suite quand le bas de page approche. */
+  function fillGrid(source, grid, more, html) {
+    let busy = false;
+    const load = async () => {
+      if (busy || source.end) return; busy = true;
+      more.textContent = "Chargement…";
+      const fresh = await source.next();
+      busy = false;
+      if (!document.body.contains(grid)) return; // on a changé de page entre-temps
+      grid.insertAdjacentHTML("beforeend", fresh.map(html).join(""));
+      if (source.failed) { more.textContent = "Connexion interrompue. Touche ici pour réessayer."; return; }
+      if (source.end) { more.textContent = grid.children.length ? "" : "Rien à afficher."; return; }
+      if (more.getBoundingClientRect().top < innerHeight + 600) load();
+    };
+    more.addEventListener("click", load);
+    new IntersectionObserver((e) => e[0].isIntersecting && load(), { rootMargin: "600px 0px" }).observe(more);
+    load();
   }
   async function rawCatalog(a, c, extra) {
     if (a.url === TMDB.URL) {
@@ -6343,6 +6397,7 @@ var qrcode = function() {
     app.innerHTML = header(row ? row.title : "Catalogue", `<button class="icon-btn" onclick="history.back()" aria-label="Retour">${ICON.back}</button>`, row ? rowIcon(row.title) : "")
       + `<h1 class="page-title st-title">${esc(row ? row.title : "Catalogue")}</h1><div class="grid" id="g" style="margin-top:8px"></div><div id="more" class="empty small">Chargement…</div>`;
     if (!row) { $("#more").textContent = "Catalogue introuvable."; return; }
+    if (!WEB_ONLY()) return fillGrid(pagedSource(row.a, row.c, row.extra), $("#g"), $("#more"), portraitHTML);
     const ids = new Set(); let busy = false, end = false;
     const load = async () => {
       if (busy || end) return; busy = true;
@@ -6643,6 +6698,7 @@ var qrcode = function() {
     const tpop = kids && tmdbOn() ? TMDB.addon.manifest.catalogs.find((c) => c.type === type && c.id === "popular") : null;
     const src = tpop ? { a: TMDB.addon, c: tpop } : genreSource(type);
     if (!src) { $("#more").textContent = "Aucun add-on ne propose de tri par genre."; return; }
+    if (!WEB_ONLY()) { const extra = { genre }; if (tpop) extra.kids = "1"; return fillGrid(pagedSource(src.a, src.c, extra), $("#g"), $("#more"), posterHTML); }
     const ids = new Set(); let busy = false, end = false;
     const g = $("#g"), more = $("#more");
     const load = async () => {
