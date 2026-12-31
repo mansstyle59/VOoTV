@@ -346,8 +346,12 @@ object Tmdb {
     }
     suspend fun filterKids(list: List<MetaPreview>): List<MetaPreview> = kidsSort(list).first
 
-    private class KidsList { val lock = kotlinx.coroutines.sync.Mutex(); val items = ArrayList<MetaPreview>(); var page = 0; var done = false; val at = System.currentTimeMillis() }
+    private class KidsList { val lock = kotlinx.coroutines.sync.Mutex(); val items = ArrayList<MetaPreview>(); var page = 0; var empty = 0; var done = false; val at = System.currentTimeMillis() }
     private val kidsLists = ConcurrentHashMap<String, KidsList>()
+
+    /** « skip » du lot suivant : un catalogue Kids est filtré (on compte les titres reçus), les autres avancent par page TMDB. */
+    fun skipFor(id: String, page: Int, got: Int, kids: Boolean = false): Int =
+        if (kids || kidsNow || id.startsWith("kids")) got else page * (if (id.startsWith("ev_")) 60 else 20)
 
     /** Un catalogue TMDB. En Kids (profil ou page Kids), il est filtré et complété avec les pages suivantes pour rester rempli. */
     suspend fun catalog(cat: CatalogDef, extra: Map<String, String>): List<MetaPreview> {
@@ -359,13 +363,15 @@ object Tmdb {
         try {
             var pages = 0; var missed = false
             while (l.items.size < skip + 20 && !l.done) {
-                // Six pages sans remplir la rangée : la suite n'apporterait presque rien
-                if (pages++ == 6) { l.done = true; break }
+                // Six pages par appel au plus ; on ne continue que s'il n'y a encore rien de nouveau à rendre
+                if (pages++ >= 6 && (skip == 0 || l.items.size > skip)) break
+                if (l.empty >= 30) { l.done = true; break } // 30 pages de suite sans un titre autorisé : c'est fini
                 val raw = rawCatalog(cat, base + ("skip" to "${l.page * 20}"))
                 if (raw.isEmpty()) { l.done = true; break }
                 val (ok, miss) = kidsSort(raw)
                 if (miss) missed = true
-                l.items += ok.filter { n -> l.items.none { it.id == n.id } }; l.page++
+                val fresh = ok.filter { n -> l.items.none { it.id == n.id } }
+                l.items += fresh; l.page++; l.empty = if (fresh.isEmpty()) l.empty + 1 else 0
             }
             if (missed) kidsLists.remove(key) // connexion hésitante : la liste sera refaite à la prochaine ouverture
             // Rien à montrer parce que les classifications n'ont pas pu être lues : c'est une panne, pas un catalogue vide

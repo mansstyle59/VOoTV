@@ -769,7 +769,10 @@ private const val ADDON_ROWS = 3
 /** Rangées d'une page : sans les catalogues réservés aux tuiles, et pas plus de 3 rangées d'add-ons (le reste s'ouvre depuis Découvrir). Même règle dans app.js. */
 fun pageRows(rows: List<RowSource>): List<RowSource> {
     var n = 0
-    return rows.filter { if (it.addon.url == app.tvo.tv.data.Tmdb.URL) it.cat.id !in app.tvo.tv.data.Tmdb.noRow else ++n <= ADDON_ROWS }
+    // Une rangée d'add-on qui porte le même nom qu'une autre (ou qu'une rangée TVO) fait double emploi
+    fun same(r: RowSource) = r.cat.type + "|" + norm(r.cat.name)
+    val names = rows.filter { it.addon.url == app.tvo.tv.data.Tmdb.URL && it.cat.id !in app.tvo.tv.data.Tmdb.noRow }.map(::same).toHashSet()
+    return rows.filter { if (it.addon.url == app.tvo.tv.data.Tmdb.URL) it.cat.id !in app.tvo.tv.data.Tmdb.noRow else names.add(same(it)) && ++n <= ADDON_ROWS }
 }
 
 @Composable
@@ -915,12 +918,14 @@ fun PanelSection(title: String, action: (@Composable () -> Unit)? = null, conten
 
 /** Rangée de grandes cartes paysage qui s'agrandissent au focus. */
 @Composable
-fun PortraitPanel(title: String, items: List<MetaPreview>, nav: Nav) {
+fun PortraitPanel(title: String, items: List<MetaPreview>, nav: Nav, onMore: (() -> Unit)? = null) {
     val select = LocalSelect.current
     PanelSection(title) {
         val rf = rememberRowFocus()
         LazyRow(Modifier.rowEnter(rf), contentPadding = PaddingValues(horizontal = 48.dp, vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             itemsIndexed(items, key = { ki, it -> "${it.id}#$ki" }) { i, m -> RowItem(rf, i) { PortraitCard(m, { nav.openMeta(m) }, onFocus = { select(m) }, width = 128.dp) } }
+            if (onMore != null) item(key = "more") { RowItem(rf, items.size) { GlassMoreTile(128.dp, 192.dp, onMore) {
+                Text("Voir tout  ›", Modifier.align(Alignment.Center), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color.White) } } }
         }
     }
 }
@@ -1034,7 +1039,9 @@ private fun CatalogRow(row: RowSource, nav: Nav, seen: SeenRows = remember { See
         when {
             state == null -> LoadingPanel(row.title)
             state!!.isEmpty() -> if (parkWanted && !parkDone) Spacer(Modifier.height(1.dp).focusRequester(park).focusable()) else Spacer(Modifier.height(0.dp))
-            else -> PortraitPanel(row.title, state!!, nav)
+            else -> PortraitPanel(row.title, state!!, nav, if (row.addon.manifest.id != "tmdb" || row.extra.isNotEmpty()) null else {
+            { ROW_TITLES[row.cat.id] = row.title; nav.openGenre(row.cat.type, "cat:${row.cat.id}") }
+        })
         }
     }
     LaunchedEffect(parkWanted) {

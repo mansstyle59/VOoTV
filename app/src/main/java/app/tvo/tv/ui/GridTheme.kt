@@ -606,19 +606,14 @@ fun KidsHome(nav: Nav, inset: androidx.compose.ui.unit.Dp = 0.dp, go: (Section) 
 
         val p = page
         if (p != null) {
-            // Page d'un thème : le premier lot tout de suite, puis 2 pages de plus (environ 60 titres)
-            val more by produceState<List<MetaPreview>>(emptyList(), p.id, p.type) {
-                val acc = mutableListOf<MetaPreview>()
-                for (skip in listOf(20, 40)) {
-                    acc += runCatching { app.tvo.tv.data.Tmdb.catalog(app.tvo.tv.data.CatalogDef(p.type, p.id, p.label), mapOf("skip" to "$skip")) }.getOrDefault(emptyList())
-                    value = acc.toList()
-                }
+            // Page d'un thème : le premier lot tout de suite, la suite au fil du défilement
+            val pager = rememberPager("kidshome|${p.type}|${p.id}") { page, got ->
+                app.tvo.tv.data.Tmdb.catalog(app.tvo.tv.data.CatalogDef(p.type, p.id, p.label), mapOf("skip" to app.tvo.tv.data.Tmdb.skipFor(p.id, page, got).toString()))
             }
-            val items = (lists[p.type + p.id].orEmpty() + more).distinctBy { it.type + it.id }
+            val items = (lists[p.type + p.id].orEmpty() + pager.items).distinctBy { it.type + it.id }
             Column(Modifier.fillMaxSize().enterFade(p.id).imageBackdrop(TvoColors.Blue, items.firstOrNull()?.let { heroImage(it.background ?: it.poster) }).railPushed().padding(top = 18.dp)) {
                 Row(Modifier.padding(start = inset + 48.dp, end = 48.dp, top = 14.dp, bottom = 14.dp), verticalAlignment = Alignment.Bottom) {
                     Text(p.label, fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                    if (items.isNotEmpty()) Text("  ${items.size} titres", fontSize = 15.sp, color = TvoColors.Muted)
                     Spacer(Modifier.weight(1f))
                     Text("Retour pour revenir", fontSize = 13.sp, color = TvoColors.Muted)
                 }
@@ -629,7 +624,8 @@ fun KidsHome(nav: Nav, inset: androidx.compose.ui.unit.Dp = 0.dp, go: (Section) 
                     CenteredGrid(GridCells.Adaptive(112.dp), contentPadding = PaddingValues(start = inset + 48.dp, end = 48.dp, top = 8.dp, bottom = 48.dp),
                         horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
                         itemsIndexed(items, key = { _, m -> m.type + m.id }) { i, m ->
-                            PosterCard(m, onClick = { nav.openMeta(m) }, modifier = if (i == 0) Modifier.focusRequester(firstCard) else Modifier, width = 112.dp)
+                            PosterCard(m, onClick = { nav.openMeta(m) }, modifier = if (i == 0) Modifier.focusRequester(firstCard) else Modifier, width = 112.dp,
+                                onFocus = { if (i >= items.size - 14) pager.more() })
                         }
                     }
                 }

@@ -287,29 +287,46 @@ val PAGE_SORTS = listOf("pop" to "Populaires", "new" to "Récents", "top" to "Mi
 
 /** Titres déjà chargés d'une page : au retour d'une fiche, on retrouve la même liste au même endroit, sans rien recharger. */
 private object PageCache {
-    class Entry(val items: List<MetaPreview>, val end: Boolean, val at: Long)
+    class Entry(val items: List<MetaPreview>, val end: Boolean, val page: Int, val got: Int, val at: Long)
     private val map = object : LinkedHashMap<String, Entry>(8, 0.75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<String, Entry>) = size > 8 }
     fun get(k: String) = map[k]?.takeIf { System.currentTimeMillis() - it.at < 15 * 60_000L }
-    fun put(k: String, items: List<MetaPreview>, end: Boolean) { map[k] = Entry(items, end, System.currentTimeMillis()) }
+    fun put(k: String, v: Entry) { map[k] = v }
 }
-private class Pager(val key: String, private val scope: kotlinx.coroutines.CoroutineScope, private val load: suspend (Int) -> List<MetaPreview>) {
+/**
+ * Titres d'une page, chargés au fil du défilement jusqu'au bout du catalogue. [load] reçoit le numéro du lot (0, 1, 2…)
+ * et le nombre de titres déjà reçus : le curseur ne dépend jamais du nombre d'affiches montrées (doublons et titres sans affiche écartés).
+ */
+internal class Pager(val key: String, private val scope: kotlinx.coroutines.CoroutineScope, private val load: suspend (page: Int, got: Int) -> List<MetaPreview>) {
     val items = mutableStateListOf<MetaPreview>()
     var loading by mutableStateOf(false); var end by mutableStateOf(false)
-    init { PageCache.get(key)?.let { items.addAll(it.items); end = it.end } }
+    private val ids = HashSet<String>()
+    private var page = 0; private var got = 0
+    private var blank = 0 // lots vides de suite : le catalogue est épuisé
+    private var stale = 0 // lots sans aucune nouveauté de suite : la source tourne en rond
+    init { PageCache.get(key)?.let { items.addAll(it.items); it.items.forEach { m -> ids.add(m.id) }; end = it.end; page = it.page; got = it.got } }
     fun more() {
         if (loading || end) return
         loading = true
         scope.launch {
-            val got = runCatching { load(items.size) }.getOrDefault(emptyList())
-            val fresh = got.filter { n -> n.poster != null && items.none { it.id == n.id } }
-            if (fresh.isEmpty()) end = true
-            items.addAll(fresh); loading = false
-            if (items.isNotEmpty()) PageCache.put(key, items.toList(), end)
+            var added = 0; var calls = 0
+            // Au moins une rangée de nouveautés par appel, en 5 lots au plus (la suite au prochain défilement)
+            while (added < 7 && calls < 5 && !end) {
+                val batch = try { load(page, got) } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                    catch (e: Exception) { if (items.isEmpty()) end = true; break } // panne en cours de route : on réessaiera
+                calls++; page++; got += batch.size
+                val fresh = batch.filter { it.poster != null && ids.add(it.id) }
+                items.addAll(fresh); added += fresh.size
+                blank = if (batch.isEmpty()) blank + 1 else 0
+                stale = if (fresh.isEmpty()) stale + 1 else 0
+                if (blank >= 3 || stale >= 15 || page >= 500) end = true // 500 : dernière page que TMDB accepte
+            }
+            loading = false
+            if (items.isNotEmpty()) PageCache.put(key, PageCache.Entry(items.toList(), end, page, got, System.currentTimeMillis()))
         }
     }
 }
 @Composable
-private fun rememberPager(key: String, load: suspend (Int) -> List<MetaPreview>): Pager {
+internal fun rememberPager(key: String, load: suspend (Int, Int) -> List<MetaPreview>): Pager {
     val scope = rememberCoroutineScope()
     val p = remember(key) { Pager(key, scope, load).also { if (it.items.isEmpty()) it.loading = false } }
     LaunchedEffect(p) { if (p.items.isEmpty()) p.more() }
@@ -407,7 +424,7 @@ private fun UniversePage(id: String, eyebrow: String, title: String, place: Stri
     // Rien d'un côté (studio sans séries, catégorie sans films…) : on ouvre directement le bon, sans bouton vide
     LaunchedEffect(films, series) { if (type == "movie" && films == 0 && (series ?: 0) > 0) type = "series" else if (type == "series" && series == 0 && (films ?: 0) > 0) type = "movie" }
     val t = type; val so = sort
-    val pager = rememberPager("$id|$t|$so") { skip -> tmdb.catalog(app.tvo.tv.data.CatalogDef(t, "${id}_$so", title), mapOf("skip" to skip.toString())) }
+    val pager = rememberPager("$id|$t|$so") { page, got -> tmdb.catalog(app.tvo.tv.data.CatalogDef(t, "${id}_$so", title), mapOf("skip" to tmdb.skipFor("${id}_$so", page, got).toString())) }
     TitlesPage(eyebrow, title, listOfNotNull(place, nbTitles(films, "film", "films"), nbTitles(series, "série", "séries")).joinToString("  •  ").ifEmpty { if (net) "Séries" else "Films et séries" }, logo,
         listOf(ChipGroup(if (films != 0 && series != 0) listOf("movie" to "Films", "series" to "Séries") else emptyList(), type) { type = it }, ChipGroup(PAGE_SORTS, sort) { sort = it }),
         pager.items, pager.loading || (pager.items.isEmpty() && !pager.end), nav, listKey = pager.key, fallbackBg = fallbackBg) { pager.more() }
@@ -471,15 +488,14 @@ private fun CollectionScreen(id: String, nav: Nav) {
 /** Page complète d'un raccourci (Au cinéma, Tendances, Selon ton humeur…) : se remplit en descendant. */
 @Composable
 private fun CatalogGrid(type: String, id: String, nav: Nav) {
-    val label = CAT_LABELS["$type|$id"] ?: CAT_LABELS[id] ?: app.tvo.tv.data.Tmdb.remoteName(id) ?: "Sélection"
-    var page by remember { mutableStateOf(0) }
-    val pager = rememberPager("cat|$type|$id|${app.tvo.tv.data.Tmdb.kidsNow}") { skip ->
-        // Des titres sans affiche sont écartés : on avance par page et non par nombre de titres affichés
-        if (page == 0 && skip > 0) page = (skip + 19) / 20
-        if (page >= 15) emptyList() else app.tvo.tv.data.Tmdb.catalog(app.tvo.tv.data.CatalogDef(type, id, label), mapOf("skip" to "${page * 20}")).also { page++ }
+    val label = CAT_LABELS["$type|$id"] ?: CAT_LABELS[id] ?: app.tvo.tv.data.Tmdb.remoteName(id) ?: ROW_TITLES[id] ?: "Sélection"
+    val pager = rememberPager("cat|$type|$id|${app.tvo.tv.data.Tmdb.kidsNow}") { page, got ->
+        app.tvo.tv.data.Tmdb.catalog(app.tvo.tv.data.CatalogDef(type, id, label), mapOf("skip" to app.tvo.tv.data.Tmdb.skipFor(id, page, got).toString()))
     }
     TitlesPage("Sélection", label, if (type == "series") "Séries" else "Films", null, emptyList(), pager.items, pager.loading || (pager.items.isEmpty() && !pager.end), nav, listKey = pager.key) { pager.more() }
 }
+/** Titres des rangées ouvertes avec « Voir tout » (rangées d'événement, sans nom dans le fichier en ligne). */
+internal val ROW_TITLES = HashMap<String, String>()
 private val CAT_LABELS = mapOf("now_playing" to "Au cinéma", "trending" to "Tendances", "recent_pop" to "Nouveautés", "top_rated" to "Les mieux notés", "series|top_rated" to "Les mieux notées",
     "upcoming" to "Bientôt", "latest_tv" to "Nouvelles séries", "on_the_air" to "En cours", "anime" to "Animés")
 
@@ -505,9 +521,12 @@ fun GenreScreen(type: String, genre: String, nav: Nav) {
     val src = remember(addons, t) {
         addons.firstNotNullOfOrNull { a -> a.manifest.catalogs.firstOrNull { it.type == t && it.supports("genre") && it.onlyRequires("genre") }?.let { a to it } }
     }
-    val pager = rememberPager("genre|$genre|$t|$kids|${src?.first?.url}") { skip ->
-        if (src == null || (skip > 0 && !src.second.supports("skip"))) emptyList()
-        else Tvo.client.catalog(src.first, src.second, buildMap { put("genre", genre); if (kids) put("kids", "1"); if (skip > 0) put("skip", skip.toString()) })
+    val pager = rememberPager("genre|$genre|$t|$kids|${src?.first?.url}") { page, got ->
+        if (src == null || (page > 0 && !src.second.supports("skip"))) emptyList()
+        else {
+            val skip = if (src.first.manifest.id == "tmdb") app.tvo.tv.data.Tmdb.skipFor(src.second.id, page, got, kids) else got
+            Tvo.client.catalog(src.first, src.second, buildMap { put("genre", genre); if (kids) put("kids", "1"); if (skip > 0) put("skip", skip.toString()) })
+        }
     }
     TitlesPage("Catégorie", genreLabel(genre), "Films et séries", null, listOf(ChipGroup(listOf("movie" to "Films", "series" to "Séries"), t) { t = it }),
         pager.items, pager.loading || (pager.items.isEmpty() && !pager.end), nav, listKey = pager.key, fallbackBg = GENRE_IMG[genre]?.let { TMDB_IMG + "w1280" + it }) { pager.more() }
