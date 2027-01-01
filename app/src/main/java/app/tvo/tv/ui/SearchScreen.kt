@@ -5,6 +5,16 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
@@ -118,15 +128,11 @@ private const val RECENT_MAX = 6
 /** Résultats montrés avant les acteurs et les sagas (deux lignes d'affiches). */
 private const val TOP_RESULTS = 8
 private const val POSTER_COLS = 4
-private val KeyGap = 6.dp
-private val KeySize = 40.dp
-/** Six touches de large. */
-private val KeyboardWidth = KeySize * 6 + KeyGap * 5
 
 /**
- * Recherche : le champ en haut sur toute la largeur, le clavier de TVO à gauche, toujours à la même place,
- * et tout le reste à droite. Le clavier de la télé, qui recouvrait la page, n'est plus ouvert.
- * Gauche = clavier, Droite = résultats, Retour = d'abord le clavier, puis quitter la page.
+ * Recherche : le champ en haut sur toute la largeur ; OK dessus ouvre le clavier intégré de la télé,
+ * et les résultats occupent tout le reste de la page, en affiches plus grandes.
+ * Retour = d'abord le champ, puis quitter la page. Un vrai clavier branché à la télé écrit aussi dans le champ.
  */
 @OptIn(ExperimentalComposeUiApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
@@ -220,19 +226,37 @@ fun SearchSection(nav: Nav) {
     val f = if (tabs.any { it.first == filter }) filter else "all"
     val shown = when (f) { "movie" -> movies; "series" -> series; "people", "saga" -> emptyList(); else -> titles }
 
-    // Mémoire du focus : on revient sur la dernière touche du clavier, et sur la dernière affiche choisie
-    val keysFocus = rememberRowFocus()
+    // Mémoire du focus : on revient sur la dernière affiche choisie ; le champ ouvre le clavier intégré de la télé
     val cardsFocus = remember(q, f) { RowFocus() }
     val recentsFocus = remember { RowFocus() }
     var pageFocus by remember { mutableStateOf(false) }
-    var keysHaveFocus by remember { mutableStateOf(false) }
-    fun toKeyboard() { runCatching { (keysFocus.reqs[keysFocus.last] ?: keysFocus.reqs[0])?.requestFocus() } }
-    BackHandler(enabled = pageFocus && !keysHaveFocus) { toKeyboard() }
+    var fieldHasFocus by remember { mutableStateOf(false) }
+    val fieldFr = remember { FocusRequester() }
+    val tfFr = remember { FocusRequester() }
+    val clavier = LocalSoftwareKeyboardController.current
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    var imeWanted by remember { mutableStateOf(false) }
+    var tfFocused by remember { mutableStateOf(false) }
+    var tfv by remember { mutableStateOf(TextFieldValue("", TextRange(0))) }
+    fun toField() { runCatching { fieldFr.requestFocus() } }
 
-    // Recherche relancée ou dictée : la sélection attend sur le clavier, puis va sur le premier résultat
+    // Recherche relancée ou dictée : le premier résultat prend la sélection quand il arrive
     var jump by remember { mutableStateOf(false) }
     fun type(t: String) { jump = false; query = (query + t).trimStart().take(60) }
-    fun relaunch(t: String) { toKeyboard(); query = t; jump = true }
+    fun relaunch(t: String) { query = t; jump = true }
+    fun openKeyboard() {
+        tfv = TextFieldValue(query, TextRange(query.length))
+        imeWanted = true
+        runCatching { tfFr.requestFocus() }
+        scope.launch { delay(90); runCatching { clavier?.show() } }
+    }
+    BackHandler(enabled = imeWanted) { clavier?.hide() }
+    BackHandler(enabled = pageFocus && !fieldHasFocus && !imeWanted) { toField() }
+    // Clavier de la télé refermé (bouton « Terminé » ou Retour dessus) : la sélection revient sur le champ
+    LaunchedEffect(imeWanted) {
+        if (!imeWanted) return@LaunchedEffect
+        snapshotFlow { WindowInsets.ime.getBottom(density) }.collect { bottom -> if (imeWanted && bottom == 0) { imeWanted = false; toField() } }
+    }
     LaunchedEffect(jump, doneFor, q) {
         if (!jump || doneFor != q) return@LaunchedEffect
         delay(200)
@@ -253,6 +277,7 @@ fun SearchSection(nav: Nav) {
             .onFocusChanged { pageFocus = it.hasFocus }
             // Un vrai clavier branché à la télé écrit aussi dans le champ
             .onPreviewKeyEvent { e ->
+                if (imeWanted || tfFocused) return@onPreviewKeyEvent false
                 val ch = e.nativeKeyEvent.unicodeChar
                 when {
                     e.type != KeyEventType.KeyDown -> false
@@ -263,53 +288,59 @@ fun SearchSection(nav: Nav) {
                 }
             },
     ) {
-        SearchField(query, if (kids) "Un dessin animé ou un film" else "Un titre, un acteur ou une saga", when {
-            !active -> null
-            searching && total == 0 -> "Recherche…"
-            total == 0 -> if (failed) "Pas de réponse" else "Aucun résultat"
-            else -> "$total résultat${if (total > 1) "s" else ""}"
-        })
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            SearchField(query, if (kids) "Un dessin animé ou un film" else "Un titre, un acteur ou une saga", when {
+                !active -> null
+                searching && total == 0 -> "Recherche…"
+                total == 0 -> if (failed) "Pas de réponse" else "Aucun résultat"
+                else -> "$total résultat${if (total > 1) "s" else ""}"
+            }, Modifier.weight(1f).focusRequester(fieldFr).onFocusChanged { fieldHasFocus = it.hasFocus }) { openKeyboard() }
+            if (canListen) VoiceButton { if (runCatching { listen.launch(voice) }.isFailure) { canListen = false; toField() } }
+        }
+        // Champ réel, minuscule et invisible : c'est lui que le clavier intégré de la télé remplit
+        BasicTextField(
+            value = tfv,
+            onValueChange = { tfv = it; val t = it.text.take(60); if (t != query) { jump = false; query = t } },
+            modifier = Modifier.size(2.dp).focusRequester(tfFr).onFocusChanged { tfFocused = it.isFocused },
+            textStyle = androidx.compose.ui.text.TextStyle(color = Color.Transparent),
+            cursorBrush = androidx.compose.ui.graphics.SolidColor(Color.Transparent),
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { clavier?.hide(); jump = true }),
+        )
         Spacer(Modifier.height(14.dp))
-        Row(Modifier.weight(1f).fillMaxWidth()) {
-            SearchKeyboard(keysFocus, Modifier.onFocusChanged { keysHaveFocus = it.hasFocus }
-                // Rien à droite : la sélection reste sur le clavier au lieu de partir vers le menu
-                .focusProperties { exit = { d -> if (d == FocusDirection.Right && nothingRight) FocusRequester.Cancel else FocusRequester.Default } }, onKey = { type(it) },
-                onBackspace = { jump = false; query = query.dropLast(1) }, onClear = { jump = false; query = "" },
-                onListen = if (canListen) ({ if (runCatching { listen.launch(voice) }.isFailure) { canListen = false; toKeyboard() } }) else null)
-            Spacer(Modifier.width(28.dp))
-            BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().fillMaxHeight()) {
                 val gap = 14.dp
                 // 4 dp de chaque côté : l'affiche choisie grandit un peu, son bord ne doit pas être coupé
                 val card = (maxWidth - 8.dp - gap * (POSTER_COLS - 1)) / POSTER_COLS
-                if (!active) SearchIdeas(nav, kids, recents, recentsFocus, { keysHaveFocus }, ideaMovies, ideaSeries, ideaPeople, card,
+                if (!active) SearchIdeas(nav, kids, recents, recentsFocus, ideaMovies, ideaSeries, ideaPeople, card,
                     onRelaunch = { relaunch(it) },
                     onDelete = { r ->
                         val left = recents.filter { it != r }
                         saveRecents(left)
-                        if (left.isEmpty()) toKeyboard()
+                        if (left.isEmpty()) toField()
                     },
-                    onClearAll = { toKeyboard(); saveRecents(emptyList()) })
+                    onClearAll = { toField(); saveRecents(emptyList()) })
                 else Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (tabs.size > 2) LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(horizontal = 4.dp, vertical = 3.dp)) {
                         items(tabs, key = { it.first }) { (k, label, n) -> Chip(if (k == "all") label else "$label ($n)", f == k, { filter = k }, big = true) }
                     }
                     when {
-                        total > 0 -> SearchResults(nav, f, shown, people, sagas, card, cardsFocus, { keysHaveFocus }, key = "$q|$f") { keepSearch() }
+                        total > 0 -> SearchResults(nav, f, shown, people, sagas, card, cardsFocus, key = "$q|$f") { keepSearch() }
                         searching -> SearchMessage("Recherche de « ${query.trim()} »…", null)
-                        failed -> SearchMessage("La recherche n'a pas répondu", "Vérifie la connexion de la télé, puis ajoute ou corrige une lettre pour réessayer.")
+                        failed -> SearchMessage("La recherche n'a pas répondu", "Vérifie la connexion de la télé, puis rouvre le clavier de la télé pour réessayer.")
                         else -> SearchMessage("Aucun résultat pour « ${query.trim()} »", "Vérifie l'orthographe, ou essaie seulement le début du titre.")
                     }
                 }
             }
-        }
     }
-    // Arrivée sur la page : première touche du clavier. Retour d'une fiche : l'affiche quittée reprend d'abord la sélection.
+    // Arrivée sur la page : le champ de recherche. Retour d'une fiche : l'affiche quittée reprend d'abord la sélection.
     LaunchedEffect(Unit) {
         delay(160)
         if (pageFocus) return@LaunchedEffect
         repeat(12) { if (FocusMemory.pending) delay(150) }
         delay(60)
-        if (!pageFocus) toKeyboard()
+        if (!pageFocus) toField()
     }
 }
 
@@ -319,56 +350,48 @@ private suspend fun ideas(type: String, kids: Boolean): List<MetaPreview> = when
     else -> Tmdb.trending(type)
 }
 
-/** Le champ : on y lit ce qui est tapé, en grand. Il ne prend pas la sélection, c'est le clavier d'à côté qui écrit. */
+/** Le champ : on y lit ce qui est tapé, en grand. OK dessus ouvre le clavier intégré de la télé. */
 @Composable
-private fun SearchField(query: String, hint: String, status: String?) {
+private fun SearchField(query: String, hint: String, status: String?, modifier: Modifier, onClick: () -> Unit) {
     val shape = SquircleShape(16.dp)
-    Row(Modifier.fillMaxWidth().height(56.dp).clip(shape).background(TvoColors.Surface2).border(2.dp, TvoColors.Blue, shape).padding(horizontal = 18.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        Icon(Icons.Default.Search, null, Modifier.size(28.dp), tint = Color.White)
-        Spacer(Modifier.width(14.dp))
-        if (query.isNotEmpty()) Text(query, Modifier.weight(1f, fill = false), fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, softWrap = false, overflow = TextOverflow.StartEllipsis)
-        Box(Modifier.padding(horizontal = 4.dp).width(3.dp).height(28.dp).background(TvoColors.Blue))
-        if (query.isEmpty()) Text(hint, fontSize = 22.sp, color = TvoColors.Muted, maxLines = 1)
-        if (status != null) {
-            Spacer(Modifier.weight(0.001f))
-            Text(status, Modifier.padding(start = 16.dp), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = TvoColors.Muted, maxLines = 1, softWrap = false)
-        }
-    }
-}
-
-/** Clavier de la recherche : lettres dans l'ordre, six par ligne, puis les chiffres et les commandes. */
-@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-@Composable
-private fun SearchKeyboard(rf: RowFocus, modifier: Modifier, onKey: (String) -> Unit, onBackspace: () -> Unit, onClear: () -> Unit, onListen: (() -> Unit)?) {
-    val half = (KeyboardWidth - KeyGap) / 2
-    Column(modifier.width(KeyboardWidth).rowEnter(rf).focusGroup(), verticalArrangement = Arrangement.spacedBy(KeyGap)) {
-        "abcdefghijklmnopqrstuvwxyz0123456789".chunked(6).forEachIndexed { r, line ->
-            Row(horizontalArrangement = Arrangement.spacedBy(KeyGap)) {
-                line.forEachIndexed { c, k -> RowItem(rf, r * 6 + c) { SearchKey(k.uppercase(), KeySize) { onKey(k.toString()) } } }
+    var focused by remember { mutableStateOf(false) }
+    Surface(
+        onClick = onClick, modifier = modifier.height(56.dp).onFocusChanged { focused = it.hasFocus },
+        shape = ClickableSurfaceDefaults.shape(shape),
+        colors = ClickableSurfaceDefaults.colors(containerColor = TvoColors.Surface2, contentColor = Color.White, focusedContainerColor = TvoColors.Surface2, focusedContentColor = Color.White),
+        border = ClickableSurfaceDefaults.border(border = Border(BorderStroke(2.dp, TvoColors.Blue), shape), focusedBorder = Border(BorderStroke(3.dp, Color.White), shape)),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.01f),
+    ) {
+        Row(Modifier.fillMaxSize().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Default.Search, null, Modifier.size(28.dp), tint = Color.White)
+            Spacer(Modifier.width(14.dp))
+            if (query.isNotEmpty()) Text(query, Modifier.weight(1f, fill = false), fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, softWrap = false, overflow = TextOverflow.StartEllipsis)
+            Box(Modifier.padding(horizontal = 4.dp).width(3.dp).height(28.dp).background(TvoColors.Blue))
+            if (query.isEmpty()) Text(hint, fontSize = 22.sp, color = TvoColors.Muted, maxLines = 1)
+            if (status != null) {
+                Spacer(Modifier.weight(0.001f))
+                Text(status, Modifier.padding(start = 16.dp), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = TvoColors.Muted, maxLines = 1, softWrap = false)
+            } else if (focused) {
+                Spacer(Modifier.weight(0.001f))
+                Text("OK : clavier de la télé", Modifier.padding(start = 16.dp), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = TvoColors.Muted, maxLines = 1, softWrap = false)
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(KeyGap)) {
-            RowItem(rf, 36) { SearchKey("Espace", half) { onKey(" ") } }
-            RowItem(rf, 37) { SearchKey("Corriger", half, onBackspace) }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(KeyGap)) {
-            RowItem(rf, 38) { SearchKey("Tout effacer", if (onListen != null) half else KeyboardWidth, onClear) }
-            if (onListen != null) RowItem(rf, 39) { SearchKey("Dicter", half, onListen) }
-        }
     }
 }
 
+/** Bouton « Dicter » : la recherche vocale de la télé, juste à côté du champ. */
 @Composable
-private fun SearchKey(label: String, width: Dp, onClick: () -> Unit) {
+private fun VoiceButton(onClick: () -> Unit) {
+    val shape = SquircleShape(16.dp)
     Surface(
-        onClick = onClick, modifier = Modifier.width(width).height(KeySize),
-        shape = ClickableSurfaceDefaults.shape(SquircleShape(10.dp)),
+        onClick = onClick, modifier = Modifier.height(56.dp),
+        shape = ClickableSurfaceDefaults.shape(shape),
         colors = ClickableSurfaceDefaults.colors(containerColor = TvoColors.Surface2, contentColor = Color.White, focusedContainerColor = Color.White, focusedContentColor = Color.Black),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.08f),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
     ) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(label, fontSize = if (label.length == 1) 20.sp else 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+        Row(Modifier.fillMaxHeight().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Default.Mic, null, Modifier.size(24.dp))
+            Text("Dicter", Modifier.padding(start = 8.dp), fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
         }
     }
 }
@@ -386,13 +409,13 @@ private val fullLine: LazyGridItemSpanScope.() -> GridItemSpan = { GridItemSpan(
 /** Rien de tapé : les recherches récentes, puis des idées. */
 @OptIn(ExperimentalComposeUiApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun SearchIdeas(nav: Nav, kids: Boolean, recents: List<String>, rf: RowFocus, fromKeys: () -> Boolean, movies: List<MetaPreview>, series: List<MetaPreview>, people: List<Person>, card: Dp,
+private fun SearchIdeas(nav: Nav, kids: Boolean, recents: List<String>, rf: RowFocus, movies: List<MetaPreview>, series: List<MetaPreview>, people: List<Person>, card: Dp,
                         onRelaunch: (String) -> Unit, onDelete: (String) -> Unit, onClearAll: () -> Unit) {
     // Depuis le clavier, Droite arrive sur la première recherche récente, jamais sur « Tout effacer »
     val first = remember { FocusRequester() }
     var firstShown by remember { mutableStateOf(false) }
     CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides GridCenterSpec) {
-        LazyVerticalGrid(GridCells.Fixed(1), Modifier.fillMaxSize().focusProperties { enter = { if (firstShown && fromKeys()) first else FocusRequester.Default } }, contentPadding = PaddingValues(start = 4.dp, end = 4.dp, top = 2.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        LazyVerticalGrid(GridCells.Fixed(1), Modifier.fillMaxSize().focusProperties { enter = { if (firstShown) first else FocusRequester.Default } }, contentPadding = PaddingValues(start = 4.dp, end = 4.dp, top = 2.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             if (recents.isNotEmpty()) item(key = "recents") {
                 DisposableEffect(Unit) { firstShown = true; onDispose { firstShown = false } }
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -479,7 +502,7 @@ private fun PeopleRow(title: String, list: List<Person>, onOpen: (Person) -> Uni
 /** Les résultats : d'abord les titres les plus proches, puis les acteurs et les sagas, puis les autres titres. */
 @OptIn(ExperimentalComposeUiApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun SearchResults(nav: Nav, filter: String, titles: List<MetaPreview>, people: List<Person>, sagas: List<Tmdb.Saga>, card: Dp, rf: RowFocus, fromKeys: () -> Boolean, key: String, onOpened: () -> Unit) {
+private fun SearchResults(nav: Nav, filter: String, titles: List<MetaPreview>, people: List<Person>, sagas: List<Tmdb.Saga>, card: Dp, rf: RowFocus, key: String, onOpened: () -> Unit) {
     val state = rememberLazyGridState()
     // Nouvelle recherche : on repart du haut. Retour d'une fiche : la page reste où elle était.
     var shownKey by rememberSaveable { mutableStateOf(key) }
@@ -490,8 +513,8 @@ private fun SearchResults(nav: Nav, filter: String, titles: List<MetaPreview>, p
     val title = when (filter) { "movie" -> "Films"; "series" -> "Séries"; else -> "Films et séries" }
     CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides GridCenterSpec) {
         LazyVerticalGrid(GridCells.Fixed(POSTER_COLS), Modifier.fillMaxSize().focusProperties {
-            // Depuis le clavier : la dernière affiche choisie, sinon la première
-            enter = { if (fromKeys()) rf.reqs[rf.last] ?: rf.reqs.entries.minByOrNull { it.key }?.value ?: FocusRequester.Default else FocusRequester.Default }
+            // En arrivant sur les résultats : la dernière affiche choisie, sinon la première
+            enter = { rf.reqs[rf.last] ?: rf.reqs.entries.minByOrNull { it.key }?.value ?: FocusRequester.Default }
         }, state,
             contentPadding = PaddingValues(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 32.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
