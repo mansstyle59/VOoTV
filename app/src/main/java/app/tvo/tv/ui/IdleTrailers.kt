@@ -268,7 +268,7 @@ fun IdleTrailerHost(route: String?, onOpen: (MetaPreview) -> Unit = {}, onWatch:
             else {
                 // Affiche seule : elle change toutes les 15 s, sauf pendant que les boutons sont affichés
                 LaunchedEffect(showing, IdleTrailerState.menu) { if (!IdleTrailerState.menu) { delay(POSTER_MS); chainTick++ } }
-                Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color(0xFF05070C), Color(0xFF1C1230)))))
+                IdleBackdrop(cur.item, playing = false)
             }
             // Titre et aide : 8 s après le début de la vidéo ou la dernière touche, puis l'image reste seule
             var info by remember { mutableStateOf(true) }
@@ -278,9 +278,6 @@ fun IdleTrailerHost(route: String?, onOpen: (MetaPreview) -> Unit = {}, onWatch:
             }
             val inList = store.library.collectAsState().value.any { it.id == cur.item.id }
             IdleTrailerPanel(cur, note, info, inList)
-            if (key == null) coil.compose.AsyncImage(cur.item.poster?.replace(Regex("(image\\.tmdb\\.org/t/p/)w\\d+/"), "$1w780/"), null,
-                Modifier.align(Alignment.BottomEnd).padding(end = 72.dp, bottom = 40.dp).height(400.dp).aspectRatio(2f / 3f).clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp)),
-                contentScale = androidx.compose.ui.layout.ContentScale.Crop)
         }
     }
 }
@@ -307,7 +304,7 @@ internal fun IdleTrailerPanel(r: FreshReleases.Ready, note: String? = null, info
         // L'heure reste, sur un léger voile pour se lire aussi sur une image claire
         Box(Modifier.align(Alignment.TopEnd).size(width = 380.dp, height = 170.dp).background(Brush.radialGradient(listOf(Color(0x8C000000), Color.Transparent), center = androidx.compose.ui.geometry.Offset(Float.POSITIVE_INFINITY, 0f))))
         TopClock(Modifier.align(Alignment.TopEnd).padding(top = 28.dp, end = 48.dp))
-        Column(Modifier.align(Alignment.BottomStart).graphicsLayer { alpha = seen; translationY = (1f - seen) * 20f }.padding(start = 48.dp, end = if (r.trailer == null) 380.dp else 48.dp, bottom = 38.dp)) {
+        Column(Modifier.align(Alignment.BottomStart).graphicsLayer { alpha = seen; translationY = (1f - seen) * 20f }.padding(start = 48.dp, end = 48.dp, bottom = 38.dp)) {
             if (r.locked) Row(Modifier.padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Au cinéma", Modifier.background(TvoColors.Cyan, RoundedCornerShape(7.dp)).padding(horizontal = 10.dp, vertical = 3.dp), fontSize = 15.sp, lineHeight = 19.sp, fontWeight = FontWeight.Bold, color = Color.Black)
                 Text("Pas encore disponible", Modifier.padding(start = 10.dp), fontSize = 15.sp, lineHeight = 19.sp, fontWeight = FontWeight.Bold, color = Color.White)
