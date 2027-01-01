@@ -6741,7 +6741,7 @@ var qrcode = function() {
       <div class="nv-body">
         <div class="nv-cta">
           <button class="nv-play" id="play">${ICON.play}<span>${esc(label)}</span></button>
-          <button class="nv-rb ${isSeen ? "on" : ""}" id="seen" aria-label="${isSeen ? "Marquer comme non vu" : "Marquer comme vu"}">${I_SEEN_FILL}</button>
+          <button class="nv-rb ${isSeen ? "on" : ""}" id="seen" aria-label="${isSeen ? "Marquer comme non vu" : "Marquer comme vu"}">${isSeen ? I_SEEN_FILL : I_CHECKC}</button>
           <button class="nv-rb" id="lib" aria-label="Ma liste">${inLib(m.id) ? I_BM_ON : I_PLUS}</button>
           <button class="nv-rb nv-white" id="more" aria-label="Plus d'options"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="12" cy="19" r="2.2"/></svg></button>
         </div>
