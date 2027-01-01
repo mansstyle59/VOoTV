@@ -141,6 +141,7 @@ class VlcPlayerActivity : ComponentActivity() {
                             if (mp.audioTrack != best.id) mp.audioTrack = best.id
                         }
                     }
+                    if ((getSharedPreferences("tvo_ui", MODE_PRIVATE).getString("sub_lang", "off") ?: "off") == "off") runCatching { mp.spuTrack = -1 }
                     if (!startApplied && req.startPosition > 0) { startApplied = true; mp.time = req.startPosition }
                 }
                 MediaPlayer.Event.Paused -> playing = false

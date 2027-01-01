@@ -311,7 +311,7 @@ class PlayerActivity : ComponentActivity() {
         getSharedPreferences("tvo_ui", MODE_PRIVATE).let { subEdge = it.getInt("sub_edge", 0); subPos = it.getInt("sub_pos", 1) }
         applySubStyle()
         runCatching {
-            val l = getSharedPreferences("tvo_ui", MODE_PRIVATE).getString("sub_lang", "fr") ?: "fr"
+            val l = getSharedPreferences("tvo_ui", MODE_PRIVATE).getString("sub_lang", "off") ?: "off"
             val b = player.trackSelectionParameters.buildUpon()
             if (l == "off") b.setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT, true) else b.setPreferredTextLanguage(l)
             player.trackSelectionParameters = b.build()

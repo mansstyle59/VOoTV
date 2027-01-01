@@ -696,7 +696,7 @@ fun SettingsSection(nav: Nav) {
                             SettingRow("Fond noir derrière le texte", "Aide à lire sur les scènes très claires.", listOf("0" to "Sans fond", "1" to "Avec fond"), if (box) "1" else "0") { k -> box = k == "1"; sp.edit().putBoolean("sub_box", box).apply() }
                             var edge by remember { mutableStateOf(sp.getInt("sub_edge", 0)) }
                             var pos by remember { mutableStateOf(sp.getInt("sub_pos", 1)) }
-                            var lang by remember { mutableStateOf(sp.getString("sub_lang", "fr") ?: "fr") }
+                            var lang by remember { mutableStateOf(sp.getString("sub_lang", "off") ?: "off") }
                             SettingRow("Contour du texte", "Ombre douce, contour net ou rien.", listOf("0" to "Ombre", "1" to "Contour", "2" to "Aucun"), edge.toString()) { k -> edge = k.toInt(); sp.edit().putInt("sub_edge", edge).apply() }
                             SettingRow("Position", "Remonte les sous-titres s'ils sont coupés par le bas de l'écran.", listOf("0" to "Tout en bas", "1" to "Normale", "2" to "Plus haut", "3" to "Haute"), pos.toString()) { k -> pos = k.toInt(); sp.edit().putInt("sub_pos", pos).apply() }
                             SubHeading("Langue")

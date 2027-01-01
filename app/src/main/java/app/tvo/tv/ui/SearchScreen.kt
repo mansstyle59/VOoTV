@@ -232,12 +232,11 @@ fun SearchSection(nav: Nav) {
     var pageFocus by remember { mutableStateOf(false) }
     var fieldHasFocus by remember { mutableStateOf(false) }
     val fieldFr = remember { FocusRequester() }
-    val tfFr = remember { FocusRequester() }
     val clavier = LocalSoftwareKeyboardController.current
     val imeInsets = WindowInsets.ime
     val density = androidx.compose.ui.platform.LocalDensity.current
     var imeWanted by remember { mutableStateOf(false) }
-    var tfFocused by remember { mutableStateOf(false) }
+    var imeOpen by remember { mutableStateOf(false) }
     var tfv by remember { mutableStateOf(TextFieldValue("", TextRange(0))) }
     fun toField() { runCatching { fieldFr.requestFocus() } }
 
@@ -246,17 +245,19 @@ fun SearchSection(nav: Nav) {
     fun type(t: String) { jump = false; query = (query + t).trimStart().take(60) }
     fun relaunch(t: String) { query = t; jump = true }
     fun openKeyboard() {
-        tfv = TextFieldValue(query, TextRange(query.length))
         imeWanted = true
-        runCatching { tfFr.requestFocus() }
-        scope.launch { delay(90); runCatching { clavier?.show() } }
+        runCatching { clavier?.show() }
     }
+    // Le texte tapé ailleurs (recherche récente, dictée, clavier branché) se recopie dans le champ
+    LaunchedEffect(query) { if (tfv.text != query) tfv = TextFieldValue(query, TextRange(query.length)) }
     BackHandler(enabled = imeWanted) { clavier?.hide() }
     BackHandler(enabled = pageFocus && !fieldHasFocus && !imeWanted) { toField() }
-    // Clavier de la télé refermé (bouton « Terminé » ou Retour dessus) : la sélection revient sur le champ
-    LaunchedEffect(imeWanted) {
-        if (!imeWanted) return@LaunchedEffect
-        snapshotFlow { imeInsets.getBottom(density) }.collect { bottom -> if (imeWanted && bottom == 0) { imeWanted = false; toField() } }
+    // Suit l'ouverture réelle du clavier de la télé (il peut aussi s'ouvrir tout seul quand le champ prend la sélection)
+    LaunchedEffect(Unit) {
+        snapshotFlow { imeInsets.getBottom(density) }.collect { bottom ->
+            imeOpen = bottom > 0
+            if (imeWanted && bottom == 0) imeWanted = false
+        }
     }
     LaunchedEffect(jump, doneFor, q) {
         if (!jump || doneFor != q) return@LaunchedEffect
@@ -278,7 +279,7 @@ fun SearchSection(nav: Nav) {
             .onFocusChanged { pageFocus = it.hasFocus }
             // Un vrai clavier branché à la télé écrit aussi dans le champ
             .onPreviewKeyEvent { e ->
-                if (imeWanted || tfFocused) return@onPreviewKeyEvent false
+                if (imeWanted || imeOpen || fieldHasFocus) return@onPreviewKeyEvent false
                 val ch = e.nativeKeyEvent.unicodeChar
                 when {
                     e.type != KeyEventType.KeyDown -> false
@@ -295,20 +296,11 @@ fun SearchSection(nav: Nav) {
                 searching && total == 0 -> "Recherche…"
                 total == 0 -> if (failed) "Pas de réponse" else "Aucun résultat"
                 else -> "$total résultat${if (total > 1) "s" else ""}"
-            }, Modifier.weight(1f).focusRequester(fieldFr).onFocusChanged { fieldHasFocus = it.hasFocus }) { openKeyboard() }
+            }, Modifier.weight(1f).focusRequester(fieldFr).onFocusChanged { fieldHasFocus = it.hasFocus },
+                tfv = tfv, onTextChange = { tfv = it; val t = it.text.take(60); if (t != query) { jump = false; query = t } },
+                imeOpen = imeOpen, onOpenKeyboard = { openKeyboard() }, onSearchAction = { clavier?.hide(); jump = true })
             if (canListen) VoiceButton { if (runCatching { listen.launch(voice) }.isFailure) { canListen = false; toField() } }
         }
-        // Champ réel, minuscule et invisible : c'est lui que le clavier intégré de la télé remplit
-        BasicTextField(
-            value = tfv,
-            onValueChange = { tfv = it; val t = it.text.take(60); if (t != query) { jump = false; query = t } },
-            modifier = Modifier.size(2.dp).focusRequester(tfFr).onFocusChanged { tfFocused = it.isFocused },
-            textStyle = androidx.compose.ui.text.TextStyle(color = Color.Transparent),
-            cursorBrush = androidx.compose.ui.graphics.SolidColor(Color.Transparent),
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { clavier?.hide(); jump = true }),
-        )
         Spacer(Modifier.height(14.dp))
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().fillMaxHeight()) {
                 val gap = 14.dp
@@ -351,33 +343,53 @@ private suspend fun ideas(type: String, kids: Boolean): List<MetaPreview> = when
     else -> Tmdb.trending(type)
 }
 
-/** Le champ : on y lit ce qui est tapé, en grand. OK dessus ouvre le clavier intégré de la télé. */
+/** Le champ : un vrai champ de texte, habillé comme la barre. OK dessus ouvre le clavier intégré de la télé ;
+ *  clavier fermé, les flèches ressortent du champ normalement. */
 @Composable
-private fun SearchField(query: String, hint: String, status: String?, modifier: Modifier, onClick: () -> Unit) {
+private fun SearchField(query: String, hint: String, status: String?, modifier: Modifier,
+                        tfv: TextFieldValue, onTextChange: (TextFieldValue) -> Unit,
+                        imeOpen: Boolean, onOpenKeyboard: () -> Unit, onSearchAction: () -> Unit) {
     val shape = SquircleShape(16.dp)
     var focused by remember { mutableStateOf(false) }
-    Surface(
-        onClick = onClick, modifier = modifier.height(56.dp).onFocusChanged { focused = it.hasFocus },
-        shape = ClickableSurfaceDefaults.shape(shape),
-        colors = ClickableSurfaceDefaults.colors(containerColor = TvoColors.Surface2, contentColor = Color.White, focusedContainerColor = TvoColors.Surface2, focusedContentColor = Color.White),
-        border = ClickableSurfaceDefaults.border(border = Border(BorderStroke(2.dp, TvoColors.Blue), shape = shape), focusedBorder = Border(BorderStroke(3.dp, Color.White), shape = shape)),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.01f),
-    ) {
-        Row(Modifier.fillMaxSize().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Default.Search, null, Modifier.size(28.dp), tint = Color.White)
-            Spacer(Modifier.width(14.dp))
-            if (query.isNotEmpty()) Text(query, Modifier.weight(1f, fill = false), fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, softWrap = false, overflow = TextOverflow.StartEllipsis)
-            Box(Modifier.padding(horizontal = 4.dp).width(3.dp).height(28.dp).background(TvoColors.Blue))
-            if (query.isEmpty()) Text(hint, fontSize = 22.sp, color = TvoColors.Muted, maxLines = 1)
-            if (status != null) {
-                Spacer(Modifier.weight(0.001f))
-                Text(status, Modifier.padding(start = 16.dp), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = TvoColors.Muted, maxLines = 1, softWrap = false)
-            } else if (focused) {
-                Spacer(Modifier.weight(0.001f))
-                Text("OK : clavier de la télé", Modifier.padding(start = 16.dp), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = TvoColors.Muted, maxLines = 1, softWrap = false)
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+    BasicTextField(
+        value = tfv,
+        onValueChange = onTextChange,
+        modifier = modifier.height(56.dp).clip(shape).background(TvoColors.Surface2)
+            .border(if (focused) 3.dp else 2.dp, if (focused) Color.White else TvoColors.Blue, shape)
+            .onFocusChanged { focused = it.hasFocus }
+            .onPreviewKeyEvent { e ->
+                if (e.type != KeyEventType.KeyDown || imeOpen) return@onPreviewKeyEvent false
+                when (e.key) {
+                    Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> { onOpenKeyboard(); true }
+                    Key.DirectionLeft -> { focusManager.moveFocus(FocusDirection.Left); true }
+                    Key.DirectionRight -> { focusManager.moveFocus(FocusDirection.Right); true }
+                    Key.DirectionUp -> { focusManager.moveFocus(FocusDirection.Up); true }
+                    Key.DirectionDown -> { focusManager.moveFocus(FocusDirection.Down); true }
+                    else -> false
+                }
+            },
+        textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold),
+        cursorBrush = androidx.compose.ui.graphics.SolidColor(TvoColors.Blue),
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = { onSearchAction() }),
+        decorationBox = { inner ->
+            Row(Modifier.fillMaxSize().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Search, null, Modifier.size(28.dp), tint = Color.White)
+                Spacer(Modifier.width(14.dp))
+                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                    if (query.isEmpty()) Text(hint, fontSize = 22.sp, color = TvoColors.Muted, maxLines = 1)
+                    inner()
+                }
+                if (status != null) {
+                    Text(status, Modifier.padding(start = 16.dp), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = TvoColors.Muted, maxLines = 1, softWrap = false)
+                } else if (focused && !imeOpen) {
+                    Text("OK : clavier de la télé", Modifier.padding(start = 16.dp), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = TvoColors.Muted, maxLines = 1, softWrap = false)
+                }
             }
-        }
-    }
+        },
+    )
 }
 
 /** Bouton « Dicter » : la recherche vocale de la télé, juste à côté du champ. */
