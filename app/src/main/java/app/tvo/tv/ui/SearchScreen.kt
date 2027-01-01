@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.filled.Mic
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextRange
@@ -235,6 +234,7 @@ fun SearchSection(nav: Nav) {
     val fieldFr = remember { FocusRequester() }
     val tfFr = remember { FocusRequester() }
     val clavier = LocalSoftwareKeyboardController.current
+    val imeInsets = WindowInsets.ime
     val density = androidx.compose.ui.platform.LocalDensity.current
     var imeWanted by remember { mutableStateOf(false) }
     var tfFocused by remember { mutableStateOf(false) }
@@ -256,7 +256,7 @@ fun SearchSection(nav: Nav) {
     // Clavier de la télé refermé (bouton « Terminé » ou Retour dessus) : la sélection revient sur le champ
     LaunchedEffect(imeWanted) {
         if (!imeWanted) return@LaunchedEffect
-        snapshotFlow { WindowInsets.ime.getBottom(density) }.collect { bottom -> if (imeWanted && bottom == 0) { imeWanted = false; toField() } }
+        snapshotFlow { imeInsets.getBottom(density) }.collect { bottom -> if (imeWanted && bottom == 0) { imeWanted = false; toField() } }
     }
     LaunchedEffect(jump, doneFor, q) {
         if (!jump || doneFor != q) return@LaunchedEffect
@@ -360,7 +360,7 @@ private fun SearchField(query: String, hint: String, status: String?, modifier: 
         onClick = onClick, modifier = modifier.height(56.dp).onFocusChanged { focused = it.hasFocus },
         shape = ClickableSurfaceDefaults.shape(shape),
         colors = ClickableSurfaceDefaults.colors(containerColor = TvoColors.Surface2, contentColor = Color.White, focusedContainerColor = TvoColors.Surface2, focusedContentColor = Color.White),
-        border = ClickableSurfaceDefaults.border(border = Border(BorderStroke(2.dp, TvoColors.Blue), shape), focusedBorder = Border(BorderStroke(3.dp, Color.White), shape)),
+        border = ClickableSurfaceDefaults.border(border = Border(BorderStroke(2.dp, TvoColors.Blue), shape = shape), focusedBorder = Border(BorderStroke(3.dp, Color.White), shape = shape)),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.01f),
     ) {
         Row(Modifier.fillMaxSize().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -390,9 +390,8 @@ private fun VoiceButton(onClick: () -> Unit) {
         colors = ClickableSurfaceDefaults.colors(containerColor = TvoColors.Surface2, contentColor = Color.White, focusedContainerColor = Color.White, focusedContentColor = Color.Black),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
     ) {
-        Row(Modifier.fillMaxHeight().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Default.Mic, null, Modifier.size(24.dp))
-            Text("Dicter", Modifier.padding(start = 8.dp), fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+        Row(Modifier.fillMaxHeight().padding(horizontal = 22.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Dicter", fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
         }
     }
 }
