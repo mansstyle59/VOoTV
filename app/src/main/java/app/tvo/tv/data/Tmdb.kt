@@ -327,7 +327,8 @@ object Tmdb {
                         m.id.startsWith("tt") -> (get("/find/${m.id.substringBefore(":")}", mapOf("external_source" to "imdb_id"), keep = false)
                             .arr(if (tv) "tv_results" else "movie_results")?.firstOrNull() as? JsonObject)?.i("id")?.toString()
                         // Titre d'un add-on : retrouvé par son nom, sinon refusé (sans l'enregistrer, une panne donne la même réponse)
-                        else -> findId(m.type, m.name, m.releaseInfo, hasPoster = true) ?: return false
+                        // Sans année, deux titres du même nom se confondent : refusé
+                        else -> (if (Regex("(19|20)\\d\\d").containsMatchIn("${m.releaseInfo.orEmpty()} ${m.name}")) findId(m.type, m.name, m.releaseInfo, hasPoster = true) else null) ?: return false
                     }
                     val ok = tid != null && KidsRating.ok(get("/$k/$tid", mapOf("append_to_response" to if (tv) "content_ratings" else "release_dates"), keep = false), tv)
                     Tvo.store.setKidsVerdict(key, ok)
@@ -346,8 +347,12 @@ object Tmdb {
     }
     suspend fun filterKids(list: List<MetaPreview>): List<MetaPreview> = kidsSort(list).first
 
-    private class KidsList { val lock = kotlinx.coroutines.sync.Mutex(); val items = ArrayList<MetaPreview>(); var page = 0; var done = false; val at = System.currentTimeMillis() }
+    private class KidsList { val lock = kotlinx.coroutines.sync.Mutex(); val items = ArrayList<MetaPreview>(); var page = 0; var empty = 0; var done = false; val at = System.currentTimeMillis() }
     private val kidsLists = ConcurrentHashMap<String, KidsList>()
+
+    /** « skip » du lot suivant : un catalogue Kids est filtré (on compte les titres reçus), les autres avancent par page TMDB. */
+    fun skipFor(id: String, page: Int, got: Int, kids: Boolean = false): Int =
+        if (kids || kidsNow || id.startsWith("kids")) got else page * (if (id.startsWith("ev_")) 60 else 20)
 
     /** Un catalogue TMDB. En Kids (profil ou page Kids), il est filtré et complété avec les pages suivantes pour rester rempli. */
     suspend fun catalog(cat: CatalogDef, extra: Map<String, String>): List<MetaPreview> {
@@ -359,13 +364,15 @@ object Tmdb {
         try {
             var pages = 0; var missed = false
             while (l.items.size < skip + 20 && !l.done) {
-                // Six pages sans remplir la rangée : la suite n'apporterait presque rien
-                if (pages++ == 6) { l.done = true; break }
+                // Six pages par appel au plus ; on ne continue que s'il n'y a encore rien de nouveau à rendre
+                if (pages++ >= 6 && (skip == 0 || l.items.size > skip)) break
+                if (l.empty >= 30) { l.done = true; break } // 30 pages de suite sans un titre autorisé : c'est fini
                 val raw = rawCatalog(cat, base + ("skip" to "${l.page * 20}"))
                 if (raw.isEmpty()) { l.done = true; break }
                 val (ok, miss) = kidsSort(raw)
                 if (miss) missed = true
-                l.items += ok.filter { n -> l.items.none { it.id == n.id } }; l.page++
+                val fresh = ok.filter { n -> l.items.none { it.id == n.id } }
+                l.items += fresh; l.page++; l.empty = if (fresh.isEmpty()) l.empty + 1 else 0
             }
             if (missed) kidsLists.remove(key) // connexion hésitante : la liste sera refaite à la prochaine ouverture
             // Rien à montrer parce que les classifications n'ont pas pu être lues : c'est une panne, pas un catalogue vide
@@ -395,6 +402,11 @@ object Tmdb {
             cat.id == "kids_anim" -> get("/discover/movie", mapOf("page" to page, "with_genres" to "16", "without_genres" to "27,53,80,10749", "sort_by" to "popularity.desc", "primary_release_date.lte" to today(), "vote_count.gte" to "30") + KIDS_G)
             cat.id == "kids_fun" -> get("/discover/movie", mapOf("page" to page, "with_genres" to "35,10751", "without_genres" to "27,53,80", "sort_by" to "popularity.desc", "primary_release_date.lte" to today(), "vote_count.gte" to "20") + KIDS_G)
             cat.id == "kids_adv" -> get("/discover/movie", mapOf("page" to page, "with_genres" to "12,10751", "without_genres" to "27,53,80,10749", "sort_by" to "popularity.desc", "primary_release_date.lte" to today(), "vote_count.gte" to "20") + KIDS_G)
+            cat.id == "kids_magic" -> get("/discover/movie", mapOf("page" to page, "with_genres" to "14,10751", "primary_release_date.lte" to today(), "without_genres" to "27,53,80,10749", "sort_by" to "popularity.desc", "vote_count.gte" to "20") + KIDS_G)
+            cat.id == "kids_music" -> get("/discover/movie", mapOf("page" to page, "with_genres" to "10402,10751", "primary_release_date.lte" to today(), "without_genres" to "27,53,80,10749", "sort_by" to "popularity.desc", "vote_count.gte" to "20") + KIDS_G)
+            cat.id == "kids_classic" -> get("/discover/movie", mapOf("page" to page, "with_genres" to "16", "primary_release_date.lte" to "2005-12-31", "without_genres" to "27,53,80,10749", "sort_by" to "popularity.desc", "vote_count.gte" to "20") + KIDS_G)
+            cat.id == "kids_tv_fun" -> get("/discover/tv", mapOf("page" to page, "with_genres" to "35,10762", "without_genres" to "18,80,10764,10766,10767,10768", "sort_by" to "popularity.desc", "first_air_date.lte" to today(), "vote_count.gte" to "10"))
+            cat.id == "kids_tv_adv" -> get("/discover/tv", mapOf("page" to page, "with_genres" to "10759,10762", "without_genres" to "18,80,10764,10766,10767,10768", "sort_by" to "popularity.desc", "first_air_date.lte" to today(), "vote_count.gte" to "10"))
             cat.id == "kids_tiny" -> get("/discover/tv", mapOf("page" to page, "with_networks" to "281|35", "without_genres" to "18,10768", "sort_by" to "popularity.desc", "first_air_date.lte" to today(), "vote_count.gte" to "3"))
             cat.id == "kids_tv" -> get("/discover/tv", mapOf("page" to page, "with_genres" to "16,10762", "without_genres" to "18,10768", "sort_by" to "popularity.desc", "first_air_date.lte" to today(), "vote_count.gte" to "10"))
             cat.id in listOf("kids_disney", "kids_netflix", "kids_prime") -> get("/discover/movie", mapOf("page" to page, "watch_region" to "FR",
