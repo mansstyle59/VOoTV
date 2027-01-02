@@ -271,6 +271,10 @@ body.no-tabs #app { padding-bottom: calc(var(--safe-bottom) + 24px); }
   background: #fff; color: #000; font-weight: 600; font-size: 14px;
   padding: 10px 16px; border-radius: 999px; max-width: calc(100vw - 32px);
 }
+/* Barre d'onglets masquée (fiche d'un titre, notamment) : le toast ne réserve plus sa hauteur.
+   Sinon, fiche en haut de page, il tombe exactement sur la rangée « ✓ Vu · année · durée »
+   et la recouvre pendant toute la bascule vu / non vu (vidéo de Denis, 02/01/2027). */
+body.no-tabs .toast { bottom: calc(var(--safe-bottom) + 16px); }
 .update-banner { margin: 10px var(--pad) 0; display: flex; gap: 12px; align-items: center; background: var(--surface); border: 1px solid var(--violet); border-radius: var(--radius); padding: 12px 14px; }
 .update-banner div { flex: 1; font-size: 14px; }
 
